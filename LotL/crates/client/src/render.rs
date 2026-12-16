@@ -65,6 +65,13 @@ impl View {
         (self.w * 0.5 + (dx * self.cos + dy * self.sin) * self.tile, self.h * 0.5 + (-dx * self.sin + dy * self.cos) * self.tile)
     }
 
+    /// Screen (pixels) to world (tiles): `at` undone.
+    #[inline]
+    pub fn world(&self, sx: f32, sy: f32) -> (f32, f32) {
+        let (u, v) = ((sx - self.w * 0.5) / self.tile, (sy - self.h * 0.5) / self.tile);
+        (self.cx + u * self.cos - v * self.sin, self.cy + u * self.sin + v * self.cos)
+    }
+
     /// Can something at this world point be on screen? A circle test, so it holds at any turn.
     #[inline]
     pub fn sees(&self, x: f32, y: f32) -> bool {

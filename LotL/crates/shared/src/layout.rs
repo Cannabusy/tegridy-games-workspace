@@ -342,6 +342,54 @@ impl Anchor {
 }
 
 impl Edit {
+    /// The edit as one short line (the live editor sends edits this way, one admin request
+    /// each): `tile <kind> <from> <x> <y> <w> <h>`, `prop <sprite> <from> <x> <y>`,
+    /// `bare <from> <x> <y> <w> <h>`, `spawn <home> <from> <x> <y>`. At most 80 bytes.
+    pub fn to_line(&self) -> String {
+        let p = |at: &At| format!("{} {} {}", at.from.id(), at.x, at.y);
+        match self {
+            Edit::Tile { at, w, h, kind } => format!("tile {} {} {w} {h}", kind_id(*kind).unwrap_or("floor"), p(at)),
+            Edit::Prop { at, sprite } => format!("prop {sprite} {}", p(at)),
+            Edit::Bare { at, w, h } => format!("bare {} {w} {h}", p(at)),
+            Edit::Spawn { home, at } => format!("spawn {home} {}", p(at)),
+        }
+    }
+
+    /// Read `to_line`'s form, with the same checks as the file.
+    pub fn from_line(line: &str) -> Result<Edit, String> {
+        let w: Vec<&str> = line.split_whitespace().collect();
+        let num = |i: usize, lo: i64, hi: i64| -> Result<i64, String> { w.get(i).and_then(|v| v.parse::<i64>().ok()).filter(|v| (lo..=hi).contains(v)).ok_or_else(|| format!("word {} must be a number {lo} to {hi}", i + 1)) };
+        let span = POCKET as i64;
+        let at = |i: usize| -> Result<At, String> {
+            let from = w.get(i).and_then(|s| Anchor::parse(s)).ok_or("unknown anchor")?;
+            Ok(At { from, x: num(i + 1, -span, span)? as i32, y: num(i + 2, -span, span)? as i32 })
+        };
+        let n = |k: usize| if w.len() == k { Ok(()) } else { Err(format!("needs {k} words")) };
+        match w.first().copied() {
+            Some("tile") => {
+                n(7)?;
+                let kind = KINDS.iter().find(|(id, _)| *id == w[1]).map(|(_, k)| *k).ok_or("unknown ground kind")?;
+                Ok(Edit::Tile { at: at(2)?, w: num(5, 1, span)? as u8, h: num(6, 1, span)? as u8, kind })
+            }
+            Some("prop") => {
+                n(5)?;
+                if !name_ok(w[1]) {
+                    return Err("bad prop name".into());
+                }
+                Ok(Edit::Prop { at: at(2)?, sprite: w[1].to_string() })
+            }
+            Some("bare") => {
+                n(6)?;
+                Ok(Edit::Bare { at: at(1)?, w: num(4, 1, span)? as u8, h: num(5, 1, span)? as u8 })
+            }
+            Some("spawn") => {
+                n(5)?;
+                Ok(Edit::Spawn { home: num(1, 0, MINIONS as i64 - 1)? as u8, at: at(2)? })
+            }
+            _ => Err("an edit starts with tile, prop, bare or spawn".into()),
+        }
+    }
+
     pub fn at(&self) -> &At {
         match self {
             Edit::Tile { at, .. } | Edit::Prop { at, .. } | Edit::Bare { at, .. } | Edit::Spawn { at, .. } => at,
@@ -494,6 +542,24 @@ mod tests {
         let wall = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Entrance, x: 0, y: 0 }, w: 1, h: 1, kind: WALL }] };
         assert_eq!(wall.lay(&b).tiles[(35 * POCKET + 20) as usize], WALL);
         assert!(wall.apply(&b).is_err());
+    }
+
+    #[test]
+    fn edits_survive_their_one_line_form() {
+        let at = |from, x, y| At { from, x, y };
+        for e in [
+            Edit::Tile { at: at(Anchor::Entrance, -3, 2), w: 5, h: 1, kind: LAVA },
+            Edit::Prop { at: at(Anchor::Home(11), 40, -40), sprite: "a".repeat(MAX_NAME) },
+            Edit::Bare { at: at(Anchor::Corner, 0, 0), w: 40, h: 40 },
+            Edit::Spawn { home: 3, at: at(Anchor::Boss, -5, 6) },
+        ] {
+            let line = e.to_line();
+            assert!(line.len() <= 80, "{line}");
+            assert_eq!(Edit::from_line(&line), Ok(e));
+        }
+        for bad in ["", "tile ocean corner 0 0 1 1", "tile wall corner 0 0 0 1", "prop ../x corner 0 0", "spawn 12 boss 0 0", "bare corner 0 0 1", "tile wall moon 0 0 1 1", "grow corner 0 0 1 1"] {
+            assert!(Edit::from_line(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

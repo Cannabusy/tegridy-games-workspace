@@ -80,6 +80,20 @@ pub const AD_GOD: u8 = 25;
 /// The free shop: put design `arg & 0xFFFFF` (`item::DefId`) in the target's pack,
 /// `(arg >> 20) + 1` of it where it stacks.
 pub const AD_GIVE: u8 = 26;
+/// The live dungeon editor (EDIT-004, protocol 129), on the dungeon instance the admin stands
+/// in. Add the edit in `text` (`layout::Edit::to_line`) to its layout, laid at once for everyone
+/// inside.
+pub const AD_LAYOUT_EDIT: u8 = 27;
+/// Take back the last edit (`arg` `LAYOUT_LAST`), or remove the edits covering the dungeon's
+/// local tile `arg & 0xFF`, `(arg >> 8) & 0xFF`.
+pub const AD_LAYOUT_UNDO: u8 = 28;
+pub const LAYOUT_LAST: u32 = u32::MAX;
+/// Save the instance's layout as the dungeon's live layout (the server's data folder, with a
+/// dated backup of the one before): every later opening is laid with it.
+pub const AD_LAYOUT_SAVE: u8 = 29;
+/// `arg` 0: drop this opening's unsaved edits (back to the saved layout). `arg` 1: put back
+/// the live layout saved before the last save.
+pub const AD_LAYOUT_REVERT: u8 = 30;
 /// A mute's time left when it never ends on its own.
 pub const MUTE_FOREVER: u32 = u32::MAX;
 

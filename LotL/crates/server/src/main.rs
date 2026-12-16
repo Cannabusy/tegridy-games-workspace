@@ -23,6 +23,7 @@ mod dev;
 mod frame;
 mod game;
 mod graveyard;
+mod layouts;
 mod market_log;
 mod net;
 mod persist;

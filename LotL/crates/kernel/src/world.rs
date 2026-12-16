@@ -1320,6 +1320,15 @@ pub struct World {
     pub dealt: std::collections::HashMap<u32, Vec<(u32, i32)>>,
     pub portals: Vec<Portal>,
     pub instances: Vec<Instance>,
+    /// Live dungeon layouts (EDIT-004): overlays the server keeps in its data folder, saved by
+    /// admins in game. Each overrides the content pack's overlay for its dungeon at the next
+    /// opening. Set by the server; the kernel never reads files.
+    pub layouts: Vec<lw_shared::layout::Overlay>,
+    /// Per instance slot: the overlay it was laid with, where that is not what the content
+    /// pack says (a live layout, or an admin's edits in this opening), and a count that moves
+    /// on whenever it changes. Clients inside are sent it (`S_LAYOUT`): they lay the same.
+    pub slot_layout: Vec<Option<lw_shared::layout::Overlay>>,
+    pub slot_layout_ver: Vec<u32>,
     pub sites: Vec<Site>,
     pub chars: Vec<Character>,
     pub camps: Vec<Camp>,
@@ -1789,6 +1798,9 @@ impl World {
             insurance_refunded: 0,
             dealt: std::collections::HashMap::new(),
             portals: Vec::new(),
+            slot_layout: vec![None; instances.len()],
+            slot_layout_ver: vec![0; instances.len()],
+            layouts: Vec::new(),
             instances,
             sites,
             chars: Vec::new(),
@@ -4941,6 +4953,52 @@ impl World {
         chain
     }
 
+    /// The overlay open instance `slot` is laid with now: an admin's or a live layout, else the
+    /// content pack's, else none.
+    pub fn layout_in(&self, slot: usize) -> lw_shared::layout::Overlay {
+        let kind = self.instances.get(slot).map_or(0, |i| i.dungeon);
+        let id = self.content.dungeon(kind).id.clone();
+        self.slot_layout.get(slot).cloned().flatten().or_else(|| self.content.layout(kind).cloned()).unwrap_or(lw_shared::layout::Overlay { dungeon: id, edits: Vec::new() })
+    }
+
+    /// The live editor (EDIT-004): lay `overlay` on open instance `slot` now, for everyone
+    /// inside. Refused, and nothing changes, when the slot is not an open ordinary dungeon,
+    /// the map would stop working (`layout::check`), or a living character or monster would
+    /// end up inside a wall or lava. Minions take their new homes (they walk there when they
+    /// next go home); nobody is moved.
+    pub fn relay_layout(&mut self, slot: usize, overlay: lw_shared::layout::Overlay) -> Result<(), String> {
+        let inst = *self.instances.get(slot).filter(|i| i.open && slot >= REALMS).ok_or("you are not in an ordinary dungeon")?;
+        let d = self.content.dungeon(inst.dungeon);
+        if d.legendary || overlay.dungeon != d.id {
+            return Err("this dungeon takes no layout".into());
+        }
+        if overlay.edits.len() > lw_shared::layout::MAX_EDITS {
+            return Err(format!("a layout holds at most {} edits", lw_shared::layout::MAX_EDITS));
+        }
+        let style = d.style;
+        let (tiles, pocket) = (self.terrain.pocket_grids[slot].tiles.clone(), self.terrain.pockets[slot].clone());
+        self.terrain.relay(slot, inst.seed as u64, style, &overlay)?;
+        let (first, count) = (inst.first as usize, inst.count as usize);
+        let walled = |p: V2| terrain::blocked(self.terrain.at(p));
+        let someone = self.chars.iter().any(|c| c.alive() && self.terrain.pocket_at(c.pos) == Some(slot) && walled(c.pos)) || self.monsters[first..first + count].iter().any(|m| m.hp > 0 && walled(m.pos));
+        if someone {
+            self.terrain.pocket_grids[slot].tiles = tiles;
+            self.terrain.pockets[slot] = pocket;
+            return Err("someone stands there".into());
+        }
+        let homes = self.terrain.pockets[slot].homes.clone();
+        for (j, m) in self.monsters[first..first + count].iter_mut().enumerate() {
+            if j + 1 < count {
+                if let Some(&h) = homes.get(j) {
+                    m.home = h;
+                }
+            }
+        }
+        self.slot_layout[slot] = Some(overlay);
+        self.slot_layout_ver[slot] = self.slot_layout_ver[slot].wrapping_add(1);
+        Ok(())
+    }
+
     /// Wake a free pocket as a fresh instance of dungeon `kind`, with no way in yet. Fails
     /// when no more than `reserve` pockets are free.
     /// The legendary dungeon always goes to the Abyss's great pocket, everything else to the
@@ -4962,7 +5020,12 @@ impl World {
         // A map of its own, generated for this opening and no other.
         let layout = (roll(self.cfg.seed ^ 0xD0_0D, tick, i as u32) >> 16) as u32;
         // Then its hand edits, if it has a layout overlay (EDIT-002): the client lays the same.
-        self.terrain.carve_with(i, layout as u64, self.content.dungeon(kind).style, self.content.layout(kind));
+        // A live layout saved by an admin (EDIT-004) comes before the content pack's, and the
+        // clients inside are told it.
+        let live = self.layouts.iter().find(|o| o.dungeon == self.content.dungeon(kind).id).cloned();
+        self.terrain.carve_with(i, layout as u64, self.content.dungeon(kind).style, live.as_ref().or(self.content.layout(kind)));
+        self.slot_layout[i] = live;
+        self.slot_layout_ver[i] = self.slot_layout_ver[i].wrapping_add(1);
         let life = if legendary { self.tune.get(tn::ABYSS_SECS) as u32 } else { self.tune.get(tn::DUNGEON_SECS) as u32 };
         self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout, opened: tick };
         // Stage by stage: the Abyss's stages are the legendary chain's dungeons in turn.

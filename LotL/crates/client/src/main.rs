@@ -19,6 +19,7 @@
 //!     ... --relog                      once in: switch character, come back in, quit (timed in startup.log)
 //!     ... --say TEXT                   say it in chat;  --tab inventory|equipment|stats|social
 //!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
+//!     ... --admin-do 'dungeon;27:0:tile wall corner 5 5 1 1'   admin requests once inside a dungeon, with the layout editor shown
 //!     lotl --headless --frames 0 --shot login.png
 //!                                      write a picture of the sign-in screen
 
@@ -42,6 +43,7 @@ mod cursor;
 mod front;
 mod props;
 mod decor;
+mod layout_edit;
 mod skin;
 mod vfx;
 mod fxpick;
@@ -656,6 +658,7 @@ fn main() {
     let mut last_windows = 0u16;
     let mut trade_script = barter::Script::default();
     let mut admin = admin::Admin::default();
+    let mut layout_ed = layout_edit::LayoutEdit::default();
     let mut reporter = report::Reporter::default();
     let mut last_said = 0.0;
     // A friend's world picked from the friends list: (world, friend, the class played now).
@@ -844,7 +847,14 @@ fn main() {
                     if args.admin_do.as_deref().is_some_and(|l| l.starts_with("realm;")) && !g.in_lobby() && !g.map.in_hideout(g.pos) {
                         args.admin_do = args.admin_do.take().map(|l| l["realm;".len()..].to_string());
                     }
-                    if let Some(list) = args.admin_do.take_if(|l| !l.starts_with("realm;")) {
+                    // `dungeon;...`: wait until inside a dungeon, and show the layout editor
+                    // there (EDIT-004 screenshots).
+                    if args.admin_do.as_deref().is_some_and(|l| l.starts_with("dungeon;")) && g.dungeon.is_some() && g.carved().is_some() {
+                        args.admin_do = args.admin_do.take().map(|l| l["dungeon;".len()..].to_string());
+                        layout_ed.on = true;
+                        (admin.open, args.admin_tab) = (false, None);
+                    }
+                    if let Some(list) = args.admin_do.take_if(|l| !l.starts_with("realm;") && !l.starts_with("dungeon;")) {
                         let (first, rest) = list.split_once(';').map_or((list.as_str(), None), |(a, b)| (a, Some(b.to_string())));
                         // `op:arg:text[:target]`: the target is the first other player unless given.
                         let mut f = first.splitn(4, ':');
@@ -981,7 +991,7 @@ fn main() {
                 g.pets.open = false;
             } else if settings.binding.is_some() {
                 // Esc while choosing a key on the Controls page only cancels that.
-            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (barter.esc(g) || reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc() || insure.esc() || journeys.esc())) {
+            } else if ev.hit(KEY_ESC) && !(page == ui::Page::Closed && (layout_ed.esc() || barter.esc(g) || reporter.esc() || admin.esc() || stations.esc() || g.workshop.esc() || ascend.esc() || insure.esc() || journeys.esc())) {
                 page = if page == ui::Page::Closed { ui::Page::Main } else if page == ui::Page::Main { ui::Page::Closed } else { ui::Page::Main };
             }
             let menu_open = page != ui::Page::Closed;
@@ -1117,7 +1127,8 @@ fn main() {
                     }
                     c
                 } else {
-                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy && !barter.busy, drink, at_portal || at_station, !hud.busy)
+                    // While editing a layout the mouse buttons paint and erase instead.
+                    controls(&ev, centre, tile, camera, (ev.lmb || autofire) && !hud.busy && !stations.busy && !barter.busy && !layout_ed.on, drink, at_portal || at_station, !hud.busy && !layout_ed.on)
                 };
                 drink = [false; QUICK_SLOTS];
                 let c = if settings.aim_assist { aim_assist(g, now, c) } else { c };
@@ -1225,11 +1236,21 @@ fn main() {
             hud.busy |= barter.busy;
             restart::draw(&mut canvas, &art, g, view_w, now);
             // The admin panel (admin accounts only: the server decides) and the bug report button.
+            admin.hold = layout_ed.on;
             let (reqs, over_admin) = admin.frame(&mut canvas, &art, g, &ev, view_w, now);
             for req in reqs {
                 link.send(&req.encode());
             }
             hud.busy |= over_admin;
+            // The live dungeon layout editor (EDIT-004), started from the admin panel.
+            if std::mem::take(&mut admin.layout_start) {
+                layout_ed.on = true;
+            }
+            let (reqs, over_layout) = layout_ed.frame(&mut canvas, &art, g, &ev, &view, view_w, hud.busy);
+            for req in reqs {
+                link.send(&req.encode());
+            }
+            hud.busy |= over_layout;
             let send_now = args.report_send && reporter.open && g.ticks > 60;
             let (report, over_report) = reporter.frame(&mut canvas, &art, &ev, view_w, now, report_enter || send_now, (meter.fps, meter.frame_ms, meter.kbps));
             if let Some(r) = report {
@@ -1467,6 +1488,7 @@ fn main() {
             barter = barter::Barter::default();
             trade_script = barter::Script::default();
             admin = admin::Admin::default();
+            layout_ed = layout_edit::LayoutEdit::default();
             reporter.open = false;
             session = None;
             page = ui::Page::Closed;

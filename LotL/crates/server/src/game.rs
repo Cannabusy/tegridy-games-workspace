@@ -219,6 +219,18 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // Live tuning and projectile/enemy edits from the dev client (`dev.rs`), kept on disk.
     let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone());
     live.install(&mut h.world);
+    // Live dungeon layouts saved by admins in game (EDIT-004), kept beside tuning.cfg.
+    let layout_store = crate::layouts::Store::open(&cfg.accounts_dir);
+    let (layouts, skipped) = layout_store.load(&cfg.content);
+    if !layouts.is_empty() || !skipped.is_empty() {
+        println!("  live dungeon layouts: {} ({})", layouts.len(), layouts.iter().map(|o| o.dungeon.as_str()).collect::<Vec<_>>().join(", "));
+        for s in &skipped {
+            println!("    skipped layout {s}");
+        }
+    }
+    h.world.layouts = layouts;
+    // Which layout each player was last sent (`S_LAYOUT`): instance slot, version, seed.
+    let mut layout_sent: HashMap<u32, (usize, u32, u32)> = HashMap::new();
     if live.live.tune.changed() + live.live.edits.len() > 0 {
         println!("  live tuning: {} settings and {} edits from {}", live.live.tune.changed(), live.live.edits.len(), cfg.accounts_dir.join(crate::dev::FILE).display());
     }
@@ -750,6 +762,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             };
                             dev_request(&mut h, &mut live, &me.account, &dev, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared)
                         }
+                        // The live dungeon editor (EDIT-004): the instance the admin stands in.
+                        AD_LAYOUT_EDIT | AD_LAYOUT_UNDO | AD_LAYOUT_SAVE | AD_LAYOUT_REVERT => crate::layouts::request(&mut h.world, &layout_store, ch, req.op, req.arg, &req.text),
                         _ => admin_request(&mut h, me, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared),
                     };
                     if req.op != AD_REFRESH {
@@ -757,13 +771,20 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         logs.write(crate::reports::Log::Admin, format!("{}\t{}\t{}\top {}\ttarget {}\targ {}\t{}\t{}", crate::reports::stamp(), world_name, me.account, req.op, target, req.arg, req.text, note));
                     }
                     // Names may have changed: the panel is built from the list as it is now.
-                    let online = online_players(&h, &accounts, &owners);
-                    let panel = admin_panel(&h, ch, &online, &mut bans, &mut mutes, &mut admins, &desk);
+                    // Layout edits change nothing on it (and come a tile at a time while the
+                    // panel is shut): their answer is the note and the map itself.
+                    let layout_op = (AD_LAYOUT_EDIT..=AD_LAYOUT_REVERT).contains(&req.op);
+                    let panel = (!layout_op).then(|| {
+                        let online = online_players(&h, &accounts, &owners);
+                        admin_panel(&h, ch, &online, &mut bans, &mut mutes, &mut admins, &desk)
+                    });
                     let mut log = shared.chat.lock().unwrap();
                     if !note.is_empty() {
                         log.push_to(Some(ch), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &note));
                     }
-                    log.push_to(Some(ch), panel);
+                    if let Some(panel) = panel {
+                        log.push_to(Some(ch), panel);
+                    }
                 }
                 Cmd::Dev { account, req, worker, conn } => {
                     if !admins.has(&account) {
@@ -1041,6 +1062,26 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             // the minimap, and their teleport cooldown.
             if h.world.tick % TICK_HZ == 0 {
                 out.extend(mates_out(&h, &online, &mut social, &clans, &mut last_mates));
+            }
+            // Twice a second: a player in a dungeon laid with a layout other than the content
+            // pack's is sent it (EDIT-004), once for each change.
+            if half {
+                // A player who left (and may come back with the same character) is sent it again.
+                layout_sent.retain(|ch, _| online.iter().any(|o| o.ch == *ch));
+                for o in &online {
+                    let w = &h.world;
+                    let Some(slot) = w.terrain.pocket_at(w.chars[o.ch as usize].pos) else {
+                        layout_sent.remove(&o.ch);
+                        continue;
+                    };
+                    let (Some(Some(lay)), Some(inst)) = (w.slot_layout.get(slot), w.instances.get(slot)) else { continue };
+                    let key = (slot, w.slot_layout_ver[slot], inst.seed);
+                    if inst.open && layout_sent.get(&o.ch) != Some(&key) {
+                        layout_sent.insert(o.ch, key);
+                        let lines: Vec<String> = lay.edits.iter().map(|e| e.to_line()).collect();
+                        out.push((o.ch, lw_protocol::encode_layout(slot as u8, inst.seed, &lay.dungeon, &lines)));
+                    }
+                }
             }
             if !out.is_empty() {
                 let mut log = shared.chat.lock().unwrap();

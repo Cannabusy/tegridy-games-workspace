@@ -26,7 +26,9 @@ pub use trade::*;
 /// Protocol 128 (DR-12): two live tuning knobs (`druid_forms_c`, `inspired_dmg`; the tuning
 /// table grows), the `form-claw` shot and the `wolf-c`, `bear-c`, `hawk-c` form rows, all off
 /// by default.
-pub const PROTOCOL: u8 = 128;
+/// Protocol 129 (EDIT-004, live dungeon editor): `S_LAYOUT` (the overlay an instance is laid
+/// with when it is not the content pack's) and the admin layout ops `AD_LAYOUT_*` (27-30).
+pub const PROTOCOL: u8 = 129;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 
@@ -138,6 +140,35 @@ pub const S_LEGACY: u8 = 0x27;
 /// The player's own latest Market fills (protocol 127 bundle), sent after each fill and when
 /// they ask (`ACT_MARKET_HISTORY`, on opening the Market): `trade::MarketHistory::encode`.
 pub const S_MARKET_HISTORY: u8 = 0x2A;
+/// The layout overlay a dungeon instance is laid with, when it is not the content pack's (a
+/// live layout an admin saved, or edits made in this opening): `S_LAYOUT, slot u8, seed u32`,
+/// then the dungeon's id and each edit (`layout::Edit::to_line`) as lines of text. Sent to
+/// everyone in that instance when they arrive and whenever it changes (EDIT-004).
+pub const S_LAYOUT: u8 = 0x2B;
+pub const LAYOUT_HEAD: usize = 6;
+
+/// `S_LAYOUT`'s bytes.
+pub fn encode_layout(slot: u8, seed: u32, dungeon: &str, lines: &[String]) -> Vec<u8> {
+    let mut b = vec![S_LAYOUT, slot];
+    b.extend_from_slice(&seed.to_le_bytes());
+    b.extend_from_slice(dungeon.as_bytes());
+    for l in lines {
+        b.push(b'\n');
+        b.extend_from_slice(l.as_bytes());
+    }
+    b
+}
+
+/// Read `S_LAYOUT`: slot, seed, dungeon id and the edit lines.
+pub fn decode_layout(b: &[u8]) -> Option<(u8, u32, String, Vec<String>)> {
+    if b.len() < LAYOUT_HEAD || b[0] != S_LAYOUT {
+        return None;
+    }
+    let text = std::str::from_utf8(&b[LAYOUT_HEAD..]).ok()?;
+    let mut lines = text.split('\n');
+    let id = lines.next()?.to_string();
+    Some((b[1], u32::from_le_bytes([b[2], b[3], b[4], b[5]]), id, lines.filter(|l| !l.is_empty()).map(str::to_string).collect()))
+}
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;

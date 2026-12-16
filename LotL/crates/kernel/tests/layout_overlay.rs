@@ -54,3 +54,69 @@ fn an_instance_opens_with_its_overlay_and_an_empty_one_changes_nothing() {
     assert_eq!(w.monsters[first].home, plain.terrain.pockets[slot].homes[1], "minion 0 stands where the overlay moved its home");
     assert_eq!(w.monsters[first + 1].home, plain.terrain.pockets[slot].homes[1]);
 }
+
+/// The live editor (EDIT-004): a layout relaid on an open instance changes its map and its
+/// minions' homes at once and bumps the version clients are sent; one that would wall in a
+/// living character or monster, or that breaks the dungeon, is refused and changes nothing; a
+/// saved live layout comes before the pack's when the dungeon next opens.
+#[test]
+fn a_live_layout_relays_an_open_instance_or_changes_nothing() {
+    use lw_kernel::fx::ONE;
+    use lw_kernel::terrain::WALL;
+    use lw_kernel::world::Kind;
+    let shipped = Content::shipped();
+    let kind = shipped.dungeons.iter().position(|d| !d.legendary && !d.event).unwrap() as u8;
+    let id = shipped.dungeons[kind as usize].id.clone();
+    let (mut w, slot) = open(shipped.clone(), kind);
+    let (tiles0, homes0) = print(&w, slot);
+    let ver0 = w.slot_layout_ver[slot];
+    assert!(w.slot_layout[slot].is_none(), "no live layout yet: clients lay the pack's");
+    let at = |from, x, y| At { from, x, y };
+    let overlay = |edits: Vec<Edit>| Overlay { dungeon: id.clone(), edits };
+
+    // A wall tile the dungeon keeps working without, away from the way through.
+    let base = w.terrain.layout_base(slot).unwrap();
+    let spare = (1..39).flat_map(|y| (1..39).map(move |x| (x, y))).find(|&(x, y)| {
+        base.tiles[(y * 40 + x) as usize] != WALL && overlay(vec![Edit::Tile { at: at(Anchor::Corner, x, y), w: 1, h: 1, kind: WALL }]).apply(&base).is_ok()
+    });
+    let (sx, sy) = spare.expect("some open tile can be walled");
+    let wall = Edit::Tile { at: at(Anchor::Corner, sx, sy), w: 1, h: 1, kind: WALL };
+    let (cx, cy) = w.terrain.pockets[slot].corner;
+    let centre = lw_kernel::fx::V2::new((cx + sx) * ONE + ONE / 2, (cy + sy) * ONE + ONE / 2);
+
+    // Someone stands there: refused, nothing changes.
+    let c = w.add_character(Kind::Visitor, 7, 0) as usize;
+    let ci = c;
+    w.chars[ci].pos = centre;
+    assert_eq!(w.relay_layout(slot, overlay(vec![wall.clone()])), Err("someone stands there".to_string()), "a living character would be walled in");
+    assert_eq!(print(&w, slot), (tiles0.clone(), homes0.clone()));
+    assert_eq!(w.slot_layout_ver[slot], ver0);
+
+    // A broken dungeon (the entrance walled): refused, nothing changes.
+    assert!(w.relay_layout(slot, overlay(vec![Edit::Tile { at: at(Anchor::Entrance, 0, 0), w: 1, h: 1, kind: WALL }])).is_err());
+    assert_eq!(print(&w, slot), (tiles0.clone(), homes0.clone()));
+
+    // The character steps off: it lays, the minion moves home, the version goes up.
+    w.chars[ci].pos = w.terrain.pockets[slot].entrance;
+    w.relay_layout(slot, overlay(vec![wall.clone(), Edit::Spawn { home: 0, at: at(Anchor::Home(1), 0, 0) }])).unwrap();
+    assert_eq!(w.terrain.tile(cx + sx, cy + sy), WALL);
+    let first = w.instances[slot].first as usize;
+    assert_eq!(w.monsters[first].home, w.terrain.pockets[slot].homes[1]);
+    assert_ne!(w.slot_layout_ver[slot], ver0);
+    assert_eq!(w.layout_in(slot).edits.len(), 2);
+
+    // Relaid with nothing: the generated map again.
+    w.relay_layout(slot, overlay(Vec::new())).unwrap();
+    assert_eq!(print(&w, slot).0, tiles0);
+
+    // A saved live layout comes before the pack's at the next opening of that dungeon.
+    let mut fresh = World::new(WorldConfig::for_seats(0x1A70, 0), Arc::new(shipped));
+    fresh.sites.clear();
+    fresh.layouts = vec![overlay(vec![wall])];
+    let at_realm = fresh.terrain.realm();
+    assert!(fresh.open_instance(kind, at_realm, 600, 0));
+    let s2 = fresh.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
+    assert!(fresh.slot_layout[s2].is_some(), "clients inside are told the live layout");
+    let (fx, fy) = fresh.terrain.pockets[s2].corner;
+    assert_eq!(fresh.terrain.tile(fx + sx, fy + sy), WALL, "laid with the live layout");
+}

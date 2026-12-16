@@ -38,6 +38,11 @@ enum Focus {
 #[derive(Default)]
 pub struct Admin {
     pub open: bool,
+    /// Set for one frame when "Edit layout" is pressed (EDIT-004): main starts the layout mode.
+    pub layout_start: bool,
+    /// While the layout editor is on, a fresh panel from the server does not pop the window
+    /// open over the map.
+    pub hold: bool,
     seen_rev: u32,
     tab: Tab,
     /// The chosen player (their character id), if any.
@@ -218,7 +223,7 @@ impl Admin {
         let mut out = Vec::new();
         if g.admin_rev != self.seen_rev {
             self.seen_rev = g.admin_rev;
-            self.open = true;
+            self.open |= !self.hold;
         }
         let Some(panel) = g.admin.as_ref().filter(|_| self.open) else { return (out, false) };
         let (small, body) = (&art.small, &art.body);
@@ -638,6 +643,18 @@ impl Admin {
             Tab::Server => {
                 let (sx, sw) = (x + crate::ui::PAD, w - 2 * crate::ui::PAD);
                 let mut sy = top;
+                // The live dungeon editor: only inside a dungeon it can change (not the Abyss).
+                let here = g.dungeon.filter(|_| g.carved().is_some()).filter(|&k| !g.content.dungeon(k).legendary);
+                let label = match here {
+                    Some(k) => format!("Dungeon layout: {}", g.content.dungeon(k).name),
+                    None => "Dungeon layout (stand in a dungeon to edit it)".to_string(),
+                };
+                c.text(small, sx, sy + 4, &clip_text(small, &label, sw - 100), MUTE);
+                if button(c, small, ev, sx + sw - 90, sy, 90, 26, "Edit layout", here.is_some()) {
+                    self.layout_start = true;
+                    self.open = false;
+                }
+                sy += 42;
                 c.text(small, sx, sy, "Announce to everyone on this world", MUTE);
                 sy += 20;
                 if field(c, sx, sy, sw - 90, &self.announce, "Message...", self.focus == Some(Focus::Announce)) {

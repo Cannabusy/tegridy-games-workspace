@@ -49,6 +49,13 @@ impl Decor {
         Decor { props, names, themes, dungeons }
     }
 
+    /// Prop names for a dungeon of `style`: its own scenery first, then every other prop (the
+    /// live layout editor's prop picker).
+    pub fn style_names(&self, style: u8) -> Vec<String> {
+        let own: Vec<usize> = self.dungeons.get(style as usize).map(|(_, l)| l.clone()).unwrap_or_default();
+        own.iter().chain((0..self.names.len()).filter(|k| !own.contains(k)).collect::<Vec<_>>().iter()).map(|&k| self.names[k].clone()).collect()
+    }
+
     pub fn rescale(&mut self, tile_px: i32) {
         for p in &mut self.props {
             p.rescale(tile_px);

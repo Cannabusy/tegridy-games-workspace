@@ -367,6 +367,9 @@ pub struct Game {
     carved: Option<(u8, u32)>,
     /// Which dungeon that is.
     pub dungeon: Option<u8>,
+    /// The layout the server says an instance is laid with, when it is not the content
+    /// pack's (`S_LAYOUT`, EDIT-004): (slot, seed, overlay). Laid instead of the pack's.
+    pub live_layout: Option<(u8, u32, lw_shared::layout::Overlay)>,
     /// Server time: seconds on the local clock at which server tick 0 would have arrived.
     clock: Option<f64>,
     /// Server tick the newest local input lands on, minus the local tick count.
@@ -433,6 +436,11 @@ fn world_map(seed: u64, seeds: [u64; terrain::REALMS], island: i32, content: &Co
 }
 
 impl Game {
+    /// The dungeon instance whose map is carved here now: (slot, seed).
+    pub fn carved(&self) -> Option<(u8, u32)> {
+        self.carved
+    }
+
     /// Build the world from the welcome: the realm is generated here from the seed it carries.
     pub fn new(welcome: &[u8], name: &str, content: Arc<Content>) -> Result<Game, String> {
         if welcome.len() < WELCOME_HEAD || welcome[0] != S_WELCOME || welcome[1] != PROTOCOL {
@@ -527,6 +535,7 @@ impl Game {
             routes: HashMap::new(),
             carved: None,
             dungeon: None,
+            live_layout: None,
             clock: None,
             lead: None,
             serial: 0,
@@ -823,6 +832,21 @@ impl Game {
                     .take(b[INV_HEAD] as usize)
                     .map(|r| Bag { x: u32_at(r, 0) as f32 / 16.0, y: u32_at(r, 4) as f32 / 16.0, items: std::array::from_fn(|i| u64::from_le_bytes(r[8 + 8 * i..16 + 8 * i].try_into().unwrap())) })
                     .collect();
+            }
+            Some(&lw_protocol::S_LAYOUT) => {
+                if let Some((slot, seed, id, lines)) = lw_protocol::decode_layout(b) {
+                    let edits: Result<Vec<_>, _> = lines.iter().map(|l| lw_shared::layout::Edit::from_line(l)).collect();
+                    if let Ok(edits) = edits {
+                        let o = lw_shared::layout::Overlay { dungeon: id, edits };
+                        // Inside it now: lay it at once, as the server just did.
+                        if let (Some((s, sd)), Some(kind)) = (self.carved, self.dungeon) {
+                            if (s, sd) == (slot, seed) {
+                                self.map.carve_with(slot as usize, seed as u64, self.content.dungeon(kind).style, Some(&o));
+                            }
+                        }
+                        self.live_layout = Some((slot, seed, o));
+                    }
+                }
             }
             Some(&S_MARKET_HISTORY) => {
                 if let Some(h) = lw_protocol::MarketHistory::decode(b) {
@@ -1152,7 +1176,8 @@ impl Game {
         if let Some(slot) = self.map.pocket_at(p) {
             let route = self.routes.get(&(slot as u8)).copied();
             if let Some((seed, kind)) = route.filter(|&(seed, _)| self.carved != Some((slot as u8, seed))) {
-                self.map.carve_with(slot, seed as u64, self.content.dungeon(kind).style, self.content.layout(kind));
+                let live = self.live_layout.as_ref().filter(|(s, sd, _)| (*s as usize, *sd) == (slot, seed)).map(|(_, _, o)| o);
+                self.map.carve_with(slot, seed as u64, self.content.dungeon(kind).style, live.or(self.content.layout(kind)));
                 (self.carved, self.dungeon) = (Some((slot as u8, seed)), Some(kind));
             }
         }

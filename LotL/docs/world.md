@@ -211,6 +211,22 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   seed's map takes the overlay, and how many of 64 seeds do (a seed that refuses gets the
   plain map in game). Save / Ctrl+S writes `content/layouts/<id>.json` with the pack; a
   server reads it at start. Headless: `--tab dungeons --select N --click X,Y`.
+- **Live editing** (EDIT-004, 2026-12-16, protocol 129): an admin standing in a dungeon
+  presses Admin > Server > Edit layout. A palette at the top of the view has the same tools
+  (Ground with brush 1/3/5, Prop, Clear, Spawn) plus Undo, Save, Revert and Exit; while it is
+  on, the left button paints instead of shooting and the right button removes the edits on a
+  tile (Esc leaves). Each action is an admin request: the server checks it
+  (`World::relay_layout`: an ordinary open instance, `layout::check`, and nobody alive
+  standing on a tile it would block), lays it on that instance at once and sends `S_LAYOUT`
+  to everyone inside, so all clients redraw the same map. Unsaved edits stay with that
+  opening only. Save writes `<accounts>/layouts/<id>.json` (beside `users.tsv`, so a release
+  never replaces it), first copying the old file to `layouts/backup/<id>.<unix secs>.json`;
+  every later opening of that dungeon uses it, before the content pack's. Revert drops
+  unsaved edits; Revert (arg 1) puts the previous save back (the replaced one is kept as
+  `.replaced.json`), and with no earlier save returns to the shipped layout. Every request is
+  in `admin.log`. To ship a live layout with the game, copy the file into
+  `content/layouts/` (then it changes the pack hash). Headless:
+  `--say /admin --admin-do "dungeon;27:0:tile snow entrance 1 -3 3 3;29:0:"`.
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
   [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
 

@@ -5581,3 +5581,48 @@ suite not needed). No overlay is shipped in `content/`.
 Not done: EDIT-004 live admin mode (protocol bump, server validation, live apply, save with
 backup, revert, audit log, export to the repo because the release rsync replaces
 `content/`). Editor limits: props drawn as markers (sprites in game), no drag-rectangle tool.
+
+## 2026-12-16: Live dungeon editor step 3, live admin mode (EDIT-004, protocol 129)
+
+Reviewer approved step 2 (REV-064). This batch is step 3 of
+docs/design-live-editor-and-fx.md Part A: admins edit the dungeon they stand in, live.
+
+- **Protocol 129** (`protocol/src/lib.rs`, `admin.rs`): `S_LAYOUT` 0x2B (slot, seed, dungeon
+  id, edit lines in the `Edit::to_line` form); admin ops `AD_LAYOUT_EDIT` 27, `AD_LAYOUT_UNDO`
+  28 (last, or the edits on tile `x | y << 8`), `AD_LAYOUT_SAVE` 29, `AD_LAYOUT_REVERT` 30
+  (0 drop unsaved, 1 previous save). No save change.
+- **Kernel** (`world.rs`): `layouts` (saved live layouts), `slot_layout`/`slot_layout_ver`
+  per instance; `open_pocket` lays a saved live layout before the pack's; `relay_layout`
+  relays an open ordinary instance whole or not at all (`Terrain::relay` + `layout::check`,
+  refused if a living character or monster would stand on a blocked tile), moves the
+  minions' homes and bumps the version.
+- **Server** (`server/src/layouts.rs`, `game.rs`): the store at `<accounts>/layouts/`
+  (outside `content/`, so the release's `rsync --delete` never touches it), saves copied to
+  `backup/<id>.<unix secs>.json` first, revert walks back through them. Requests come through
+  the existing `C_ADMIN` path: `admins.txt` check, the existing admin.log line per request
+  with the server's note. Layout ops answer with a chat note only (no panel rebuild per
+  painted tile). Twice a second each player in an instance with a live layout gets
+  `S_LAYOUT` once per change.
+- **Client**: `layout_edit.rs` (palette: Ground with brush 1/3/5, Prop, Clear, Spawn, Undo,
+  Save, Revert, Exit; brush outline and numbered spawns on the map; left paints instead of
+  shooting, right removes, Esc leaves). Started from Admin > Server > Edit layout. `S_LAYOUT`
+  re-carves the instance at once; entry carving prefers the live layout. Helpers
+  `View::world`, `Decor::style_names`, `Game::carved`. Headless `--admin-do "dungeon;..."`.
+
+Verification: kernel `tests/layout_overlay.rs` new
+`a_live_layout_relays_an_open_instance_or_changes_nothing` (refused with someone standing
+there, refused when broken, applied with the minion moved, relaid empty = generated map, a
+saved live layout used at the next opening); server `layouts::tests` (save backups, revert).
+Real server + clients on a scratch accounts folder: an admin painted concrete at a dungeon
+entrance (accepted), a wall on the entrance (refused: "the entrance is blocked"), saved; the
+server restarted and loaded the live layouts; a second, non-admin account entering Wolf Den
+drew the saved patch; the admin reverted (no earlier save: shipped map), painted snow, cleared
+and undid, saved; admin.log has every request. Screenshots and the log: project files
+`edit-004/`. tools/persist-suite.sh PASSED; full `cargo test --release --no-fail-fast` 636 passed, 0 failed, 86 ignored.
+
+Still open (EDIT-001 stays Partial): realm/world editing, `grow` (DUNG-001, needs bigger
+instance slots), blocking props, Abyss layouts, a drag-rectangle tool. Live layouts are not
+part of the content hash; to ship one in the game, copy `<accounts>/layouts/<id>.json` into
+`content/layouts/`. A player entering an edited instance may see the plain map for up to
+half a second before `S_LAYOUT` arrives. Rollback: revert the commit; a saved live layout
+file is simply ignored by an older server.

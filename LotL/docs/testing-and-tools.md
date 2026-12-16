@@ -198,6 +198,9 @@ release that changes persistence, save fields or the protocol (REV-053).
 - Headless `--keys k@f` also holds the key down for frame f (so `space@f` casts the ability).
   `--admin-do "realm;..."` waits until the character has left Pocket Dim and the hideout before
   sending the rest (for example `11:4:` spawns enemy kind 4 beside you).
+  `--admin-do "dungeon;..."` waits until the character is inside a dungeon, turns on the live
+  layout editor (EDIT-004) and then sends the rest (for example
+  `27:0:tile snow entrance 1 -3 3 3;29:0:` paints and saves). Needs `--say /admin` first.
 - Headless `--shot-on-mark` ends the run 6 frames after a status mark is first drawn on an
   enemy inside the play area, and prints where and which statuses. For example:
   `--class 5 --autofire --keys "space@900;space@920;..." --shot-on-mark`.

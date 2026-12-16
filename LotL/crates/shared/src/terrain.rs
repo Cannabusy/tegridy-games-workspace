@@ -710,8 +710,50 @@ impl Terrain {
         }
         let Some(base) = self.layout_base(slot) else { return false };
         let Ok(laid) = o.apply(&base) else { return false };
-        let p = &self.pockets[slot];
-        let (px, py) = p.corner;
+        self.install_laid(slot, laid);
+        true
+    }
+
+    /// Lay `overlay` on open instance `slot` again, as the live editor does (EDIT-004): carve
+    /// its generated map from `seed` and `style` afresh and lay the overlay on it. When the
+    /// map cannot take the overlay, the slot is left exactly as it was and this says why.
+    pub fn relay(&mut self, slot: usize, seed: u64, style: u8, overlay: &crate::layout::Overlay) -> Result<(), String> {
+        if slot < REALMS || slot >= self.pockets.len() || slot == self.hideout_slot() {
+            return Err("only an ordinary dungeon takes a layout".into());
+        }
+        let (tiles, pocket) = (self.pocket_grids[slot].tiles.clone(), self.pockets[slot].clone());
+        self.carve_styled(slot, seed, style);
+        let laid = self.layout_base(slot).ok_or_else(|| "not a dungeon slot".to_string()).and_then(|base| overlay.apply(&base));
+        match laid {
+            Ok(laid) => {
+                self.install_laid(slot, laid);
+                Ok(())
+            }
+            Err(why) => {
+                self.pocket_grids[slot].tiles = tiles;
+                self.pockets[slot] = pocket;
+                Err(why)
+            }
+        }
+    }
+
+    /// Instance `slot`'s map as generated from `seed` and `style`, before any overlay (what
+    /// edits are counted from), leaving the slot as it is.
+    pub fn generated_base(&mut self, slot: usize, seed: u64, style: u8) -> Option<crate::layout::Base> {
+        if slot < REALMS || slot >= self.pockets.len() || slot == self.hideout_slot() {
+            return None;
+        }
+        let (tiles, pocket) = (self.pocket_grids[slot].tiles.clone(), self.pockets[slot].clone());
+        self.carve_styled(slot, seed, style);
+        let base = self.layout_base(slot);
+        self.pocket_grids[slot].tiles = tiles;
+        self.pockets[slot] = pocket;
+        base
+    }
+
+    /// Write a laid map (local tiles) into instance `slot`, with its homes and scenery.
+    fn install_laid(&mut self, slot: usize, laid: crate::layout::Laid) {
+        let (px, py) = self.pockets[slot].corner;
         let centre = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
         let homes: Vec<V2> = laid.homes.iter().map(|&h| centre(h)).collect();
         for y in 0..POCKET {
@@ -723,7 +765,6 @@ impl Terrain {
         p.homes = homes;
         p.props = laid.props.into_iter().map(|(x, y, n)| (px + x, py + y, n)).collect();
         p.bare = laid.bare.into_iter().map(|(x0, y0, x1, y1)| (px + x0, py + y0, px + x1, py + y1)).collect();
-        true
     }
 
     /// Dungeon instance `slot`'s generated map in its local tiles, as an overlay is laid on it
