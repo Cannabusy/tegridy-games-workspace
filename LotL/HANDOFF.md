@@ -4251,3 +4251,10 @@ Austin picked "Remove both badges" on the card: `town::GOLD_PACKS` "Most popular
 value" are now empty, so no pack carries a claim with no data behind it. Small change in a file
 the economy owns (`shared/src/town.rs`, badge text only; amounts and prices untouched). Rendered
 (`--menu shop`). lw-shared tests 99 passed. Not deployed.
+
+## 2026-12-16: UX-002, Cook and Smelt rows use the requirements component
+
+Alchemy Cook rows list fish and coal (counted like `Cook::held`) then herbs and essence, each
+owned/required with tick or cross; Forge Smelt rows show ore (and coal) owned per ingot; long
+ingot names clipped so they no longer run into the note. Rendered `--station smelt|plans|tools|cook`.
+No recipe values touched. Not deployed.

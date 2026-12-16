@@ -555,18 +555,22 @@ fn smelt_job(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w
         let known = ws::metal_tier(m) <= tier;
         let most = ws::smelt_most(&g.pack, m);
         let name = item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize];
-        c.text(small, x + 50, ry + 7, name, if known { FROST } else { MUTE });
-        let note = if !known {
-            format!("Tier {} forge", ws::metal_tier(m))
-        } else if ws::smelt_coal(m) > 0 {
-            format!("{} ore, 1 coal", ws::SMELT_ORE)
+        c.text(small, x + 50, ry + 7, &crate::ui::clip_text(small, name, 118), if known { FROST } else { MUTE });
+        if known {
+            // Per ingot, with what the pack holds (`smelt_most` counts the same way).
+            let ore = item::ore(m, 1);
+            let mut needs = vec![Need::new(Some(ore), "Ore", item::bank_stack(ore).map_or(0, |id| item::id_total(&g.pack, id)) as u64, ws::SMELT_ORE as u64)];
+            if ws::smelt_coal(m) > 0 {
+                let coal = item::resource(item::RES_COAL, 1);
+                needs.push(Need::new(Some(coal), "Coal", item::id_total(&g.pack, item::base(coal)) as u64, ws::smelt_coal(m) as u64));
+            }
+            needs_inline(c, small, x + 174, ry + 7, w - 174 - 160, &needs);
         } else {
-            format!("{} ore", ws::SMELT_ORE)
-        };
-        c.text(small, x + 190, ry + 7, &note, MUTE);
+            c.text(small, x + 174, ry + 7, &format!("Tier {} forge", ws::metal_tier(m)), MUTE);
+        }
         for (j, (label, n)) in [("1".to_string(), 1u8), (format!("All ({most})"), 255)].into_iter().enumerate() {
-            let bx = x + w - 174 + j as i32 * 50;
-            let bw = if j == 0 { 44 } else { 110 };
+            let bx = x + w - 154 + j as i32 * 50;
+            let bw = if j == 0 { 44 } else { 90 };
             if button(c, small, ev, bx, ry + 3, bw, 24, &label, known && most > 0) {
                 out = Some((ws::OP_SMELT, m, n));
             }
@@ -705,8 +709,17 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
             let known = r.tier <= tier;
             let f = &item::FOODS[r.food as usize];
             c.text(small, x + 50, ry, &crate::ui::clip_text(small, &format!("{}   {}", f.name, f.label()), w - 210), if known { FROST } else { MUTE });
-            let note = if known { r.text() } else { format!("Needs a tier {} table", r.tier) };
-            c.text(small, x + 50, ry + 13, &crate::ui::clip_text(small, &note, w - 210), MUTE);
+            if known {
+                // Fish and coal counted as the server counts them (`Cook::held`), then herbs and essence.
+                let mut needs: Vec<Need> = r.takes().map(|(k, n)| {
+                    let code = item::resource(k, 1);
+                    Need::new(Some(code), item::RESOURCE_NAMES[k as usize], item::id_total(&g.pack, item::base(code)) as u64, n as u64)
+                }).collect();
+                needs.extend(mat_needs(g, have, [r.herbs, 0, r.essence], None));
+                needs_inline(c, small, x + 50, ry + 13, w - 210, &needs);
+            } else {
+                c.text(small, x + 50, ry + 13, &format!("Needs a tier {} table", r.tier), MUTE);
+            }
             for (j, n) in [1u32, 5].into_iter().enumerate() {
                 let bx = x + w - 150 + j as i32 * 68;
                 if button(c, small, ev, bx, ry + 3, 62, 22, &format!("Cook {n}"), known && affords(have, [r.herbs * n, 0, r.essence * n]) && r.held(&g.pack, n)) {
