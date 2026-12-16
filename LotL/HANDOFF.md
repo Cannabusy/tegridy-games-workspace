@@ -4431,3 +4431,11 @@ sent) and `--mouse X,Y`. Not deployed.
 
 S62 approved; `--upgrade-candidate --recipe-candidate --scrap-candidate --kill-ore-candidate`
 added to deploy/server.args. Ships with the next release, which waits for a passing UI batch.
+
+## 2026-12-16: S63 UPG-006, no crafting loops under the deployed flags
+
+`crates/kernel/tests/econ_loops.rs` checks scrap against the recipe for every design and rarity
+under all eight crafting-flag combinations, shop-then-scrap arbitrage, rarity bypass and reroll
+limits, plus a craft-and-scrap loop through the world. Fix: `--recipe-candidate` now also makes
+scrap follow the recipe (`EconConfig::scrap_back`); the deployed flags (scrap on) are unchanged.
+The live findings are listed in [docs/econ-loops-upg006-2026-12-16.md](docs/econ-loops-upg006-2026-12-16.md).

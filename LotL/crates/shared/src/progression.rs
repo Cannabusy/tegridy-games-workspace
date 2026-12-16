@@ -512,7 +512,10 @@ impl EconConfig {
     pub fn scrap_back(&self, g: crate::item::Gear, blueprints: &[crate::workshop::Blueprint]) -> Option<(crate::workshop::Cost, [Option<(u8, u32)>; 2])> {
         let mut back = crate::workshop::scrap_yield(g)?;
         let it = item::item(g)?;
-        if self.scrap {
+        // UPG-006: the candidate recipes have no herb or ore, so the live scrap (a share of the
+        // old herb-and-ore recipe) would make them from nothing; with them, scrap follows the
+        // recipe too.
+        if self.scrap || self.recipes {
             let (m, b1, b2) = self.recipe_of(g, blueprints)?;
             let pct = |n: u32| n * SCRAP_PCT_CANDIDATE / 100;
             let mut bars = [b1.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0), b2.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0)];
