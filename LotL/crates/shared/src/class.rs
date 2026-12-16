@@ -346,7 +346,7 @@ pub struct ClassDef {
 pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     ClassDef {
         name: "Paladin",
-        blurb: "Fights at close range in heavy armour and heals himself and his allies.",
+        blurb: "Fights at close range in heavy armour and heals self and allies.",
         //      HP   MP   ATT DEF SPD DEX VIT WIS
         base: [130, 110, 10, 4, 12, 11, 10, 18],
         gain: [(20, 28), (5, 10), (1, 2), (0, 2), (0, 2), (0, 2), (0, 2), (1, 3)],
@@ -355,7 +355,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Knight",
-        blurb: "Fights at close range in very heavy armour and stuns enemies with his shield.",
+        blurb: "Fights at close range in very heavy armour and stuns enemies with a shield bash.",
         base: [160, 80, 12, 8, 10, 10, 14, 8],
         gain: [(24, 32), (2, 6), (1, 2), (1, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
@@ -387,7 +387,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Death Knight",
-        blurb: "Cleaves at close range and drains life from enemies to heal himself and his allies.",
+        blurb: "Cleaves at close range and drains life from enemies to heal self and allies.",
         base: [170, 80, 14, 7, 10, 8, 13, 8],
         gain: [(24, 32), (2, 6), (1, 2), (0, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Greatsword", shot: GREAT_CLEAVE, shots: 3, spread: deg(16), dmg: (22, 32), rate_pct: 75 },
@@ -431,7 +431,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Bard",
-        blurb: "Uses his lute to inspire allies and enhance their combat capabilities.",
+        blurb: "Plays a lute to inspire allies and enhance their combat capabilities.",
         base: [120, 120, 12, 2, 13, 10, 8, 14],
         gain: [(21, 28), (5, 10), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 2, spread: deg(5), dmg: (10, 15), rate_pct: 100 },
@@ -439,7 +439,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Rogue",
-        blurb: "Relies on his speed to deal damage at medium range while avoiding attacks.",
+        blurb: "Relies on speed to deal damage at medium range while avoiding attacks.",
         base: [120, 85, 13, 2, 17, 14, 8, 9],
         gain: [(21, 29), (3, 7), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (0, 2)],
         weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
@@ -449,7 +449,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     // lightning does not chain, spirits are a burst, forms are buffs, the prism leaves no decoy.
     ClassDef {
         name: "Priest",
-        blurb: "Attacks at long range and can heal himself and his allies.",
+        blurb: "Attacks at long range and can heal self and allies.",
         base: [105, 130, 12, 2, 12, 12, 8, 18],
         gain: [(20, 26), (6, 11), (1, 3), (0, 2), (1, 2), (1, 2), (0, 2), (1, 3)],
         weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
@@ -457,7 +457,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Warrior",
-        blurb: "Wears strong armour and uses his magic helmet to inspire his allies in battle.",
+        blurb: "Wears strong armour and wears a magic helmet that inspires allies in battle.",
         base: [165, 80, 14, 6, 10, 10, 14, 8],
         gain: [(24, 32), (2, 6), (1, 3), (0, 2), (0, 2), (0, 2), (1, 3), (0, 2)],
         weapon: Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
@@ -465,7 +465,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Assassin",
-        blurb: "Fights from medium range and uses poison to damage his enemies over time.",
+        blurb: "Fights from medium range and uses poison to damage enemies over time.",
         base: [120, 95, 13, 2, 15, 14, 8, 11],
         gain: [(21, 28), (4, 8), (1, 3), (0, 2), (1, 2), (1, 3), (0, 2), (1, 2)],
         weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
@@ -473,7 +473,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Necromancer",
-        blurb: "Drains life from his enemies to heal himself and his allies.",
+        blurb: "Drains life from enemies to heal self and allies.",
         base: [105, 130, 14, 2, 11, 12, 8, 17],
         gain: [(20, 26), (6, 11), (1, 3), (0, 2), (0, 2), (1, 2), (0, 2), (1, 3)],
         weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
@@ -481,7 +481,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Mage",
-        blurb: "Fights with a staff and uses her crystal orb to bind enemies to a distant plane.",
+        blurb: "Fights with a staff and uses a crystal orb to bind enemies to a distant plane.",
         base: [105, 130, 13, 2, 12, 13, 8, 17],
         gain: [(20, 26), (6, 11), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
@@ -489,7 +489,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Witch",
-        blurb: "Fights with a dagger while using her magical prism to slip away from enemies.",
+        blurb: "Fights with a dagger while using a magical prism to slip away from enemies.",
         base: [120, 90, 13, 2, 16, 14, 8, 11],
         gain: [(21, 28), (3, 7), (1, 3), (0, 2), (1, 2), (1, 3), (0, 2), (1, 2)],
         weapon: Weapon { name: "Dagger", shot: DAGGER_STAB, shots: 1, spread: 0, dmg: (27, 41), rate_pct: 110 },
@@ -497,7 +497,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Sorcerer",
-        blurb: "Uses his scepter to fire blasts of lightning through his enemies.",
+        blurb: "Fires blasts of lightning from a scepter through enemies.",
         base: [105, 130, 13, 2, 12, 12, 12, 15],
         gain: [(20, 26), (6, 11), (1, 3), (0, 2), (1, 2), (1, 2), (1, 3), (1, 2)],
         weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
@@ -505,7 +505,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Summoner",
-        blurb: "Calls spirits to fight for her and boost her damage output.",
+        blurb: "Calls spirits that fight alongside and boost damage output.",
         base: [105, 130, 12, 2, 12, 14, 8, 17],
         gain: [(20, 26), (6, 11), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Wand", shot: WAND_BOLT, shots: 1, spread: 0, dmg: (24, 36), rate_pct: 100 },
@@ -513,7 +513,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Samurai",
-        blurb: "Dashes and slashes enemies at close range to bolster his combat effectiveness.",
+        blurb: "Dashes and slashes enemies at close range to bolster combat effectiveness.",
         base: [150, 80, 13, 5, 13, 11, 12, 8],
         gain: [(23, 31), (2, 6), (1, 3), (0, 2), (1, 2), (1, 2), (1, 2), (0, 2)],
         weapon: Weapon { name: "Katana", shot: KATANA_SLASH, shots: 1, spread: 0, dmg: (32, 48), rate_pct: 100 },

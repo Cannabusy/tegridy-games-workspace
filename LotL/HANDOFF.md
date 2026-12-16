@@ -4702,3 +4702,5 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
 - Client test `voice_lines_duck_the_music_and_can_be_cut_off`: main already had the
   economy thread's deterministic version (17258e4, two mixers with the track preloaded); the
   merge kept that one.
+- REV-023 approved batch 7; UI-005 and PROC-014 Done for the current client. Follow-up nit fixed:
+  class blurbs (shared/src/class.rs) use neutral wording instead of his/her.
