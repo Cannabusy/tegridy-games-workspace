@@ -797,6 +797,7 @@ fn read_form(o: &Json, shots: &[&str], skins: &[&str]) -> Result<crate::form::Fo
             }
             None => None,
         },
+        inflict: status_for(o, "inflict")?,
         src: o.write(),
         id,
     })

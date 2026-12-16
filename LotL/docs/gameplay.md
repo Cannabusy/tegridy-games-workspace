@@ -538,7 +538,9 @@ owner keeps one; three wisps at most, they keep up with a walking owner and leav
 One system for every transformation: Druid forms, Hexed, later set forms. A row may set
 `skin`, `speed_pct`, `fire_rate_pct`, `damage_pct`, `defense` (added), `casts` (false: no
 ability), `immune` (status ids), `weapon` (`shot`, `shots`, `spread_deg`: what the attack
-fires instead; damage is still the worn weapon's roll) and `hexed` (the one row Hexed uses).
+fires instead; damage is still the worn weapon's roll), `inflict` (`status`, `secs`: what that
+own attack inflicts on what it hits, as an ability's on-hit; only the candidate `bear-c` uses
+it, Daze for 1 s, DR-12) and `hexed` (the one row Hexed uses).
 
 A form never changes health, mana, their maximums, cooldowns or equipment, entering or
 leaving. One form at a time. An ability gives one through `Ability.form` (id, tenths of a

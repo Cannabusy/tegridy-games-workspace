@@ -5496,6 +5496,7 @@ knobs are 0 by default and tuning.cfg ignores unknown keys.
 - **Open**: final Convergence difficulty is Austin's; no human playtest. Test code only: no
   protocol, save or config change.
 
+<<<<<<< Updated upstream
 ## 2026-12-16: Live dungeon editor step 1, layout overlays (EDIT-002, "Build the live world and dungeon editor")
 
 What changed and why: Austin's continuation directive §6 asks to continue the approved live
@@ -5540,3 +5541,14 @@ EDIT-004 live admin mode (protocol bump, validation, save/revert, audit log). No
 EDIT-004: the release workflow `rsync --delete`s `content/`, so live-saved layouts must be
 exported to the repo before the next release. No dungeon ships an overlay. Rollback: revert
 the commit (no data written anywhere).
+=======
+## 2026-12-16: candidate Bear close-range control (CLASS-001, CD-06)
+
+- A form row may now carry `"inflict"` (status + seconds), applied by the form's own attack
+  like an ability's on-hit (`FormDef::inflict`, `read_form`, weapon volley in `world.rs`).
+  Only `bear-c` uses it: Daze 1 s. Live forms unchanged; `bear-c` only applies with
+  `druid_forms_c` (default 0). No protocol change (content row only; ships with protocol 128).
+- Test `forms.rs` `the_candidate_bears_claws_daze_and_the_live_bears_do_not`; measurement
+  `dr12_bear_daze` (route controller): mixed party with a Bear takes 9% less damage, deaths
+  0.28 to 0.07 a run; four Bears no gain. docs/class-druid-bard-dr12-2026-12-16.md §2.
+>>>>>>> Stashed changes

@@ -2828,7 +2828,8 @@ impl World {
                     stun: 0,
                     life: crate::shot::stretched_life(content.shot(shot_id).life, far),
                     far,
-                    pierced: [NONE; 6], inflict: u8::MAX, inflict_x10: 0, chain: 0, leech: (0, 0),
+                    // A form's own attack may inflict a status (the DR-12 candidate Bear's Daze).
+                    pierced: [NONE; 6], inflict: form.filter(|_| own.is_some()).map_or(u8::MAX, |f| f.inflict.0), inflict_x10: form.filter(|_| own.is_some()).map_or(0, |f| f.inflict.1), chain: 0, leech: (0, 0),
                 };
                 self.volleys.push(shot);
                 self.new_volleys.push(shot);
