@@ -5348,3 +5348,14 @@ passed). Gold/h table in docs/dungeon-coins-econ010-2026-12-16.md.
   register row is now Deferred.
 - The Windows runner numbers (run 49848785710, af45792) are in the row: menu at 3.7-5.2 s,
   log in to the world in 2.7-2.9 s, switching character in 0.23 s, peak memory 1.09 GB.
+
+## 2026-12-16: PERSIST-009 suite, stream A closed
+
+- New `tools/persist-suite.sh` runs the whole persistence and concurrency suite in one
+  command (docs/testing-and-tools.md). It covers the server and kernel scenes, then a
+  real-socket run: drops, `kill -9`, an id scan, a restart and a second scan. First run passed:
+  - tick p99 7.00 ms, then 3.75 ms after the restart;
+  - 0 dropped and 0 refused;
+  - 0 ids claimed twice in either scan.
+- Register: PERSIST-009 Done, PERSIST-014 Done (live with protocol 127), DR-10 Done.
+  CLIENT-007 is Deferred to the UI polish pass.

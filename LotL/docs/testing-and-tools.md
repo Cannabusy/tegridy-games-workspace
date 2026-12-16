@@ -177,3 +177,13 @@ and are attached to the reply. Take them at `--size 2560x1369`.
 several things happen in one tick (boss deaths, drops, bag races, full dungeons, trades on a
 slow line, effect stacking, load) and prints the measured tick times. Add a scene there when a
 new system can be raced or replayed.
+
+## Persistence and concurrency suite (PERSIST-009)
+
+`tools/persist-suite.sh` runs every persistence scene in one command and exits non-zero if
+any part fails: the server's crash, swap, identity, repeated-crash, rollback-guard and store
+tests; the kernel's bag, recall, economy, lifecycle, equipment, integration, workshop, pet and
+serial tests; then a real-socket run on a fresh temporary data folder. That run is 60 bots
+with connection drops for 45 s, then `kill -9`, `--scan-items` (no id twice), a restart on the
+same saves, 60 bots back in, and a second scan. `--quick` skips the socket run. The bots share
+the machine with the server, so their tick numbers are a smoke check, not a capacity claim.
