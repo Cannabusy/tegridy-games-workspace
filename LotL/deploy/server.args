@@ -12,8 +12,5 @@
 --egg-hatch-up=no-divine
 --gather-candidate
 #
-# REV-003 (2026-12-16): upgrade, recipe and scrap costs in refined bars by tier and rarity
-# (CRAFT-002, UPG-001, recipe and scrap candidates); the client shows the world's costs (1d9a353).
---upgrade-candidate
---recipe-candidate
---scrap-candidate
+# REV-003 (upgrade, recipe and scrap candidates) was withdrawn by REV-004 the same day: they still
+# charged raw iron ore and token essence. They come back only after a new review.

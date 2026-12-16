@@ -34,6 +34,19 @@ Everything else is decided in the thread with the work, by this charter.
 
 ## 3. Rules every piece of work must pass
 
+### 3.0 The bar is a shippable game, not an improvement (Austin, 2026-12-16 07:04 UTC)
+"We are making a real game not a demo." A change passes only if Austin could put it in front of
+players as finished. "Better than before" or "meets the measured line" is not enough.
+- **Look at what the player sees.** For every change that shows anything (costs, windows, effects,
+  text), the reviewer opens the headless client screenshot of every affected window at
+  `--size 2560x1369` and reads every number and word on it against Austin's words. A table in a
+  doc is not a substitute for the screen.
+- **Read Austin's words, not only the numbers.** Check each change against the plain meaning of
+  what he said ("costs ingots, not ore", "a ton of essence", "takes dedication") as well as the
+  pass lines. If the pass line and his words disagree, his words win and the line is fixed.
+- **UI must be production quality**: one consistent design across all windows (docs/UI-DIRECTIVE.md),
+  no overflow, no placeholder layout. A single window fixed while the rest look different is not a pass.
+
 ### 3.1 Process (all work)
 - On `main`, pushed directly (no PRs for Claude's work). Builds; `cargo test --release` green
   for the whole workspace, or the release workflow's test step green on the same commit.
@@ -92,6 +105,19 @@ endgame character. The reviewer assumes **2-3 active hours a day** to turn "days
 | Scrapping | From the item's own recipe, far less | Returns a small share of that recipe (<= ~10%), never a profit loop with upgrade/list |
 | Upgrades | Deterministic, no failure gambling, no paid shortcut | `forge_plan` has no roll; no money path |
 | Bosses | **LOOT-005 Candidate B approved** (boss rarity by danger) | Applied through the candidate switch with the tables above |
+
+**Materials and dedication (Austin, 2026-12-16 07:04 UTC):**
+- Crafting, station upgrades, rarity upgrades and blueprints take **refined materials (ingots/bars)
+  and essence, never raw ore**. Raw ore only feeds smelting. A window that still says "Iron Ore"
+  on a recipe fails.
+- Every cost is measured in **hours of real income of each input** for the player who will pay
+  it (fresh and endgame kill rates, gathering rates, and ore/herb/essence that kills drop), not
+  only hours of bars. Essence is its own time cost, not a token: at least a third of an upgrade's
+  hours must come from essence.
+- **Station tier upgrades take dedication**: reviewer's line, tier 2 at least 10 active hours of
+  inputs, tier 3 at least 30, on top of the build timer.
+- A raw-resource source that undermines a target (for example ore dropped by kills next to the
+  mining band) fails the target until it is accounted for.
 
 Pass lines apply to a character without drop boosts; boosts (luck builds, events) may shorten waits in proportion. Candidates stay off until they pass every line above; once they do, the reviewer may switch them
 on for the private server and logs it. Austin tunes final prices and drop rates himself; all

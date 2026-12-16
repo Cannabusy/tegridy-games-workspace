@@ -4286,3 +4286,10 @@ asset integration) Sonnet medium. Two or three implementation threads at a time.
 Reviewer approved the client cost fix (1d9a353) and added `--upgrade-candidate`,
 `--recipe-candidate`, `--scrap-candidate` to `deploy/server.args`. Not released yet: main also
 carries UI batch 1, which needs Austin's OK before any deploy (docs/UI-DIRECTIVE.md).
+
+## 2026-12-16: REV-004, crafting candidates withdrawn; charter tightened
+
+Austin found the stations still charge iron ore and token essence. REV-003 is withdrawn (flags out
+of deploy/server.args; never released). Charter 3.0 (shippable bar, check the rendered screens and
+Austin's words) and 3.4 (ingots not ore, essence a third of the hours, station tiers 10 h / 30 h of
+inputs, kill-dropped ore counted) added. Release 49736316012 (0a60184, REV-002) succeeded.
