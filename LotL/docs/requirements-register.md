@@ -541,6 +541,28 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-033 | 2026-12-16 13:52 | 91ccc92 (S69) | ECON-015, ECON-014 ruling | ECON-015 package accepted (574 tests passed, validation 21/21); it stays Partial on Austin's parts 5 and 24. Ruling on C4/ECON-014: build it as an offline report tool reading currency.tsv and economy*.tsv, like market-report, with no in-game window for now. An in-game admin tab would be UI-thread work later. | Reviewer |
 | REV-034 | 2026-12-16 14:20 | 4dab15a, ac4895f (S69) | ECON-014 | Approved: an offline report tool plus holdings columns in currency.tsv, with no in-game window (per REV-033). Self-test and wealth_stats test pass (full workspace 575 passed). | Reviewer |
 
+## DR: Austin's decision-package response (docs/decision-response-2026-12-16.md)
+
+Approved directions authorize implementation and testing only. Activation of any new economy candidate, dungeon coins, reward budgets or monetization needs Austin's approval (DR-14). Stream A = core engineering/persistence/server authority; B = Market rarity, valuation, economy simulation, rarity analysis; C = UI, technical art, visuals.
+
+| ID | Requirement | Stream | Existing rows | Status |
+|---|---|---|---|---|
+| DR-01 | `--egg-hatch-up=off`: egg rarity decides pet rarity; audit every egg source; per-pet acquisition times; keep existing pets | B | PET-006, D1 | Open |
+| DR-02 | Market keeps item identity, tier and rarity through list/cancel/buy/collect/save/recovery; enchantments still stripped with an explicit confirmation; rarity-aware matching, filters, history, stats; no buy limits or floors; migration never converts or destroys listings; tests for concurrency, crashes, restarts, replay | B (+A for persistence) | MKT-001 | Open |
+| DR-03 | Individual valuation revision of all 741 items and rarity variants against Austin's appraisal categories; no blanket T6+ cut; guide ceiling removal as a candidate; fix unit vs stack price (D2); candidate registry + dashboard, never auto-overwrite live prices | B | ECON-006, D2, D3 | Open |
+| DR-04 | Seasonal budget model: 75-day season, free up to 15M, members up to 30M inclusive; 60/75/90-day variants; completion, adoption, activity, retention, purchase and population scenarios; premium pass gold ~75% of its price reference, items/cosmetics excluded; no double counting; total vs circulating supply | B | ECON-025, MON-001 | Open |
+| DR-05 | Dungeon coins table B stays OFF until loot-bag persistence and exactly-once currency are verified; measure real clears/h incl. failures, travel, groups, fresh vs endgame; no overworld coin drops; no luck multiplication; present all-20-danger evidence before activation | A (D4) + B | ECON-010, D4 | Open |
+| DR-06 | Residents: keep restrictions; never buy; no artificial gold or activity; resident gold is inactive, tracked apart from human, dormant, admin and destroyed | B | RES-003, RES-004 | Partial |
+| DR-07 | Defer new sinks and Softcore economy changes until representative human telemetry exists; analyse existing sinks | B | ECON-024 | Deferred |
+| DR-08 | Keep deployed rarity; measure specific-item acquisition (mean/median/p90/p99) for fresh/intermediate/endgame across every source combined; measure Abyss clears before changing its finale | B | LOOT-006, LOOT-016 | Open |
+| DR-09 | Verify the whole gathering-refining-crafting-station-upgrade path; no double counting in 53 h / 213 h; self-sufficient vs trading; no new cost increases before play validation | B | CRAFT-001, UPG-003 | Open |
+| DR-10 | P0 engineering first: STAB-010, PERSIST-008, PERSIST-009, STAB-003/005/006/012, D4 loot-bag persistence and exactly-once pickup, CLIENT-007 Windows timings | A | listed rows | Open |
+| DR-11 | Fix the six UI defects; shots with the deployed flags; 5-6 requirement fixture; full resolution matrix; BUG-005 thrown grenade sprite through its whole life + audit similar abilities; FX-008/009/010/013/014 | C | UI-005, BUG-005, FX-* | Open |
+| DR-12 | After stability: Druid and Bard, three endgame builds per class, D11-20 loot scaling from real measurements, a human-supervised Convergence run, existing dungeon quality before new content | after A | CLASS-*, LOOT-013, DUNG-* | Open |
+| DR-13 | Three coordinated streams; shared interfaces and protocol changes through the lead agent; no duplicate reports | all | PROC-012 | Active |
+| DR-14 | Approval = implement and test, not activate; keep private deploy rules; no wipes, item loss or currency resets; no public or Steam release; verify every deploy | all | PROC-013, PROC-016 | Active |
+| DR-15 | Next review package at the next integration milestone: update only the affected sections of the 3588ee7 package | Reviewer | - | Open |
+
 ## Amendment and P121 section map
 
 Every section of A and of P121 maps to at least one row.
