@@ -5,6 +5,33 @@ the work up from GitHub alone. Keep this file current; it is the single place th
 is done, what is on which branch, and what is next.
 
 
+## Handed over 2026-12-16 05:50 UTC: three finished branches waiting to merge (read first)
+
+Austin moved the amendment A work to his "Land of the Lost" project. Work here stopped. Main is
+clean at the live build (8bf5ec9 plus docs). Three branches are finished and pushed, and none is
+merged or deployed:
+
+- `p121a/register` (f23e82a): permanent requirements register `docs/requirements-register.md`
+  (225 rows: 88 Done, 45 Partial, 86 Open; conflicts and Superseded tables). Docs only.
+- `p121a/fx` (cd511cb, S58): grenades, bombs, decoys, summons and wisps drawn as real art over
+  their telegraph ring; snare trap no longer a 3.3-tile fence; Druid Wolf and Bear forms get their
+  own skins (new skins appended to `skins.json`, no index moved); generated per-ability matrix
+  `docs/fx-coverage-matrix.md` (84 PLACEHOLDER and 96 PROCEDURAL stages left; enemy statuses not
+  shown is the biggest); test that no ability object is a plain circle. Regression 509/0. Client and
+  content only, protocol 121 unchanged. Correctness/visual: may be released privately after merge.
+- `p121a/econ` (fc88a29, S59): live measurements and three candidates, all OFF by default
+  (`--rarity-candidate`, `--gather-candidate`, `--upgrade-candidate`, test worlds only); flags-off
+  behaviour pinned identical to main. Findings: live rarity has no danger term (60/26/10.5/3.43/
+  0.07% everywhere); 200M in 5 minutes comes from supply plus the x20/x100 price multipliers; the
+  forge takes Common to Divine for 300 x (tier+2) iron ore only; ore runs 5,400-8,400 per hour.
+  Docs `docs/economy-progression-2026-12-16.md`, `docs/crafting-graph-2026-12-16.md`; calculator
+  has an Economy panel. Regression 515/0. Protocol unchanged. Needs Austin's review before any
+  candidate goes live (note: the §3 table gives more Divine than live at D17-20).
+
+Merge order: register, fx, econ (each touches `HANDOFF.md` and `docs/consolidated-requirements.md`
+by appending; keep both sides on conflict). Then update the register rows FX-001/002, LOOT-*,
+GATH-*, CRAFT-*, UPG-* from "Open (in progress)" with the branches' evidence.
+
 ## Start here (2026-12-15 late; read this first)
 
 **Requirements register (2026-12-16): `docs/requirements-register.md`: 225 rows, 86 Open and 45 Partial (counts in its Summary); update it in every commit.**
