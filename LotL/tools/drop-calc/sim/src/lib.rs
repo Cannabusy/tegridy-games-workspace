@@ -670,12 +670,14 @@ impl Sim {
             }
             let _ = write!(
                 o,
-                "{}{{\"danger\":{d},\"gear_bp\":{},\"live\":{:?},\"cand\":{:?},\"boss\":{:?},\"guide\":[{}]}}",
+                "{}{{\"danger\":{d},\"gear_bp\":{},\"live\":{:?},\"cand\":{:?},\"b\":{:?},\"boss\":{:?},\"b_boss\":{:?},\"guide\":[{}]}}",
                 if d > 1 { "," } else { "" },
                 loot::LIVE.ring_bp(d).0,
                 pg::chain_ppm(loot::Q_ORDINARY),
                 pg::RARITY_P121A.row(d),
+                pg::RARITY_B.row(d),
                 pg::chain_ppm(loot::Q_BOSS),
+                pg::RARITY_B_BOSS.row(d),
                 mean.iter().map(|v| format!("{:.0}", v)).collect::<Vec<_>>().join(",")
             );
         }
@@ -695,21 +697,25 @@ impl Sim {
         for t in 0..=10u8 {
             let _ = write!(
                 o,
-                "{}{{\"tier\":{t},\"forge_ore\":{:?},\"metal\":{},\"bars\":{:?},\"essence\":{:?},\"weapon\":{}}}",
+                "{}{{\"tier\":{t},\"forge_ore\":{:?},\"metal\":{},\"bars\":{:?},\"essence\":{:?},\"weapon\":{},\"ring\":{},\"catalysts\":{}}}",
                 if t > 0 { "," } else { "" },
                 (1..=4).map(|to| ws::forge_ore(t, to)).collect::<Vec<_>>(),
                 pg::upgrade_metal(t),
                 (1..=4).map(|to| pg::upgrade_bars(t, to)).collect::<Vec<_>>(),
                 (1..=4).map(|to| pg::upgrade_essence(t, to)).collect::<Vec<_>>(),
-                town::WEAPON_PRICES[t as usize]
+                town::WEAPON_PRICES[t as usize],
+                pg::PAYER_RING[t as usize],
+                (1..=4).map(pg::catalysts_for).sum::<u32>()
             );
         }
+        // ECON-003: the Divine Catalyst (REV-014), what one is worth and how often it drops.
+        let _ = write!(o, "],\"catalyst_x\":{},\"catalyst_price\":{},\"essence_price\":{},\"kill_ore_pct\":{}", pg::CATALYST_X, town::CATALYST_PRICE, town::STACK_PRICES[2], pg::KILL_ORE_PCT);
         // REV-012: the Abyss finale (live chain and candidate rows, per clear per player).
         let (fl, fd) = pg::finale_per_clear();
         let (o1, t1) = (pg::chain_ppm(loot::Q_FINAL_OWN_BEST), pg::chain_ppm(loot::Q_FINAL_OTHER));
         let _ = write!(
             o,
-            "],\"finale\":{{\"own\":{:?},\"other\":{:?},\"live_own\":{:?},\"live_other\":{:?},\"legendary\":{fl},\"divine\":{fd},\"live_legendary\":{},\"live_divine\":{},\"b20\":{:?},\"gear_bp20\":{}}}",
+            ",\"finale\":{{\"own\":{:?},\"other\":{:?},\"live_own\":{:?},\"live_other\":{:?},\"legendary\":{fl},\"divine\":{fd},\"live_legendary\":{},\"live_divine\":{},\"b20\":{:?},\"gear_bp20\":{}}}",
             pg::FINALE_OWN,
             pg::FINALE_OTHER,
             o1,

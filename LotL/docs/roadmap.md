@@ -92,6 +92,9 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Drop calculator (S69, 2026-12-16, ECON-003):** the Economy panel shows the deployed
+economy (rarity B, gathering, bars, essence, catalyst) against old live.
+
 **Guide prices (S69, 2026-12-16, ECON-002, report):** the guides were recomputed against the
 forge and workbench routes. Pricing anchor waits on ECON-006 (Austin). See
 [guides-econ002-2026-12-16.md](guides-econ002-2026-12-16.md).

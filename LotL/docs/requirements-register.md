@@ -40,11 +40,11 @@ Recount with the script in note 2 of DOC when rows change.
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
-| P1 | 46 | 9 | 9 | 3 | 0 | 0 | 67 |
+| P1 | 47 | 9 | 8 | 3 | 0 | 0 | 67 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 12 | 14 | 23 | 1 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **131** | **45** | **56** | **4** | **2** | **1** | **239** |
+| **All** | **132** | **45** | **55** | **4** | **2** | **1** | **239** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -343,7 +343,7 @@ Notes:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | ECON-001 | One interconnected resource flow analysis (sources, quantities, refining, crafting, upgrades, consumption, destruction, residents, demand, supply, acquisition time, provisional value) before the valuation registry | A §7 | P1 | Done | docs | S68 | Table per resource and equipment category | Read report | [resource-flow-econ001-2026-12-16.md](resource-flow-econ001-2026-12-16.md): every material, equipment band and gold flow, sources/rates/consumers/sinks/residents/value from the measured S62-S68 reports; four imbalances for ECON-002/006 | Before ECON-006 | LOOT-006, GATH-003, CRAFT-003 | active |
 | ECON-002 | Guide prices not assumed valid after rebalancing | A §7 | P1 | Done | shared/src/pricing.rs | S69 | Guides recomputed after A changes | Review | [guides-econ002-2026-12-16.md](guides-econ002-2026-12-16.md): plain gear guides are 3-11x the workbench recipe at material guides from T3 up (one essence price can't match all tiers); rarity guides 1.8-17x the forge route, but the Market lists plain so they only reach insurance; Divine dominated by the 25M catalyst; T9/T10 Divine capped at 2,000M | The anchor (real-money gear ladder vs hour-based materials) and per-item values are ECON-006 (Austin) | ECON-001 | active |
-| ECON-003 | Audit calculator includes rarity candidates, resource production and upgrade costs | A §10 | P1 | Open | tools/drop-calc, tools/audit-export | - | Calculator shows all three | `build.py --test` | Calculator from a3bdb64 | - | LOOT-004, GATH-002, CRAFT-002 | active |
+| ECON-003 | Audit calculator includes rarity candidates, resource production and upgrade costs | A §10 | P1 | Done | tools/drop-calc, tools/audit-export | S69 | Calculator shows all three | `build.py --test` | Drop calculator Economy panel: old live against deployed (rarity B for kills and bosses, P121-A kept for reference), ore and bar rates, forge bars + essence + the Divine Catalyst wait by payer ring, Abyss finale; `build.py --test` 9 passed; screenshot previews/econ003/drop-calc-economy.png (project files) | Audit package (tools/audit-export) rebuild is ECON-015/017 | LOOT-004, GATH-002, CRAFT-002 | active |
 | ECON-004 | Final dashboard lets gathering speed, refining ratio, upgrade cost, loot and valuation be varied together | A §10; P121 §41 | P3 | Open | tools/audit-export | - | Interactive controls for each | Open dashboard | - | - | ECON-003 | active |
 | ECON-005 | Farming profitability targets by activity (OSRS-inspired) | P121 §17 | P3 | Open | docs/gold-generation-model.md | - | Measured vs targets per activity | Report | Gold model exists (S48) | - | LOOT-006 | active |
 | ECON-006 | Complete per-item valuation registry (every item and variant; no universal UT price) | P121 §22, §23; D1339 Item valuation | P3 | Open | tools/audit-export | - | Every obtainable item valued with method | Read registry | - | After ECON-001 (A §7) | ECON-001 | active |
