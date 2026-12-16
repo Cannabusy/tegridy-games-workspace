@@ -39,12 +39,12 @@ Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 63 | 6 | 0 | 0 | 0 | 0 | 69 |
+| P0 | 63 | 5 | 0 | 0 | 1 | 0 | 69 |
 | P1 | 58 | 7 | 3 | 1 | 0 | 0 | 69 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 24 | 14 | 10 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **161** | **39** | **36** | **3** | **2** | **1** | **242** |
+| **All** | **161** | **38** | **36** | **3** | **3** | **1** | **242** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -180,7 +180,7 @@ Notes:
 | CLIENT-004 | Bounded monster sprite cache: configurable memory budget, eviction of unused assets, safe with active references | P121 §2 | P0 | Done | crates/draw/src/atlas.rs | 8bf5ec9 | Budget respected; drawn skin never evicted | crates/draw/tests/sprite_budget.rs | S56; `LOTL_SPRITE_MB` default 1024 | - | - | active |
 | CLIENT-005 | Asynchronous sprite preparation, no repeated decoding, no main-thread stalls, preload dungeon monsters | P121 §2 | P0 | Done | atlas.rs, client builders | 8bf5ec9 | Dungeon first-entry frames not spiking | Headless `dungeon entry:` line | PAS: Demon Pit slowest frames 28-33 ms to 11-12 ms | - | - | active |
 | CLIENT-006 | No invisible hostile entities while assets prepare; fallback rendering | P121 §2 | P0 | Done | atlas.rs | 8bf5ec9 | Unbuilt skin built on the spot | Test | S56 | - | BUG-001 | active |
-| CLIENT-007 | Measure cold/warm startup, time to menu, login, world and character selection, world transitions, first dungeon entry, frame spikes, long-session memory, shutdown; collect Windows startup.log | P121 §2 | P0 | Partial | client boot.rs | 8bf5ec9 | All measures recorded incl. a Windows startup.log | Read docs | client-smoothness doc; PAS (dungeon entry, long-session memory). Stream A batch 4 added `.github/workflows/lotl-windows-timing.yml` (dispatch only, no VPS, no secrets): builds at the commit, runs a local 20-resident world on a GitHub Windows runner and the headless client four times (first launch with relog, second launch, first dungeon entry, long session), keeping each startup.log and peak working set | Blocked on a Windows run. The runner gives a Windows reference, not a player PC; Austin's own startup.log is still wanted; warm vs cold not split | Austin | active |
+| CLIENT-007 | Measure cold/warm startup, time to menu, login, world and character selection, world transitions, first dungeon entry, frame spikes, long-session memory, shutdown; collect Windows startup.log | P121 §2 | P0 | Deferred (UI polish pass) | client boot.rs | 8bf5ec9 | All measures recorded incl. a Windows startup.log | Read docs | client-smoothness doc; PAS (dungeon entry, long-session memory). Stream A batch 4 added `.github/workflows/lotl-windows-timing.yml` (dispatch only, no VPS, no secrets): builds at the commit, runs a local 20-resident world on a GitHub Windows runner and the headless client four times (first launch with relog, second launch, first dungeon entry, long session), keeping each startup.log and peak working set. Windows runner (run 49848785710, af45792, GitHub windows-latest VM, headless client, local 20-resident world): first launch: menu (first frame) 5.2 s, log in to world 2.9 s (world map 2.7 s), character switch 0.23 s, quit at once; second launch: menu 3.7 s, log in 2.7 s, switch 0.23 s; first dungeon entry: first 120 frames inside, slowest 17.4 ms; 2-minute session: peak working set 1.09 GB, 6 frames over 50 ms (slowest 73.7 ms) | Austin 2026-12-16 17:06 UTC: startup has been smooth since the fixes; loading screen and main menu improvements go in the later UI polish pass with his and testers' notes. A player PC startup.log was not collected | Austin | active |
 
 ## BUG: playtest bugs reported by Austin
 

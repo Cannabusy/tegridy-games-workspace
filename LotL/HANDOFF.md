@@ -5309,3 +5309,11 @@ passed). Gold/h table in docs/dungeon-coins-econ010-2026-12-16.md.
   up and was still there after logging back in; an account with no trades shows the empty state.
 - UX-102 is now partly fixed: statuses are on the wire and drawn. A shot of a mark on a live
   enemy is still needed (see UI_BACKLOG).
+
+## 2026-12-16: CLIENT-007 deferred
+
+- On 17:06 UTC Austin said startup has been smooth since the fixes. Loading screen and main
+  menu work goes in the later UI polish pass, together with his and testers' notes. The
+  register row is now Deferred.
+- The Windows runner numbers (run 49848785710, af45792) are in the row: menu at 3.7-5.2 s,
+  log in to the world in 2.7-2.9 s, switching character in 0.23 s, peak memory 1.09 GB.
