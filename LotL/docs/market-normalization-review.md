@@ -189,6 +189,29 @@ Nothing is activated by the release itself.
 - before listing an enchanted piece, the confirmation "Enchantments will be removed. Rarity is
   kept."
 
+Built by stream C (2026-12-16, client only, no protocol change; everything below shows only
+when the world sends `market_rarity`):
+- offer cards: the rarity's name at the top right and a rim in its colour round the picture;
+  the offer detail has a Rarity row;
+- pick screen: buying, five rarity chips under the gear tabs choose which book the catalogue
+  shows; selling, All + five chips narrow the pack list;
+- offer screen: rarity chips in the header (selling: only rarities held; the rest are off), and a
+  table of every rarity's guide, last sale, cheapest sell, best buy and traded count. The client
+  asks for each rarity's quote one at a time (the server watches one book per player) and ends
+  on the book being set up;
+- listing an enchanted piece opens a dialog: how many of the pieces held carry enchantments,
+  "Listing removes them for good", "Rarity is kept: <rarity>", Cancel / List anyway (Esc
+  cancels);
+- checked end to end on a local server with the flag on: list (enchanted Rare), abort and
+  collect (back as Rare), buy and collect (Rare), and the Rare book trading while the others
+  stay at their own guides. Shots in project files previews/dr02/.
+- Not built: a per-player trade history list. The server logs trades (market-trades.tsv with
+  the rarity column) but sends the client only the quote's last price and volume, so a history
+  view needs a new server message (stream A review).
+- Found: `exchange.buy_room` subtracts from `NO_LIMIT` for gear with no buy limit, so the quote
+  says 4294967293 after one buy. The client now shows "none" for anything near `NO_LIMIT`; the
+  server-side fix is the economy thread's.
+
 **Activation.** Turning `--market-rarity` on is an economic activation, so it waits for Austin.
 The reviewer verifies; Austin approves.
 

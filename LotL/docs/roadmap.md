@@ -124,7 +124,8 @@ purchased gold, with completion, retention and adoption variants
 gives each rarity of a design its own Market book; enchantments are still wiped, and the player
 confirms once. Saved offers are read with their rarity whatever the flag says. The material
 unit-price fix (D2) and `--uncapped-values` (off) ride along. Plan and tests:
-market-normalization-review.md §4. Turning it on needs Austin.
+market-normalization-review.md §4. Stream C's screens (rarity on offer cards, rarity chips, a
+rarity price table, the enchantment dialog) are built under the same flag. Turning it on needs Austin.
 
 **Specific-item acquisition times (S70, DR-08):** tools/valuation/acquisition.py gives the mean,
 median, p90 and p99 for every design and rarity across all sources combined, for fresh,

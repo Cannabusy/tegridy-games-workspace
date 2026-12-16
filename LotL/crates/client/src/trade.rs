@@ -59,6 +59,9 @@ struct Ex {
     /// DR-02: the player has seen "Enchantments will be removed" for this offer and clicked
     /// Place offer again to confirm.
     confirm: bool,
+    /// DR-02, the pick screen's rarity filter: buying, the rarity whose books show (0 Common
+    /// .. 4 Divine); selling, 0 every rarity held, 1-5 one rarity (Common .. Divine).
+    rfilter: u8,
 }
 
 /// The Market book a pack item or code belongs to: plain, or with the world's
@@ -66,6 +69,40 @@ struct Ex {
 /// kept. The server decides; this only groups what the player sees the same way.
 fn mkey(g: &Game, code: u64) -> u64 {
     if g.workshop.econ.market_rarity { town::listing(code) } else { town::plain(code) }
+}
+
+/// DR-02: the rarity a Market code keeps, when the world keeps rarity on listings and the
+/// code is a piece of worn gear; None otherwise (rarity wiped, or not gear).
+fn kept_rarity(g: &Game, code: u64) -> Option<u8> {
+    let gear = code != 0 && code & STACKABLE == 0 && item::resource_of(code).is_none() && item::item(code).is_some_and(|it| it.slot <= item::RING);
+    (g.workshop.econ.market_rarity && gear).then(|| town::listing_rarity(code).min(4))
+}
+
+/// The same design at rarity `r`: the book next to `code` in the rarity table.
+fn at_rarity(code: u64, r: u8) -> u64 {
+    town::plain(code) | item::Mods { rarity: r, ..item::Mods::default() }.pack() & town::RARITY_BITS
+}
+
+/// The name of a Market code without the rarity in brackets (cards show rarity on its own).
+fn bare_name(g: &Game, code: u64) -> String {
+    match kept_rarity(g, code) {
+        Some(_) => item::item(code).map_or_else(|| code_name(g, code), |it| it.name()),
+        None => code_name(g, code),
+    }
+}
+
+/// Pack items that would list as `code` and carry enchantments (or are otherwise not the bare
+/// listing), and how many list as `code` in all.
+fn enchanted_of(g: &Game, code: u64) -> (u32, u32) {
+    let same = g.pack.iter().filter(|&&i| i != 0 && mkey(g, i) == code);
+    let (mut n, mut all) = (0, 0);
+    for &i in same {
+        all += 1;
+        if i != code {
+            n += 1;
+        }
+    }
+    (n, all)
 }
 
 /// How many of a Market thing the player has to sell: pack items that list as it (any
@@ -140,6 +177,13 @@ pub struct Trade {
     bank_typing: bool,
     bank_tab: u8,
     now: f64,
+    /// DR-02: Market quotes seen, one per book (the rarity table reads them), the books
+    /// still to ask about, and the one asked last (and when).
+    quotes: Vec<QuoteRec>,
+    sweep: Vec<u64>,
+    asked: (u64, f64),
+    /// The book the rarity table last asked about by itself.
+    swept: u64,
 }
 
 /// How long a sent request may go unanswered before the window says it did not go through.
@@ -372,6 +416,11 @@ impl Trade {
 
     /// Esc: closes an open window. True if it did.
     pub fn esc(&mut self) -> bool {
+        // DR-02: Esc closes the enchantment confirmation first, not the Market.
+        if self.ex.confirm {
+            self.ex.confirm = false;
+            return true;
+        }
         if self.bank_typing {
             self.bank_typing = false;
             return true;
@@ -1046,7 +1095,8 @@ impl Trade {
     // ---- The Market -----------------------------------------------------------------------
 
     fn exchange(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<TradeReq>) {
-        let (w, h) = (700, 456);
+        // DR-02: the rarity table needs a little more height (flag on only).
+        let (w, h) = (700, if g.workshop.econ.market_rarity { 488 } else { 456 });
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Market");
         if close {
             self.open = None;
@@ -1066,6 +1116,50 @@ impl Trade {
             Mode::Pick { buy } => self.ex_pick(c, art, g, ev, x, y, w, h, buy, out),
             Mode::Setup { buy } => self.ex_setup(c, art, g, ev, x, y, w, h, buy, &st, out),
             Mode::Detail => self.ex_detail(c, art, g, ev, x, y, w, h, &st, out),
+        }
+        self.sweep_quotes(&st, out);
+    }
+
+    /// DR-02: keep every quote seen (one per book), and ask about the books queued in
+    /// `sweep` one at a time: the server watches one book per player, so each answer comes
+    /// before the next question (or after a second, if none comes).
+    fn sweep_quotes(&mut self, st: &TradeState, out: &mut Vec<TradeReq>) {
+        if st.quote.code != 0 {
+            match self.quotes.iter_mut().find(|q| q.code == st.quote.code) {
+                Some(q) => *q = st.quote,
+                None => {
+                    if self.quotes.len() >= 64 {
+                        self.quotes.remove(0);
+                    }
+                    self.quotes.push(st.quote);
+                }
+            }
+        }
+        let answered = self.asked.0 == 0 || st.quote.code == self.asked.0 || self.now - self.asked.1 > 1.0;
+        if answered && !self.sweep.is_empty() {
+            let next = self.sweep.remove(0);
+            self.asked = (next, self.now);
+            out.push(TradeReq { op: TR_QUOTE, code: next, ..TradeReq::default() });
+        }
+    }
+
+    /// The quote last seen for a book.
+    fn quote_of(&self, code: u64) -> Option<QuoteRec> {
+        self.quotes.iter().find(|q| q.code == code).copied()
+    }
+
+    /// Ask about `code`: under DR-02 gear, every rarity of it too (the table), ending on
+    /// `code` so the server keeps watching the one being set up.
+    fn ask_quotes(&mut self, g: &Game, code: u64, out: &mut Vec<TradeReq>) {
+        match kept_rarity(g, code) {
+            Some(r) => {
+                self.sweep = std::iter::once(code).chain((0..5u8).filter(|&k| k != r).map(|k| at_rarity(code, k))).chain(std::iter::once(code)).collect();
+                self.asked = (0, self.now);
+            }
+            None => {
+                self.sweep.clear();
+                out.push(TradeReq { op: TR_QUOTE, code, ..TradeReq::default() });
+            }
         }
     }
 
@@ -1116,15 +1210,27 @@ impl Trade {
             let collect = o.gold > 0 || o.items > 0;
             if collect {
                 // A dot and the word: something waits here.
-                c.disc((bx + bw - 12) as f32, (by + 8 + small.line / 2) as f32, 3.5, HAZE, 256);
+                // DR-02 cards carry the rarity at the top right: the dot follows the state.
+                let dx = if kept_rarity(g, o.code).is_some() { bx + 10 + small.width(state) + 10 } else { bx + bw - 12 };
+                c.disc(dx as f32, (by + 8 + small.line / 2) as f32, 3.5, HAZE, 256);
             }
             skin_slot(c, bx + 10, by + 30, 40, 40, false);
+            // DR-02: a listing that keeps its rarity says so on its card: a rim in the rarity's
+            // colour round the picture and the rarity's name under the price.
+            let kept = kept_rarity(g, o.code);
+            if let Some(r) = kept.filter(|&r| r > 0) {
+                c.outline(bx + 11, by + 31, 38, 38, item::RARITY_COLORS[r as usize]);
+            }
             if let Some(sprite) = code_icon(art, o.code) {
                 c.blit_scaled(sprite, bx + 30, by + 50, fit_k(34), &Look::PLAIN);
             }
             let name = code_name(g, o.code);
-            c.text(small, bx + 58, by + 32, &crate::ui::clip_text(small, &name, bw - 66), FROST);
+            c.text(small, bx + 58, by + 32, &crate::ui::clip_text(small, &bare_name(g, o.code), bw - 66), FROST);
             c.text(small, bx + 58, by + 50, &format!("{} ea", gold_text(o.price as u64)), RESIN);
+            if let Some(r) = kept {
+                let label = item::RARITY_NAMES[r as usize];
+                c.text(small, bx + bw - 10 - small.width(label), by + 8, label, item::RARITY_COLORS[r as usize]);
+            }
             let (py, pw) = (by + 80, bw - 20);
             c.fill(bx + 10, py, pw, 6, 0x060B11);
             c.fill(bx + 10, py, (pw as u64 * o.done as u64 / o.qty.max(1) as u64) as i32, 6, if o.aborted { 0x8A2A1C } else if done { 0x3E8A2E } else { 0xC8A030 });
@@ -1178,6 +1284,29 @@ impl Trade {
         }
     }
 
+    /// DR-02: a row of rarity chips, each underlined in its rarity's colour. With `all`, the
+    /// first chip is "All" (0) and the rarities are 1-5; without, the rarities are 0-4.
+    /// Returns the chip clicked.
+    #[allow(clippy::too_many_arguments)]
+    fn rarity_chips(c: &mut Canvas, small: &lw_draw::gfx::Font, ev: &Events, x: i32, y: i32, w: i32, all: bool, on: u8) -> Option<u8> {
+        let n = 5 + all as i32;
+        let cw = (w - (n - 1) * 6) / n;
+        let mut hit = None;
+        for i in 0..n {
+            let (label, col) = match (all, i) {
+                (true, 0) => ("All", SOFT),
+                (true, k) => (item::RARITY_NAMES[k as usize - 1], item::RARITY_COLORS[k as usize - 1]),
+                (false, k) => (item::RARITY_NAMES[k as usize], item::RARITY_COLORS[k as usize]),
+            };
+            let cx = x + i * (cw + 6);
+            if crate::ui::toggle(c, small, ev, cx, y, cw, 26, label, on == i as u8, true) {
+                hit = Some(i as u8);
+            }
+            c.fill(cx + 6, y + 26 - 4, cw - 12, 2, col);
+        }
+        hit
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn ex_pick(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32, buy: bool, out: &mut Vec<TradeReq>) {
         use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
@@ -1194,10 +1323,19 @@ impl Trade {
                 }
             }
             top += 40;
+            // DR-02: each rarity of a piece of gear is its own book; the chips pick which.
+            if g.workshop.econ.market_rarity && (1..=4).contains(&self.ex.tab) {
+                self.ex.rfilter = self.ex.rfilter.min(4);
+                if let Some(k) = Self::rarity_chips(c, small, ev, x + PAD, top, w - 2 * PAD, false, self.ex.rfilter) {
+                    self.ex.rfilter = k;
+                }
+                top += 34;
+            }
             for code in town::catalogue() {
                 let tab = if town::egg_of(code).is_some() { 6 } else if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if matches!(it.slot, item::TOKEN | item::ELIXIR) { 0 } else { it.slot + 1 }) };
                 let keyed = code & STACKABLE == 0 && item::item(code).is_some_and(|it| it.slot == item::KEY && it.kind as usize >= g.content.dungeons.len());
                 if tab == self.ex.tab && !keyed {
+                    let code = if kept_rarity(g, town::listing(code)).is_some() { at_rarity(code, self.ex.rfilter.min(4)) } else { code };
                     choices.push((code, 0));
                 }
             }
@@ -1223,6 +1361,17 @@ impl Trade {
                     choices.push((town::egg_code(r), n));
                 }
             }
+            // DR-02: with gear in the pack, chips narrow the list to one rarity.
+            if choices.iter().any(|&(code, _)| kept_rarity(g, code).is_some()) {
+                if let Some(k) = Self::rarity_chips(c, small, ev, x + PAD, top, w - 2 * PAD, true, self.ex.rfilter) {
+                    self.ex.rfilter = k;
+                }
+                top += 34;
+                if self.ex.rfilter > 0 {
+                    let want = self.ex.rfilter - 1;
+                    choices.retain(|&(code, _)| kept_rarity(g, code) == Some(want));
+                }
+            }
         }
         if choices.is_empty() {
             // Empty state: centred in the list area, short.
@@ -1242,8 +1391,9 @@ impl Trade {
             }
             if slot_box(c, art, ev, sx, sy, s, code, n, ACCENT) {
                 let held = if buy { 0 } else { n };
-                self.ex = Ex { mode: Mode::Setup { buy }, slot: self.ex.slot, code, qty: if buy { 1 } else { held.max(1) }, tab: self.ex.tab, ..Ex::default() };
-                out.push(TradeReq { op: TR_QUOTE, code, ..TradeReq::default() });
+                self.ex = Ex { mode: Mode::Setup { buy }, slot: self.ex.slot, code, qty: if buy { 1 } else { held.max(1) }, tab: self.ex.tab, rfilter: self.ex.rfilter, ..Ex::default() };
+                self.swept = code;
+                self.ask_quotes(g, code, out);
             }
             if inside(ev, sx, sy, s, s) {
                 tip = Some(code_name(g, code));
@@ -1263,7 +1413,18 @@ impl Trade {
         use crate::ui::{ACTION_H, ACTION_W, ROW_H, TITLE_H};
         let small = &art.small;
         let code = self.ex.code;
-        let q = (st.quote.code == code).then_some(st.quote);
+        // DR-02: while the enchantment confirmation is up, the screen under it takes no input.
+        let live = ev;
+        let mut dead = Events::new(ev.size.0, ev.size.1);
+        dead.mouse = (-10_000, -10_000);
+        let ev = if self.ex.confirm { &dead } else { live };
+        let kept = kept_rarity(g, code);
+        if kept.is_some() && self.swept != code {
+            // Opened without a quote asked for (a pack item clicked to sell, a headless shot).
+            self.swept = code;
+            self.ask_quotes(g, code, out);
+        }
+        let q = if st.quote.code == code { Some(st.quote) } else if kept.is_some() { self.quote_of(code) } else { None };
         // The guide price: the Market's own, which drifts with what sells and what waits.
         // Filled in once, when the quote arrives; after that the price is the player's.
         let guide = q.map_or(0, |q| q.guide);
@@ -1285,31 +1446,35 @@ impl Trade {
         c.text(&art.body, x + 86, top + 6, &crate::ui::clip_text(&art.body, &code_name(g, code), w - 102), FROST);
         c.text(small, x + 86, top + 34, if buy { "Buy offer" } else { "Sell offer" }, if buy { ACCENT } else { RESIN });
         // DR-02: with rarity kept on listings, each rarity of a piece of gear is its own book.
-        // Selling lists the rarity of the pieces held; buying picks the rarity to buy.
-        let gear = code & STACKABLE == 0 && item::resource_of(code).is_none() && item::item(code).is_some_and(|it| it.slot <= item::RING);
-        if g.workshop.econ.market_rarity && gear {
-            let r = town::listing_rarity(code);
-            if buy {
-                for k in 0..5u8 {
-                    let cx = x + w - PAD - (5 - k as i32) * 82;
-                    let label = item::RARITY_NAMES[k as usize];
-                    let col = item::RARITY_COLORS[k as usize];
-                    if k == r {
-                        c.fill(cx, top + 28, 78, 24, 0x0B141D);
-                        c.outline(cx, top + 28, 78, 24, col);
-                        c.text(small, cx + (78 - small.width(label)) / 2, top + 28 + (24 - small.line) / 2, label, col);
-                    } else if button(c, small, ev, cx, top + 28, 78, 24, label, true) {
-                        let next = town::plain(code) | item::Mods { rarity: k, ..item::Mods::default() }.pack() & town::RARITY_BITS;
-                        self.ex.code = next;
-                        self.ex.price = 0;
-                        self.ex.priced = 0;
-                        out.push(TradeReq { op: TR_QUOTE, code: next, ..TradeReq::default() });
-                        return;
-                    }
+        // Buying picks the rarity to buy; selling picks among the rarities held.
+        let pick_rarity = |this: &mut Self, k: u8, out: &mut Vec<TradeReq>| {
+            let next = at_rarity(code, k);
+            this.ex.code = next;
+            this.ex.price = 0;
+            this.ex.priced = 0;
+            this.ex.picked = 0;
+            if !buy {
+                this.ex.qty = held_of(g, next).max(1);
+            }
+            this.swept = next;
+            this.ask_quotes(g, next, out);
+        };
+        if let Some(r) = kept {
+            for k in 0..5u8 {
+                let cx = x + w - PAD - (5 - k as i32) * 82;
+                let label = item::RARITY_NAMES[k as usize];
+                let col = item::RARITY_COLORS[k as usize];
+                let can = buy || held_of(g, at_rarity(code, k)) > 0;
+                if k == r {
+                    c.fill(cx, top + 28, 78, 24, 0x0B141D);
+                    c.outline(cx, top + 28, 78, 24, col);
+                    c.text(small, cx + (78 - small.width(label)) / 2, top + 28 + (24 - small.line) / 2, label, col);
+                } else if button(c, small, ev, cx, top + 28, 78, 24, label, can) {
+                    pick_rarity(self, k, out);
+                    return;
+                } else if can {
+                    c.fill(cx + 6, top + 28 + 24 - 4, 66, 2, col);
                 }
-            } else {
-                let label = item::RARITY_NAMES[r as usize];
-                c.text(small, x + w - PAD - small.width(label), top + 34, label, item::RARITY_COLORS[r as usize]);
             }
         }
         // Market facts: label column and value column.
@@ -1320,6 +1485,40 @@ impl Trade {
             *ly += 20;
         };
         let pq = |v: u64, n: u32| if v == 0 { "none".to_string() } else { format!("{} gold  ({} waiting)", gold_text(v), n) };
+        if let Some(r) = kept {
+            // DR-02: the Market's numbers for every rarity of the design, side by side: each
+            // rarity is valued on its own. The row being set up is lit; a row picks it.
+            const COLS: [(&str, i32); 6] = [("Rarity", 0), ("Guide", 120), ("Last sold", 230), ("Cheapest sell", 340), ("Best buy", 470), ("Traded", 600)];
+            for (t, cx) in COLS {
+                c.text(small, x + PAD + cx, ly, t, MUTE);
+            }
+            ly += 22;
+            let cell = |v: u64, n: u32| if v == 0 { "-".to_string() } else if n > 0 { format!("{}  ({n})", gold_text(v)) } else { gold_text(v) };
+            for k in 0..5u8 {
+                let book = at_rarity(code, k);
+                let rq = if k == r { q } else { self.quote_of(book) };
+                let col = item::RARITY_COLORS[k as usize];
+                let can = k != r && (buy || held_of(g, book) > 0);
+                let hot = can && inside(ev, x + PAD, ly - 2, w - 2 * PAD, 20);
+                if k == r || hot {
+                    c.fill(x + PAD, ly - 2, w - 2 * PAD, 20, if k == r { 0x0B141D } else { PANEL_2 });
+                    c.fill(x + PAD, ly - 2, 3, 20, col);
+                }
+                c.text(small, x + PAD + 8, ly, item::RARITY_NAMES[k as usize], col);
+                let vals: [String; 5] = match rq {
+                    Some(q) => [gold_text(q.guide), cell(q.last, 0), cell(q.ask, q.ask_qty), cell(q.bid, q.bid_qty), q.volume.to_string()],
+                    None => ["...".into(), String::new(), String::new(), String::new(), String::new()],
+                };
+                for (i, v) in vals.iter().enumerate() {
+                    c.text(small, x + PAD + COLS[i + 1].1, ly, v, if k == r { FROST } else { SOFT });
+                }
+                if hot && ev.click {
+                    pick_rarity(self, k, out);
+                    return;
+                }
+                ly += 20;
+            }
+        } else {
         match q {
             Some(q) => {
                 line(c, &mut ly, "Guide price", format!("{} gold", gold_text(q.guide as u64)), FROST);
@@ -1328,6 +1527,7 @@ impl Trade {
                 line(c, &mut ly, "Best buy offer", pq(q.bid, q.bid_qty), ACCENT);
             }
             None => line(c, &mut ly, "Market", "asking...".into(), MUTE),
+        }
         }
 
         // Quantity and price: a box to type in, fixed step buttons under it.
@@ -1341,7 +1541,7 @@ impl Trade {
             c.text(&art.body, fx + 10, fy + 18 + (30 - art.body.line) / 2, &item::group(v.min(i64::MAX as u64) as i64), FROST);
             ev.click && hot
         };
-        let fy = top + 160;
+        let fy = if kept.is_some() { top + 196 } else { top + 160 };
         let (qx, px) = (x + PAD, x + w / 2 + 8);
         if field(c, qx, fy, "Quantity", self.ex.qty as u64, self.ex.focus == 1) {
             self.ex.focus = 1;
@@ -1392,7 +1592,7 @@ impl Trade {
         c.fill(x + PAD, ty - 8, w - 2 * PAD, 1, LINE);
         if buy {
             line(c, &mut ty, "Total", format!("{} gold, held until it trades", gold_text(total as u64)), RESIN);
-            let note = if held == u32::MAX { "none".to_string() } else { format!("{held} more in the next {} hours", g.tune.get(lw_shared::tune::BUY_HOURS)) };
+            let note = if held >= NO_LIMIT / 2 { "none".to_string() } else { format!("{held} more in the next {} hours", g.tune.get(lw_shared::tune::BUY_HOURS)) };
             line(c, &mut ty, "Buy limit", note, SOFT);
         } else {
             let tax = town::tax_at(self.ex.price as i64, self.ex.qty, g.tune.get(lw_shared::tune::TAX) as i64);
@@ -1412,8 +1612,6 @@ impl Trade {
         } else if !buy && code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && mkey(g, i) == code && i != code) {
             if !g.workshop.econ.market_rarity {
                 Some(("Enchantments are wiped when listed", EMBER))
-            } else if self.ex.confirm {
-                Some(("Click again: enchantments go, rarity stays", EMBER))
             } else {
                 Some(("Enchantments will be removed. Rarity is kept.", EMBER))
             }
@@ -1425,9 +1623,9 @@ impl Trade {
             c.text(small, x + w - PAD - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, col);
         }
         if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Place offer", (!ok).then(|| why.map_or("Not ready", |w| w.0))) || (ok && ev.hit(KEY_ENTER)) {
-            // DR-02: listing an enchanted piece asks once more first.
+            // DR-02: listing an enchanted piece asks first, in its own dialog (below).
             let wipes = !buy && code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && mkey(g, i) == code && i != code);
-            if g.workshop.econ.market_rarity && wipes && !self.ex.confirm {
+            if g.workshop.econ.market_rarity && wipes {
                 self.ex.confirm = true;
                 return;
             }
@@ -1438,6 +1636,49 @@ impl Trade {
         }
         if button(c, small, ev, x + PAD, fy, ACTION_W, ACTION_H, "Back", true) {
             self.ex.mode = Mode::Pick { buy };
+        }
+        if self.ex.confirm {
+            self.confirm_wipe(c, art, g, live, (x, y, w, h), out);
+        }
+    }
+
+    /// DR-02: "Enchantments will be removed", a dialog over the sell screen. Listing takes
+    /// the enchantments off; the rarity stays (Austin's directive §2). Cancel goes back to
+    /// the offer as it was.
+    fn confirm_wipe(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, y, w, h): (i32, i32, i32, i32), out: &mut Vec<TradeReq>) {
+        use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
+        let small = &art.small;
+        let code = self.ex.code;
+        c.shade(x + 2, y + TITLE_H, w - 4, h - TITLE_H - 2, 0x000000, 150);
+        let (dw, dh) = (460, 196);
+        let (dx, dy) = (x + (w - dw) / 2, y + TITLE_H + (h - TITLE_H - dh) / 2);
+        c.fill(dx, dy, dw, dh, crate::ui::WINDOW_FILL);
+        c.outline(dx, dy, dw, dh, EMBER);
+        c.fill(dx + 1, dy + 1, dw - 2, 2, EMBER);
+        let title = "Remove enchantments?";
+        c.text(&art.body, dx + PAD, dy + 14, title, FROST);
+        let (n, all) = enchanted_of(g, code);
+        let r = kept_rarity(g, code).unwrap_or(0);
+        let name = bare_name(g, code);
+        let mut ly = dy + 52;
+        let mut say = |t: &str, col: u32| {
+            c.text(small, dx + PAD, ly, &crate::ui::clip_text(small, t, dw - 2 * PAD), col);
+            ly += 20;
+        };
+        say(&name, FROST);
+        say(&format!("{n} of the {all} you hold carr{} enchantments.", if n == 1 { "ies" } else { "y" }), SOFT);
+        say("Listing removes them for good.", EMBER);
+        c.text(small, dx + PAD, ly, "Rarity is kept:", SOFT);
+        c.text(small, dx + PAD + small.width("Rarity is kept: "), ly, item::RARITY_NAMES[r as usize], item::RARITY_COLORS[r as usize]);
+        let by = dy + dh - ACTION_H - PAD;
+        if button(c, small, ev, dx + PAD, by, ACTION_W, ACTION_H, "Cancel", true) || ev.hit(KEY_ESC) {
+            self.ex.confirm = false;
+            return;
+        }
+        if button(c, small, ev, dx + dw - PAD - ACTION_W, by, ACTION_W, ACTION_H, "List anyway", true) || ev.hit(KEY_ENTER) {
+            let code = if self.ex.picked != 0 && mkey(g, self.ex.picked) == code { self.ex.picked } else { code };
+            out.push(TradeReq { op: TR_OFFER, a: self.ex.slot, b: 0, code, qty: self.ex.qty, price: self.ex.price });
+            self.ex = Ex::default();
         }
     }
 
@@ -1475,6 +1716,9 @@ impl Trade {
             c.text(small, x + 180, ly, &t, col);
             ly += 22;
         };
+        if let Some(r) = kept_rarity(g, o.code) {
+            row("Rarity", item::RARITY_NAMES[r as usize].to_string(), item::RARITY_COLORS[r as usize]);
+        }
         row("Price each", format!("{} gold", gold_text(o.price as u64)), RESIN);
         row("Traded", format!("{} of {}", o.done, o.qty), FROST);
         if o.done > 0 {

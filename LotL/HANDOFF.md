@@ -5217,3 +5217,19 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   - buying everything costs 5.77M a station, 23.1M for all four, at live guides (33.7M at DR-03
     candidate values). That is 1.3-2.6 seasons of track gold.
 - No change is proposed. A calculation from the code's constants; no code changed.
+
+## 2026-12-16: DR-02 Market rarity, client screens (stream C)
+
+- crates/client/src/trade.rs, all behind the world's `market_rarity` flag (off on deploy):
+  - offer cards name the rarity and rim the picture in its colour; offer detail has a Rarity row;
+  - pick screen rarity chips (buy: which book; sell: All or one rarity);
+  - offer screen rarity chips (sell: rarities held only) and a five-row table of guide, last
+    sale, cheapest sell, best buy and traded per rarity, from quotes asked one at a time
+    (`Trade::sweep_quotes`/`ask_quotes`); the Market window is 32 px taller with the flag on;
+  - the second-click warning became a dialog (`confirm_wipe`): count of enchanted pieces held,
+    "Listing removes them for good", "Rarity is kept", Cancel / List anyway; Esc cancels.
+- Buy limit shows "none" near `NO_LIMIT` (the server's `buy_room` subtracts from it; reported).
+- No protocol change. A trade-history list needs a server message: not built.
+- Verified on a local server with `--market-rarity` added for the run only (deploy/server.args
+  unchanged): list, abort, collect, buy, collect, rarity books valued apart. Flag off renders
+  as before. Shots: project files previews/dr02/. lw-client tests 40 passed.
