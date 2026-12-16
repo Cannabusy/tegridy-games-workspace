@@ -2520,15 +2520,24 @@ fn piece(class: u8, t: u8, slots: [u32; 4], r: u64) -> Gear {
 /// A Legendary here may carry a unique enchantment one draw in four, as anywhere. All three
 /// are `FINAL_TIER` (abilities and rings lower, as for every drop).
 pub fn drop_final_boss(for_class: Option<u8>, r: u64) -> [Gear; 3] {
+    drop_final_boss_with(for_class, false, r)
+}
+
+/// `drop_final_boss`, or with `finale` (REV-012 candidate `--abyss-finale`) the rarities from
+/// `progression::FINALE_OWN` / `FINALE_OTHER`. Class, slot and enchantments are drawn exactly
+/// as without it from the same `r`.
+pub fn drop_final_boss_with(for_class: Option<u8>, finale: bool, r: u64) -> [Gear; 3] {
     let bias = &LOOT_BIAS[LOOT_ANY as usize];
     let mut out = [0; 3];
     use crate::loot::{Q_FINAL_OTHER, Q_FINAL_OWN_BEST};
-    for (i, (own_pct, q)) in [(100, Q_FINAL_OWN_BEST), (0, Q_FINAL_OTHER), (100, Q_FINAL_OTHER)].into_iter().enumerate() {
+    use crate::progression::{FINALE_OTHER, FINALE_OWN};
+    for (i, (own_pct, q, row)) in [(100, Q_FINAL_OWN_BEST, FINALE_OWN), (0, Q_FINAL_OTHER, FINALE_OTHER), (100, Q_FINAL_OTHER, FINALE_OTHER)].into_iter().enumerate() {
         let rr = mix(r ^ (0xF1A1 + i as u64 * 0x9E37));
         let class = themed_class(for_class, bias, own_pct, rr);
         let base = piece(class, FINAL_TIER, bias.slots, rr);
         let it = item(base).expect("dropped items exist");
-        out[i] = base | roll_mods_for((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, q.odds, q.least, mix(rr ^ 0x00D5)).pack();
+        let pick = if finale { Rarity::Ppm(row) } else { Rarity::Chain(q) };
+        out[i] = base | roll_mods_with((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, pick, crate::loot::Enchants::Full, mix(rr ^ 0x00D5)).pack();
     }
     out
 }

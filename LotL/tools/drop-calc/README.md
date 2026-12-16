@@ -37,6 +37,13 @@ self-farmed hours and guide gained per hour of upgrading. The Legendary and Divi
 multipliers, ore rates, ore a bar and bar counts are inputs, so their relationship can be tried
 before any change. Data from the game's code (`Sim::economy_json`, `progression.rs`).
 
+Added for REV-012 (S66, 2026-12-16): a **REV-012 Abyss finale row** switch (`--abyss-finale`: the
+last boss's three pieces from `progression::FINALE_OWN`/`FINALE_OTHER`), expected Legendary and
+Divine lines for the last boss in the exact panel, and an **Abyss finale** table in the Economy
+panel: per clear live against the row, and per hour against danger-20 ordinary farming on rarity B
+over the clear alone and over a realm's whole collapse cycle (clear minutes, cycle minutes and
+danger-20 kill rate are inputs; defaults are the measured 3.4 min and 50 min, 2,600 kills an hour).
+
 ## Build or refresh it
 
 From `LotL/`:

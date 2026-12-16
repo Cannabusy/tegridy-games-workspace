@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Put the Divine Catalyst icon (res/28, lw_shared::item::RES_CATALYST) into
 content/sprites/items/icons.png from Austin's craftpix magic gems pack (2d-art,
-craftpix-754441-magic-gems-pixel-art-icons.zip, Craftpix licence): PNG/Transperent/Icon20.png,
-the golden shards (Divine's colour).
+craftpix-754441-magic-gems-pixel-art-icons.zip, Craftpix licence): PNG/Transperent/Icon27.png,
+a faceted amber crystal (REV-014: the shards read as a weapon).
 
     python3 tools/import_catalyst_icon.py <path to craftpix-754441-magic-gems-pixel-art-icons.zip>
 """
@@ -10,7 +10,7 @@ import io, json, sys, zipfile
 from pathlib import Path
 from PIL import Image
 
-KEY, MEMBER = "res/28", "PNG/Transperent/Icon20.png"
+KEY, MEMBER = "res/28", "PNG/Transperent/Icon27.png"
 root = Path(__file__).resolve().parent.parent / "content" / "sprites" / "items"
 img = Image.open(io.BytesIO(zipfile.ZipFile(sys.argv[1]).read(MEMBER))).convert("RGBA")
 index = json.load(open(root / "index.json"))

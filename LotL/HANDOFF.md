@@ -4532,6 +4532,16 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S66 REV-012, the Abyss finale row (candidate `--abyss-finale`, off)
+
+The Abyss's last boss draws each player's three pieces from `progression::FINALE_OWN` /
+`FINALE_OTHER` (0.12 Legendary, 0.018 Divine a clear; live chained `Q_FINAL_*` 0.69 / 0.16) through
+`item::drop_final_boss_with`, on both throne paths. Tests and measurements in
+`kernel/tests/abyss_finale.rs` (real collapse and clear: 203 s for five, 156 s for eight; a realm
+collapses about every 50 min with 175 residents). Drop calculator: finale switch and an Economy
+panel table. Also: the Divine Catalyst icon is now an amber crystal (Icon27, REV-014 follow-up).
+Doc: [docs/abyss-finale-rev012-2026-12-16.md](docs/abyss-finale-rev012-2026-12-16.md).
+
 ## 2026-12-16: S65 REV-010, the Divine Catalyst (candidate `--divine-catalyst`, off)
 
 New resource `item::RES_CATALYST` (kind 28, id 0x21D, items.json `resource-divine-catalyst`,

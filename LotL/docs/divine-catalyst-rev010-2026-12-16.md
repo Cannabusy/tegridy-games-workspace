@@ -9,7 +9,7 @@ a new stackable resource that only drops. The bar and essence hours of §6 are u
 | Part | Where |
 |---|---|
 | Divine Catalyst, resource kind 28 (id 0x21D), appended after the foods; stacks to 999, banks, trades on the Market; guide 25M (provisional, `town::CATALYST_PRICE`, Austin's to set) | `item::RES_CATALYST`, `content/items.json` row `resource-divine-catalyst` |
-| Icon `res/28`: golden shards from 2d-art's craftpix magic gems pack | `tools/import_catalyst_icon.py`, `docs/asset-mapping.md` |
+| Icon `res/28`: an amber crystal (Icon27; REV-014 swapped out the golden shards, which read as a weapon) from 2d-art's craftpix magic gems pack | `tools/import_catalyst_icon.py`, `docs/asset-mapping.md` |
 | Drop: every kill and boss, at `CATALYST_X` = 10 times rarity B's Divine gear chance at that danger (ordinary: gear chance x Divine ppm x 10; boss: 1.5 pieces x the boss row's Divine ppm x 10), with the looter's loot bonuses like gear | `progression::catalyst_chance`, `World::roll_loot` |
 | Forge: the step to Divine needs one in the pack and burns it | `EconConfig::forge_catalysts`, `stations.rs` |
 | Client: the forge's requirement grid shows it (craft byte bit 3, protocol 124) | `client/src/workshop.rs` |
