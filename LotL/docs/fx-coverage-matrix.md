@@ -7,29 +7,12 @@ PLACEHOLDER: nothing fitting is drawn. PROCEDURAL: shapes drawn in code stand in
 (a cast ring, impact sparks, a status pulse). Telegraphs (reach, blast and warning rings)
 are geometric on purpose and are kept (amendment section 8).
 
-Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
+Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 
 ## Remaining placeholders, most common first
 
 | Count | Stage: what is missing |
 |---|---|
-| 6 | status: Slowed on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 5 | status: Cursed on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 5 | status: Weak on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 4 | status: Exposed on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 3 | status: Armor Broken on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 3 | status: Bleeding on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 3 | status: Damaging on allies: (other players' statuses are not sent by protocol 121) |
-| 3 | status: Paralyzed on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 2 | status: Armored on allies: (other players' statuses are not sent by protocol 121) |
-| 2 | status: Berserk on allies: (other players' statuses are not sent by protocol 121) |
-| 2 | status: Poisoned on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 1 | status: Healing on allies: (other players' statuses are not sent by protocol 121) |
-| 1 | status: Inspired on allies: (other players' statuses are not sent by protocol 121) |
-| 1 | status: Speedy on allies: (other players' statuses are not sent by protocol 121) |
-| 1 | status: Stasis on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 1 | status: Temporal Slow on enemies: (not shown on the enemy: not sent by protocol 121) |
-| 1 | status: Time Locked on enemies: (not shown on the enemy: not sent by protocol 121) |
 
 ## Paladin
 
@@ -37,14 +20,14 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |---|---|---|---|
 | Mend (base) | Relic | icon | Relic item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Damaging on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Damaging on allies: sf-power (status/power-up-aura) over them, sent as a protocol 122 mark |
 | Valor (Valor) | Relic | icon | Relic item icons |
 |  |  | persistent effect | valor-aura: dv-valor-aura.png (fitted over its reach, see-through) |
 |  |  | telegraph | geometric (kept): reach ring beating outward |
 |  |  | expiry | fx-dispel |
 | Swiftness (Swiftness) | Relic | icon | Relic item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Speedy on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Speedy on allies: sf-haste (status/haste) over them, sent as a protocol 122 mark |
 | Warding (Warding) | Relic | icon | Relic item icons |
 |  |  | cast | holy-nova and heal effects |
 |  |  | persistent effect | warding-aura: dv-warding-aura.png (upright, 0.88 tiles) |
@@ -72,7 +55,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Armor Broken on enemies: sf-broken (ui/guard-break) over them, sent as a protocol 122 mark |
 
 ## Soldier
 
@@ -109,7 +92,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | heavy-arrow (fx/FireArrow.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Paralyzed on enemies: sf-paralyzed (status/electrified) over them, sent as a protocol 122 mark |
 | Volley (Volleys) | Quiver | icon | Quiver item icons |
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | heavy-arrow (fx/FireArrow.png) |
@@ -136,7 +119,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-muzzle (scifi/muzzle-flash, turned to the shot) |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
 |  |  | impact | fx-hit-bullet |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Exposed on enemies: sf-exposed (status/target-mark) over them, sent as a protocol 122 mark |
 | Quickdraw (Quickdraw) | Speedloader | icon | Speedloader item icons |
 |  |  | cast | fx-muzzle (scifi/muzzle-flash, turned to the shot) |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
@@ -146,7 +129,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-muzzle (scifi/muzzle-flash, turned to the shot) |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
 |  |  | impact | fx-hit-bullet |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
 
 ## Death Knight
 
@@ -156,12 +139,12 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
 | Dread (Dread) | Skull | icon | Skull item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
 | Blood Rite (Blood) | Skull | icon | Skull item icons |
 |  |  | cast | fx-power (status/power-up-aura) |
 |  |  | status | Damaging on self: sf-power (status/power-up-aura) at your feet |
@@ -169,7 +152,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121); Stunned on enemies: sf-stun (status/stun-stars) |
+|  |  | status | Slowed on enemies: sf-slowed (status/slowed) over them, sent as a protocol 122 mark; Stunned on enemies: sf-stun (status/stun-stars) |
 
 ## Hunter
 
@@ -179,22 +162,22 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Armor Broken on enemies: sf-broken (ui/guard-break) over them, sent as a protocol 122 mark |
 | Siege Bolt (Siege) | Bolt Case | icon | Bolt Case item icons |
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Exposed on enemies: sf-exposed (status/target-mark) over them, sent as a protocol 122 mark |
 | Barbs (Barbs) | Bolt Case | icon | Bolt Case item icons |
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
 | Pinning (Pinning) | Bolt Case | icon | Bolt Case item icons |
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Paralyzed on enemies: sf-paralyzed (status/electrified) over them, sent as a protocol 122 mark |
 
 ## Riot Officer
 
@@ -212,12 +195,12 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | status | Stunned on enemies: sf-stun (status/stun-stars) |
 | Hold the Line (Holding) | Riot Shield | icon | Riot Shield item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Armored on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Armored on allies: sf-armor (ice/frost-armor) over them, sent as a protocol 122 mark |
 | Tear Gas (Tear Gas) | Riot Shield | icon | Riot Shield item icons |
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Slowed on enemies: sf-slowed (status/slowed) over them, sent as a protocol 122 mark |
 
 ## Wizard
 
@@ -231,17 +214,17 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Slowed on enemies: sf-slowed (status/slowed) over them, sent as a protocol 122 mark |
 | Hex (Hexes) | Spellbook | icon | Spellbook item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
 | Force Wave (Force) | Spellbook | icon | Spellbook item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
 
 ## Ninja
 
@@ -259,7 +242,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | shuriken (fx/PvShurikenFlight.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Bleeding on enemies: sf-bleeding (status/bleeding) over them, sent as a protocol 122 mark |
 | Wind Step (the Wind) | Shuriken | icon | Shuriken item icons |
 |  |  | cast | fx-berserk (status/berserk) |
 |  |  | status | Berserk on self: sf-berserk (status/berserk) at your feet |
@@ -270,17 +253,17 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |---|---|---|---|
 | Ballad (base) | Lute | icon | Lute item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Inspired on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Inspired on allies: sf-inspired (status/blessed) over them, sent as a protocol 122 mark |
 | Song of Vigor (Vigor) | Lute | icon | Lute item icons |
 |  |  | cast | holy-nova and heal effects |
 | War Song (War) | Lute | icon | Lute item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Berserk on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Berserk on allies: sf-berserk (status/berserk) over them, sent as a protocol 122 mark |
 | Discord (Discord) | Lute | icon | Lute item icons |
 |  |  | cast | fx-cast-fire |
 |  |  | projectile | lute-note (fx/PvMusicNotes.png) |
 |  |  | impact | fx-hit-fire |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
 
 ## Rogue
 
@@ -296,7 +279,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | dagger-stab (fx/PvDaggerSlash.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Slowed on enemies: sf-slowed (status/slowed) over them, sent as a protocol 122 mark |
 | Haste (Haste) | Cloak | icon | Cloak item icons |
 |  |  | cast | fx-haste (wind/air-burst) |
 |  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you |
@@ -307,17 +290,17 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |---|---|---|---|
 | Prayer (base) | Tome | icon | Tome item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Healing on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Healing on allies: sf-regen (holy/regen-aura) over them, sent as a protocol 122 mark |
 | Grace (Grace) | Tome | icon | Tome item icons |
 |  |  | cast | holy-nova and heal effects |
 | Zeal (Zeal) | Tome | icon | Tome item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Damaging on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Damaging on allies: sf-power (status/power-up-aura) over them, sent as a protocol 122 mark |
 | Judgment (Judgment) | Tome | icon | Tome item icons |
 |  |  | cast | fx-cast-holy |
 |  |  | projectile | wand-bolt (fx/HolySpell.png) |
 |  |  | impact | smite effect |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
 
 ## Warrior
 
@@ -325,13 +308,13 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |---|---|---|---|
 | War Cry (base) | Helm | icon | Helm item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you; Damaging on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you; Damaging on allies: sf-power (status/power-up-aura) over them, sent as a protocol 122 mark |
 | Fury (Fury) | Helm | icon | Helm item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Berserk on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Berserk on allies: sf-berserk (status/berserk) over them, sent as a protocol 122 mark |
 | Iron Will (Iron) | Helm | icon | Helm item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Armored on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
+|  |  | status | Armored on allies: sf-armor (ice/frost-armor) over them, sent as a protocol 122 mark |
 | Thunderclap (Thunder) | Helm | icon | Helm item icons |
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
@@ -346,22 +329,22 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-cast-fire |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | fx-hit-fire |
-|  |  | status | Poisoned on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Poisoned on enemies: sf-poisoned (status/poisoned) over them, sent as a protocol 122 mark |
 | Venom (Venom) | Poison | icon | Poison item icons |
 |  |  | cast | fx-cast-fire |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | fx-hit-fire |
-|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Bleeding on enemies: sf-bleeding (status/bleeding) over them, sent as a protocol 122 mark |
 | Nerve Toxin (Nerve Toxin) | Poison | icon | Poison item icons |
 |  |  | cast | fx-cast-fire |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | fx-hit-fire |
-|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Paralyzed on enemies: sf-paralyzed (status/electrified) over them, sent as a protocol 122 mark |
 | Rot (Rot) | Poison | icon | Poison item icons |
 |  |  | cast | fx-cast-fire |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | fx-hit-fire |
-|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Armor Broken on enemies: sf-broken (ui/guard-break) over them, sent as a protocol 122 mark |
 
 ## Necromancer
 
@@ -375,14 +358,14 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
 | Blood Rite (Blood) | Skull | icon | Skull item icons |
 |  |  | cast | holy-nova and heal effects |
 | Grasp (Grasping) | Skull | icon | Skull item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Slowed on enemies: sf-slowed (status/slowed) over them, sent as a protocol 122 mark |
 
 ## Mage
 
@@ -392,22 +375,22 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Stasis on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Stasis on enemies: sf-stasis (status/frozen-chill) over them, sent as a protocol 122 mark |
 | Stillness (Stillness) | Orb | icon | Orb item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Time Locked on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Time Locked on enemies: sf-locked (status/petrified) over them, sent as a protocol 122 mark |
 | Slow Time (Slowing) | Orb | icon | Orb item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Temporal Slow on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Temporal Slow on enemies: sf-tslow (arcane/time-stop) over them, sent as a protocol 122 mark |
 | Curse (Curses) | Orb | icon | Orb item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
 
 ## Witch
 
@@ -432,7 +415,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | projectile | dagger-stab (fx/PvDaggerSlash.png) |
 |  |  | impact | fx-hit-spark |
 |  |  | activation | fx-blink-out (arcane/blink-out) where it starts, fx-blink-in (arcane/teleport-in) where it ends |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Slowed on enemies: sf-slowed (status/slowed) over them, sent as a protocol 122 mark |
 
 ## Sorcerer
 
@@ -455,7 +438,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-cast-holy |
 |  |  | projectile | wand-bolt (fx/HolySpell.png) |
 |  |  | impact | smite effect |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Exposed on enemies: sf-exposed (status/target-mark) over them, sent as a protocol 122 mark |
 
 ## Summoner
 
@@ -492,7 +475,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | projectile | katana-slash (fx/PvQuickdrawSlash.png) |
 |  |  | impact | fx-hit-spark |
 |  |  | activation | fx-dash (smoke/dash-dust) where it starts, fx-dash-in (movement/air-dash-burst) where it ends |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Exposed on enemies: sf-exposed (status/target-mark) over them, sent as a protocol 122 mark |
 | Gale (the Gale) | Sheath | icon | Sheath item icons |
 |  |  | cast | fx-haste (wind/air-burst) |
 |  |  | activation | fx-dash (smoke/dash-dust) where it starts, fx-dash-in (movement/air-dash-burst) where it ends |
@@ -505,7 +488,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | projectile | katana-slash (fx/PvQuickdrawSlash.png) |
 |  |  | impact | fx-hit-spark |
 |  |  | activation | fx-dash (smoke/dash-dust) where it starts, fx-dash-in (movement/air-dash-burst) where it ends |
-|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Bleeding on enemies: sf-bleeding (status/bleeding) over them, sent as a protocol 122 mark |
 
 ## Druid
 
@@ -524,7 +507,7 @@ Totals: 88 abilities, 44 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-cast-fire |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | fx-hit-fire |
-|  |  | status | Poisoned on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
+|  |  | status | Poisoned on enemies: sf-poisoned (status/poisoned) over them, sent as a protocol 122 mark |
 
 ## Physical objects (part 1)
 

@@ -212,7 +212,31 @@ pub struct Props {
     pub status_fx: Vec<Option<Prop>>,
     /// A gun's flash, a frame per facing (`tools/import_vfx.py` MUZZLE).
     pub muzzle: Option<Prop>,
+    /// Statuses seen on monsters and other players (protocol 122 marks), in the order of
+    /// `MARK_FX` (= `lw_shared::status::SHOWN`).
+    pub mark_fx: Vec<Option<Prop>>,
 }
+
+/// A loop per shown status, in `lw_shared::status::SHOWN` order: prop name, height in tiles.
+pub const MARK_FX: [(&str, f32); 17] = [
+    ("sf-slowed", 1.0),
+    ("sf-cursed", 0.9),
+    ("sf-weak", 0.7),
+    ("sf-exposed", 1.0),
+    ("sf-broken", 0.8),
+    ("sf-bleeding", 1.0),
+    ("sf-paralyzed", 1.1),
+    ("sf-poisoned", 1.2),
+    ("sf-stasis", 0.9),
+    ("sf-tslow", 0.9),
+    ("sf-locked", 1.0),
+    ("sf-power", 1.0),
+    ("sf-armor", 1.5),
+    ("sf-berserk", 1.3),
+    ("sf-regen", 1.3),
+    ("sf-haste", 0.8),
+    ("sf-inspired", 1.2),
+];
 
 /// Effects looped on a character while a status lasts (`tools/import_vfx.py` STATUS_FX):
 /// prop name, height in tiles.
@@ -233,7 +257,7 @@ pub const BURSTS: [(&str, f32, f32); 37] = [
     ("heal", 1.9, 0.66),
     ("smite", 1.5, 0.5),
     ("holy-shield", 2.0, 0.6),
-    ("dark-burst", 3.2, 0.56),
+    ("dark-burst", 2.6, 0.56),
     ("heavens-fury", 4.0, 0.75),
     ("grenade-blast", 4.2, 1.15),
     ("fx-poof", 0.9, 0.91),
@@ -323,6 +347,19 @@ impl Props {
         true
     }
 
+    /// The statuses in `bits` (a protocol 122 mark) on a body centred at (x, y): one at a time,
+    /// a second each, so several never pile up into noise. False when none has art.
+    pub fn marks(&self, c: &mut Canvas, bits: u32, x: i32, y: i32, tile: f32, t: f64) -> bool {
+        let on: Vec<usize> = (0..MARK_FX.len()).filter(|i| bits & 1 << i != 0 && matches!(self.mark_fx.get(*i), Some(Some(_)))).collect();
+        if on.is_empty() {
+            return false;
+        }
+        let i = on[(t as usize) % on.len()];
+        let Some(Some(p)) = self.mark_fx.get(i) else { return false };
+        p.draw(c, p.frame_at(t), x, y, tile, 1.0, &Look { alpha: 170, ..Look::PLAIN });
+        true
+    }
+
     /// A device's effect art by device id, and whether it fits the device's reach.
     pub fn device(&self, id: &str) -> Option<(&Prop, bool)> {
         self.devices.iter().find(|(n, _, _)| n == id).map(|(_, p, fit)| (p, *fit))
@@ -375,6 +412,7 @@ impl Props {
             waystone: read("waystone", 2.2),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
             status_fx: STATUS_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
+            mark_fx: MARK_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
             muzzle: read("fx-muzzle", 0.45),
             gone: match index.as_ref() {
                 Some(Json::Obj(entries)) => entries
@@ -417,7 +455,7 @@ impl Props {
         for (_, p, _) in self.devices.iter_mut() {
             p.rescale(tile_px);
         }
-        for p in self.bursts.iter_mut().chain(self.status_fx.iter_mut()).chain(self.portals.iter_mut()).flatten() {
+        for p in self.bursts.iter_mut().chain(self.status_fx.iter_mut()).chain(self.mark_fx.iter_mut()).chain(self.portals.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
     }

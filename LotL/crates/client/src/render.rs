@@ -534,6 +534,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         }
                     }
                 }
+                // Its statuses (protocol 122 marks), standing at its feet like your own (FX-006).
+                if let Some(&bits) = g.marks.get(id) {
+                    art.props.marks(c, bits, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now + *id as f64 * 0.37);
+                }
                 let shown = bars >= BARS_ALL || bars >= BARS_FRIENDS && friend;
                 if shown && r.hp31() < 31 {
                     health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, r.hp31(), 0x58D36E);
@@ -572,6 +576,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 if let Some(col) = ring {
                     let beat = 1.0 + ((now * 4.0).sin() as f32) * 0.04;
                     c.ring(sx as f32, (sy + mid) as f32 - reach * 0.5, reach * 1.25 * beat, 2.5, col, 200);
+                }
+                // Its statuses (protocol 122 marks), standing at its feet like your own (FX-006).
+                if let Some(&bits) = g.marks.get(id) {
+                    art.props.marks(c, bits, sx, sy + mid + (0.1 * v.tile) as i32, v.tile, now + *id as f64 * 0.37);
                 }
                 if r.stunned() && art.props.status_fx(c, crate::props::SF_STUN, sx, top - 2, v.tile, now + *id as f64 * 0.37, 256) {
                     // Stars circling over its head (PVFX status/stun-stars).
@@ -1110,6 +1118,77 @@ mod device_art_tests {
                 std::fs::write(Path::new(dir).join(format!("devices-{sheet:02}.png")), lw_draw::png::encode_rgb(c.w, c.h, &c.px)).unwrap();
                 std::fs::write(Path::new(dir).join(format!("devices-{sheet:02}.txt")), names.join("\n")).unwrap();
             }
+        }
+    }
+
+    /// FX-006: every burst, status loop and mark drawn on a stand-in body (the training dummy)
+    /// at 48 px a tile, on its layer and at the point the game anchors it, five moments across
+    /// its life per row. LOTL_FX_SHOTS=dir saves fx.png and fx.txt (a row's name per line).
+    #[test]
+    fn fx_sheet_draws() {
+        use crate::props::{BURSTS, FX_CAST_0, FX_HIT_0, MARK_FX, SMITE, STATUS_FX};
+        let (_, mut props) = pack();
+        const TILE: f32 = 48.0;
+        props.rescale(TILE as i32);
+        // (name, kind 0 burst / 1 self loop / 2 mark / 3 muzzle, index, under the body)
+        let mut rows: Vec<(String, u8, usize, bool)> = vec![];
+        for (i, (n, _, _)) in BURSTS.iter().enumerate() {
+            rows.push((format!("{n} (burst)"), 0, i, false));
+        }
+        for (i, (n, _)) in STATUS_FX.iter().enumerate() {
+            rows.push((format!("{n} (on you)"), 1, i, matches!(i, crate::props::SF_HASTE | crate::props::SF_POWER | crate::props::SF_BERSERK | crate::props::SF_REGEN)));
+        }
+        for (i, (n, _)) in MARK_FX.iter().enumerate() {
+            rows.push((format!("{n} (mark on others)"), 2, i, false));
+        }
+        rows.push(("fx-muzzle (facing right)".into(), 3, 0, false));
+        let cell = (2.5 * TILE) as i32;
+        let high = (3.0 * TILE) as i32;
+        let mut c = Canvas::new(cell as usize * 5, high as usize * rows.len());
+        c.fill(0, 0, c.w as i32, c.h as i32, 0x3C5A34);
+        for x in (0..c.w as i32).step_by(TILE as usize) {
+            c.fill(x, 0, 1, c.h as i32, 0x46663E);
+        }
+        let body = props.device("decoy").map(|(p, _)| p);
+        for (r, (name, kind, i, under)) in rows.iter().enumerate() {
+            c.fill(0, r as i32 * high, c.w as i32, 1, 0x223322);
+            for k in 0..5 {
+                let t = k as f32 / 5.0 + 0.05;
+                let (x, y) = (k * cell + cell / 2, r as i32 * high + (1.7 * TILE) as i32);
+                let feet = y + (0.4 * TILE) as i32;
+                let draw_body = |c: &mut Canvas| {
+                    if let Some(b) = body {
+                        b.draw(c, 0, x, feet, TILE, 1.0, &Look::PLAIN);
+                    }
+                };
+                if !under {
+                    draw_body(&mut c);
+                }
+                let before = c.px.clone();
+                let ok = match kind {
+                    0 => {
+                        let w = *i as u8;
+                        let foot = if w == SMITE || (FX_HIT_0..FX_CAST_0).contains(&w) { 0.0 } else { 0.4 * TILE };
+                        props.burst(&mut c, w, x as f32, y as f32 + foot, TILE, t)
+                    }
+                    1 if *i == crate::props::SF_STUN => props.status_fx(&mut c, *i, x, y - (0.9 * TILE) as i32, TILE, t as f64 * 1.3, 256),
+                    1 => props.status_fx(&mut c, *i, x, feet + (0.05 * TILE) as i32, TILE, t as f64 * 1.3, 140),
+                    2 => props.marks(&mut c, 1 << i, x, feet + (0.05 * TILE) as i32, TILE, t as f64 * 1.3),
+                    _ => {
+                        let m = props.muzzle.as_ref().unwrap();
+                        m.draw(&mut c, m.facing_frame(0.0), x + (0.5 * 0.9 * TILE) as i32, y, TILE, 1.0, &Look::PLAIN);
+                        true
+                    }
+                };
+                assert!(ok && c.px != before, "{name}: drew nothing");
+                if *under {
+                    draw_body(&mut c);
+                }
+            }
+        }
+        if let Ok(dir) = std::env::var("LOTL_FX_SHOTS") {
+            std::fs::write(Path::new(&dir).join("fx.png"), lw_draw::png::encode_rgb(c.w, c.h, &c.px)).unwrap();
+            std::fs::write(Path::new(&dir).join("fx.txt"), rows.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join("\n")).unwrap();
         }
     }
 }

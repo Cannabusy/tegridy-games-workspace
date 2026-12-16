@@ -56,6 +56,9 @@ pub struct TickFrame {
     vol_cells: Vec<u32>,
     vol_start: Vec<u32>,
     vols: Vec<u8>,
+    /// Protocol 122: monsters and characters others can see statuses on, by cell (sorted):
+    /// (cell, entity id, `lw_shared::status::SHOWN` bits).
+    marks: Vec<(u32, u16, u32)>,
     pub selfs: Vec<SelfState>,
     /// Each online visitor's inventory message, ready to send: (revision, start, length) by
     /// character, into `inv_bytes`.
@@ -240,11 +243,18 @@ impl Tracker {
             }
         }
 
+        let mut marks: Vec<(u32, u16, u32)> = Vec::new();
         for (c, slot) in world.chars.iter().zip(self.chars.iter_mut()) {
             // Nobody in the hideout is sent to anybody: every player has it to themselves.
             let now = (c.online && c.alive() && !world.terrain.in_hideout(c.pos)).then(|| {
                 pack(c.pos, char_bits(hp31(c.hp, c.max_hp()), c.class, c.shot_count, c.input.aim))
             });
+            if let Some(rec) = now {
+                let bits = lw_kernel::status::shown_bits(c.smask());
+                if bits != 0 {
+                    marks.push((cell_of_packed(side, rec), c.id as u16, bits));
+                }
+            }
             note(slot, &mut self.rows, side, tick, c.id as u16, now, c.alive());
         }
         let tags = world.monster_tags();
@@ -272,6 +282,12 @@ impl Tracker {
                 let facing = target.map_or(0, |t| m.pos.angle_to(t.pos));
                 pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), target.is_some(), tick < m.stun_until || lw_kernel::status::frozen(lw_kernel::status::mask(&m.status)), facing, m.state(&world.content, tick), m.kind)) | (m.kind as u64 & 255) << 48
             });
+            if let Some(rec) = now {
+                let bits = lw_kernel::status::shown_bits(lw_kernel::status::mask(&m.status));
+                if bits != 0 {
+                    marks.push((cell_of_packed(side, rec), MONSTER_BIT | tags.tag(i), bits));
+                }
+            }
             note(slot, &mut self.rows, side, tick, MONSTER_BIT | tags.tag(i), now, false);
         }
 
@@ -301,7 +317,9 @@ impl Tracker {
         if !self.everything {
             let seen = &self.seen;
             self.rows.retain(|r| seen[r.0 as usize]);
+            marks.retain(|r| seen[r.0 as usize]);
         }
+        marks.sort_unstable_by_key(|m| m.0);
 
         // Counting sort by occupied cell, most recently changed first within each cell.
         if self.slot.len() != cells {
@@ -538,13 +556,13 @@ impl Tracker {
             self.map = Some(Arc::new((world.map_rev, crate::game::realms_msg(world))));
         }
         let map = self.map.clone().unwrap_or_default();
-        TickFrame { tick, side, cells: ent_cells, start, near, far, ents, vol_cells, vol_start, vols, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
+        TickFrame { tick, side, cells: ent_cells, start, near, far, ents, vol_cells, vol_start, vols, marks, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, cells: Vec::new(), start: vec![0], near: Vec::new(), far: Vec::new(), ents: Vec::new(), vol_cells: Vec::new(), vol_start: vec![0], vols: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
+        Self { tick: 0, side: 1, cells: Vec::new(), start: vec![0], near: Vec::new(), far: Vec::new(), ents: Vec::new(), vol_cells: Vec::new(), vol_start: vec![0], vols: Vec::new(), marks: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.
@@ -654,6 +672,22 @@ impl TickFrame {
             }
         }
         out.extend_from_slice(volleys);
+        // Protocol 122: the statuses others can see on everything near (the 5 x 5 cells).
+        let at = out.len();
+        out.push(0);
+        let mut n = 0u8;
+        for &(cell, id, bits) in &self.marks {
+            let (x, y) = ((cell as i32) % self.side, (cell as i32) / self.side);
+            if (x - cx).abs() > 2 || (y - cy).abs() > 2 || id as u32 == ch {
+                continue;
+            }
+            if n as usize >= MARK_CAP {
+                break;
+            }
+            write_mark(out, id, bits);
+            n += 1;
+        }
+        out[at] = n;
         out[head + 28..head + 30].copy_from_slice(&(ents as u16).to_le_bytes());
         out[head + 30..head + 32].copy_from_slice(&(vols as u16).to_le_bytes());
         out[head + SNAP_HEAD] = segs;

@@ -159,6 +159,12 @@ DEVICES = [
 # plays them as bursts (`props::BURSTS`, same order at the end): a summon or trap vanishing, a
 # machine wrecked, an aura running out, a step's start and end, a status taking hold, a shift.
 BURST_FX = [
+    # FX-006 (S58 review): the old Holy Nova / Dark Spell / Heaven's Fury sheets from
+    # tools/make_props.py read as flat pale blobs in game; PVFX art replaces them (same keys,
+    # so re-running make_props.py would undo this: run `import_vfx.py --only effects` after it).
+    ("holy-nova", "holy/holy-nova", 2.6),
+    ("dark-burst", "shadow/shadow-burst", 2.6),
+    ("heavens-fury", "holy/divine-beam", 4.0),
     ("fx-poof", "impacts/death-poof", 0.9),
     ("fx-wreck", "explosions/small-explosion", 1.4),
     ("fx-dispel", "arcane/dispel", 1.6),
@@ -209,6 +215,19 @@ STATUS_FX = [
     ("sf-berserk", "status/berserk", 1.3),
     ("sf-armor", "ice/frost-armor", 1.5),
     ("sf-regen", "holy/regen-aura", 1.3),
+    # Protocol 122: statuses others see on monsters and players (lw_shared::status::SHOWN).
+    ("sf-slowed", "status/slowed", 1.0),
+    ("sf-cursed", "shadow/doom-mark", 0.9),
+    ("sf-weak", "ui/debuff-arrow", 0.7),
+    ("sf-exposed", "status/target-mark", 1.0),
+    ("sf-broken", "ui/guard-break", 0.8),
+    ("sf-bleeding", "status/bleeding", 1.0),
+    ("sf-paralyzed", "status/electrified", 1.1),
+    ("sf-poisoned", "status/poisoned", 1.2),
+    ("sf-stasis", "status/frozen-chill", 0.9),
+    ("sf-tslow", "arcane/time-stop", 0.9),
+    ("sf-locked", "status/petrified", 1.0),
+    ("sf-inspired", "status/blessed", 1.2),
 ]
 # What a device leaves as it goes (expires or is destroyed): its "gone" burst. Devices that go
 # off (a burst) show their explosion instead.
@@ -444,6 +463,10 @@ def effects():
         if cut:
             # Only the burst: from that fraction on, centred where it struck.
             frames = frames[int(len(frames) * cut[0]):]
+        # FX-006: the packs end on faded-out frames; drop the (near) blank tail so a loop never
+        # blinks off and a burst spends its time on something visible.
+        while len(frames) > 1 and max(frames[-1].getchannel("A").getextrema()[1], 0) < 20:
+            frames.pop()
         frames, pivot = trim(frames, pivot)
         if cut:
             pivot = (frames[0].width / 2, frames[0].height / 2)

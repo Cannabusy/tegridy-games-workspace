@@ -4086,6 +4086,35 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   with no item icon (Bolt Case and others: waiting on Austin's art).
 - Tests: `cargo test --release --workspace`; `device_art_tests`, `fx_matrix` (regenerated).
 
+### S58 review round 1 (2026-12-16, REV-001 items 1-4), **protocol 122**
+
+- Matrix: 0 PLACEHOLDER, 0 PROCEDURAL (was 40 and 90). Regenerate with
+  `LOTL_FX_MATRIX=<abs path> cargo test --release -p lw-client fx_matrix`.
+- Impacts and casts: `fxpick.rs` reads a volley's element from its colour (bullet, physical, or
+  fire/ice/water/nature/lightning/holy/arcane/shadow) and plays PVFX `fx-hit-*` / `fx-cast-*`
+  bursts (`props::FX_HIT_0`, `FX_CAST_0`); guns play `fx-muzzle` (16 facings). The spark and
+  cast-ring primitives are gone (`VfxKind::Impact`/`Cast` removed).
+- Your own Damaging/Berserk/Healing/Armored show PVFX loops (`sf-power`, `sf-berserk`,
+  `sf-regen`, `sf-armor`) in place of colour rings.
+- Protocol 122: `S_SNAP` ends with status marks (`lw_protocol::write_mark/read_marks`,
+  `lw_shared::status::SHOWN` bits; server `frame.rs` builds them for players and awake monsters,
+  within 2 cells, not yourself, cap 120). Client `Game::marks`; `Props::marks` draws one status
+  at a time (a second each) at the entity's feet, PVFX loops `props::MARK_FX` (`sf-slowed`,
+  `sf-cursed`, `sf-weak`, `sf-exposed`, `sf-broken`, `sf-bleeding`, `sf-paralyzed`,
+  `sf-poisoned`, `sf-stasis`, `sf-tslow`, `sf-locked`, `sf-inspired`, plus the self loops).
+  Appended bytes only: no save change, no wipe.
+- Item icons: Bolt Case 0-6 from the craftpix arrow-and-bolt pack (`import_family_icons.py`).
+- FX-006: `render.rs` `fx_sheet_draws` (LOTL_FX_SHOTS=dir) draws every burst, self loop and mark
+  on the training dummy at its game anchor and layer, five moments each; sheets in project files
+  `previews/fx-006/`. Fixed from it: trailing blank frames dropped in `import_vfx.py` (loops
+  blinked off), marks moved from mid-body to the feet, and the old Holy Nova / Dark Burst /
+  Heaven's Fury sheets (flat pale blobs) replaced by PVFX `holy/holy-nova`,
+  `shadow/shadow-burst`, `holy/divine-beam` (same keys; re-running `make_props.py` undoes it, so
+  run `import_vfx.py --only effects` after it). Not done: a frame-time line.
+- Coordinator note: the art audit of Austin's local folder found a sci-fi plasma cannon turret
+  (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
+  ballista Sentry (`import_vfx.py` OBJECTS).
+
 ## 2026-12-16: Requirements register (amendment A §1)
 
 - New `docs/requirements-register.md`: the permanent traceability register Austin asked for in

@@ -264,6 +264,9 @@ pub struct Game {
     pub devices: HashMap<u16, Ent>,
     pub vols: Vec<Vol>,
     pub corpses: Vec<Corpse>,
+    /// What statuses others can see on the monsters and players near (protocol 122): entity
+    /// id to `lw_shared::status::SHOWN` bits, as the last snapshot listed them.
+    pub marks: std::collections::HashMap<u16, u32>,
     /// Kinds of the monsters seen dying since the frame last took them (voice lines).
     pub slain: Vec<u16>,
     pub floats: Vec<Float>,
@@ -463,6 +466,7 @@ impl Game {
             devices: HashMap::new(),
             vols: Vec::new(),
             corpses: Vec::new(),
+            marks: Default::default(),
             slain: Vec::new(),
             floats: Vec::new(),
             vfx: Vec::new(),
@@ -1039,6 +1043,9 @@ impl Game {
         self.ents.retain(|_, e| (e.samples[2].1 - mx).abs() < 30.0 && (e.samples[2].2 - my).abs() < 30.0);
         self.devices.retain(|_, e| (e.samples[2].1 - mx).abs() < 30.0 && (e.samples[2].2 - my).abs() < 30.0);
 
+        // Protocol 122: after the volleys, the statuses others can see on what is near.
+        let marks_at = (at + volleys * VOLLEY_BYTES).min(b.len());
+        self.marks = read_marks(&b[marks_at..]).into_iter().collect();
         for rec in b[at.min(b.len())..].chunks_exact(VOLLEY_BYTES).take(volleys) {
             let v = VolleyMsg::decode(rec);
             let (wx, wy) = (near16(v.x, self.anchor.0), near16(v.y, self.anchor.1));

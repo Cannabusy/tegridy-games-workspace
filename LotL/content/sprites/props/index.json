@@ -101,14 +101,16 @@
  },
  "holy-nova": {
   "file": "props/holy-nova.png",
-  "frames": 10,
-  "w": 128,
-  "h": 64,
+  "frames": 24,
+  "w": 104,
+  "h": 97,
   "anchor": [
-   64,
-   34
+   51,
+   40
   ],
-  "fps": 18
+  "fps": 14,
+  "tiles": 2.6,
+  "secs": 1.68
  },
  "heal": {
   "file": "props/heal.png",
@@ -145,25 +147,29 @@
  },
  "dark-burst": {
   "file": "props/dark-burst.png",
-  "frames": 9,
-  "w": 128,
-  "h": 128,
+  "frames": 12,
+  "w": 86,
+  "h": 84,
   "anchor": [
-   64,
-   70
+   44,
+   44
   ],
-  "fps": 16
+  "fps": 14,
+  "tiles": 2.6,
+  "secs": 0.84
  },
  "heavens-fury": {
   "file": "props/heavens-fury.png",
-  "frames": 12,
-  "w": 128,
-  "h": 128,
+  "frames": 18,
+  "w": 46,
+  "h": 96,
   "anchor": [
-   64,
-   120
+   23,
+   88
   ],
-  "fps": 16
+  "fps": 14,
+  "tiles": 4.0,
+  "secs": 1.26
  },
  "grenade-blast": {
   "file": "props/grenade-blast.png",
@@ -2298,7 +2304,7 @@
  },
  "fx-poof": {
   "file": "props/fx-poof.png",
-  "frames": 13,
+  "frames": 12,
   "w": 46,
   "h": 42,
   "anchor": [
@@ -2307,11 +2313,11 @@
   ],
   "fps": 14,
   "tiles": 0.9,
-  "secs": 0.91
+  "secs": 0.84
  },
  "fx-wreck": {
   "file": "props/fx-wreck.png",
-  "frames": 14,
+  "frames": 13,
   "w": 63,
   "h": 63,
   "anchor": [
@@ -2320,11 +2326,11 @@
   ],
   "fps": 17,
   "tiles": 1.4,
-  "secs": 0.84
+  "secs": 0.78
  },
  "fx-dispel": {
   "file": "props/fx-dispel.png",
-  "frames": 17,
+  "frames": 15,
   "w": 76,
   "h": 84,
   "anchor": [
@@ -2333,11 +2339,11 @@
   ],
   "fps": 17,
   "tiles": 1.6,
-  "secs": 1.02
+  "secs": 0.9
  },
  "fx-blink-out": {
   "file": "props/fx-blink-out.png",
-  "frames": 19,
+  "frames": 17,
   "w": 49,
   "h": 79,
   "anchor": [
@@ -2346,11 +2352,11 @@
   ],
   "fps": 17,
   "tiles": 1.7,
-  "secs": 1.14
+  "secs": 1.02
  },
  "fx-blink-in": {
   "file": "props/fx-blink-in.png",
-  "frames": 19,
+  "frames": 18,
   "w": 40,
   "h": 64,
   "anchor": [
@@ -2359,11 +2365,11 @@
   ],
   "fps": 17,
   "tiles": 1.7,
-  "secs": 1.14
+  "secs": 1.08
  },
  "fx-dash": {
   "file": "props/fx-dash.png",
-  "frames": 13,
+  "frames": 12,
   "w": 68,
   "h": 30,
   "anchor": [
@@ -2372,11 +2378,11 @@
   ],
   "fps": 17,
   "tiles": 0.6,
-  "secs": 0.78
+  "secs": 0.72
  },
  "fx-dash-in": {
   "file": "props/fx-dash-in.png",
-  "frames": 9,
+  "frames": 8,
   "w": 57,
   "h": 38,
   "anchor": [
@@ -2385,11 +2391,11 @@
   ],
   "fps": 17,
   "tiles": 1.0,
-  "secs": 0.54
+  "secs": 0.48
  },
  "fx-haste": {
   "file": "props/fx-haste.png",
-  "frames": 17,
+  "frames": 15,
   "w": 104,
   "h": 53,
   "anchor": [
@@ -2398,11 +2404,11 @@
   ],
   "fps": 17,
   "tiles": 1.2,
-  "secs": 1.02
+  "secs": 0.9
  },
  "fx-vanish": {
   "file": "props/fx-vanish.png",
-  "frames": 21,
+  "frames": 20,
   "w": 62,
   "h": 50,
   "anchor": [
@@ -2411,7 +2417,7 @@
   ],
   "fps": 14,
   "tiles": 1.4,
-  "secs": 1.47
+  "secs": 1.4
  },
  "fx-power": {
   "file": "props/fx-power.png",
@@ -2441,7 +2447,7 @@
  },
  "fx-shift": {
   "file": "props/fx-shift.png",
-  "frames": 13,
+  "frames": 12,
   "w": 56,
   "h": 55,
   "anchor": [
@@ -2450,7 +2456,7 @@
   ],
   "fps": 14,
   "tiles": 1.5,
-  "secs": 0.91
+  "secs": 0.84
  },
  "sf-stun": {
   "file": "props/sf-stun.png",
@@ -2506,7 +2512,7 @@
  },
  "fx-hit-spark": {
   "file": "props/fx-hit-spark.png",
-  "frames": 8,
+  "frames": 7,
   "w": 54,
   "h": 62,
   "anchor": [
@@ -2515,11 +2521,11 @@
   ],
   "fps": 12,
   "tiles": 0.8,
-  "secs": 0.64
+  "secs": 0.56
  },
  "fx-hit-bullet": {
   "file": "props/fx-hit-bullet.png",
-  "frames": 12,
+  "frames": 11,
   "w": 44,
   "h": 40,
   "anchor": [
@@ -2528,11 +2534,11 @@
   ],
   "fps": 17,
   "tiles": 0.7,
-  "secs": 0.72
+  "secs": 0.66
  },
  "fx-hit-fire": {
   "file": "props/fx-hit-fire.png",
-  "frames": 12,
+  "frames": 10,
   "w": 47,
   "h": 48,
   "anchor": [
@@ -2541,11 +2547,11 @@
   ],
   "fps": 14,
   "tiles": 0.9,
-  "secs": 0.84
+  "secs": 0.7
  },
  "fx-hit-ice": {
   "file": "props/fx-hit-ice.png",
-  "frames": 10,
+  "frames": 8,
   "w": 47,
   "h": 46,
   "anchor": [
@@ -2554,11 +2560,11 @@
   ],
   "fps": 14,
   "tiles": 0.9,
-  "secs": 0.7
+  "secs": 0.56
  },
  "fx-hit-water": {
   "file": "props/fx-hit-water.png",
-  "frames": 13,
+  "frames": 12,
   "w": 56,
   "h": 49,
   "anchor": [
@@ -2567,11 +2573,11 @@
   ],
   "fps": 14,
   "tiles": 0.9,
-  "secs": 0.91
+  "secs": 0.84
  },
  "fx-hit-nature": {
   "file": "props/fx-hit-nature.png",
-  "frames": 17,
+  "frames": 16,
   "w": 73,
   "h": 34,
   "anchor": [
@@ -2580,11 +2586,11 @@
   ],
   "fps": 14,
   "tiles": 0.7,
-  "secs": 1.19
+  "secs": 1.12
  },
  "fx-hit-lightning": {
   "file": "props/fx-hit-lightning.png",
-  "frames": 9,
+  "frames": 7,
   "w": 38,
   "h": 51,
   "anchor": [
@@ -2593,11 +2599,11 @@
   ],
   "fps": 17,
   "tiles": 0.9,
-  "secs": 0.54
+  "secs": 0.42
  },
  "fx-hit-holy": {
   "file": "props/fx-hit-holy.png",
-  "frames": 13,
+  "frames": 11,
   "w": 42,
   "h": 48,
   "anchor": [
@@ -2606,11 +2612,11 @@
   ],
   "fps": 14,
   "tiles": 0.9,
-  "secs": 0.91
+  "secs": 0.77
  },
  "fx-hit-arcane": {
   "file": "props/fx-hit-arcane.png",
-  "frames": 12,
+  "frames": 11,
   "w": 42,
   "h": 42,
   "anchor": [
@@ -2619,11 +2625,11 @@
   ],
   "fps": 17,
   "tiles": 0.9,
-  "secs": 0.72
+  "secs": 0.66
  },
  "fx-hit-shadow": {
   "file": "props/fx-hit-shadow.png",
-  "frames": 11,
+  "frames": 10,
   "w": 43,
   "h": 42,
   "anchor": [
@@ -2632,11 +2638,11 @@
   ],
   "fps": 14,
   "tiles": 0.9,
-  "secs": 0.77
+  "secs": 0.7
  },
  "fx-cast-fire": {
   "file": "props/fx-cast-fire.png",
-  "frames": 15,
+  "frames": 14,
   "w": 58,
   "h": 61,
   "anchor": [
@@ -2645,11 +2651,11 @@
   ],
   "fps": 17,
   "tiles": 1.3,
-  "secs": 0.9
+  "secs": 0.84
  },
  "fx-cast-ice": {
   "file": "props/fx-cast-ice.png",
-  "frames": 16,
+  "frames": 15,
   "w": 62,
   "h": 58,
   "anchor": [
@@ -2658,11 +2664,11 @@
   ],
   "fps": 17,
   "tiles": 1.3,
-  "secs": 0.96
+  "secs": 0.9
  },
  "fx-cast-water": {
   "file": "props/fx-cast-water.png",
-  "frames": 13,
+  "frames": 12,
   "w": 63,
   "h": 59,
   "anchor": [
@@ -2671,11 +2677,11 @@
   ],
   "fps": 14,
   "tiles": 1.3,
-  "secs": 0.91
+  "secs": 0.84
  },
  "fx-cast-nature": {
   "file": "props/fx-cast-nature.png",
-  "frames": 13,
+  "frames": 12,
   "w": 56,
   "h": 55,
   "anchor": [
@@ -2684,11 +2690,11 @@
   ],
   "fps": 14,
   "tiles": 1.3,
-  "secs": 0.91
+  "secs": 0.84
  },
  "fx-cast-lightning": {
   "file": "props/fx-cast-lightning.png",
-  "frames": 15,
+  "frames": 14,
   "w": 56,
   "h": 56,
   "anchor": [
@@ -2697,11 +2703,11 @@
   ],
   "fps": 17,
   "tiles": 1.3,
-  "secs": 0.9
+  "secs": 0.84
  },
  "fx-cast-holy": {
   "file": "props/fx-cast-holy.png",
-  "frames": 16,
+  "frames": 15,
   "w": 56,
   "h": 53,
   "anchor": [
@@ -2710,11 +2716,11 @@
   ],
   "fps": 17,
   "tiles": 1.3,
-  "secs": 0.96
+  "secs": 0.9
  },
  "fx-cast-arcane": {
   "file": "props/fx-cast-arcane.png",
-  "frames": 13,
+  "frames": 12,
   "w": 54,
   "h": 54,
   "anchor": [
@@ -2723,11 +2729,11 @@
   ],
   "fps": 14,
   "tiles": 1.3,
-  "secs": 0.91
+  "secs": 0.84
  },
  "fx-cast-shadow": {
   "file": "props/fx-cast-shadow.png",
-  "frames": 13,
+  "frames": 12,
   "w": 64,
   "h": 63,
   "anchor": [
@@ -2736,7 +2742,7 @@
   ],
   "fps": 14,
   "tiles": 1.3,
-  "secs": 0.91
+  "secs": 0.84
  },
  "sf-power": {
   "file": "props/sf-power.png",
@@ -2802,5 +2808,161 @@
   "fps": 0,
   "tiles": 0.45,
   "facings": 16
+ },
+ "sf-slowed": {
+  "file": "props/sf-slowed.png",
+  "frames": 16,
+  "w": 48,
+  "h": 40,
+  "anchor": [
+   24,
+   34
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "secs": 1.28
+ },
+ "sf-cursed": {
+  "file": "props/sf-cursed.png",
+  "frames": 20,
+  "w": 43,
+  "h": 65,
+  "anchor": [
+   22,
+   24
+  ],
+  "fps": 12,
+  "tiles": 0.9,
+  "secs": 1.6
+ },
+ "sf-weak": {
+  "file": "props/sf-weak.png",
+  "frames": 12,
+  "w": 35,
+  "h": 50,
+  "anchor": [
+   17,
+   42
+  ],
+  "fps": 12,
+  "tiles": 0.7,
+  "secs": 0.96
+ },
+ "sf-exposed": {
+  "file": "props/sf-exposed.png",
+  "frames": 16,
+  "w": 60,
+  "h": 60,
+  "anchor": [
+   30,
+   30
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "secs": 0.96
+ },
+ "sf-broken": {
+  "file": "props/sf-broken.png",
+  "frames": 11,
+  "w": 50,
+  "h": 54,
+  "anchor": [
+   24,
+   24
+  ],
+  "fps": 17,
+  "tiles": 0.8,
+  "secs": 0.66
+ },
+ "sf-bleeding": {
+  "file": "props/sf-bleeding.png",
+  "frames": 20,
+  "w": 33,
+  "h": 46,
+  "anchor": [
+   13,
+   40
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "secs": 1.6
+ },
+ "sf-paralyzed": {
+  "file": "props/sf-paralyzed.png",
+  "frames": 14,
+  "w": 47,
+  "h": 50,
+  "anchor": [
+   24,
+   41
+  ],
+  "fps": 15,
+  "tiles": 1.1,
+  "secs": 0.91
+ },
+ "sf-poisoned": {
+  "file": "props/sf-poisoned.png",
+  "frames": 18,
+  "w": 55,
+  "h": 60,
+  "anchor": [
+   30,
+   53
+  ],
+  "fps": 12,
+  "tiles": 1.2,
+  "secs": 1.44
+ },
+ "sf-stasis": {
+  "file": "props/sf-stasis.png",
+  "frames": 14,
+  "w": 39,
+  "h": 47,
+  "anchor": [
+   19,
+   42
+  ],
+  "fps": 14,
+  "tiles": 0.9,
+  "secs": 0.98
+ },
+ "sf-tslow": {
+  "file": "props/sf-tslow.png",
+  "frames": 25,
+  "w": 119,
+  "h": 104,
+  "anchor": [
+   53,
+   49
+  ],
+  "fps": 17,
+  "tiles": 0.9,
+  "secs": 1.5
+ },
+ "sf-locked": {
+  "file": "props/sf-locked.png",
+  "frames": 16,
+  "w": 61,
+  "h": 45,
+  "anchor": [
+   30,
+   40
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "secs": 1.12
+ },
+ "sf-inspired": {
+  "file": "props/sf-inspired.png",
+  "frames": 16,
+  "w": 34,
+  "h": 55,
+  "anchor": [
+   17,
+   55
+  ],
+  "fps": 12,
+  "tiles": 1.2,
+  "secs": 1.28
  }
 }
