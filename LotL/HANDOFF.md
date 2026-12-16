@@ -5245,3 +5245,48 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
 - `Exchange::buy_room` keeps "no limit" as u32::MAX after a buy. It read u32::MAX minus what was
   bought (4294967293 in the quote). `count_bought` saturates.
 - Test: market_rarity.rs `no_self_trades_and_no_limit_stays_no_limit`.
+## 2026-12-16: Stream A batch 5 (Austin's 15:52 UTC milestone list)
+
+- **PERSIST-009, equipment swaps** (`game::interruption_tests`, new): with a full 20-piece pack,
+  swaps are sent together with a Market listing of the same slot (both orders), a trade offer,
+  a bank deposit, a wear-from-bank sent twice, a pickup onto a full pack, a disconnect, and a
+  softcore death, each in one tick. After every tick, the save text restores into a fresh world
+  with the same gold and the same gear id by id, a balanced ledger and nothing quarantined.
+- **Repeated crashes during recovery**: seven restarts in a row from a mid-transaction state,
+  at 0 to 31 ticks after loading, then a collect and pickup and four more restarts with the
+  client asking again. Everything is paid once, and gold and every gear id are unchanged.
+  Commands are never saved, so there is nothing to replay.
+- **PERSIST-008, ids**:
+  - The owner now sees their ids. `S_INV` ends with the 24 worn and pack ids, and `S_TRADE`
+    ends with the bank ids. The tooltip shows a dim "Item no. XXX-XXXX-XXXX" line; the worn
+    tooltip was seen rendered.
+  - One piece keeps its id through pack, worn, bank, trade, a loot bag, a restart and a
+    hand-over (`a_piece_keeps_its_instance_id_through_every_storage_and_trade_path`).
+  - Two bugs found and fixed:
+    - Taking the last piece out of a bag dropped the bag and its tag, so the piece was minted
+      anew. Fixed with `World::empty_bag_gone` and `Instances::loose`.
+    - Serials past 4,095 in a second carried into the world-number bits, and a fast restart
+      could mint serials again. Fixed: the count rolls into the next second, and
+      `Instances::past_saved` skips this world's serials found in the saves, both at start
+      (from the duplicate scan, one read) and on each load.
+- **STAB-006**: new test for a permadeath in the tick the server stops.
+- **Market rarity rollback guard**: `--rollback-check` now also reads unfinished save batches
+  (`characters/journal/*.batch`) and guide prices kept for rarity codes (`data/guides.tsv`,
+  per world). The release workflow gained a `build_ref` input. A rollback is now that
+  workflow run at the older commit; it rebuilds both the client and server, and its new
+  "Market rollback guard" step runs the check on the VPS before anything changes whenever the
+  older build lacks `town::listing`. See docs/operations.md.
+- **Protocol 127 bundle** (the lead's ask; stream B agreed on the source):
+  - New `S_MARKET_HISTORY` (0x2A) carries a player's last 20 fills, each with code (with
+    rarity under the flag), qty, price, side and unix time.
+  - It is sent after each fill and on `ACT_MARKET_HISTORY` (13). It is held in a bounded
+    in-memory buffer (`Exchange::recent`/`record_fill`) that moves with the purse; nothing
+    reads the market-trades log in the tick.
+  - The client stores it in `Game::market_history`. Stream C builds the view and sends
+    ACT 13 when the Market opens.
+  - PROTOCOL stays 127 (stream B bumped it).
+- **CLIENT-007**: `lotl-windows-timing.yml` ran green (run 49838265824). Its artifact and step
+  summary are blob links this container cannot fetch, so the workflow now also posts the
+  numbers as annotations. Austin sends his own startup.log.
+- UX-102 (enemy statuses on the wire) needs no 127 change: protocol 122's snapshot status
+  marks already carry them (FX-002, S58). The UI backlog row is stale.

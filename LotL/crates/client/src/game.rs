@@ -336,6 +336,11 @@ pub struct Game {
     pub food: (u8, u16, f64),
     /// Insured items (the Fatekeeper), matched by value against what you hold.
     pub insured: Vec<u64>,
+    /// Your latest Market fills (`S_MARKET_HISTORY`), oldest first; empty until the server
+    /// sends them (after a fill, or when asked with `ACT_MARKET_HISTORY`).
+    pub market_history: Vec<lw_protocol::MarketFill>,
+    /// The instance id of each worn slot, then each pack slot (0: none, or an older server).
+    pub ids: [u64; EQUIP_SLOTS + PACK_SLOTS],
     /// Elixirs drunk per stat (`class::ELIXIR_CAP`).
     pub elixirs: lw_shared::class::Elixirs,
     /// An inventory has come since joining (changes after it are things you did).
@@ -507,6 +512,8 @@ impl Game {
             luck: (0, 0.0),
             food: (0, 0, 0.0),
             insured: Vec::new(),
+            ids: [0; EQUIP_SLOTS + PACK_SLOTS],
+            market_history: Vec::new(),
             elixirs: [0; lw_shared::class::STAT_COUNT],
             inv_seen: false,
             fell_for_good: false,
@@ -804,12 +811,23 @@ impl Game {
                 if let Some(&m) = b.get(at + 6 + 8 * count) {
                     (self.soft, self.mode_swapped) = (m & 1 != 0, m & 2 != 0);
                 }
+                // Then the instance ids of the worn and pack slots (none from an older server).
+                let ids_at = at + 7 + 8 * count;
+                self.ids = match b.get(ids_at..ids_at + 8 * (EQUIP_SLOTS + PACK_SLOTS)) {
+                    Some(r) => std::array::from_fn(|k| u64::from_le_bytes(r[8 * k..8 * k + 8].try_into().unwrap())),
+                    None => [0; EQUIP_SLOTS + PACK_SLOTS],
+                };
                 self.inv_seen = true;
                 self.bags = b[INV_HEAD + 1..]
                     .chunks_exact(BAG_BYTES)
                     .take(b[INV_HEAD] as usize)
                     .map(|r| Bag { x: u32_at(r, 0) as f32 / 16.0, y: u32_at(r, 4) as f32 / 16.0, items: std::array::from_fn(|i| u64::from_le_bytes(r[8 + 8 * i..16 + 8 * i].try_into().unwrap())) })
                     .collect();
+            }
+            Some(&S_MARKET_HISTORY) => {
+                if let Some(h) = lw_protocol::MarketHistory::decode(b) {
+                    self.market_history = h.fills;
+                }
             }
             Some(&S_BARTER) => {
                 if let Some(st) = BarterState::decode(b) {

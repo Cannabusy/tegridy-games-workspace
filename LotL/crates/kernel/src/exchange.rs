@@ -122,6 +122,21 @@ pub struct Trade {
     pub taker_buy: bool,
 }
 
+/// One of a character's own fills, for their Market history (`S_MARKET_HISTORY`, the protocol
+/// 127 bundle): the code as the book keys it (with `--market-rarity`, the listing code with its
+/// rarity), how many, gold each, which side they were on, and the tick.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Fill {
+    pub tick: i64,
+    pub code: u64,
+    pub qty: u32,
+    pub price: i64,
+    pub buy: bool,
+}
+
+/// How many of a character's latest fills are kept (in memory only; a restart starts afresh).
+pub const RECENT_FILLS: usize = 20;
+
 /// Trades kept waiting for the server to take them; past this the newest are counted in
 /// `trades_dropped` instead (only if nothing ever takes them, as in tests).
 pub const TRADES_KEPT: usize = 100_000;
@@ -170,6 +185,10 @@ pub struct Exchange {
     /// show what a thing really sells for (a megarare far above its stock worth). Live: the
     /// band holds, as before. Neither way limits any player's price.
     pub guide_unbounded: bool,
+    /// Each character's latest fills, newest last (at most `RECENT_FILLS`), and a revision that
+    /// goes up with each one and each time they ask for them (`ask_recent`).
+    pub recent: Vec<std::collections::VecDeque<Fill>>,
+    pub recent_rev: Vec<u32>,
 }
 
 /// The guide moves a tenth of the way to each trade's price, at most 5% (and at least 1).
@@ -196,6 +215,8 @@ impl Exchange {
         self.rev.push(0);
         self.paused.push(false);
         self.owner.push(self.owner.len() as u32);
+        self.recent.push(Default::default());
+        self.recent_rev.push(0);
     }
 
     /// `to` is a character of the same account as `from` (the purse moved between them):
@@ -209,6 +230,41 @@ impl Exchange {
 
     fn same_owner(&self, a: u32, b: u32) -> bool {
         a == b || self.owner.get(a as usize).is_some_and(|x| self.owner.get(b as usize) == Some(x))
+    }
+
+    /// Keep a fill in `who`'s history (bounded: the oldest goes past `RECENT_FILLS`).
+    fn record_fill(&mut self, who: u32, f: Fill) {
+        if let (Some(q), Some(r)) = (self.recent.get_mut(who as usize), self.recent_rev.get_mut(who as usize)) {
+            q.push_back(f);
+            while q.len() > RECENT_FILLS {
+                q.pop_front();
+            }
+            *r = r.wrapping_add(1).max(1);
+        }
+    }
+
+    /// `who` opened the Market: send their history again.
+    pub fn ask_recent(&mut self, who: u32) {
+        if let Some(r) = self.recent_rev.get_mut(who as usize) {
+            *r = r.wrapping_add(1).max(1);
+        }
+    }
+
+    /// The account's purse moves to another of its characters: the history goes with it.
+    pub fn move_recent(&mut self, from: u32, to: u32) {
+        if from == to || from as usize >= self.recent.len() || to as usize >= self.recent.len() {
+            return;
+        }
+        let moved = std::mem::take(&mut self.recent[from as usize]);
+        let q = &mut self.recent[to as usize];
+        q.extend(moved);
+        q.make_contiguous().sort_by_key(|f| f.tick);
+        while q.len() > RECENT_FILLS {
+            q.pop_front();
+        }
+        for k in [from, to] {
+            self.recent_rev[k as usize] = self.recent_rev[k as usize].wrapping_add(1).max(1);
+        }
     }
 
     /// The guide price of a thing, or `default` if it has none yet.
@@ -419,6 +475,9 @@ impl Exchange {
             } else {
                 self.trades_dropped += 1;
             }
+            let fill = Fill { tick: self.clock, code, qty: q, price: p, buy: true };
+            self.record_fill(b.0, fill);
+            self.record_fill(s.0, Fill { buy: false, ..fill });
             self.rev[other.who as usize] += 1;
             book.last = p;
             book.volume += q as u64;
@@ -707,6 +766,34 @@ mod tests {
 
     /// MKT-003 (P121 §29): each trade carries its number in the run, both offers (slot, when
     /// placed, whether this trade completed them) and the side that took the resting offer.
+    #[test]
+    fn each_side_keeps_its_last_fills_and_they_move_with_the_purse() {
+        let mut e = ex(3);
+        e.clock = 30;
+        e.place(0, 0, 10, false, 3, 1000).unwrap();
+        e.place(1, 0, 10, true, 2, 1200).unwrap();
+        assert_eq!(e.recent[0].iter().copied().collect::<Vec<_>>(), vec![Fill { tick: 30, code: 10, qty: 2, price: 1000, buy: false }]);
+        assert_eq!(e.recent[1].iter().copied().collect::<Vec<_>>(), vec![Fill { tick: 30, code: 10, qty: 2, price: 1000, buy: true }]);
+        assert!(e.recent[2].is_empty() && e.recent_rev[2] == 0, "nothing for a bystander");
+        let rev = e.recent_rev[1];
+        e.ask_recent(1);
+        assert_ne!(e.recent_rev[1], rev, "asking sends it again");
+        // Bounded: only the newest RECENT_FILLS stay.
+        for k in 0..30 {
+            e.clock = 100 + k;
+            e.place(0, 1, 11, false, 1, 50).unwrap();
+            e.place(1, 1, 11, true, 1, 50).unwrap();
+            e.collect(0, 1, 99);
+            e.collect(1, 1, 99);
+        }
+        assert_eq!(e.recent[1].len(), RECENT_FILLS);
+        assert_eq!(e.recent[1].back().unwrap().tick, 129, "newest last");
+        // The purse moves to another character of the account: so does the history.
+        e.move_recent(1, 2);
+        assert!(e.recent[1].is_empty());
+        assert_eq!(e.recent[2].len(), RECENT_FILLS);
+    }
+
     #[test]
     fn trades_carry_their_orders() {
         let mut e = ex(3);

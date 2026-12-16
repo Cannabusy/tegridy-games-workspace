@@ -2037,6 +2037,11 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             tip.lines.push((TIP_RULE.to_string(), 0));
             tip.lines.push((how.to_string(), MUTE));
         }
+        // Your own worn or carried gear: which copy it is (its instance id's serial), so a
+        // support request can name it (PERSIST-008).
+        if let Some(id) = g.ids.get(at as usize).copied().filter(|&id| at < AT_BAG && id != 0) {
+            tip.lines.push((serial_text(id), MUTE));
+        }
         Some(tip)
     });
     if st.item_tip.is_none() {
@@ -2143,6 +2148,13 @@ fn mini_icon(c: &mut Canvas, cx: i32, cy: i32, pat: &[&str], col: u32) {
             }
         }
     }
+}
+
+/// An instance id as players see it: its serial (the low 44 bits; the design is the item
+/// itself), in groups of four hex digits.
+pub fn serial_text(id: u64) -> String {
+    let hex = format!("{:011X}", id & ((1u64 << 44) - 1));
+    format!("Item no. {}-{}-{}", &hex[..3], &hex[3..7], &hex[7..])
 }
 
 pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {

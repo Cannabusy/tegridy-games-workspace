@@ -2515,6 +2515,7 @@ impl World {
         // Buy limits are the account's too, so a fresh character cannot buy past them
         // (Austin, 2026-12-13: make one, buy to the limit, bank it, delete it, repeat).
         self.exchange.move_limits(from, to, self.tick as i64, self.buy_window());
+        self.exchange.move_recent(from, to);
         self.exchange.rev[from as usize] += 1;
         self.exchange.rev[to as usize] += 1;
         self.move_pets(from, to);
@@ -5693,7 +5694,7 @@ impl World {
         if let Some(i) = bag {
             self.public_rev += (self.bags[i].owner == PUBLIC) as u32;
             if self.bags[i].items == [0; BAG_SLOTS] {
-                self.bags.swap_remove(i);
+                self.empty_bag_gone(i);
             }
         }
         let c = &mut self.chars[id as usize];
@@ -5781,7 +5782,7 @@ impl World {
                     self.public_rev += (self.bags[i].owner == PUBLIC) as u32;
                     self.bags[i].items[(at - AT_BAG) as usize] = what;
                     if self.bags[i].items == [0; BAG_SLOTS] {
-                        self.bags.swap_remove(i);
+                        self.empty_bag_gone(i);
                     }
                 }
             }

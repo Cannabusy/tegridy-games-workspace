@@ -97,11 +97,11 @@ fn main() {
         // any. Run it with the live build before swapping in a rollback copy
         // (docs/operations.md).
         if args.iter().any(|a| a == "--rollback-check") {
-            let found = rollback_blockers(&accounts_dir.join("characters"));
+            let found = rollback_blockers(&accounts_dir.join("characters"), &data);
             for f in &found {
                 println!("NOT PLAIN {f}");
             }
-            println!("{} saved Market offers a plain-listing build would misread", found.len());
+            println!("{} saved Market states a plain-listing build would misread", found.len());
             std::process::exit(if found.is_empty() { 0 } else { 1 });
         }
     }
@@ -320,19 +320,59 @@ mod args_file_tests {
     }
 }
 
-/// Every saved Market offer, in every account file of `dir`, whose code is not the plain
-/// listing code (`--rollback-check`): `account/character slot N code C`.
-fn rollback_blockers(dir: &std::path::Path) -> Vec<String> {
+/// Every persisted Market state a plain-listing build (protocol 126 and before) would misread
+/// (`--rollback-check`, DR-02): a saved offer whose code is not its plain listing code, in
+/// every account file of `characters` and in an unfinished save batch there (`journal/`,
+/// which the next start writes out); and a guide price kept for a rarity-keyed code in
+/// `data/guides.tsv` or a world folder's (an older build files it under the plain code, over
+/// the Common guide). Market logs (market-trades, market-stats) are append-only and an older
+/// build only writes them, so they are not read here.
+fn rollback_blockers(characters: &std::path::Path, data: &std::path::Path) -> Vec<String> {
     let mut out = Vec::new();
-    let Ok(files) = std::fs::read_dir(dir) else { return out };
-    let mut paths: Vec<PathBuf> = files.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()) == Some("tsv")).collect();
-    paths.sort();
-    for path in paths {
-        let (Some(account), Ok(text)) = (path.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&path)) else { continue };
-        for c in store::parse(&text).chars {
+    let offers = |out: &mut Vec<String>, at: &str, text: &str| {
+        for c in store::parse(text).chars {
             for (slot, o) in &c.offers {
                 if o.code != 0 && lw_kernel::town::plain(o.code) != o.code {
-                    out.push(format!("{account}/{} slot {slot} code {:#x}", c.name, o.code));
+                    out.push(format!("{at}/{} slot {slot} code {:#x}", c.name, o.code));
+                }
+            }
+        }
+    };
+    let files = |dir: &std::path::Path, ext: &str| -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> = std::fs::read_dir(dir).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()) == Some(ext)).collect()).unwrap_or_default();
+        v.sort();
+        v
+    };
+    for path in files(characters, "tsv") {
+        if let (Some(account), Ok(text)) = (path.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&path)) {
+            offers(&mut out, account, &text);
+        }
+    }
+    // An unfinished batch: `@@account\t<name>\t<bytes>\n<file>` blocks.
+    for path in files(&characters.join("journal"), "batch") {
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let mut rest = text.as_str();
+        while let Some(head) = rest.strip_prefix("@@account\t") {
+            let Some((line, after)) = head.split_once('\n') else { break };
+            let Some((account, len)) = line.split_once('\t').and_then(|(a, l)| Some((a, l.parse::<usize>().ok()?))) else { break };
+            let Some(body) = after.get(..len) else { break };
+            offers(&mut out, &format!("journal {account}"), body);
+            rest = &after[len..];
+        }
+    }
+    // Guide prices: the data folder's own file and each world folder's.
+    let mut guides = vec![data.join("guides.tsv")];
+    if let Ok(d) = std::fs::read_dir(data) {
+        let mut sub: Vec<PathBuf> = d.flatten().map(|e| e.path().join("guides.tsv")).filter(|p| p.is_file()).collect();
+        sub.sort();
+        guides.extend(sub);
+    }
+    for path in guides {
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        for line in text.lines() {
+            if let Some(code) = line.split_once('\t').and_then(|(c, _)| c.trim().parse::<u64>().ok()) {
+                if lw_kernel::town::plain(code) != code && lw_kernel::town::tradeable(lw_kernel::town::plain(code)) {
+                    out.push(format!("{} guide for code {code:#x}", path.display()));
                 }
             }
         }
@@ -342,10 +382,11 @@ fn rollback_blockers(dir: &std::path::Path) -> Vec<String> {
 
 #[cfg(test)]
 mod rollback_tests {
-    /// DR-02 rollback guard: plain offers pass; an offer keyed by rarity blocks a binary
+    /// DR-02 rollback guard: plain offers and guides pass; an offer keyed by rarity (in an
+    /// account file or an unfinished save batch) or a guide kept for one blocks a binary
     /// rollback to a plain-listing build.
     #[test]
-    fn rarity_keyed_offers_block_a_binary_rollback() {
+    fn rarity_keyed_market_states_block_a_binary_rollback() {
         use crate::persist::{self, Saved};
         use lw_kernel::item::{self, Mods};
         let dir = std::env::temp_dir().join(format!("lotl-rollback-{}", std::process::id()));
@@ -358,12 +399,30 @@ mod rollback_tests {
             let s = Saved { name: name.into(), account: name.to_lowercase(), class: lw_kernel::class::KNIGHT, level: 3, offers: vec![(0, offer(code))], ..Saved::default() };
             std::fs::write(dir.join(format!("{}.tsv", name.to_lowercase())), crate::store::header("w1", 0) + &persist::line(&s)).unwrap();
         };
+        let data = dir.join("data");
+        std::fs::create_dir_all(data.join("us-north-east-2")).unwrap();
         write("Ann", plain);
-        assert!(super::rollback_blockers(&dir).is_empty(), "plain offers roll back fine");
+        std::fs::write(data.join("guides.tsv"), format!("{}\t5000\n", lw_kernel::town::plain(plain))).unwrap();
+        assert!(super::rollback_blockers(&dir, &data).is_empty(), "plain offers and guides roll back fine");
         write("Bo", rare);
-        let found = super::rollback_blockers(&dir);
+        let found = super::rollback_blockers(&dir, &data);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].starts_with("bo/Bo slot 0"));
+        std::fs::remove_file(dir.join("bo.tsv")).unwrap();
+        // The same offer only in an unfinished save batch.
+        std::fs::create_dir_all(dir.join("journal")).unwrap();
+        let s = Saved { name: "Cy".into(), account: "cy".into(), class: lw_kernel::class::KNIGHT, level: 3, offers: vec![(2, offer(rare))], ..Saved::default() };
+        let body = crate::store::header("w1", 0) + &persist::line(&s);
+        std::fs::write(dir.join("journal").join("w1.batch"), format!("@@account\tcy\t{}\n{body}@@end\n", body.len())).unwrap();
+        let found = super::rollback_blockers(&dir, &data);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("journal cy/Cy slot 2"), "{found:?}");
+        std::fs::remove_dir_all(dir.join("journal")).unwrap();
+        // A guide kept for a rarity-keyed code, in a world's folder.
+        std::fs::write(data.join("us-north-east-2").join("guides.tsv"), format!("{rare}\t9000\n")).unwrap();
+        let found = super::rollback_blockers(&dir, &data);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("guide for code"), "{found:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

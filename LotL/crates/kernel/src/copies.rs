@@ -95,11 +95,17 @@ pub struct Instances {
     /// Each character's quarantined copies: the gear and the id it claimed. Saved with the
     /// character (`quar=`); out of play until an admin releases them.
     pub quarantine: Vec<Vec<(Gear, u64)>>,
+    /// Tags of bags emptied and removed this tick (the last piece taken out): the next settle
+    /// sees them as having left, so the piece keeps its id where it went. Without this, the
+    /// tag went with the bag and the piece was minted anew (found 2026-12-16, PERSIST-008).
+    loose: Vec<(Tag, Place)>,
+    /// This world's number in serials (`start_at`).
+    world: u8,
 }
 
 impl Default for Instances {
     fn default() -> Self {
-        Instances { held: Vec::new(), vaults: Vec::new(), next: 1, events: Vec::new(), minted: 0, suspect: Vec::new(), quarantine: Vec::new() }
+        Instances { held: Vec::new(), vaults: Vec::new(), next: 1, events: Vec::new(), minted: 0, suspect: Vec::new(), quarantine: Vec::new(), loose: Vec::new(), world: 0 }
     }
 }
 
@@ -113,12 +119,34 @@ impl Instances {
     pub fn start_at(&mut self, unix_secs: i64, world: u8) {
         const EPOCH: i64 = 1_796_083_200;
         let secs = (unix_secs - EPOCH).max(1) as u64 & 0xFFF_FFFF;
-        self.next = self.next.max(secs << 16 | ((world & 15) as u64) << 12 | 1);
+        self.world = world & 15;
+        self.next = self.next.max(secs << 16 | (self.world as u64) << 12 | 1);
+    }
+
+    /// Never mint a serial this world gave out before: past any of this world's serials
+    /// already saved (the start-up scan of every save, and each id as a save is loaded). A
+    /// burst of more than 4,096 mints a second runs ahead of the clock, so a quick restart
+    /// could otherwise reach the same serials again, and the older copy, loading later, would
+    /// be taken for a duplicate (found 2026-12-16, stream A batch 5).
+    pub fn past_saved(&mut self, ids: impl IntoIterator<Item = u64>) {
+        for id in ids {
+            let serial = id & ((1 << SERIAL_BITS) - 1);
+            if (serial >> 12 & 15) as u8 == self.world && serial >= self.next {
+                self.next = serial;
+                self.advance();
+            }
+        }
+    }
+
+    /// The next serial: the count within the second, and past 4,095 on to the next second,
+    /// keeping this world's number (the count used to carry into it, onto another world's).
+    fn advance(&mut self) {
+        self.next = if self.next & 0xFFF == 0xFFF { ((self.next >> 16) + 1) << 16 | (self.world as u64) << 12 | 1 } else { self.next + 1 };
     }
 
     fn mint(&mut self, g: Gear) -> u64 {
         let id = (item::def_id(g) as u64) << SERIAL_BITS | (self.next & ((1 << SERIAL_BITS) - 1));
-        self.next += 1;
+        self.advance();
         self.minted += 1;
         id
     }
@@ -134,6 +162,15 @@ struct Loc {
 }
 
 impl World {
+    /// Remove bag `i`, emptied by a move this tick: what its slots last held goes to the next
+    /// settle as having left, so a piece taken out keeps its id.
+    pub(super) fn empty_bag_gone(&mut self, i: usize) {
+        let b = self.bags.swap_remove(i);
+        for t in b.tags.iter().filter(|t| t.id != 0) {
+            self.inst.loose.push((*t, Place::Bag(b.owner)));
+        }
+    }
+
     /// The copy in one of a character's worn or pack slots (`AT_EQUIP..AT_BAG`), if any.
     pub fn instance_at(&self, id: u32, at: u8) -> u64 {
         self.inst.held.get(id as usize).and_then(|h| h.get(at as usize)).map_or(0, |t| t.id)
@@ -196,6 +233,7 @@ impl World {
                     tag = Tag::default();
                 } else {
                     tag.id = saved;
+                    self.inst.past_saved([saved]);
                     seen_here.push(saved);
                 }
             } else {
@@ -298,6 +336,10 @@ impl World {
                 look(&mut bag.tags[k], bag.items[k], Loc { place: Place::Bag(bag.owner), bag: b, slot: k });
             }
         }
+        // What left in a bag that is gone now (`empty_bag_gone`).
+        for (t, place) in std::mem::take(&mut self.inst.loose) {
+            limbo.push((t, Loc { place, bag: usize::MAX, slot: usize::MAX }));
+        }
         if limbo.is_empty() && want.is_empty() {
             return;
         }
@@ -337,8 +379,19 @@ impl World {
         }
         for (loc, id) in given {
             match loc.place {
-                Place::Held(c) => self.inst.held[c as usize][loc.slot].id = id,
-                Place::Vault(c) => self.inst.vaults[c as usize][loc.slot].id = id,
+                Place::Held(c) => {
+                    self.inst.held[c as usize][loc.slot].id = id;
+                    // The owner's inventory message carries the ids (PERSIST-008): an id given
+                    // without the slot changing (an old save's, at the first tick) is news too.
+                    let ch = &mut self.chars[c as usize];
+                    ch.inv_rev = ch.inv_rev.wrapping_add(1);
+                }
+                Place::Vault(c) => {
+                    self.inst.vaults[c as usize][loc.slot].id = id;
+                    if let Some(r) = self.exchange.rev.get_mut(c as usize) {
+                        *r = r.wrapping_add(1);
+                    }
+                }
                 Place::Bag(_) => self.bags[loc.bag].tags[loc.slot].id = id,
             }
         }
@@ -391,5 +444,37 @@ impl World {
             }
         }
         Ok(ids.len() as u32)
+    }
+}
+
+#[cfg(test)]
+mod serial_tests {
+    use super::*;
+
+    #[test]
+    fn serials_never_reach_another_world_or_a_saved_one() {
+        let g = item::weapon(crate::class::KNIGHT, 3);
+        let mut a = Instances::default();
+        a.start_at(1_796_083_200 + 1000, 2);
+        // A burst of 5,000 in one second: the count goes on into the next second, never into
+        // world 3's serials.
+        let ids: Vec<u64> = (0..5000).map(|_| a.mint(g)).collect();
+        assert!(ids.iter().all(|&id| (id >> 12 & 15) == 2), "always world 2's");
+        let mut sorted = ids.clone();
+        sorted.dedup();
+        assert_eq!(sorted.len(), 5000, "all different");
+        // A restart in the same second (the clock behind the burst), then the saves are read:
+        // new serials start past every one already given out.
+        let mut b = Instances::default();
+        b.start_at(1_796_083_200 + 1000, 2);
+        b.past_saved(ids.iter().copied());
+        let next = b.mint(g);
+        assert!(!ids.contains(&next), "no serial twice across the restart");
+        // Another world's ids do not move this one's count.
+        let mut c = Instances::default();
+        c.start_at(1_796_083_200 + 1000, 1);
+        c.past_saved(ids.iter().copied());
+        assert_eq!(c.mint(g) >> 12 & 15, 1);
+        assert_eq!(c.mint(g) & 0xFFF, 2, "world 1 counts on from its own start");
     }
 }

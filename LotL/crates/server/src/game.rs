@@ -286,7 +286,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if recovered > 0 {
         println!("  finished an interrupted save: {recovered} account files put right");
     }
-    let dupes = store.duplicate_ids();
+    let saved_ids = store.instance_ids();
+    let dupes = crate::store::duplicates_in(&saved_ids);
     if !dupes.is_empty() {
         println!("  {} item ids are claimed by more than one save: those copies go to quarantine (items.log)", dupes.len());
     }
@@ -330,6 +331,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // Item instance ids: serials from the clock and this world's number, so they stay unique
     // across restarts and worlds; what happens to players' copies goes to `items.log`.
     h.world.inst.start_at(unix_now(), cfg.here);
+    h.world.inst.past_saved(saved_ids.iter().map(|x| x.0));
+    drop(saved_ids);
     // Every log here is capped and rotated (Austin's standing rule; sizes hold several days of
     // history at a busy world's rates, docs/operations.md "Log files"): `persist::rotating`.
     const MB: u64 = 1024 * 1024;
@@ -1412,7 +1415,7 @@ fn handover_undo(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mu
 }
 
 /// Seconds since 1970, for timers that must keep counting while the server is down.
-fn unix_now() -> i64 {
+pub(crate) fn unix_now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
@@ -2071,6 +2074,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
             h.world.ask_legacy(ch);
         }
         ACT_RECORD => h.world.ask_legacy(ch),
+        ACT_MARKET_HISTORY => h.world.exchange.ask_recent(ch),
         ACT_USE => h.world.command(ch, Command::UseItem { slot: a }),
         // ACT_MODE is handled where the player can be told a refusal (the command loop).
         ACT_SPLIT => {
@@ -2864,5 +2868,468 @@ impl RunStats {
             cpu_ms,
             hist.join(",")
         )
+    }
+}
+
+/// Stream A batch 5 (2026-12-16, Austin's milestone list): equipment swaps under every kind of
+/// interruption, item identity through every storage and transaction path, and repeated
+/// crashes during recovery. Each check restores the save text of the moment into a fresh world
+/// (the crash) and compares it with the live one: gold, every piece of gear by instance id,
+/// the ledger audit, and nothing in quarantine.
+#[cfg(test)]
+mod interruption_tests {
+    use super::*;
+    use crate::persist::Saved;
+    use lw_kernel::item::{self, Gear};
+    use lw_kernel::world::Command;
+    use std::sync::Arc;
+
+    /// A world with its server-side books, as `game.rs` keeps them.
+    struct Sim {
+        h: Harness,
+        accounts: HashMap<String, u32>,
+        acks: Vec<(u16, u8)>,
+        owners: Owners,
+        extras: HashMap<u32, String>,
+        parked: HashMap<String, u32>,
+    }
+
+    const ACCOUNTS: [&str; 2] = ["ann", "bo"];
+
+    impl Sim {
+        fn empty(content: &Arc<lw_kernel::content::Content>) -> Sim {
+            Sim { h: Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0), accounts: HashMap::new(), acks: Vec::new(), owners: Owners::default(), extras: HashMap::new(), parked: HashMap::new() }
+        }
+        fn new(content: &Arc<lw_kernel::content::Content>) -> Sim {
+            let mut s = Sim::empty(content);
+            for (name, account, bank) in [("Ann", "ann", 5_000_000), ("Bo", "bo", 9_000_000)] {
+                let saved = Saved { name: name.into(), account: account.into(), class: lw_kernel::class::KNIGHT, level: 10, bank, ..Saved::default() };
+                s.load(account, crate::store::Account { holder: "w1".into(), daily: 0, chars: vec![saved] });
+            }
+            for a in ACCOUNTS {
+                let id = s.ch(a);
+                s.h.world.set_online(id, true);
+                s.h.world.chars[id as usize].pos = s.h.world.town;
+                s.h.world.chars[id as usize].pack = [0; item::PACK_SLOTS];
+            }
+            let b = s.ch("bo");
+            s.h.world.chars[b as usize].pos.x += lw_kernel::fx::tiles(1);
+            s.h.world.step();
+            s
+        }
+        fn load(&mut self, account: &str, a: crate::store::Account) {
+            import(&mut self.h, &mut self.accounts, &mut self.acks, &mut self.owners, &mut self.extras, &mut self.parked, account, a);
+        }
+        fn ch(&self, account: &str) -> u32 {
+            *self.owners.of.iter().find(|(_, x)| x.as_str() == account).unwrap().0
+        }
+        /// What a crash now leaves on disk: every account's save text.
+        fn snapshot(&self) -> Vec<(String, String)> {
+            ACCOUNTS.iter().map(|a| (a.to_string(), account_text(&self.h, &self.accounts, &self.owners, &self.extras, a, "w1"))).collect()
+        }
+        /// A fresh start from that text, one tick in.
+        fn restart(content: &Arc<lw_kernel::content::Content>, snap: &[(String, String)]) -> Sim {
+            let mut s = Sim::empty(content);
+            for (a, text) in snap {
+                s.load(a, crate::store::parse(text));
+            }
+            for a in ACCOUNTS {
+                let id = s.ch(a);
+                s.h.world.set_online(id, true);
+            }
+            s.h.world.step();
+            s
+        }
+        /// Every piece of gear an account owns, wherever it is (worn, pack, bank, its loot
+        /// bags), by instance id; and how many pieces have none.
+        fn identity(&self, account: &str) -> (Vec<(u64, Gear)>, usize) {
+            let w = &self.h.world;
+            let id = self.ch(account);
+            let c = &w.chars[id as usize];
+            let (held, vault) = w.instances_of(id);
+            let mut out = Vec::new();
+            let mut bare = 0;
+            let mut put = |g: Gear, i: u64| {
+                if item::item(g).is_some_and(|it| it.slot <= item::RING) && item::coins_of(g).is_none() {
+                    if i == 0 {
+                        bare += 1;
+                    } else {
+                        out.push((i, g));
+                    }
+                }
+            };
+            for (k, g) in c.equip.iter().chain(&c.pack).enumerate() {
+                put(*g, held.get(k).copied().unwrap_or(0));
+            }
+            for (k, g) in w.vaults[id as usize].iter().enumerate() {
+                put(*g, vault.get(k).copied().unwrap_or(0));
+            }
+            for b in w.saved_bags(id) {
+                for k in 0..b.items.len() {
+                    put(b.items[k], b.ids[k]);
+                }
+            }
+            out.sort();
+            (out, bare)
+        }
+        /// The crash check: the save text of now, restored, holds what the live world holds.
+        fn check(&self, content: &Arc<lw_kernel::content::Content>, what: &str) -> Sim {
+            let r = Sim::restart(content, &self.snapshot());
+            r.h.world.audit().unwrap_or_else(|e| panic!("{what}: {e}"));
+            r.h.world.check_instances().unwrap_or_else(|e| panic!("{what}: {e}"));
+            self.h.world.check_instances().unwrap_or_else(|e| panic!("{what}: live {e}"));
+            assert!(r.h.world.inst.quarantine.iter().all(|q| q.is_empty()), "{what}: a copy was in two places");
+            assert!(self.h.world.inst.quarantine.iter().all(|q| q.is_empty()), "{what}: live quarantine");
+            assert_eq!(r.h.world.money_supply(), self.h.world.money_supply(), "{what}: gold");
+            for a in ACCOUNTS {
+                let (live, bare) = self.identity(a);
+                assert_eq!(bare, 0, "{what}: {a} holds gear with no id");
+                assert_eq!(r.identity(a), (live, 0), "{what}: {a}'s gear, copy by copy");
+            }
+            r
+        }
+        fn give(&mut self, account: &str, g: Gear) {
+            let id = self.ch(account);
+            self.h.world.admin_give(id, item::def_id(g), 1).unwrap();
+        }
+        fn run(&mut self, cmds: Vec<(u32, Command)>) {
+            for (id, c) in cmds {
+                self.h.world.command(id, c);
+            }
+            self.h.world.step();
+        }
+        /// Every gear id held anywhere in the world, each once.
+        fn all_ids(&self) -> Vec<u64> {
+            let mut v: Vec<u64> = ACCOUNTS.iter().flat_map(|a| self.identity(a).0.into_iter().map(|x| x.0)).collect();
+            let n = v.len();
+            v.sort();
+            v.dedup();
+            assert_eq!(v.len(), n, "an id held twice");
+            v
+        }
+    }
+
+    fn content() -> Arc<lw_kernel::content::Content> {
+        Arc::new(lw_kernel::content::Content::shipped())
+    }
+
+    /// PERSIST-009 (equipment swapping): with a full pack, swaps sent together with a Market
+    /// listing, a direct-trade offer, a bank deposit, a pickup, a disconnect and a death, each
+    /// in the same tick, and the server stopping after every tick.
+    #[test]
+    fn equipment_swaps_survive_concurrent_operations_full_packs_death_and_disconnects() {
+        use lw_kernel::class::KNIGHT;
+        let content = content();
+        let mut s = Sim::new(&content);
+        let (a, b) = (s.ch("ann"), s.ch("bo"));
+        // A full pack: twenty pieces Ann can wear.
+        for t in 0..10 {
+            s.give("ann", item::weapon(KNIGHT, t));
+            s.give("ann", item::armor(KNIGHT, t));
+        }
+        s.h.world.step();
+        assert!(s.h.world.chars[a as usize].pack.iter().all(|&g| g != 0), "the pack is full");
+        let total = s.all_ids().len();
+        s.check(&content, "full pack");
+        let pack = |s: &Sim, k: usize| s.h.world.chars[a as usize].pack[k];
+        let p = |k: u8| item::AT_PACK + k;
+
+        // 1. A swap with a full pack: the worn weapon takes the pack slot.
+        let (worn, held) = (s.h.world.chars[a as usize].equip[0], pack(&s, 4));
+        s.run(vec![(a, Command::MoveItem { from: p(4), to: item::AT_EQUIP })]);
+        assert_eq!((s.h.world.chars[a as usize].equip[0], pack(&s, 4)), (held, worn), "swapped");
+        s.check(&content, "full-pack swap");
+        // 2. The swap and its reverse in one tick.
+        s.run(vec![(a, Command::MoveItem { from: p(4), to: item::AT_EQUIP }), (a, Command::MoveItem { from: item::AT_EQUIP, to: p(4) })]);
+        s.check(&content, "swap and reverse in one tick");
+        // 3. A swap and a Market listing of the same slot, both orders.
+        for (n, swap_first) in [(0u8, true), (1, false)] {
+            let k = 6 + n;
+            let g = pack(&s, k as usize);
+            let price = s.h.world.guide(lw_kernel::town::plain(g)).max(1);
+            let swap = (a, Command::MoveItem { from: p(k), to: item::AT_EQUIP });
+            let list = (a, Command::Offer { slot: n, code: g, buy: false, qty: 1, price: price * 100 });
+            s.run(if swap_first { vec![swap, list] } else { vec![list, swap] });
+            s.check(&content, &format!("swap and Market listing, swap first: {swap_first}"));
+            s.run(vec![(a, Command::AbortOffer { slot: n })]);
+            s.run(vec![(a, Command::Collect { slot: n })]);
+            s.check(&content, "listing taken back");
+        }
+        // 4. A direct trade: the offered slot is swapped onto Ann in the same tick, then both
+        //    accept what they saw.
+        s.run(vec![(a, Command::BarterAsk { target: b })]);
+        s.run(vec![(b, Command::BarterAsk { target: a })]);
+        let k = (0..item::PACK_SLOTS).find(|&k| item::item(pack(&s, k)).is_some_and(|it| it.slot == item::WEAPON)).unwrap() as u8;
+        s.run(vec![(a, Command::BarterOffer { pack: k }), (a, Command::MoveItem { from: p(k), to: item::AT_EQUIP })]);
+        s.check(&content, "trade offer and swap in one tick");
+        if let Some(rev) = s.h.world.barter_of(a).map(|t| t.offer_rev) {
+            s.run(vec![(a, Command::BarterAccept { rev }), (b, Command::BarterAccept { rev })]);
+            s.check(&content, "trade accepted after a swap");
+        }
+        // 5. At the bank: a deposit and a swap of the same slot; then wearing straight from the
+        //    bank while the pack is full.
+        s.h.world.chars[a as usize].pos = s.h.world.terrain.chest(0);
+        let k = (0..item::PACK_SLOTS).find(|&k| item::item(pack(&s, k)).is_some_and(|it| it.slot == item::ARMOR)).unwrap() as u8;
+        s.run(vec![(a, Command::Vault { slot: 0, pack: k, into_bank: true }), (a, Command::MoveItem { from: p(k), to: item::AT_EQUIP + 2 })]);
+        s.check(&content, "deposit and swap in one tick");
+        if s.h.world.vaults[a as usize].first().is_some_and(|&g| g != 0) {
+            s.run(vec![(a, Command::VaultWear { slot: 0, worn: 2 }), (a, Command::VaultWear { slot: 0, worn: 2 })]);
+            s.check(&content, "wear from the bank, twice in one tick");
+        }
+        // 6. A loot bag at Ann's feet while the pack is full: pick up onto a full pack slot and
+        //    swap the picked piece on, in one tick.
+        s.h.world.chars[a as usize].pos = s.h.world.town;
+        s.h.world.step();
+        s.h.world.restore_bags(a, &[lw_kernel::world::bag_store::SavedBag { secs: 90, items: [item::weapon(KNIGHT, 3), 0, 0, 0, 0, 0, 0, 0], ids: [0; 8] }]);
+        s.h.world.step();
+        s.check(&content, "bag down by a full pack");
+        let full = s.h.world.chars[a as usize].pack.iter().all(|&g| g != 0);
+        s.run(vec![(a, Command::MoveItem { from: item::AT_BAG, to: p(0) }), (a, Command::MoveItem { from: p(0), to: item::AT_EQUIP })]);
+        s.check(&content, &format!("pickup onto a full pack ({full}) and swap"));
+        // 7. A disconnect in the tick of a swap: the command is in, then the connection goes.
+        s.h.world.command(a, Command::MoveItem { from: p(1), to: item::AT_EQUIP });
+        s.h.world.set_online(a, false);
+        s.h.world.step();
+        s.check(&content, "swap then disconnect");
+        s.h.world.set_online(a, true);
+        s.h.world.chars[a as usize].pos = s.h.world.town;
+        s.h.world.step();
+        s.check(&content, "back after the disconnect");
+        // 8. A softcore death in the tick of a swap, out in the realm.
+        s.h.world.chars[a as usize].soft = true;
+        s.h.world.chars[a as usize].pos = s.h.world.terrain.realm();
+        for _ in 0..70 {
+            s.h.world.step();
+        }
+        let before = s.all_ids().len();
+        s.h.world.command(a, Command::MoveItem { from: p(2), to: item::AT_EQUIP });
+        s.h.world.wound(a, 1_000_000);
+        s.h.world.step();
+        assert!(!s.h.world.chars[a as usize].alive(), "died");
+        let r = s.check(&content, "swap and death in one tick");
+        let worn: Vec<Gear> = s.h.world.chars[a as usize].equip.to_vec();
+        assert_eq!(r.h.world.chars[r.ch("ann") as usize].equip.to_vec(), worn, "worn gear kept through the crash");
+        assert!(s.all_ids().len() <= before, "a death makes no gear");
+        assert!(total > 0);
+    }
+
+    /// PERSIST-008 (identity): one piece followed through every path, its id the same after
+    /// each one and after a crash there: worn, pack, bank, back, a direct trade, a loot bag
+    /// (dropped by the world with an id, picked up), and a hand-over to another world. The
+    /// Market is the one path that ends a copy's identity by design (listings stack): a bought
+    /// piece carries a new id, minted once.
+    #[test]
+    fn a_piece_keeps_its_instance_id_through_every_storage_and_trade_path() {
+        use lw_kernel::class::KNIGHT;
+        let content = content();
+        let mut s = Sim::new(&content);
+        let (a, b) = (s.ch("ann"), s.ch("bo"));
+        s.give("ann", item::weapon(KNIGHT, 5));
+        s.h.world.step();
+        let g = s.h.world.chars[a as usize].pack[0];
+        let id = s.h.world.instance_at(a, item::AT_PACK);
+        assert_ne!(id, 0, "minted on arrival");
+        let follow = |s: &Sim, what: &str| {
+            let owner = ACCOUNTS.iter().find(|acc| s.identity(acc).0.contains(&(id, g))).unwrap_or_else(|| panic!("{what}: the copy lost its id"));
+            let r = s.check(&content, what);
+            assert!(r.identity(owner).0.contains(&(id, g)), "{what}: the id after a crash");
+        };
+        follow(&s, "pack");
+        s.run(vec![(a, Command::MoveItem { from: item::AT_PACK, to: item::AT_EQUIP })]);
+        assert_eq!(s.h.world.instance_at(a, item::AT_EQUIP), id);
+        follow(&s, "worn");
+        s.run(vec![(a, Command::MoveItem { from: item::AT_EQUIP, to: item::AT_PACK })]);
+        follow(&s, "pack again");
+        s.h.world.chars[a as usize].pos = s.h.world.terrain.chest(0);
+        s.run(vec![(a, Command::Vault { slot: 0, pack: 0, into_bank: true })]);
+        assert_eq!(s.h.world.vaults[a as usize][0], g);
+        follow(&s, "bank");
+        s.run(vec![(a, Command::VaultWear { slot: 0, worn: 0 })]);
+        assert_eq!(s.h.world.chars[a as usize].equip[0], g, "worn from the bank");
+        follow(&s, "worn from the bank");
+        s.run(vec![(a, Command::VaultWear { slot: 0, worn: 0 })]);
+        s.run(vec![(a, Command::Vault { slot: 0, pack: 0, into_bank: false })]);
+        assert_eq!(s.h.world.chars[a as usize].pack[0], g, "out of the bank");
+        follow(&s, "out of the bank");
+        // A direct trade to Bo.
+        s.h.world.chars[a as usize].pos = s.h.world.town;
+        s.h.world.step();
+        s.run(vec![(a, Command::BarterAsk { target: b })]);
+        s.run(vec![(b, Command::BarterAsk { target: a })]);
+        s.run(vec![(a, Command::BarterOffer { pack: 0 })]);
+        let rev = s.h.world.barter_of(a).map(|t| t.offer_rev).expect("a trade");
+        s.run(vec![(a, Command::BarterAccept { rev }), (b, Command::BarterAccept { rev })]);
+        assert!(s.h.world.chars[b as usize].pack.contains(&g), "traded");
+        follow(&s, "traded to Bo");
+        // Dropped into a loot bag at Bo's feet (saved with the id), the server restarts, and it is
+        // picked up again: the last piece out of a bag (the bag goes with it) keeps its id.
+        let k = s.h.world.chars[b as usize].pack.iter().position(|&x| x == g).unwrap() as u8;
+        s.run(vec![(b, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK + k })]);
+        assert!(s.h.world.bags.iter().any(|x| x.owner == b && x.items[0] == g), "dropped into a bag");
+        follow(&s, "in a loot bag");
+        let mut r = Sim::restart(&content, &s.snapshot());
+        let rb = r.ch("bo");
+        assert!(r.identity("bo").0.contains(&(id, g)), "the bag's id after a restart");
+        r.run(vec![(rb, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK + k })]);
+        assert_eq!(r.h.world.instance_at(rb, item::AT_PACK + k), id, "picked up after the restart, same copy");
+        s.run(vec![(b, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK + k })]);
+        assert_eq!(s.h.world.instance_at(b, item::AT_PACK + k), id, "picked up, same copy");
+        follow(&s, "picked up");
+        // Hand-over: the account's text read by another world.
+        let snap = s.snapshot();
+        let other = Sim::restart(&content, &snap);
+        assert!(other.identity("bo").0.contains(&(id, g)), "the id on the other world");
+        // The Market: listed, the copy's identity ends; the buyer's piece is new, once.
+        let price = s.h.world.guide(lw_kernel::town::plain(g)).max(1);
+        s.run(vec![(b, Command::Offer { slot: 0, code: g, buy: false, qty: 1, price })]);
+        assert!(!s.h.world.holds_instance(id), "listed: the copy is the Market's");
+        follow_none(&s, &content, id);
+        s.run(vec![(a, Command::Offer { slot: 0, code: lw_kernel::town::plain(g), buy: true, qty: 1, price })]);
+        s.run(vec![(a, Command::Collect { slot: 0 }), (b, Command::Collect { slot: 0 })]);
+        let ids = s.all_ids();
+        assert!(!ids.contains(&id), "the old id does not come back");
+        s.check(&content, "bought on the Market");
+    }
+
+    /// The protocol 127 Market history message: each side of a fill hears of it, with its own
+    /// side, and the time on the server's clock; asking again resends it.
+    #[test]
+    fn each_side_of_a_fill_gets_its_market_history() {
+        use lw_kernel::class::KNIGHT;
+        let content = content();
+        let mut s = Sim::new(&content);
+        let (a, b) = (s.ch("ann"), s.ch("bo"));
+        s.give("ann", item::weapon(KNIGHT, 4));
+        s.h.world.step();
+        let sword = s.h.world.chars[a as usize].pack[0];
+        let code = lw_kernel::town::plain(sword);
+        let price = s.h.world.guide(code).max(1);
+        let f0 = crate::petframe::build(&s.h.world);
+        assert!(f0.history(a).is_none(), "no history before any fill");
+        s.run(vec![(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price })]);
+        s.run(vec![(b, Command::Offer { slot: 0, code, buy: true, qty: 1, price })]);
+        let f = crate::petframe::build(&s.h.world);
+        let now = unix_now();
+        for (id, buy) in [(a, false), (b, true)] {
+            let (rev, bytes) = f.history(id).expect("sent after the fill");
+            let h = lw_protocol::MarketHistory::decode(bytes).unwrap();
+            assert_eq!(h.fills.len(), 1);
+            let x = h.fills[0];
+            assert_eq!((x.code, x.qty, x.price as i64, x.buy), (code, 1, price, buy));
+            assert!((x.unix as i64 - now).abs() <= 2, "stamped with the server's clock");
+            act(&mut s.h, id, ACT_MARKET_HISTORY, 0, 0);
+            let again = crate::petframe::build(&s.h.world);
+            assert_ne!(again.history(id).unwrap().0, rev, "opening the Market sends it again");
+        }
+    }
+
+    /// STAB-006 (permadeath): the server stops in the tick of a permadeath death. What loads is
+    /// the death, not the character before it: it does not come back alive with its gear, no
+    /// gear id or gold appears twice, and the ledger balances.
+    #[test]
+    fn a_permadeath_in_the_tick_the_server_stops_stays_a_death() {
+        use lw_kernel::class::KNIGHT;
+        let content = content();
+        let mut s = Sim::new(&content);
+        let a = s.ch("ann");
+        s.give("ann", item::weapon(KNIGHT, 5));
+        s.h.world.step();
+        s.run(vec![(a, Command::MoveItem { from: item::AT_PACK, to: item::AT_EQUIP })]);
+        let worn = s.h.world.chars[a as usize].equip[0];
+        let worn_id = s.h.world.instance_at(a, item::AT_EQUIP);
+        s.h.world.chars[a as usize].soft = false;
+        s.h.world.chars[a as usize].pos = s.h.world.terrain.realm();
+        for _ in 0..70 {
+            s.h.world.step();
+        }
+        s.h.world.wound(a, 1_000_000);
+        s.h.world.step();
+        assert!(!s.h.world.chars[a as usize].alive(), "died");
+        let snap = s.snapshot();
+        let r = Sim::restart(&content, &snap);
+        r.h.world.audit().unwrap();
+        r.h.world.check_instances().unwrap();
+        assert!(r.h.world.inst.quarantine.iter().all(|q| q.is_empty()));
+        assert_eq!(r.h.world.money_supply(), s.h.world.money_supply(), "gold");
+        // Whatever loads for Ann, it is not the living character in its gear.
+        let back = r.owners.of.iter().find(|(_, x)| x.as_str() == "ann").map(|(&id, _)| id);
+        if let Some(id) = back {
+            let c = &r.h.world.chars[id as usize];
+            assert!(!(c.alive() && c.equip[0] == worn && r.h.world.instance_at(id, item::AT_EQUIP) == worn_id), "the dead character came back with its gear");
+        }
+        // The piece it wore is nowhere twice (the live world and the restart agree).
+        let live = s.h.world.holds_instance(worn_id);
+        assert_eq!(r.h.world.holds_instance(worn_id), live, "the worn piece's fate is the same after the restart");
+    }
+
+    fn follow_none(s: &Sim, content: &Arc<lw_kernel::content::Content>, id: u64) {
+        let r = s.check(content, "listed");
+        assert!(!r.h.world.holds_instance(id), "a crash does not bring a listed copy back");
+    }
+
+    /// Repeated crashes during recovery: the server stops again and again, at the first tick
+    /// after loading or a few in, before and after a collect and a pickup. No restart replays
+    /// a transaction (commands are never saved; what is saved is the state after them), and
+    /// no restart makes gold or gear.
+    #[test]
+    fn repeated_crashes_during_recovery_never_replay_or_duplicate() {
+        use lw_kernel::class::KNIGHT;
+        let content = content();
+        let mut s = Sim::new(&content);
+        let (a, b) = (s.ch("ann"), s.ch("bo"));
+        // Mid-transaction state: a filled sale not yet collected by either side, an open
+        // listing, an unopened loot bag with coins and gear, an upgrade under way.
+        for _ in 0..2 {
+            s.give("ann", item::weapon(KNIGHT, 4));
+        }
+        s.h.world.step();
+        let sword = s.h.world.chars[a as usize].pack[0];
+        let code = lw_kernel::town::plain(sword);
+        let price = s.h.world.guide(code).max(1);
+        s.run(vec![(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price })]);
+        s.run(vec![(b, Command::Offer { slot: 0, code, buy: true, qty: 1, price })]);
+        s.run(vec![(a, Command::Offer { slot: 1, code: sword, buy: false, qty: 1, price: price * 40 })]);
+        s.h.world.restore_bags(b, &[lw_kernel::world::bag_store::SavedBag { secs: 90, items: [item::weapon(KNIGHT, 6), item::coins(40_000), 0, 0, 0, 0, 0, 0], ids: [0; 8] }]);
+        s.h.world.restore_workshop(a, lw_kernel::workshop::Workshop::load("1,1,1,1,0,600").0, 600);
+        s.h.world.step();
+        let money = s.h.world.money_supply();
+        let mine = |s: &Sim| ACCOUNTS.map(|acc| s.identity(acc).0);
+        let held = mine(&s);
+        s.check(&content, "before the crashes");
+        // Crash after crash, each at a different point of the recovery.
+        let mut snap = s.snapshot();
+        for (n, ticks) in [0u32, 1, 2, 5, 31, 0, 1].into_iter().enumerate() {
+            let mut r = Sim::restart(&content, &snap);
+            for _ in 0..ticks {
+                r.h.world.step();
+            }
+            r.h.world.audit().unwrap_or_else(|e| panic!("crash {n}: {e}"));
+            assert!(r.h.world.inst.quarantine.iter().all(|q| q.is_empty()), "crash {n}: quarantine");
+            assert_eq!(r.h.world.money_supply(), money, "crash {n}: gold");
+            assert_eq!(mine(&r), held, "crash {n}: gear, copy by copy");
+            snap = r.snapshot();
+        }
+        // Now the collects and the pickup, each followed by crashes: nothing is paid twice.
+        let mut r = Sim::restart(&content, &snap);
+        let (ra, rb) = (r.ch("ann"), r.ch("bo"));
+        let gold = |s: &Sim, id: u32| s.h.world.chars[id as usize].bank;
+        let ann0 = gold(&r, ra);
+        r.run(vec![(ra, Command::Collect { slot: 0 }), (rb, Command::Collect { slot: 0 })]);
+        let free = r.h.world.chars[rb as usize].pack.iter().position(|&g| g == 0).unwrap() as u8;
+        r.run(vec![(rb, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK + free }), (rb, Command::MoveItem { from: item::AT_BAG + 1, to: item::AT_PACK + free + 1 })]);
+        let (ann1, bo1) = (gold(&r, ra), gold(&r, rb));
+        assert!(ann1 > ann0, "the sale paid Ann");
+        let after = (r.h.world.money_supply(), mine(&r));
+        let mut snap = r.snapshot();
+        for n in 0..4 {
+            let mut r2 = Sim::restart(&content, &snap);
+            let (ra2, rb2) = (r2.ch("ann"), r2.ch("bo"));
+            // The client asks again after reconnecting: nothing more comes out.
+            r2.run(vec![(ra2, Command::Collect { slot: 0 }), (rb2, Command::Collect { slot: 0 }), (rb2, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK + free })]);
+            r2.h.world.audit().unwrap_or_else(|e| panic!("after collect, crash {n}: {e}"));
+            assert_eq!((gold(&r2, ra2), gold(&r2, rb2)), (ann1, bo1), "after collect, crash {n}: paid once");
+            assert_eq!((r2.h.world.money_supply(), mine(&r2)), after, "after collect, crash {n}: gold and gear");
+            snap = r2.snapshot();
+        }
     }
 }

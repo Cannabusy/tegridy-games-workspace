@@ -484,6 +484,11 @@ impl Tracker {
             inv_bytes.extend_from_slice(&(c.food_ticks.div_ceil(TICK_HZ).min(u16::MAX as u32) as u16).to_le_bytes());
             // Then the mode: bit 0 softcore, bit 1 the account's one switch is used.
             inv_bytes.push(c.soft as u8 | (world.mode_swapped(c.id) as u8) << 1);
+            // Last, the instance id of each worn and pack slot (u64 x 24, 0: none), for the
+            // owner only (ARCHITECTURE-SPEC 3, PERSIST-008).
+            for id in world.instances_of(c.id).0.iter().chain(std::iter::repeat(&0)).take(lw_kernel::world::copies::HELD) {
+                inv_bytes.extend_from_slice(&id.to_le_bytes());
+            }
             inv_at[c.id as usize] = (c.inv_rev.wrapping_add(world.public_rev), from as u32, (inv_bytes.len() - from) as u32);
         }
 
@@ -540,6 +545,7 @@ impl Tracker {
             let st = TradeState {
                 bank: c.bank.max(0) as u64,
                 vault: world.vaults[i].to_vec(),
+                vault_ids: world.instances_of(c.id).1,
                 offers: ex.offers[i]
                     .iter()
                     .map(|o| OfferRec { code: o.code, buy: o.buy, aborted: o.aborted, qty: o.qty, done: o.done, price: o.price.max(0) as u64, value: o.value.max(0) as u64, gold: o.gold.max(0) as u64, items: o.items })

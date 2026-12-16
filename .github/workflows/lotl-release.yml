@@ -27,6 +27,10 @@ on:
         description: Wipe ALL saves (accounts, characters, backups) on the test server
         type: boolean
         default: false
+      build_ref:
+        description: Roll back - the full commit sha of an earlier build to release instead of this commit (empty - this commit). The Market rollback guard runs first.
+        type: string
+        default: ''
 
 concurrency:
   group: lotl-release
@@ -37,7 +41,10 @@ env:
   UPDATES_DIR: /srv/lotl-updates/test
   CARGO_TERM_COLOR: never
   # Baked into the server and LotL.exe: the server lets in only clients of its own build.
-  LOTL_BUILD: ${{ github.sha }}
+  LOTL_BUILD: ${{ inputs.build_ref || github.sha }}
+  # The commit built and released: this one, or an earlier one for a rollback (`build_ref`).
+  # A rollback runs this workflow (and its guards) with an older build's source.
+  BUILD_SHA: ${{ inputs.build_ref || github.sha }}
 
 jobs:
   # As soon as a build starts, tell players once (across the top of the view) that an update is on its way (about ten
@@ -123,6 +130,8 @@ jobs:
       pubkey: ${{ steps.key.outputs.pubkey }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.build_ref || github.sha }}
 
       - name: Cache cargo builds
         uses: actions/cache@v4
@@ -171,6 +180,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.build_ref || github.sha }}
 
       - name: Cache cargo builds
         uses: actions/cache@v4
@@ -214,6 +225,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.build_ref || github.sha }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -270,7 +283,7 @@ jobs:
           mkdir -p game
           cp artifacts/windows/LotL.exe game/LotL.exe
           cp -r LotL/content game/content
-          "$TOOL" build --game game --launcher "artifacts/windows/LotL Launcher.exe" --exe LotL.exe --version "${GITHUB_SHA::7}" --out release
+          "$TOOL" build --game game --launcher "artifacts/windows/LotL Launcher.exe" --exe LotL.exe --version "${BUILD_SHA::7}" --out release
 
       - name: Upload update files
         env:
@@ -291,6 +304,26 @@ jobs:
           ssh lotl@"$HOST" 'systemctl show lotl -p NRestarts -p ActiveEnterTimestamp; journalctl -u lotl --since "-24h" --no-pager 2>/dev/null | grep -iE "panic|error|killed|Main process exited|Started|Stopped|out of memory" | tail -n 40; for f in ~/live/data/slow.log ~/live/data/*/slow.log; do [ -f "$f" ] && { echo "== $f"; tail -n 15 "$f"; }; done; true'
           curl -fsS "http://$HOST:7777/status" | grep -o '"net":{[^}]*}' || true
 
+      - name: Market rollback guard (DR-02)
+        # A build that reads only plain Market codes (no `town::listing`, protocol 126 and
+        # before) would misread rarity-keyed offers and guides saved by a later one. Before such
+        # a build replaces a live one that knows `--rollback-check`, run that check on the live
+        # saves; if it finds any, stop here (nothing has changed yet). Recovery then is turning
+        # --market-rarity off in server.args, or the pre-release save backup; never a conversion.
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          if grep -q 'pub fn listing' LotL/crates/shared/src/town.rs; then
+            echo "This build reads rarity-keyed Market codes: no guard needed."
+          elif ! ssh lotl@"$HOST" "grep -qa -- '--rollback-check' ~/live/server 2>/dev/null"; then
+            echo "The live build predates the rollback check, so it can have saved no rarity-keyed codes."
+          elif ssh lotl@"$HOST" 'cd ~/live && ./server --rollback-check'; then
+            echo "No rarity-keyed Market state saved: rolling back to this build is safe."
+          else
+            echo "::error::Saved Market offers or guides carry rarity: this plain-listing build would misread them. Turn --market-rarity off in server.args instead, or restore a pre-release backup (docs/operations.md)."
+            exit 1
+          fi
+
       - name: Deploy and restart the server
         env:
           HOST: ${{ secrets.VPS_HOST }}
@@ -304,9 +337,8 @@ jobs:
           # Rollback point (Austin, 2026-12-15: preserve rollback builds and save backups): before
           # anything changes, keep the running build (server, content, web, worlds.cfg, VERSION)
           # under ~/rollback/<old commit> and a copy of all saves under ~/backups/pre-release-*.tgz.
-          # The five newest of each are kept. Roll back by hand: run ./server --rollback-check in ~/live
-          # first (exit 1: rarity-keyed Market offers exist, see docs/operations.md), stop lotl, copy a rollback folder
-          # over ~/live (not data/), restore its saves if the newer build changed them, start lotl.
+          # The five newest of each are kept. Roll back by dispatching this workflow with build_ref set to
+          # the earlier commit (the Market rollback guard step runs first; docs/operations.md).
           ssh lotl@"$HOST" 'set -e; mkdir -p ~/rollback ~/backups; OLD=$(cat ~/live/VERSION 2>/dev/null || echo unknown); STAMP=$(date -u +%Y%m%dT%H%M%SZ);
             if [ -f ~/live/server ]; then D=~/rollback/${OLD::12}-$STAMP; mkdir -p "$D"; cp -a ~/live/server "$D"/; for x in content web worlds.cfg server.args VERSION; do [ -e ~/live/$x ] && cp -a ~/live/$x "$D"/; done; fi;
             if [ -d ~/live/data ]; then tar --warning=no-file-changed -czf ~/backups/pre-release-$STAMP-${OLD::12}.tgz -C ~/live data || [ $? -eq 1 ]; fi;
@@ -327,7 +359,7 @@ jobs:
           # Wait out the warning (plus a moment for the last save), then restart.
           WAIT=$(( RESTART_AT + 2 - $(date +%s) ))
           if [ "$WAIT" -gt 0 ]; then echo "Waiting $WAIT s for the restart warning"; sleep "$WAIT"; fi
-          ssh lotl@"$HOST" "chmod +x ~/live/server.new && mv ~/live/server.new ~/live/server && echo '${GITHUB_SHA}' > ~/live/VERSION && rm -f ~/live/data/restart ~/live/data/update-soon && sudo systemctl restart lotl"
+          ssh lotl@"$HOST" "chmod +x ~/live/server.new && mv ~/live/server.new ~/live/server && echo '${BUILD_SHA}' > ~/live/VERSION && rm -f ~/live/data/restart ~/live/data/update-soon && sudo systemctl restart lotl"
           sleep 5
           ssh lotl@"$HOST" 'systemctl is-active lotl'
           curl -fsS "http://$HOST:7777/status" | head -c 200 && echo
@@ -345,19 +377,19 @@ jobs:
         run: |
           set -e
           LIVE=$(ssh lotl@"$HOST" 'cat ~/live/VERSION')
-          test "$LIVE" = "$GITHUB_SHA" || { echo "::error::VPS runs $LIVE, expected $GITHUB_SHA"; exit 1; }
+          test "$LIVE" = "$BUILD_SHA" || { echo "::error::VPS runs $LIVE, expected $BUILD_SHA"; exit 1; }
           ssh lotl@"$HOST" 'systemctl is-active lotl'
           ssh lotl@"$HOST" 'cat ~/live/server.args' | diff - LotL/deploy/server.args && echo "server.args matches the repo"
-          curl -fsS "$UPDATES_URL/manifest.json" | grep -q "${GITHUB_SHA::7}" && echo "manifest names ${GITHUB_SHA::7}"
+          curl -fsS "$UPDATES_URL/manifest.json" | grep -q "${BUILD_SHA::7}" && echo "manifest names ${BUILD_SHA::7}"
           {
-            echo "Verified: VPS VERSION = \`${GITHUB_SHA::7}\`, lotl service active, server.args matches the repo, manifest names this build."
+            echo "Verified: VPS VERSION = \`${BUILD_SHA::7}\`, lotl service active, server.args matches the repo, manifest names this build."
             echo
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Summary
         run: |
           {
-            echo "Released \`${GITHUB_SHA::7}\`: server restarted, launchers update on their next start."
+            echo "Released \`${BUILD_SHA::7}\`: server restarted, launchers update on their next start."
             echo
             echo "Launcher for new testers: https://updates.tegridy.games/LotL-Launcher.exe"
           } >> "$GITHUB_STEP_SUMMARY"

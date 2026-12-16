@@ -351,15 +351,7 @@ impl Store {
 
     /// The ids more than one saved thing claims, each with everywhere it was found.
     pub fn duplicate_ids(&self) -> Vec<(u64, Vec<String>)> {
-        let mut out: Vec<(u64, Vec<String>)> = Vec::new();
-        for (id, at) in self.instance_ids() {
-            match out.last_mut() {
-                Some((last, places)) if *last == id => places.push(at),
-                _ => out.push((id, vec![at])),
-            }
-        }
-        out.retain(|(_, places)| places.len() > 1);
-        out
+        duplicates_in(&self.instance_ids())
     }
 
     /// The saver thread: send it (account, whole file) for the accounts this world holds.
@@ -531,6 +523,19 @@ fn merge(keep: &mut Saved, mut other: Saved) {
             }
         }
     }
+}
+
+/// The ids of a sorted `Store::instance_ids` list that more than one saved thing claims.
+pub fn duplicates_in(ids: &[(u64, String)]) -> Vec<(u64, Vec<String>)> {
+    let mut out: Vec<(u64, Vec<String>)> = Vec::new();
+    for (id, at) in ids {
+        match out.last_mut() {
+            Some((last, places)) if last == id => places.push(at.clone()),
+            _ => out.push((*id, vec![at.clone()])),
+        }
+    }
+    out.retain(|(_, places)| places.len() > 1);
+    out
 }
 
 #[cfg(test)]

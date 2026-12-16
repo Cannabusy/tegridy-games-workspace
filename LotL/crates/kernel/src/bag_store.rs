@@ -132,6 +132,7 @@ impl World {
                             continue;
                         }
                         tag.id = saved;
+                        self.inst.past_saved([saved]);
                     } else {
                         // An old or broken id: the next tick's settle gives it a new one.
                         tag = copies::Tag::default();
