@@ -25,7 +25,10 @@ reviewer's reading and says so; Austin's later word replaces it.
 **Austin's delegation (2026-12-16 07:20 UTC):** "you have my authority to control and approve/deny
 whatever needs to be while im gone. nothing should need my attention." While he is away the reviewer
 also gives the UI OK for batches that pass 3.2b and the UI checklist. The items below that remain
-are his standing rules (no wipes, payments, real-money prices, public/Steam release), not questions.
+are his standing rules (no wipes, payments, real-money prices), not questions. **Public release**
+(Austin 07:22 UTC) is the reviewer's call only once every vital checklist, task and roadmap item is
+finished (register PROC-016 gate: no P0-P3 row Open or Partial, full regression and load tests green,
+real-client check, rollback drill). No large update ships before current plans are done.
 
 ## 2. What goes to Austin (only these, batched in one short message)
 

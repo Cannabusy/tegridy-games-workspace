@@ -33,7 +33,7 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-Counts at this commit (230 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (231 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
@@ -43,7 +43,7 @@ Recount with the script in note 2 of DOC when rows change.
 | P1 | 16 | 11 | 30 | 1 | 0 | 0 | 58 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 10 | 14 | 24 | 2 | 1 | 1 | 52 |
-| P4 | 4 | 6 | 3 | 0 | 1 | 0 | 14 |
+| P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
 | **All** | **97** | **47** | **78** | **3** | **2** | **1** | **228** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
@@ -128,6 +128,7 @@ Notes:
 | PROC-013 | The reviewer releases reviewer-approved builds to the private VPS without asking each time (tests on, no wipe; never payments or public/Steam) | Austin 2026-12-16 06:36 UTC, decision card "Release now, and future ones too" in the reviewer thread | P0 | Done | .github/workflows/lotl-release.yml | this commit | Each release follows a REV verdict | REV rows vs release runs | REV-002 released by run 49736316012 | Ongoing | PROC-011 | active |
 | PROC-014 | UI is reviewed as one whole-client design system to MMO release quality: fixed-size buttons, requirement lists that scale to 5-6+ entries, one hub window for pass/calendar/missions/shop behind an icon button, a professional Settings window, every window up to the right-side HUD's standard | Austin 2026-12-16 07:04 and 07:09 UTC (cmsg_01BssPmY4QZfWAregew4C54XBsUD8RkDcVYm4vckzBm2eP, cmsg_01BssPmY4QZfWAregew4C54XJi51RKaKU1khAXSpHQsQ2m) | P1 | Open | docs/REVIEW-CHARTER.md 3.2b, docs/ui/ | - | All windows pass charter 3.2b on screenshots | Reviewer reads every window screenshot | Sent to the "Overhaul the game client UI" thread | Whole client | UI-005 | active |
 | PROC-015 | While Austin is away the reviewer holds his authority to approve or deny all work, including UI batches that pass charter 3.2b and the UI checklist; nothing should wait on him. Wipes, payments, real-money prices and public/Steam release stay out (standing rules A §10) | Austin 2026-12-16 07:20 UTC (cmsg_01BssPmY4QZfWAregew4C54XAmTamE4QybRop2HULa5Tgr) | P0 | Done | docs/REVIEW-CHARTER.md | this commit | Every verdict in REV with reasons | REV rows | REV section | Until Austin says otherwise | PROC-011 | active |
+| PROC-016 | The reviewer may do the public release once every vital checklist, task and roadmap item in force is finished; no large update before current plans are done. Payments stay off (no ruling changes that) | Austin 2026-12-16 07:22 UTC (cmsg_01BssPmY4QZfWAregew4C54X41xKxJJwufbpz9ExaMpyJt) | P4 | Open | docs/REVIEW-CHARTER.md | - | Register has no P0-P3 row Open or Partial (Deferred and Superseded excepted), full regression and load tests green, real-client check done, rollback drill done (DEPLOY-004) | Register summary counts and a release review REV row | Not met at this commit: 80 Open, 47 Partial | Gate, checked by the reviewer | DEPLOY-005 | active |
 
 ## STAB: server stability and gameplay correctness
 
