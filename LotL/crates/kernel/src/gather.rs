@@ -66,7 +66,7 @@ impl World {
             return self.gather_say(id, ga::SPENT, Some(node), (ready - tick).div_ceil(TICK_HZ));
         }
         // Room for the least it could give: a free slot, or a stack of it with room.
-        let (thing, _) = ga::roll(node.kind, tier, 0);
+        let (thing, _) = ga::roll_with(self.gather_cfg, node.kind, tier, 0);
         let room = c.pack.contains(&0) || (node.kind != ga::FISHING_SPOT && item::bank_stack(thing).is_some_and(|sid| item::id_room(&c.pack, sid) > 0));
         if !room {
             return self.gather_say(id, ga::PACK_FULL, Some(node), 0);
@@ -75,7 +75,7 @@ impl World {
         // speed) as long. A fraction of a tick left over is rolled for, so small bonuses count
         // on average instead of rounding away.
         let speed = (c.set_fx[crate::set::FX_GATHER_SPEED] as u32).min(crate::set::UTILITY_MAX as u32);
-        let work = secs(ga::GATHER_SECS) * 100;
+        let work = secs(self.gather_cfg.secs[(node.kind as usize).min(ga::KINDS - 1)]) * 100;
         let r = roll(self.cfg.seed ^ ((id as u64) << 40) ^ (node.x as u32 as u64) << 20 ^ node.y as u32 as u64, tick, P_GATHER);
         let ticks = work / (100 + speed) + (below(mix(r ^ 0x5BED), 100 + speed) < work % (100 + speed)) as u32;
         self.gather_say(id, ga::WORKING, Some(node), ticks.div_ceil(TICK_HZ));
@@ -120,7 +120,7 @@ impl World {
                 continue;
             };
             let r = roll(self.cfg.seed ^ ((id as u64) << 40) ^ (node.x as u32 as u64) << 20 ^ node.y as u32 as u64, tick, P_GATHER);
-            let (thing, n) = ga::roll(node.kind, tier, r);
+            let (thing, n) = ga::roll_with(self.gather_cfg, node.kind, tier, r);
             // The character mode's gathering multiplier and the worn gathering yield
             // (`set::FX_GATHER_YIELD`, Prospector), multiplied, once: one roll for the
             // fraction, so a small bonus is worth its share on average (unbiased); a working
@@ -155,9 +155,10 @@ impl World {
                 }
             }
             self.chars[i].inv_rev += 1;
-            self.spent_nodes.insert((id, node.x, node.y), tick + secs(ga::RESPAWN_SECS));
+            let respawn = self.gather_cfg.respawn_secs[(node.kind as usize).min(ga::KINDS - 1)];
+            self.spent_nodes.insert((id, node.x, node.y), tick + secs(respawn));
             let g = self.gathering_mut(id);
-            *g = Gathering { state: ga::DONE, node: Some(node), item: item::base(thing), count: n, secs: ga::RESPAWN_SECS, rev: g.rev.wrapping_add(1), ..Gathering::default() };
+            *g = Gathering { state: ga::DONE, node: Some(node), item: item::base(thing), count: n, secs: respawn, rev: g.rev.wrapping_add(1), ..Gathering::default() };
         }
         // Now and then, forget nodes that are back.
         if tick % (TICK_HZ * 60) == 0 {

@@ -2055,7 +2055,7 @@ fn rarity_exact(q: lw_kernel::loot::Quality) -> [f64; 5] {
     let mut p = [0.0; 5];
     let mut reach = 1.0;
     for r in q.least as usize..4 {
-        let o = q.odds[r] as f64 / 100.0;
+        let o = q.odds[r] as f64 / lw_kernel::loot::ODDS_SCALE as f64;
         p[r] = reach * (1.0 - o);
         reach *= o;
     }
@@ -2526,4 +2526,59 @@ fn class_survival_kills_s53() {
     std::fs::write(out_dir().join("summary_s53.md"), md.join("\n") + "\n").unwrap();
     println!("{}", md.join("\n"));
     println!("class_survival_kills_s53: {} loadouts in {:.0} s", ls.len(), t0.elapsed().as_secs_f64());
+}
+
+/// Amendment A §3 (2026-12-16): tiered equipment by rarity per realm kill (dangers 1-20, an
+/// ordinary wolf; a realm boss at 1/5/10/15/20) and per dungeon run (every enemy of one
+/// opening killed once, the character a looter of each), live against the two danger-rarity
+/// candidates (`loot::RARITY_A`, `RARITY_B`), permadeath, plain and max-luck builds. Writes
+/// `loot_rarity_by_danger.csv` to `LOTL_BENCH_OUT`; `LOTL_CMP_KILLS` per enemy (default
+/// 20,000, bosses half). The per-hour projection is in docs/loot-progression-audit.md (these
+/// per-kill figures x the measured kill and clear rates of `loot_live_vs_candidate`). Run:
+/// `cargo test --release -p lw-kernel --test class_bench loot_rarity_by_danger -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn loot_rarity_by_danger() {
+    let t0 = std::time::Instant::now();
+    let content = Arc::new(Content::shipped());
+    let kills: u32 = std::env::var("LOTL_CMP_KILLS").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000);
+    let wolf = enemy(&content, "grey-wolf");
+    let grizzly = enemy(&content, "old-grizzly");
+    let cfgs: Vec<usize> = ["live", "rarity-a", "rarity-b"].iter().map(|id| lw_kernel::loot::CONFIGS.iter().position(|c| c.id == *id).expect("config")).collect();
+    let mut places: Vec<(Option<u8>, Vec<(u16, u32)>, u8, u8)> = Vec::new();
+    for d in 1..=MAX_TIER {
+        places.push((None, vec![(wolf, 1)], d, d));
+    }
+    for d in [1u8, 5, 10, 15, 20] {
+        places.push((None, vec![(grizzly, 1)], d, d));
+    }
+    for (k, d) in content.dungeons.iter().enumerate().filter(|(_, d)| !d.legendary) {
+        places.push((Some(k as u8), Vec::new(), d.tier, d.danger.max(d.tier)));
+    }
+    let mut cells = Vec::new();
+    for &cfg in &cfgs {
+        for build in 0..LOOT_BUILDS.len() {
+            for (dungeon, kinds, tier, danger) in &places {
+                cells.push(Cell { cfg, soft: false, build, dungeon: *dungeon, kinds: kinds.clone(), tier: *tier, danger: *danger });
+            }
+        }
+    }
+    // Seeds by place only: every configuration sees the same rolls.
+    let per_cfg = places.len() * LOOT_BUILDS.len();
+    let res = par(cells.len(), |j| cmp_run(&content, &cells[j], kills, 0xA3A3 + (j % per_cfg) as u64));
+    let mut rows = Vec::new();
+    for (j, cell) in cells.iter().enumerate() {
+        let takes = &res[j].1;
+        let per = |f: &dyn Fn(&Take) -> u64| -> f64 { takes.iter().map(|(_, n, t)| *n as f64 * f(t) as f64 / t.kills.max(1) as f64).sum() };
+        let (unit, place) = match cell.dungeon {
+            Some(d) => ("run", content.dungeon(d).id.clone()),
+            None if content.monster(cell.kinds[0].0).boss => ("kill", format!("realm boss danger {}", cell.danger)),
+            None => ("kill", format!("realm danger {}", cell.danger)),
+        };
+        let r: Vec<String> = (0..5).map(|k| format!("{:.6}", per(&|t| t.rarity[k]))).collect();
+        let kills_n: u64 = takes.iter().map(|(_, _, t)| t.kills).sum();
+        rows.push(format!("{},{},{},{},{},{:.6},{},{:.6},{}", lw_kernel::loot::CONFIGS[cell.cfg].id, LOOT_BUILDS[cell.build], q(&place), cell.danger, unit, per(&|t| t.tiered), r.join(","), per(&|t| t.ut + t.set), kills_n));
+    }
+    write_csv("loot_rarity_by_danger.csv", "config,build,place,danger,per,tiered,common,uncommon,rare,legendary,divine,untiered_and_set,kills_measured", &rows);
+    println!("loot_rarity_by_danger: {} cells in {:.0} s", cells.len(), t0.elapsed().as_secs_f64());
 }

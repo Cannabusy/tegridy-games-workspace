@@ -2,7 +2,7 @@
 //!
 //!   server [--port 7777] [--seats 210] [--seed N] [--web web] [--data data] [--content content] [--workers N] [--mature]
 //!          [--worlds worlds.cfg] [--world NAME] [--users data/users.tsv] [--child] [--free-gold]
-//!          [--loot-candidate] [--guide-unbounded] [--egg-formula-c] [--egg-incubator-top=RARITY] [--egg-hatch-up=live|no-divine|off]
+//!          [--loot-candidate] [--loot-config=ID] [--gather-config=ID] [--forge-config=ID] [--guide-unbounded] [--egg-formula-c] [--egg-incubator-top=RARITY] [--egg-hatch-up=live|no-divine|off]
 //!
 //! Players sign in with a username and password (`users.tsv`, shared by every world on the
 //! machine), pick a world from `worlds.cfg`, then pick or make a character (an account's
@@ -140,8 +140,8 @@ fn main() {
             if args.iter().any(|a| a == "--free-gold") {
                 c.arg("--free-gold");
             }
-            if args.iter().any(|a| a == "--loot-candidate") {
-                c.arg("--loot-candidate");
+            for a in args.iter().filter(|a| *a == "--loot-candidate" || a.starts_with("--loot-config=") || a.starts_with("--gather-config=") || a.starts_with("--forge-config=")) {
+                c.arg(a);
             }
             for a in args.iter().filter(|a| a.starts_with("--egg-")) {
                 c.arg(a);
@@ -189,13 +189,37 @@ fn main() {
         }
     };
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
-    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), loot_candidate: args.iter().any(|a| a == "--loot-candidate"), eggs: egg_config(&args), guide_unbounded: args.iter().any(|a| a == "--guide-unbounded"), accounts_dir, primary: !child, data, worlds: world_list, here };
+    let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), loot_candidate: loot_config(&args), gather: gather_config(&args), forge: forge_config(&args), eggs: egg_config(&args), guide_unbounded: args.iter().any(|a| a == "--guide-unbounded"), accounts_dir, primary: !child, data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
 }
 
 /// The egg configuration from `--egg-formula-c`, `--egg-incubator-top=<rarity name or 0-4>`
 /// and `--egg-hatch-up=<live|no-divine|off>` (Register 3 S46: experimental, each off by
 /// default; `pet::EGG_LIVE` without them). An unknown value stops the server.
+/// `--loot-candidate` or `--loot-config=<id>`: an experimental loot configuration, or None
+/// (live). An unknown id stops the server rather than silently running live loot.
+fn loot_config(args: &[String]) -> Option<&'static lw_kernel::loot::LootConfig> {
+    if let Some(id) = args.iter().find_map(|a| a.strip_prefix("--loot-config=")) {
+        let c = lw_kernel::loot::config(id).unwrap_or_else(|| panic!("--loot-config={id}: not one of {}", lw_kernel::loot::CONFIGS.iter().map(|c| c.id).collect::<Vec<_>>().join(", ")));
+        return (c.id != "live").then_some(c);
+    }
+    args.iter().any(|a| a == "--loot-candidate").then_some(&lw_kernel::loot::CANDIDATE)
+}
+
+/// `--gather-config=<id>`: an experimental gathering configuration, or None (live).
+fn gather_config(args: &[String]) -> Option<&'static lw_kernel::gather::GatherConfig> {
+    let id = args.iter().find_map(|a| a.strip_prefix("--gather-config="))?;
+    let c = lw_kernel::gather::gather_config(id).unwrap_or_else(|| panic!("--gather-config={id}: not one of {}", lw_kernel::gather::GATHER_CONFIGS.iter().map(|c| c.id).collect::<Vec<_>>().join(", ")));
+    (c.id != "live").then_some(c)
+}
+
+/// `--forge-config=<id>`: an experimental forge configuration, or None (live).
+fn forge_config(args: &[String]) -> Option<&'static lw_kernel::workshop::ForgeConfig> {
+    let id = args.iter().find_map(|a| a.strip_prefix("--forge-config="))?;
+    let c = lw_kernel::workshop::forge_config(id).unwrap_or_else(|| panic!("--forge-config={id}: not one of {}", lw_kernel::workshop::FORGE_CONFIGS.iter().map(|c| c.id).collect::<Vec<_>>().join(", ")));
+    (c.id != "live").then_some(c)
+}
+
 fn egg_config(args: &[String]) -> lw_kernel::pet::EggConfig {
     use lw_kernel::pet::{EggFormula, EGG_LIVE, HATCH_UPS, RARITY_NAMES};
     let mut cfg = EGG_LIVE;

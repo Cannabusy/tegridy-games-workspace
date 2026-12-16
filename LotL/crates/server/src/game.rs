@@ -117,10 +117,16 @@ pub struct Config {
     /// backend yet). Off by default, so a public server's economy cannot be flooded by a
     /// client that just asks for gold.
     pub free_gold: bool,
-    /// `--loot-candidate`: kills roll by the experimental candidate loot configuration
-    /// (`loot::CANDIDATE`, Austin's Protocol 107 completion review §2-3) instead of the live
-    /// one. Off by default: for balancing tests on a test server only, never a public world.
-    pub loot_candidate: bool,
+    /// `--loot-candidate` (`loot::CANDIDATE`, Protocol 107 completion review §2-3) or
+    /// `--loot-config=<id>` (any of `loot::CONFIGS`, e.g. `rarity-a`, Amendment A §3): kills
+    /// roll by that experimental configuration instead of the live one. None by default: for
+    /// balancing tests on a test server only, never a public world.
+    pub loot_candidate: Option<&'static lw_kernel::loot::LootConfig>,
+    /// `--gather-config=<id>` (`gather::GATHER_CONFIGS`, e.g. `ore-a`, Amendment A §4): an
+    /// experimental gathering configuration. None (live) by default.
+    pub gather: Option<&'static lw_kernel::gather::GatherConfig>,
+    /// `--forge-config=<id>` (`workshop::FORGE_CONFIGS`, e.g. `bars-a`, Amendment A §5-§6).
+    pub forge: Option<&'static lw_kernel::workshop::ForgeConfig>,
     /// `--egg-formula-c`, `--egg-incubator-top`, `--egg-hatch-up`: the experimental egg
     /// configuration (`pet::EggConfig`, Register 3 S46). `pet::EGG_LIVE` by default; for
     /// balancing tests on a test server only, never a public world.
@@ -195,9 +201,17 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 
 pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: Arc<Shared>) {
     let mut h = Harness::new(cfg.world, cfg.content.clone(), 0);
-    if cfg.loot_candidate {
-        h.world.loot = &lw_kernel::loot::CANDIDATE;
-        println!("  loot: {} (--loot-candidate: experimental, not for a public world)", h.world.loot.name);
+    if let Some(c) = cfg.loot_candidate {
+        h.world.loot = c;
+        println!("  loot: {} (experimental, not for a public world)", h.world.loot.name);
+    }
+    if let Some(c) = cfg.forge {
+        h.world.forge_cfg = c;
+        println!("  forge: {} (experimental, not for a public world)", c.name);
+    }
+    if let Some(c) = cfg.gather {
+        h.world.gather_cfg = c;
+        println!("  gathering: {} (experimental, not for a public world)", c.name);
     }
     h.world.egg_cfg = cfg.eggs;
     if !cfg.eggs.is_live() {

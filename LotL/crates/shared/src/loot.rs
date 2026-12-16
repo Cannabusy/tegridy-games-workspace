@@ -188,31 +188,42 @@ pub fn mode_copies(pct: u32, r: u64) -> u32 {
 
 // ---- Quality and enchantments ------------------------------------------------------------
 
-/// A rarity distribution: from rarity `least`, the chance in percent of each step up
-/// (Uncommon, Rare, Legendary, Divine), each tried only if the one before it succeeded.
+/// A rarity distribution: from rarity `least`, the chance in parts per million
+/// (`ODDS_SCALE`) of each step up (Uncommon, Rare, Legendary, Divine), each tried only if the
+/// one before it succeeded. Parts per million since 2026-12-16 (Amendment A §3 needs
+/// 0.001%); a whole-percent odd `p` is `p * 10_000` and rolls bit for bit as before, because
+/// `below(r, 100) < p` and `below(r, 1_000_000) < p * 10_000` are the same test.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Quality {
     pub odds: [u32; 4],
     pub least: u8,
 }
 
+/// What a `Quality` step odd is out of: parts per million.
+pub const ODDS_SCALE: u32 = 1_000_000;
+
+/// Four whole-percent step odds in `ODDS_SCALE` units.
+pub const fn pct4(p: [u32; 4]) -> [u32; 4] {
+    [p[0] * 10_000, p[1] * 10_000, p[2] * 10_000, p[3] * 10_000]
+}
+
 /// An ordinary monster's gear.
-pub const Q_ORDINARY: Quality = Quality { odds: [40, 35, 25, 2], least: 0 };
+pub const Q_ORDINARY: Quality = Quality { odds: pct4([40, 35, 25, 2]), least: 0 };
 /// A boss's gear.
-pub const Q_BOSS: Quality = Quality { odds: [70, 50, 35, 6], least: 0 };
+pub const Q_BOSS: Quality = Quality { odds: pct4([70, 50, 35, 6]), least: 0 };
 /// An Untiered piece: at least Rare.
-pub const Q_UNTIERED: Quality = Quality { odds: [100, 100, 40, 10], least: 2 };
+pub const Q_UNTIERED: Quality = Quality { odds: pct4([100, 100, 40, 10]), least: 2 };
 /// The Abyss's last boss: the killer's own piece (at least Rare, Legendary half the time).
-pub const Q_FINAL_OWN_BEST: Quality = Quality { odds: [100, 100, 50, 25], least: 2 };
+pub const Q_FINAL_OWN_BEST: Quality = Quality { odds: pct4([100, 100, 50, 25]), least: 2 };
 /// The Abyss's last boss: its other two pieces (at least Uncommon).
-pub const Q_FINAL_OTHER: Quality = Quality { odds: [100, 50, 35, 10], least: 1 };
+pub const Q_FINAL_OTHER: Quality = Quality { odds: pct4([100, 50, 35, 10]), least: 1 };
 /// Always Common.
 pub const Q_COMMON: Quality = Quality { odds: [0; 4], least: 0 };
 
 /// A set piece from a dungeon table under the candidate configuration (Austin's §3 "set
 /// equipment: configurable set profile"): at least Rare, Legendary and Divine a little less
 /// often than an Untiered piece. Claude's provisional value, for the comparison only.
-pub const Q_SET: Quality = Quality { odds: [100, 100, 30, 5], least: 2 };
+pub const Q_SET: Quality = Quality { odds: pct4([100, 100, 30, 5]), least: 2 };
 
 /// The named profiles, for content files (`"quality": "boss"`) and exports. `"plain"` (no
 /// rarity roll at all, `Finish::Plain`) is a name too, read by the content parser.
@@ -465,7 +476,61 @@ pub struct LootConfig {
     /// Items set one by one (`items.json` key, finish): signature uniques and megarares.
     /// Comes before `rows`.
     pub items: &'static [(&'static str, Finish)],
+    /// Danger-based rarity (Amendment A §3, 2026-12-16): when set, a monster that is not a boss
+    /// (realm or dungeon) rolls its tiered gear's rarity by row `danger - 1` instead of
+    /// `realm_gear` / `dungeon_gear`'s distribution (its enchantment eligibility stays). A
+    /// dungeon's or boss's own `gear_finish` rule still wins. None: as live.
+    pub ordinary_by_danger: Option<&'static [Quality; RING_COUNT]>,
+    /// The same for bosses (`boss_gear`), evaluated apart from ordinary monsters (A §3).
+    pub boss_by_danger: Option<&'static [Quality; RING_COUNT]>,
 }
+
+/// Amendment A §3's experimental ordinary table (Austin, 2026-12-16), conditional on a gear
+/// drop, as step odds in parts per million. Absolute shares by danger (Common / Uncommon /
+/// Rare / Legendary / Divine): 1-2 85/13/1.95/0.049/0.001; 3-4 80/17/2.9/0.098/0.002; 5-6
+/// 75/20/4.8/0.195/0.005; 7-8 70/23/6.65/0.34/0.01; 9-10 65/26/8.45/0.53/0.02; 11-12
+/// 60/28/11.2/0.77/0.03; 13-14 55/30/13.8/1.15/0.05; 15-16 50/32/16.2/1.72/0.08; 17-18
+/// 45/34/18.5/2.38/0.12; 19 40/36/21/2.8/0.2; 20 35/38/23.2/3.5/0.3. `tests` checks the
+/// shares back to 0.0001%. Live ordinary gear is Legendary 3.43% and Divine 0.07% at every
+/// danger, the candidate's danger 20.
+pub const AMD_A3_ORDINARY: [Quality; RING_COUNT] = {
+    const B: [[u32; 4]; 11] = [
+        [150_000, 133_333, 25_000, 20_000],
+        [200_000, 150_000, 33_333, 20_000],
+        [250_000, 200_000, 40_000, 25_000],
+        [300_000, 233_333, 50_000, 28_571],
+        [350_000, 257_143, 61_111, 36_364],
+        [400_000, 300_000, 66_667, 37_500],
+        [450_000, 333_333, 80_000, 41_667],
+        [500_000, 360_000, 100_000, 44_444],
+        [550_000, 381_818, 119_048, 48_000],
+        [600_000, 400_000, 125_000, 66_667],
+        [650_000, 415_385, 140_741, 78_947],
+    ];
+    let mut a = [Q_COMMON; RING_COUNT];
+    let mut d = 0;
+    while d < RING_COUNT {
+        // Danger 1-18 in pairs, 19 and 20 alone.
+        let band = if d < 18 { d / 2 } else { d - 9 };
+        a[d] = Quality { odds: B[band], least: 0 };
+        d += 1;
+    }
+    a
+};
+
+/// Claude's provisional boss companion to `AMD_A3_ORDINARY` (not Austin's numbers): a boss at
+/// danger `d` rolls the ordinary table four dangers up (capped at 20), and danger 17-20 bosses
+/// twice danger 20's Legendary and Divine (25/38/29.4/7/0.6). Live bosses are Legendary 11.5%
+/// and Divine 0.735% at every danger.
+pub const AMD_A3_BOSS: [Quality; RING_COUNT] = {
+    let mut a = [Q_COMMON; RING_COUNT];
+    let mut d = 0;
+    while d < RING_COUNT {
+        a[d] = if d >= 16 { Quality { odds: [750_000, 493_333, 205_405, 78_947], least: 0 } } else { AMD_A3_ORDINARY[d + 4] };
+        d += 1;
+    }
+    a
+};
 
 const fn bp_of(pct: [u32; RING_COUNT]) -> [u32; RING_COUNT] {
     let mut a = [0; RING_COUNT];
@@ -495,6 +560,8 @@ pub const LIVE: LootConfig = LootConfig {
     boss_gear: GearFinish { q: Q_BOSS, e: Enchants::Full },
     rows: PLAIN_ROWS,
     items: &[],
+    ordinary_by_danger: None,
+    boss_by_danger: None,
 };
 
 /// Austin's experimental configuration (§2-3, 2026-12-15), **not approved for production**:
@@ -551,10 +618,31 @@ pub const CANDIDATE: LootConfig = LootConfig {
         consumable: Finish::Plain,
     },
     items: &[],
+    ordinary_by_danger: None,
+    boss_by_danger: None,
+};
+
+/// Amendment A §3 candidate A (2026-12-16), **experimental, off**: live in every respect but
+/// ordinary (non-boss) tiered gear rarity, which follows `AMD_A3_ORDINARY` by danger. Bosses
+/// as live.
+pub const RARITY_A: LootConfig = LootConfig {
+    id: "rarity-a",
+    name: "Rarity by danger, ordinary monsters (Amendment A §3, experimental)",
+    ordinary_by_danger: Some(&AMD_A3_ORDINARY),
+    ..LIVE
+};
+
+/// Candidate B, **experimental, off**: candidate A plus bosses by `AMD_A3_BOSS`.
+pub const RARITY_B: LootConfig = LootConfig {
+    id: "rarity-b",
+    name: "Rarity by danger, ordinary monsters and bosses (Amendment A §3 + Claude's boss table, experimental)",
+    ordinary_by_danger: Some(&AMD_A3_ORDINARY),
+    boss_by_danger: Some(&AMD_A3_BOSS),
+    ..LIVE
 };
 
 /// Every configuration, `LIVE` first.
-pub const CONFIGS: [&LootConfig; 2] = [&LIVE, &CANDIDATE];
+pub const CONFIGS: [&LootConfig; 4] = [&LIVE, &CANDIDATE, &RARITY_A, &RARITY_B];
 
 pub fn config(id: &str) -> Option<&'static LootConfig> {
     CONFIGS.iter().copied().find(|c| c.id == id)
@@ -594,12 +682,14 @@ impl LootConfig {
         // the gear row.
         let potions_by = b.potions_by.or(d.potions_by).or(self.potions_by).unwrap_or(chances_by);
         let tier_by = b.gear_tier_by.or(d.gear_tier_by).unwrap_or(self.gear_tier_by);
+        let row = (danger.clamp(1, RING_COUNT as u8) - 1) as usize;
+        let by = |base: GearFinish, t: Option<&[Quality; RING_COUNT]>| t.map_or(base, |t| GearFinish { q: t[row], e: base.e });
         let gear = if boss {
-            b.gear.unwrap_or(self.boss_gear)
+            b.gear.unwrap_or_else(|| by(self.boss_gear, self.boss_by_danger))
         } else if dungeon.is_some() {
-            b.gear.or(d.gear).unwrap_or(self.dungeon_gear)
+            b.gear.or(d.gear).unwrap_or_else(|| by(self.dungeon_gear, self.ordinary_by_danger))
         } else {
-            self.realm_gear
+            by(self.realm_gear, self.ordinary_by_danger)
         };
         KillRules { ring: chances_by.pick(tier, danger), potion_ring: potions_by.pick(tier, danger), gear_danger: tier_by.pick(tier, danger), gear }
     }
@@ -1134,7 +1224,7 @@ mod tests {
         c.pool_rolls.push(PoolRoll { pool: 0, at: RollAt::Event(2), per_1000: 7, bosses_only: false });
         c.dungeons[d0].loot[0].finish = Finish::Fixed(2, Enchants::None);
         if c.dungeons[d0].loot.len() > 1 {
-            c.dungeons[d0].loot[1].finish = Finish::Rolled(Quality { odds: [10, 20, 30, 1], least: 1 }, Enchants::Full);
+            c.dungeons[d0].loot[1].finish = Finish::Rolled(Quality { odds: pct4([10, 20, 30, 1]), least: 1 }, Enchants::Full);
             c.dungeons[d0].loot[1].pool = Some(0);
             c.dungeons[d0].loot[1].def = 0;
         }
@@ -1181,5 +1271,61 @@ mod tests {
         assert!(roll(RollAt::Event(1), false).applies(&KillPlace { event: 1, ..k }));
         assert!(!roll(RollAt::Event(2), false).applies(&KillPlace { event: 1, ..k }));
         assert!(!roll(RollAt::Anywhere, true).applies(&KillPlace { boss: false, ..k }));
+    }
+
+    /// Amendment A §3: the table's absolute shares come back to Austin's numbers.
+    #[test]
+    fn amendment_a3_table_matches_austins_shares() {
+        let want: [(u8, [f64; 5]); 11] = [
+            (1, [85.0, 13.0, 1.95, 0.049, 0.001]),
+            (3, [80.0, 17.0, 2.9, 0.098, 0.002]),
+            (5, [75.0, 20.0, 4.8, 0.195, 0.005]),
+            (7, [70.0, 23.0, 6.65, 0.34, 0.01]),
+            (9, [65.0, 26.0, 8.45, 0.53, 0.02]),
+            (11, [60.0, 28.0, 11.2, 0.77, 0.03]),
+            (13, [55.0, 30.0, 13.8, 1.15, 0.05]),
+            (15, [50.0, 32.0, 16.2, 1.72, 0.08]),
+            (17, [45.0, 34.0, 18.5, 2.38, 0.12]),
+            (19, [40.0, 36.0, 21.0, 2.8, 0.2]),
+            (20, [35.0, 38.0, 23.2, 3.5, 0.3]),
+        ];
+        let share = |q: Quality| {
+            let mut p = [0.0; 5];
+            let mut reach = 100.0;
+            for r in 0..4 {
+                let o = q.odds[r] as f64 / ODDS_SCALE as f64;
+                p[r] = reach * (1.0 - o);
+                reach *= o;
+            }
+            p[4] = reach;
+            p
+        };
+        for (d, w) in want {
+            for dd in [d, if d < 19 { d + 1 } else { d }] {
+                let got = share(AMD_A3_ORDINARY[dd as usize - 1]);
+                for r in 0..5 {
+                    assert!((got[r] - w[r]).abs() < 0.0001, "danger {dd} rarity {r}: {} vs {}", got[r], w[r]);
+                }
+            }
+        }
+        // Bosses: never below the ordinary table at the same danger.
+        for d in 0..RING_COUNT {
+            assert!(share(AMD_A3_BOSS[d])[3] + share(AMD_A3_BOSS[d])[4] >= share(AMD_A3_ORDINARY[d])[3] + share(AMD_A3_ORDINARY[d])[4]);
+        }
+    }
+
+    /// The rarity candidates change only gear rarity: chances, rows and live stay put, and a
+    /// dungeon's own gear rule still wins.
+    #[test]
+    fn rarity_candidates_change_only_rarity() {
+        for c in [&RARITY_A, &RARITY_B] {
+            assert_eq!((c.gear_bp, c.potion_bp, c.rows, c.chances_by, c.potions_by), (LIVE.gear_bp, LIVE.potion_bp, LIVE.rows, LIVE.chances_by, LIVE.potions_by));
+            let r = c.kill_rules(None, 0, false, 3, 3);
+            assert_eq!(r.gear.q, AMD_A3_ORDINARY[2]);
+        }
+        assert_eq!(RARITY_A.kill_rules(None, 0, true, 3, 3).gear.q, Q_BOSS, "A leaves bosses live");
+        assert_eq!(RARITY_B.kill_rules(None, 0, true, 3, 3).gear.q, AMD_A3_BOSS[2]);
+        assert_eq!(LIVE.kill_rules(None, 0, false, 3, 3).gear.q, Q_ORDINARY);
+        assert_eq!(config("rarity-a").map(|c| c.id), Some("rarity-a"));
     }
 }

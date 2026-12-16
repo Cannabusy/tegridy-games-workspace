@@ -123,12 +123,13 @@ impl World {
             ws::OP_FORGE => {
                 let slot = a as usize;
                 let Some(&g) = c.equip.get(slot) else { return };
-                let Ok((_, ore)) = ws::forge_plan(g, tier) else { return };
-                if c.inv[ORE] < ore {
+                let Ok((_, ore, ingots)) = ws::forge_cost(self.forge_cfg, g, tier) else { return };
+                if c.inv[ORE] < ore || !has_ingots(&c.pack, ingots) {
                     return;
                 }
                 self.burn_materials(id, [0, ore, 0]);
                 let ch = &mut self.chars[i];
+                burn_ingots(&mut ch.pack, ingots);
                 ch.equip[slot] = item::forge_rarity(g, roll(c.seed ^ g, tick, P_FORGE));
                 ch.inv_rev += 1;
                 ch.recompute();
@@ -225,7 +226,8 @@ impl World {
                 if a as usize >= item::METALS || ws::metal_tier(a) > tier {
                     return;
                 }
-                let n = (b as u32).min(ws::smelt_most(&c.pack, a));
+                let smelt_ore = self.forge_cfg.smelt_ore.max(1);
+                let n = (b as u32).min(ws::smelt_most_with(self.forge_cfg, &c.pack, a));
                 if n == 0 {
                     return;
                 }
@@ -236,7 +238,7 @@ impl World {
                 let ore = item::ore(a, 1);
                 let take = |pack: &mut [Gear], n: u32| {
                     if let Some(sid) = item::bank_stack(ore) {
-                        item::id_out(pack, sid, n * ws::SMELT_ORE);
+                        item::id_out(pack, sid, n * smelt_ore);
                     }
                     item::id_out(pack, item::base(item::resource(item::RES_COAL, 1)), n * ws::smelt_coal(a));
                 };
@@ -246,7 +248,7 @@ impl World {
                 }
                 if a == 1 {
                     // Iron ore is the old material: through the stock count and the ledger.
-                    self.burn_materials(id, [0, n * ws::SMELT_ORE, 0]);
+                    self.burn_materials(id, [0, n * smelt_ore, 0]);
                     let ch = &mut self.chars[i];
                     item::id_out(&mut ch.pack, item::base(item::resource(item::RES_COAL, 1)), n * ws::smelt_coal(a));
                 } else {

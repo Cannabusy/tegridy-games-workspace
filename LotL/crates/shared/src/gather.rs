@@ -130,6 +130,61 @@ pub fn nearest(map: &Terrain, p: V2) -> Option<Node> {
     best.map(|(_, n)| n)
 }
 
+/// How gathering is tuned: per node kind (veins 0-6, coal, fishing), the working's length,
+/// what one working gives, and how long a worked node stays spent for that player. Data, so
+/// Amendment A §4 (2026-12-16) candidates can be compared and switched without code.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct GatherConfig {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub secs: [u32; KINDS],
+    pub give: [(u32, u32); KINDS],
+    pub respawn_secs: [u32; KINDS],
+}
+
+/// Today's gathering: 3 s a working, 5-25 ore or coal, 1-3 fish, 600 s spent. Measured
+/// 2,000-6,700 ore an active hour (docs/gathering-production-audit.md).
+pub const GATHER_LIVE: GatherConfig = GatherConfig {
+    id: "live",
+    name: "Live",
+    secs: [GATHER_SECS; KINDS],
+    give: [ORE_YIELD, ORE_YIELD, ORE_YIELD, ORE_YIELD, ORE_YIELD, ORE_YIELD, ORE_YIELD, ORE_YIELD, FISH_YIELD],
+    respawn_secs: [RESPAWN_SECS; KINDS],
+};
+
+/// Amendment A §4 candidate, **experimental, off** (`--gather-config=ore-a`): 3-5 ore a
+/// working and longer workings by metal, fitted so an advanced miner (SPD 40, straight-line
+/// route on three generated realms) lands mid-band: Copper 475/h, Iron 451, Silver 424, Gold
+/// 400, Cobalt 373, Crimsonite 311, Riftstone 248, Coal 352 (Austin's bands 450-500, 425-475,
+/// 400-450, 375-425, 350-400, 275-350, 200-300; coal Claude's 300-400). Fishing unchanged
+/// (analysed apart). Claude's fit, for review.
+pub const GATHER_ORE_A: GatherConfig = GatherConfig {
+    id: "ore-a",
+    name: "Ore 2-3 h a stack (Amendment A §4, experimental)",
+    secs: [26, 24, 27, 30, 32, 39, 48, 31, GATHER_SECS],
+    give: [(3, 5), (3, 5), (3, 5), (3, 5), (3, 5), (3, 5), (3, 5), (3, 5), FISH_YIELD],
+    respawn_secs: [RESPAWN_SECS; KINDS],
+};
+
+pub const GATHER_CONFIGS: [&GatherConfig; 2] = [&GATHER_LIVE, &GATHER_ORE_A];
+
+pub fn gather_config(id: &str) -> Option<&'static GatherConfig> {
+    GATHER_CONFIGS.iter().copied().find(|c| c.id == id)
+}
+
+/// `roll` under a configuration: the same draws, the configuration's amounts. Under
+/// `GATHER_LIVE` it is `roll`, bit for bit.
+pub fn roll_with(cfg: &GatherConfig, kind: u8, tool: u8, r: u64) -> (Gear, u32) {
+    let (thing, n) = roll(kind, tool, r);
+    let k = (kind as usize).min(KINDS - 1);
+    if cfg.give[k] == GATHER_LIVE.give[k] {
+        return (thing, n);
+    }
+    let (lo, hi) = cfg.give[k];
+    let bits = if kind == FISHING_SPOT { r << 32 } else { r };
+    (thing, lo + below(bits, hi - lo + 1))
+}
+
 /// What working a node gives with a tool of tier `tool`: the item (a stack of one) and how many.
 /// A rod of tier `t` can land the first `t + 2` fish, the rarer the less often.
 ///

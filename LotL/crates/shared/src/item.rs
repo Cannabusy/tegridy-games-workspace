@@ -2131,7 +2131,7 @@ pub fn starter(class: u8) -> [Gear; EQUIP_SLOTS] {
 /// RotMG: a Common item rolls on to Uncommon 40% of the time, then Rare 35%, then Legendary
 /// 25% (bosses: 70%, 50%, 35%).
 pub fn roll_mods(slot: u8, tier: u8, boss: bool, r: u64) -> Mods {
-    roll_mods_from(slot, tier, if boss { [70, 50, 35, 6] } else { [40, 35, 25, 2] }, 0, r)
+    roll_mods_from(slot, tier, if boss { crate::loot::Q_BOSS.odds } else { crate::loot::Q_ORDINARY.odds }, 0, r)
 }
 
 /// `roll_mods` with its own odds (Uncommon, Rare, Legendary, Divine), starting from rarity
@@ -2156,7 +2156,7 @@ fn roll_mods_q(family: Option<u8>, slot: u8, tier: u8, q: crate::loot::Quality, 
     let mut rr = r;
     for &o in &q.odds[m.rarity as usize..] {
         rr = mix(rr);
-        if below(rr, 100) >= o {
+        if below(rr, crate::loot::ODDS_SCALE) >= o {
             break;
         }
         m.rarity += 1;

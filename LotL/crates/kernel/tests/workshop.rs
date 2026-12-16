@@ -752,3 +752,41 @@ fn a_potion_of_recall_sits_in_a_quick_slot() {
     w.step();
     assert_eq!((w.chars[id as usize].quick[2].1, w.chars[id as usize].pack[3]), (0, potion));
 }
+
+/// Amendment A §5-§6 candidate (`workshop::FORGE_BARS_A`, off by default): a rarity step costs
+/// ingots of the item tier's metal and no Iron Ore; smelting takes three ore an ingot. Live is
+/// unchanged (the tests above run live).
+#[test]
+fn the_bars_candidate_prices_rarity_steps_in_ingots() {
+    let (mut w, id) = world();
+    w.forge_cfg = &ws::FORGE_BARS_A;
+    let total = |w: &World, g: item::Gear| item::id_total(&w.chars[id as usize].pack, item::bank_stack(g).unwrap());
+    let start = item::weapon(KNIGHT, 3);
+    w.chars[id as usize].equip[0] = start;
+    w.chars[id as usize].pos = ws::spot(&w.terrain, FORGE);
+    stock(&mut w, id, ORE, 5_000);
+    // Plenty of Iron Ore but no ingots: nothing.
+    job(&mut w, id, ws::OP_FORGE, 0, 0);
+    assert_eq!(w.chars[id as usize].equip[0], start);
+    let need = ws::FORGE_BARS_A.step_ingots.unwrap()[3][0];
+    assert_eq!((ws::forge_metal(3), need), (1, 10), "a T3 step to Uncommon: ten iron ingots");
+    w.chars[id as usize].pack[0] = item::ingot(1, need - 1);
+    job(&mut w, id, ws::OP_FORGE, 0, 0);
+    assert_eq!(w.chars[id as usize].equip[0], start, "one short");
+    w.chars[id as usize].pack[0] = item::ingot(1, need + 4);
+    job(&mut w, id, ws::OP_FORGE, 0, 0);
+    assert_eq!(item::item(w.chars[id as usize].equip[0]).unwrap().mods.rarity, 1);
+    assert_eq!(total(&w, item::ingot(1, 1)), 4, "ten burned");
+    assert_eq!(w.chars[id as usize].inv[ORE], 5_000, "no Iron Ore taken");
+    // Smelting: three copper ore an ingot.
+    w.chars[id as usize].pos = ws::anvil(&w.terrain);
+    w.chars[id as usize].pack[1] = item::ore(0, 10);
+    job(&mut w, id, ws::OP_SMELT, 0, 255);
+    assert_eq!((total(&w, item::ore(0, 1)), total(&w, item::ingot(0, 1))), (1, 3));
+    w.audit().expect("ledger");
+    // The fitted totals, Common to Divine, by tier: T10 is about 2,500 riftsteel ingots.
+    let t = ws::FORGE_BARS_A.step_ingots.unwrap();
+    assert_eq!(t[10].iter().sum::<u32>(), 2_511);
+    assert!(t.iter().all(|s| s[0] < s[1] && s[1] < s[2] && s[2] < s[3]));
+    assert_eq!(ws::forge_config("live").unwrap(), &ws::FORGE_LIVE);
+}

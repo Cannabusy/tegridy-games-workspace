@@ -149,7 +149,7 @@ fn rarity_exact(q: loot::Quality) -> [f64; 5] {
     let mut reach = 1.0;
     for r in q.least as usize..4 {
         // `below(rr, 100) < o` holds for ceil(o * 2^32 / 100) of the 2^32 high words.
-        let o = ((q.odds[r] as u64 * (1u64 << 32)).div_ceil(100)) as f64 / (1u64 << 32) as f64;
+        let o = ((q.odds[r] as u64 * (1u64 << 32)).div_ceil(lw_kernel::loot::ODDS_SCALE as u64)) as f64 / (1u64 << 32) as f64;
         p[r] = reach * (1.0 - o);
         reach *= o;
     }

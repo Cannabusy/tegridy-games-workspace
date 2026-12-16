@@ -196,6 +196,75 @@ pub fn forge_plan(g: Gear, tier: u8) -> Result<(u8, u32), &'static str> {
     Ok((to, forge_ore(it.tier, to)))
 }
 
+/// How the forge prices a rarity step and how smelting converts ore. Data, so Amendment A
+/// §5-§6 (2026-12-16) candidates can be compared and switched without code.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ForgeConfig {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Ore for one ingot.
+    pub smelt_ore: u32,
+    /// None: a rarity step costs the old Iron Ore material (`forge_ore`), as live. Some: it
+    /// costs ingots of the item tier's metal (`forge_metal`), `[tier][step]` for the steps to
+    /// Uncommon, Rare, Legendary and Divine.
+    pub step_ingots: Option<[[u32; 4]; item::MAX_TIER as usize + 1]>,
+}
+
+/// Today's forge: rarity steps paid in Iron Ore (`forge_ore`), 2 ore an ingot. Common to Divine
+/// is 300 x (tier + 2) Iron Ore: 3,600 at T10, under two hours of live mining.
+pub const FORGE_LIVE: ForgeConfig = ForgeConfig { id: "live", name: "Live", smelt_ore: SMELT_ORE, step_ingots: None };
+
+/// Amendment A §5-§6 candidate, **experimental, off** (`--forge-config=bars-a`): every rarity
+/// step is paid in ingots of the item tier's metal (T0-T2 copper, T3 iron, T4 silver, T5 gold,
+/// T6 cobalt, T7-T8 crimsonite, T9-T10 riftsteel; cobalt and up burn coal too), 3 ore an
+/// ingot, split 10:30:120:350 between the steps as in Austin's illustration. Totals fitted to
+/// self-farmed Common-to-Divine time at the `gather::GATHER_ORE_A` advanced rates: T0 2 h, T1
+/// 2.5, T2 3, T3 3.5, T4 5, T5 6, T6 7, T7 10, T8 13, T9 20, T10 37.5 (Austin's bands 2-4,
+/// 4-8, 8-15, 15-25, 25-50). Claude's fit, for review. No failure chance, no timer.
+pub const FORGE_BARS_A: ForgeConfig = ForgeConfig {
+    id: "bars-a",
+    name: "Rarity steps in ingots (Amendment A §5-§6, experimental)",
+    smelt_ore: 3,
+    step_ingots: Some([
+        [6, 19, 74, 217],
+        [8, 23, 93, 272],
+        [9, 28, 112, 326],
+        [10, 31, 124, 361],
+        [14, 42, 166, 485],
+        [16, 47, 188, 549],
+        [13, 38, 151, 441],
+        [16, 47, 188, 550],
+        [20, 61, 245, 714],
+        [26, 79, 315, 919],
+        [49, 148, 591, 1723],
+    ]),
+};
+
+pub const FORGE_CONFIGS: [&ForgeConfig; 2] = [&FORGE_LIVE, &FORGE_BARS_A];
+
+pub fn forge_config(id: &str) -> Option<&'static ForgeConfig> {
+    FORGE_CONFIGS.iter().copied().find(|c| c.id == id)
+}
+
+/// The metal whose ingots a rarity step of an item of `item_tier` takes under an ingot config.
+pub fn forge_metal(item_tier: u8) -> u8 {
+    [0, 0, 0, 1, 2, 3, 4, 5, 5, 6, 6][(item_tier as usize).min(10)]
+}
+
+/// What raising `g` one rarity costs under `cfg`: (Iron Ore, ingots (metal, how many)).
+/// Errors as `forge_plan`.
+pub fn forge_cost(cfg: &ForgeConfig, g: Gear, tier: u8) -> Result<(u8, u32, Option<(u8, u32)>), &'static str> {
+    let (to, ore) = forge_plan(g, tier)?;
+    match cfg.step_ingots {
+        None => Ok((to, ore, None)),
+        Some(t) => {
+            let it = item::item(g).expect("forge_plan checked it");
+            let n = t[(it.tier as usize).min(item::MAX_TIER as usize)][(to as usize - 1).min(3)];
+            Ok((to, 0, Some((forge_metal(it.tier), n))))
+        }
+    }
+}
+
 /// Scrapping gives back this percent of an item's making cost (Austin, 2026-12-13).
 pub const SCRAP_PCT: u32 = 15;
 
@@ -227,7 +296,12 @@ pub fn smelt_coal(metal: u8) -> u32 {
 
 /// How many ingots of `metal` these slots have the ore (and coal) for.
 pub fn smelt_most(pack: &[Gear], metal: u8) -> u32 {
-    let ore = item::bank_stack(item::ore(metal, 1)).map_or(0, |id| item::id_total(pack, id)) / SMELT_ORE;
+    smelt_most_with(&FORGE_LIVE, pack, metal)
+}
+
+/// `smelt_most` under a forge configuration's ore-per-ingot.
+pub fn smelt_most_with(cfg: &ForgeConfig, pack: &[Gear], metal: u8) -> u32 {
+    let ore = item::bank_stack(item::ore(metal, 1)).map_or(0, |id| item::id_total(pack, id)) / cfg.smelt_ore.max(1);
     if smelt_coal(metal) > 0 { ore.min(item::id_total(pack, item::base(item::resource(item::RES_COAL, 1)))) } else { ore }
 }
 

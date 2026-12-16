@@ -763,8 +763,8 @@ fn main() {
         let mut p = vec![0.0; 5];
         let mut reach = 1.0;
         for (r, &o) in odds.iter().enumerate() {
-            p[r] = reach * (1.0 - o as f64 / 100.0);
-            reach *= o as f64 / 100.0;
+            p[r] = reach * (1.0 - o as f64 / 1_000_000.0);
+            reach *= o as f64 / 1_000_000.0;
         }
         p[4] = reach;
         p
@@ -820,8 +820,8 @@ fn main() {
         obj! {
             "dangers" => J::A(dangers),
             "rarity_distribution_exact" => obj!{
-                "ordinary" => J::A(rarity_dist([40, 35, 25, 2]).into_iter().map(J::F).collect()),
-                "boss" => J::A(rarity_dist([70, 50, 35, 6]).into_iter().map(J::F).collect()),
+                "ordinary" => J::A(rarity_dist(lw_shared::loot::Q_ORDINARY.odds).into_iter().map(J::F).collect()),
+                "boss" => J::A(rarity_dist(lw_shared::loot::Q_BOSS.odds).into_iter().map(J::F).collect()),
                 "untiered" => "at least Rare: Rare 60%, Legendary 36%, Divine 4% (odds [100,100,40,10] from Rare)",
                 "order" => "Common, Uncommon, Rare, Legendary, Divine",
             },
@@ -1110,7 +1110,7 @@ fn main() {
             obj! {"ring" => t, "ordinary_gear_pct" => r.gear_pct, "ordinary_potion_pct" => r.potion_pct, "herb_pct" => r.herb_pct, "ore_pct" => r.ore_pct, "essence_pct" => r.essence_pct, "gear_and_potion_chance_set_by" => if t > 10 { "ring 10's value, carried over from the old clamp (decision for Austin)" } else { "unchanged" }}
         })
         .collect();
-    let quality_j: Vec<J> = lw_shared::loot::QUALITIES.iter().map(|(n, q)| obj! {"name" => *n, "step_up_odds_pct" => arr(&q.odds), "least_rarity" => q.least, "rarity_distribution_exact" => J::A(rarity_dist(q.odds).iter().map(|&p| J::from(p)).collect())}).collect();
+    let quality_j: Vec<J> = lw_shared::loot::QUALITIES.iter().map(|(n, q)| obj! {"name" => *n, "step_up_odds_pct" => J::A(q.odds.iter().map(|&x| J::from(x as f64 / 10_000.0)).collect()), "least_rarity" => q.least, "rarity_distribution_exact" => J::A(rarity_dist(q.odds).iter().map(|&p| J::from(p)).collect())}).collect();
     // The pool as listed before the correction: the same steps without the de-duplication
     // (item.rs `ut_for` before 2026-12-15).
     let before = |class: u8| -> Vec<item::Gear> {
@@ -1221,8 +1221,8 @@ fn main() {
         let mut p = [0.0f64; 5];
         let mut reach = 1.0;
         for r in q.least as usize..4 {
-            p[r] = reach * (1.0 - q.odds[r] as f64 / 100.0);
-            reach *= q.odds[r] as f64 / 100.0;
+            p[r] = reach * (1.0 - q.odds[r] as f64 / 1_000_000.0);
+            reach *= q.odds[r] as f64 / 1_000_000.0;
         }
         p[4] = reach;
         J::A(p.iter().map(|&x| J::from(x)).collect())

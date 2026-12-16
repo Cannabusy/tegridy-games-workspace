@@ -309,7 +309,9 @@ fn read_finish(o: &Json) -> Result<Option<crate::loot::Finish>, String> {
                 if v.len() != 4 || v.iter().any(|&x| !(0.0..=100.0).contains(&x)) {
                     return Err("\"quality\" must be four percentages (Uncommon, Rare, Legendary, Divine) or a profile's name".into());
                 }
-                Quality { odds: [v[0] as u32, v[1] as u32, v[2] as u32, v[3] as u32], least: 0 }
+                // Percent in content, parts per million in the game (to 0.0001%).
+                let ppm = |x: f64| (x * 10_000.0).round() as u32;
+                Quality { odds: [ppm(v[0]), ppm(v[1]), ppm(v[2]), ppm(v[3])], least: 0 }
             };
             Ok(Some(Finish::Rolled(least(base)?, ench)))
         }
@@ -384,7 +386,7 @@ fn finish_fields(f: crate::loot::Finish) -> Vec<(&'static str, Json)> {
                     v
                 }
                 None => {
-                    let mut v = vec![("quality", Json::Arr(q.odds.iter().map(|&x| Json::Num(x as f64)).collect()))];
+                    let mut v = vec![("quality", Json::Arr(q.odds.iter().map(|&x| Json::Num(x as f64 / 10_000.0)).collect()))];
                     if q.least != 0 {
                         v.push(("least", Json::Num(q.least as f64)));
                     }

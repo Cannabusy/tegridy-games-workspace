@@ -71,7 +71,10 @@ fn ledger_conserves_value() {
     eprintln!("market: {} things traded {trades} times; {listed} offers open; gear offered: {gear}", board.len());
     assert!(gear, "residents should offer gear");
     h.world.exchange.check().unwrap();
-    assert!(h.world.ledger.gold_burned > 0, "sinks should have burned some gold");
+    // Residents hold no issued gold since P121 §14 (2026-12-16), so with no players nothing is
+    // spent; sinks are covered by the player tests (economic_integrity, Market tax).
+    assert!(h.world.ledger.gold_burned <= h.world.ledger.gold_minted, "nothing burned that was never issued");
+    assert!(h.world.chars.iter().all(|c| c.bank >= 0), "no resident goes into debt");
 }
 
 /// Rule 10: a bullet's position is a pure function of its volley and the tick.
@@ -1399,7 +1402,9 @@ fn gold_comes_from_logins_pouches_and_trade_not_monsters() {
 
     // The daily login reward, and the Gold Pouch: its coins land in the pack where it was.
     let w = &mut h.world;
-    let a = (0..w.chars.len() as u32).find(|&i| w.chars[i as usize].online).unwrap();
+    // A player: residents get no daily gold (P121 §14).
+    let a = w.add_character(Kind::Visitor, 0x5EED, 0);
+    w.set_online(a, true);
     let bank = w.chars[a as usize].bank;
     w.grant_daily(a);
     assert_eq!(w.chars[a as usize].bank, bank + DAILY_GOLD);
