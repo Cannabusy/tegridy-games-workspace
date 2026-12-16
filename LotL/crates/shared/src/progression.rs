@@ -5,7 +5,8 @@
 //! byte for byte (`kernel/tests/econ_progression.rs` pins it against main 6a56d85).
 //!
 //! Server flags (test servers only): `--rarity-candidate`, `--gather-candidate`,
-//! `--upgrade-candidate`. Measurements: `docs/economy-progression-2026-12-16.md`.
+//! `--upgrade-candidate`; since S61 (Austin's 2026-12-16 answer) also `--rarity-b`,
+//! `--recipe-candidate`, `--scrap-candidate` (and `--egg-formula-d`, `pet.rs`). Measurements: `docs/economy-progression-2026-12-16.md`.
 
 use crate::item;
 
@@ -72,6 +73,78 @@ pub const RARITY_P121A: RarityTable = RarityTable {
         rows[19] = [350_000, 380_000, 232_000, 35_000, 3_000];
         rows
     },
+};
+
+// ---- Rarity B (Austin approved the B structure 2026-12-16; numbers still candidates) -----------
+//
+// Austin, 2026-12-16 (answer on register LOOT-005): "approve b, divines/legendarys should be
+// really rare, some people should be able to go days or weeks without receiving one for a
+// divine maybe even a full month never seeing one drop obviously also influenced by
+// tier/difficulty/drop rate boost". B = ordinary monsters by danger AND bosses by danger (a
+// boss rolls the ordinary row `B_BOSS_LEAD` dangers up). Uncommon and Rare are §3's; Legendary
+// and Divine are far rarer than §3, rising geometrically with danger (Legendary 50 to 700 ppm,
+// Divine 1 to 100 ppm of pieces, danger 1 to 20; continued past 20 for bosses). Sized so that
+// at danger 20 a fresh character (700 kills/h) waits ~19 h on average for a Legendary and
+// ~130 h for a Divine, an endgame one (2,600 kills/h) ~5 h and ~35 h (p90 ~80 h, about a
+// month of evenings); lower danger far longer. Luck boosts shorten it by their x1.545.
+// Measured: `econ_progression.rs` `measure_rarity_b`.
+
+/// A boss rolls the ordinary B row this many dangers up.
+pub const B_BOSS_LEAD: u8 = 4;
+
+/// Rarity B for ordinary equipment, danger 1-20 (Common, Uncommon, Rare, Legendary, Divine ppm).
+pub const RARITY_B: RarityTable = RarityTable {
+    id: "b",
+    rows: [
+        [850_449, 130_000, 19_500, 50, 1],
+        [850_442, 130_000, 19_500, 57, 1],
+        [800_932, 170_000, 29_000, 66, 2],
+        [800_922, 170_000, 29_000, 76, 2],
+        [751_910, 200_000, 48_000, 87, 3],
+        [751_897, 200_000, 48_000, 100, 3],
+        [703_381, 230_000, 66_500, 115, 4],
+        [703_363, 230_000, 66_500, 132, 5],
+        [655_341, 260_000, 84_500, 152, 7],
+        [655_316, 260_000, 84_500, 175, 9],
+        [607_788, 280_000, 112_000, 201, 11],
+        [607_756, 280_000, 112_000, 230, 14],
+        [561_717, 300_000, 138_000, 265, 18],
+        [561_673, 300_000, 138_000, 304, 23],
+        [517_620, 320_000, 162_000, 350, 30],
+        [517_560, 320_000, 162_000, 402, 38],
+        [474_491, 340_000, 185_000, 461, 48],
+        [474_408, 340_000, 185_000, 530, 62],
+        [429_313, 360_000, 210_000, 609, 78],
+        [387_200, 380_000, 232_000, 700, 100],
+    ],
+};
+
+/// Rarity B for a boss's equipment by the boss's danger 1-20: the ordinary row
+/// `B_BOSS_LEAD` dangers up, continued past 20 on the same Legendary and Divine curves.
+pub const RARITY_B_BOSS: RarityTable = RarityTable {
+    id: "b-boss",
+    rows: [
+        [751_910, 200_000, 48_000, 87, 3],
+        [751_897, 200_000, 48_000, 100, 3],
+        [703_381, 230_000, 66_500, 115, 4],
+        [703_363, 230_000, 66_500, 132, 5],
+        [655_341, 260_000, 84_500, 152, 7],
+        [655_316, 260_000, 84_500, 175, 9],
+        [607_788, 280_000, 112_000, 201, 11],
+        [607_756, 280_000, 112_000, 230, 14],
+        [561_717, 300_000, 138_000, 265, 18],
+        [561_673, 300_000, 138_000, 304, 23],
+        [517_620, 320_000, 162_000, 350, 30],
+        [517_560, 320_000, 162_000, 402, 38],
+        [474_491, 340_000, 185_000, 461, 48],
+        [474_408, 340_000, 185_000, 530, 62],
+        [429_313, 360_000, 210_000, 609, 78],
+        [387_200, 380_000, 232_000, 700, 100],
+        [387_069, 380_000, 232_000, 804, 127],
+        [386_914, 380_000, 232_000, 924, 162],
+        [386_731, 380_000, 232_000, 1_062, 207],
+        [386_516, 380_000, 232_000, 1_220, 264],
+    ],
 };
 
 /// The live ordinary and boss rarity distributions written as parts per million (exact from
@@ -172,6 +245,45 @@ pub fn upgrade_essence(item_tier: u8, to: u8) -> u32 {
     (upgrade_bars(item_tier, to) / 5).max(1)
 }
 
+// ---- Recipes and scrap by tier (Austin 2026-12-16; candidates, off) --------------------------
+//
+// Austin, 2026-12-16: "crafting recipes should be relative to the rarity/tier/difficulty
+// everything currently costs practically nothing and resources are extremely easy to get an
+// abundance of. scrapping items for example should give far less and be based on the actual
+// items craft recipe". `--recipe-candidate`: the workbench, station upgrades and blueprints
+// cost bars of the tier's metal and more kill materials; `--scrap-candidate`: scrapping gives
+// back `SCRAP_PCT_CANDIDATE` of the item's own recipe (its blueprint for an Untiered piece
+// that has one, else its bench recipe) and of the forge path its rarity took. Every number is
+// Claude's candidate for Austin's review.
+
+/// Bench bars as a percent of the tier's whole Common-to-Divine upgrade (`UPGRADE_TOTAL_BARS`):
+/// a Common piece costs about what its first two forge steps do.
+pub const BENCH_BARS_PCT: u32 = 8;
+/// The bench's kill materials (herb, iron ore, essence) under the candidate, x the live recipe.
+pub const BENCH_MATERIALS_X: u32 = 2;
+
+/// The workbench under `--recipe-candidate`: kill materials, and bars of the tier's metal in
+/// place of the live ingots (`workshop::bench_ingots`).
+pub fn bench_cost(item_tier: u8) -> (crate::workshop::Cost, (u8, u32)) {
+    let m = crate::workshop::bench_cost(item_tier).map(|n| n * BENCH_MATERIALS_X);
+    let bars = (UPGRADE_TOTAL_BARS[(item_tier as usize).min(10)] * BENCH_BARS_PCT / 100).max(5);
+    (m, (upgrade_metal(item_tier), bars))
+}
+
+/// Station upgrades under `--recipe-candidate`: the live materials x3, plus bars: tier 2 takes
+/// 60 iron bars, tier 3 (the forge's Divine, the bench's T5-T10) 200 gold bars.
+pub fn station_upgrade_cost(station: u8, to: u8) -> (crate::workshop::Cost, (u8, u32)) {
+    let m = crate::workshop::upgrade_cost(station, to).map(|n| n * 3);
+    (m, if to >= 3 { (3, 200) } else { (1, 60) })
+}
+
+/// Blueprints (Untiered pieces) under `--recipe-candidate`: ingots x5, essence x3 of the row.
+pub const BLUEPRINT_INGOTS_X: u32 = 5;
+pub const BLUEPRINT_ESSENCE_X: u32 = 3;
+
+/// Scrapping under `--scrap-candidate` gives back this percent of the item's recipe (live 15).
+pub const SCRAP_PCT_CANDIDATE: u32 = 5;
+
 // ---- The switches ---------------------------------------------------------------------------
 
 /// Which S59 candidates a world runs. `LIVE`: none.
@@ -183,11 +295,20 @@ pub struct EconConfig {
     pub gather_pct: Option<[u32; crate::gather::KINDS]>,
     /// Forge upgrades paid in bars and essence instead of iron ore (`--upgrade-candidate`).
     pub upgrade_bars: bool,
+    /// Boss equipment rarity by danger instead of `loot::Q_BOSS` (`--rarity-b`, with `rarity`
+    /// set to `RARITY_B`).
+    pub boss_rarity: Option<&'static RarityTable>,
+    /// Bench, station upgrades and blueprints by tier (`--recipe-candidate`).
+    pub recipes: bool,
+    /// Scrap gives back `SCRAP_PCT_CANDIDATE` of the item's own recipe (`--scrap-candidate`).
+    pub scrap: bool,
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false };
+    /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true };
 
     pub fn is_live(&self) -> bool {
         *self == Self::LIVE
@@ -196,10 +317,14 @@ impl EconConfig {
     /// From server arguments: `--rarity-candidate`, `--gather-candidate`, `--upgrade-candidate`.
     pub fn from_args(args: &[String]) -> EconConfig {
         let on = |f: &str| args.iter().any(|a| a == f);
+        let b = on("--rarity-b");
         EconConfig {
-            rarity: on("--rarity-candidate").then_some(&RARITY_P121A),
+            rarity: if b { Some(&RARITY_B) } else { on("--rarity-candidate").then_some(&RARITY_P121A) },
             gather_pct: on("--gather-candidate").then_some(GATHER_P121A),
             upgrade_bars: on("--upgrade-candidate"),
+            boss_rarity: b.then_some(&RARITY_B_BOSS),
+            recipes: on("--recipe-candidate"),
+            scrap: on("--scrap-candidate"),
         }
     }
 
@@ -214,11 +339,20 @@ impl EconConfig {
         if self.upgrade_bars {
             v.push("forge upgrades in bars".to_string());
         }
+        if let Some(t) = self.boss_rarity {
+            v.push(format!("boss rarity {}", t.id));
+        }
+        if self.recipes {
+            v.push("recipes by tier".to_string());
+        }
+        if self.scrap {
+            v.push(format!("scrap {}% of the recipe", SCRAP_PCT_CANDIDATE));
+        }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 3] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate"];
+    pub const FLAGS: [&'static str; 6] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate"];
 }
 
 #[cfg(test)]
@@ -235,6 +369,27 @@ mod tests {
                 assert!(r[3] >= p[3] && r[4] >= p[4] && r[0] <= p[0], "danger {d}");
             }
         }
+    }
+
+    #[test]
+    fn rarity_b_rows_sum_climb_and_bosses_lead() {
+        for d in 1..=20u8 {
+            for t in [&RARITY_B, &RARITY_B_BOSS] {
+                assert_eq!(t.row(d).iter().sum::<u32>(), 1_000_000, "{} danger {d}", t.id);
+            }
+            if d > 1 {
+                let (r, p) = (RARITY_B.row(d), RARITY_B.row(d - 1));
+                assert!(r[3] > p[3] && r[4] >= p[4], "danger {d}");
+            }
+            if d + B_BOSS_LEAD <= 20 {
+                assert_eq!(RARITY_B_BOSS.row(d), RARITY_B.row(d + B_BOSS_LEAD));
+            }
+            // Far rarer than the §3 table at every danger.
+            assert!(RARITY_B.row(d)[3] * 4 < RARITY_P121A.row(d)[3] && RARITY_B.row(d)[4] < RARITY_P121A.row(d)[4], "danger {d}");
+        }
+        // Danger 20, endgame 2,600 kills/h at 11% gear: a Divine takes ~35 active hours.
+        let per_h = 2_600.0 * 0.11 * RARITY_B.row(20)[4] as f64 / 1e6;
+        assert!((25.0..50.0).contains(&(1.0 / per_h)), "{:.1} h", 1.0 / per_h);
     }
 
     #[test]

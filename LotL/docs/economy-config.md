@@ -181,3 +181,11 @@ Value: coins at their amount, anything else at `pricing::equipment_value` (barte
 trade's price (Market). Limits: Market trades made between ticks (a purse handed over at
 sign-in) are not scanned; "new account" is approximated by character level; flags are not
 read back by the game.
+
+## Economy candidates (off by default; test servers only)
+
+S59 `--rarity-candidate`, `--gather-candidate`, `--upgrade-candidate`
+([economy-progression-2026-12-16.md](economy-progression-2026-12-16.md)); S61 `--rarity-b`,
+`--egg-formula-d`, `--recipe-candidate`, `--scrap-candidate`
+([economy-s61-2026-12-16.md](economy-s61-2026-12-16.md)). Tables and multipliers live in
+`crates/shared/src/progression.rs` and `pet.rs` (`D_QUALITY`).

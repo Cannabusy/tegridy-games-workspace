@@ -110,11 +110,18 @@ impl World {
                 if w.upgrading.is_some() || to > ws::MAX_TIER {
                     return;
                 }
-                let cost = ws::upgrade_cost(station, to);
-                if !self.has_materials(id, cost) {
+                // S61 candidate (`--recipe-candidate`, off by default): more materials and bars.
+                let (cost, bars) = if self.econ_cfg.recipes {
+                    let (m, b) = crate::progression::station_upgrade_cost(station, to);
+                    (m, Some(b))
+                } else {
+                    (ws::upgrade_cost(station, to), None)
+                };
+                if !self.has_materials(id, cost) || !has_ingots(&c.pack, bars) {
                     return;
                 }
                 self.burn_materials(id, cost);
+                burn_ingots(&mut self.chars[i].pack, bars);
                 let m = self.workshop_mut(id);
                 m.upgrading = Some(station);
                 m.done_at = tick + secs(ws::upgrade_secs(to));
@@ -153,7 +160,22 @@ impl World {
                 // S59 candidate (`--upgrade-candidate`, off by default): the forge's share comes
                 // back as the bars its rarity takes under the candidate, not as iron ore.
                 let mut bars: Option<(u8, u32)> = None;
-                if self.econ_cfg.upgrade_bars {
+                let mut bars2: Option<(u8, u32)> = None;
+                if self.econ_cfg.scrap {
+                    // S61 candidate (`--scrap-candidate`, off by default): a small share of the
+                    // item's own recipe, whichever recipes this world runs.
+                    let Some((m, b1, b2)) = self.scrap_recipe(g) else { return };
+                    let pct = |n: u32| n * crate::progression::SCRAP_PCT_CANDIDATE / 100;
+                    back = m.map(pct);
+                    bars = b1.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0);
+                    bars2 = b2.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0);
+                    if let (Some(a), Some(b)) = (bars, bars2) {
+                        if a.0 == b.0 {
+                            bars = Some((a.0, a.1 + b.1));
+                            bars2 = None;
+                        }
+                    }
+                } else if self.econ_cfg.upgrade_bars {
                     let Some(it) = item::item(g) else { return };
                     let pct = |n: u32| (n * ws::SCRAP_PCT + 50) / 100;
                     back[1] = pct(ws::bench_cost(it.tier)[1]).max(1);
@@ -170,11 +192,22 @@ impl World {
                     if item::id_room(&after.pack, item::base(item::ingot(metal, 1))) < n {
                         return;
                     }
+                    if let Some((m2, n2)) = bars2 {
+                        let mut tmp = after.pack;
+                        item::stack_id_into(&mut tmp, item::base(item::ingot(metal, 1)), n);
+                        if item::id_room(&tmp, item::base(item::ingot(m2, 1))) < n2 {
+                            return;
+                        }
+                    }
+                } else if let Some((m2, n2)) = bars2 {
+                    if item::id_room(&after.pack, item::base(item::ingot(m2, 1))) < n2 {
+                        return;
+                    }
                 }
                 let ch = &mut self.chars[i];
                 ch.pack[slot] = 0;
                 ch.inv_rev += 1;
-                if let Some((metal, n)) = bars {
+                for (metal, n) in [bars, bars2].into_iter().flatten() {
                     item::stack_id_into(&mut ch.pack, item::base(item::ingot(metal, 1)), n);
                 }
                 for (k, &n) in back.iter().enumerate() {
@@ -212,8 +245,13 @@ impl World {
                     return;
                 }
                 let (Some(made), Some(free)) = (ws::bench_item(c.class, a, b), c.pack.iter().position(|&x| x == 0)) else { return };
-                let cost = ws::bench_cost(b);
-                let ingots = ws::bench_ingots(b);
+                // S61 candidate (`--recipe-candidate`, off by default): bars of the tier's metal.
+                let (cost, ingots) = if self.econ_cfg.recipes {
+                    let (m, bars) = crate::progression::bench_cost(b);
+                    (m, Some(bars))
+                } else {
+                    (ws::bench_cost(b), ws::bench_ingots(b))
+                };
                 if !self.has_materials(id, cost) || !has_ingots(&c.pack, ingots) {
                     return;
                 }
@@ -320,13 +358,19 @@ impl World {
                     return;
                 }
                 let ingot = item::base(item::ingot(bp.metal, 1));
+                // S61 candidate (`--recipe-candidate`, off by default): more ingots and essence.
+                let (bp_ingots, bp_essence) = if self.econ_cfg.recipes {
+                    (bp.ingots as u32 * crate::progression::BLUEPRINT_INGOTS_X, bp.essence as u32 * crate::progression::BLUEPRINT_ESSENCE_X)
+                } else {
+                    (bp.ingots as u32, bp.essence as u32)
+                };
                 let part = bp.component.and_then(|d| c.pack.iter().position(|&g| g != 0 && item::stack_count(g) <= 1 && item::def_id(g) == d));
-                if item::id_total(&c.pack, ingot) < bp.ingots as u32 || !self.has_materials(id, [0, 0, bp.essence as u32]) || bp.component.is_some() && part.is_none() {
+                if item::id_total(&c.pack, ingot) < bp_ingots || !self.has_materials(id, [0, 0, bp_essence]) || bp.component.is_some() && part.is_none() {
                     return;
                 }
                 // What it burns leaves the pack first, so the room that makes counts.
                 let mut pack = c.pack;
-                item::id_out(&mut pack, ingot, bp.ingots as u32);
+                item::id_out(&mut pack, ingot, bp_ingots);
                 if let Some(p) = part {
                     pack[p] = 0;
                 }
@@ -334,9 +378,9 @@ impl World {
                     return;
                 }
                 // The essence is a stack in the pack too: burn it, then work on what is left.
-                self.burn_materials(id, [0, 0, bp.essence as u32]);
+                self.burn_materials(id, [0, 0, bp_essence]);
                 let ch = &mut self.chars[i];
-                item::id_out(&mut ch.pack, ingot, bp.ingots as u32);
+                item::id_out(&mut ch.pack, ingot, bp_ingots);
                 if let Some(p) = part {
                     ch.pack[p] = 0;
                 }
@@ -374,6 +418,39 @@ impl World {
 }
 
 /// Does this pack hold the ingots a recipe asks for?
+impl World {
+    /// What `g` took to make, under this world's recipes (S61, `--scrap-candidate`): kill
+    /// materials, and up to two kinds of bars: its making (its blueprint if it is an Untiered
+    /// piece with one, else its workbench recipe) and the forge path its rarity took.
+    pub fn scrap_recipe(&self, g: Gear) -> Option<(ws::Cost, Option<(u8, u32)>, Option<(u8, u32)>)> {
+        let it = item::item(g).filter(|it| it.slot <= item::RING)?;
+        let def = item::def_id(g);
+        let cfg = self.econ_cfg;
+        let (mut m, made_bars) = if let Some(bp) = self.content.blueprints.iter().find(|b| b.def == def) {
+            let (ing, ess) = if cfg.recipes {
+                (bp.ingots as u32 * crate::progression::BLUEPRINT_INGOTS_X, bp.essence as u32 * crate::progression::BLUEPRINT_ESSENCE_X)
+            } else {
+                (bp.ingots as u32, bp.essence as u32)
+            };
+            ([0, 0, ess], Some((bp.metal, ing)))
+        } else if cfg.recipes {
+            let (m, b) = crate::progression::bench_cost(it.tier);
+            (m, Some(b))
+        } else {
+            (ws::bench_cost(it.tier), ws::bench_ingots(it.tier))
+        };
+        let forge_bars = if cfg.upgrade_bars {
+            let n: u32 = (1..=it.mods.rarity).map(|to| crate::progression::upgrade_bars(it.tier, to)).sum();
+            m[2] += (1..=it.mods.rarity).map(|to| crate::progression::upgrade_essence(it.tier, to)).sum::<u32>();
+            (n > 0).then_some((crate::progression::upgrade_metal(it.tier), n))
+        } else {
+            m[1] += (1..=it.mods.rarity).map(|r| ws::forge_ore(it.tier, r)).sum::<u32>();
+            None
+        };
+        Some((m, made_bars, forge_bars))
+    }
+}
+
 fn has_ingots(pack: &[Gear], ingots: Option<(u8, u32)>) -> bool {
     ingots.is_none_or(|(metal, n)| item::id_total(pack, item::base(item::ingot(metal, 1))) >= n)
 }

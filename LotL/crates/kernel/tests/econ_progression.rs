@@ -494,3 +494,213 @@ fn no_profitable_forge_and_scrap_loop() {
         }
     }
 }
+
+// ---- S61: Austin's 2026-12-16 answer (rarity B, egg Formula D, recipes, scrap; all off) ---------
+
+/// Every S61 switch on changes the world (and the ledger still balances); off is pinned above.
+#[test]
+fn s61_switches_on_change_the_world() {
+    use lw_kernel::progression::EconConfig;
+    let mut h = Harness::new(WorldConfig::for_seats(48, 60), pack(), 0);
+    h.world.econ_cfg = EconConfig::B_ALL;
+    h.world.egg_cfg.formula = lw_kernel::pet::EggFormula::D;
+    h.mature();
+    for _ in 0..secs(120) {
+        h.step();
+    }
+    assert_ne!(h.state_hash(), LIVE_HASH, "the candidates do something");
+    h.world.audit().expect("the ledger balances with every S61 candidate on");
+}
+
+fn bench_world(cfg: lw_kernel::progression::EconConfig, station: u8) -> (lw_kernel::world::World, u32) {
+    use lw_kernel::workshop as ws;
+    use lw_kernel::world::{Kind, World};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    w.econ_cfg = cfg;
+    let id = w.add_character(Kind::Visitor, 21, lw_kernel::class::KNIGHT);
+    w.set_online(id, true);
+    w.chars[id as usize].pos = ws::spot(&w.terrain, station);
+    for (k, n) in [(HERB, 900), (ORE, 900), (ESSENCE, 900)] {
+        let g = w.chars[id as usize].give_stock(k, n);
+        w.ledger.minted[k] += g as u64;
+    }
+    (w, id)
+}
+
+/// `--recipe-candidate`: the workbench wants bars of the tier's metal and twice the materials.
+#[test]
+fn recipe_candidate_bench_takes_bars() {
+    use lw_kernel::progression::{bench_cost, EconConfig};
+    use lw_kernel::world::Command;
+    use lw_kernel::{item, workshop as ws};
+    let (mut w, id) = bench_world(EconConfig { recipes: true, ..EconConfig::LIVE }, ws::BENCH);
+    let i = id as usize;
+    let made = |w: &lw_kernel::world::World| w.chars[i].pack.iter().filter(|&&g| item::item(g).is_some_and(|it| it.slot == item::WEAPON)).count();
+    let before = made(&w);
+    w.command(id, Command::Workshop { op: ws::OP_CRAFT, a: item::WEAPON, b: 1 });
+    w.step();
+    assert_eq!(made(&w), before, "no bars, nothing made");
+    let (m, (metal, bars)) = bench_cost(1);
+    let free = w.chars[i].pack.iter().position(|&g| g == 0).unwrap();
+    w.chars[i].pack[free] = item::ingot(metal, bars);
+    w.command(id, Command::Workshop { op: ws::OP_CRAFT, a: item::WEAPON, b: 1 });
+    w.step();
+    assert_eq!(made(&w), before + 1);
+    assert_eq!(item::id_total(&w.chars[i].pack, item::base(item::ingot(metal, 1))), 0);
+    assert_eq!(w.chars[i].inv[ORE], 900 - m[1]);
+    assert_eq!(m, ws::bench_cost(1).map(|n| n * 2));
+    w.audit().expect("ledger");
+}
+
+/// `--recipe-candidate`: a station upgrade takes bars too.
+#[test]
+fn recipe_candidate_station_upgrade_takes_bars() {
+    use lw_kernel::progression::{station_upgrade_cost, EconConfig};
+    use lw_kernel::world::Command;
+    use lw_kernel::{item, workshop as ws};
+    let (mut w, id) = bench_world(EconConfig { recipes: true, ..EconConfig::LIVE }, ws::FORGE);
+    let i = id as usize;
+    w.command(id, Command::Workshop { op: ws::OP_UPGRADE, a: ws::FORGE, b: 0 });
+    w.step();
+    assert!(w.workshop(id).upgrading.is_none(), "no bars, no upgrade");
+    let (m, (metal, bars)) = station_upgrade_cost(ws::FORGE, 2);
+    let free = w.chars[i].pack.iter().position(|&g| g == 0).unwrap();
+    w.chars[i].pack[free] = item::ingot(metal, bars);
+    w.command(id, Command::Workshop { op: ws::OP_UPGRADE, a: ws::FORGE, b: 0 });
+    w.step();
+    assert_eq!(w.workshop(id).upgrading, Some(ws::FORGE));
+    assert_eq!(w.chars[i].inv[ORE], 900 - m[1]);
+    w.audit().expect("ledger");
+}
+
+/// `--scrap-candidate`: scrapping gives back 5% of the item's own recipe, far less than live.
+#[test]
+fn scrap_candidate_gives_far_less() {
+    use lw_kernel::item::{self, Mods};
+    use lw_kernel::progression::EconConfig;
+    use lw_kernel::world::Command;
+    use lw_kernel::workshop as ws;
+    for cfg in [EconConfig { scrap: true, ..EconConfig::LIVE }, EconConfig { scrap: true, recipes: true, upgrade_bars: true, ..EconConfig::LIVE }] {
+        let (mut w, id) = bench_world(cfg, ws::FORGE);
+        let i = id as usize;
+        let m = Mods { rarity: 2, ..Mods::default() };
+        let g = item::weapon(lw_kernel::class::KNIGHT, 6) | m.pack();
+        let slot = w.chars[i].pack.iter().position(|&x| x == 0).unwrap();
+        w.chars[i].pack[slot] = g;
+        let (recipe, b1, b2) = w.scrap_recipe(g).unwrap();
+        let live = ws::scrap_yield(g).unwrap();
+        let before = w.chars[i].inv;
+        w.command(id, Command::Workshop { op: ws::OP_SCRAP, a: slot as u8, b: 0 });
+        w.step();
+        assert!(!w.chars[i].pack.contains(&g), "scrapped: {:?} had {g}", w.chars[i].pack);
+        for k in 0..3 {
+            let got = w.chars[i].inv[k] - before[k];
+            assert_eq!(got, recipe[k] * 5 / 100, "material {k}");
+            if !cfg.recipes {
+                // Same recipe as live: a third of live's 15% at most.
+                assert!(got * 3 <= live[k].max(1), "material {k}: {got} vs live {}", live[k]);
+            }
+        }
+        for (metal, n) in [b1, b2].into_iter().flatten() {
+            assert!(item::id_total(&w.chars[i].pack, item::base(item::ingot(metal, 1))) <= n * 5 / 100 + n * 5 / 100);
+        }
+        w.audit().expect("ledger");
+    }
+}
+
+/// S61 measurement: rarity B by danger, per piece and per active hour (ordinary and boss),
+/// against live and the §3 table; Formula D eggs against live and Formula C.
+#[test]
+#[ignore]
+fn measure_rarity_b() {
+    use lw_kernel::loot::{self, Q_BOSS, Q_ORDINARY};
+    use lw_kernel::pet;
+    use lw_kernel::progression::{chain_ppm, RARITY_B, RARITY_B_BOSS, RARITY_P121A};
+    let lo = chain_ppm(Q_ORDINARY);
+    let lb = chain_ppm(Q_BOSS);
+    let h = |per_h: f64| if per_h <= 0.0 { "never".to_string() } else if 1.0 / per_h < 1.0 { format!("{:.0} min", 60.0 / per_h) } else { format!("{:.0} h", 1.0 / per_h) };
+    println!("### Ordinary equipment: Legendary / Divine per piece (ppm) and mean wait, fresh 700 and endgame 2,600 kills/h\n");
+    println!("| Danger | Gear/kill | Live L / D ppm | §3 L / D ppm | B L / D ppm | Live L wait fresh / endgame | B L wait fresh / endgame | Live D wait fresh / endgame | B D wait fresh / endgame | B D p90, endgame |");
+    println!("|---:|---:|---|---|---|---|---|---|---|---:|");
+    for d in 1..=20u8 {
+        let gear = loot::LIVE.ring_bp(d).0 as f64 / 10_000.0;
+        let (s3, b) = (RARITY_P121A.row(d), RARITY_B.row(d));
+        let per = |ppm: u32, kph: f64| kph * gear * ppm as f64 / 1e6;
+        println!(
+            "| {d} | {:.1}% | {} / {} | {} / {} | {} / {} | {} / {} | {} / {} | {} / {} | {} / {} | {:.0} h |",
+            gear * 100.0, lo[3], lo[4], s3[3], s3[4], b[3], b[4],
+            h(per(lo[3], 700.0)), h(per(lo[3], 2600.0)), h(per(b[3], 700.0)), h(per(b[3], 2600.0)),
+            h(per(lo[4], 700.0)), h(per(lo[4], 2600.0)), h(per(b[4], 700.0)), h(per(b[4], 2600.0)),
+            10f64.ln() / per(b[4], 2600.0)
+        );
+    }
+    println!("\n### Bosses: Legendary / Divine per boss kill (1.5 pieces), and boss kills per one\n");
+    println!("| Danger | Live L / D per kill | B L / D per kill | Live kills per Legendary / Divine | B kills per Legendary / Divine | B at 200 boss kills/h: L / D wait |");
+    println!("|---:|---|---|---|---|---|");
+    for d in [1u8, 2, 3, 5, 8, 10, 12, 15, 17, 20] {
+        let b = RARITY_B_BOSS.row(d);
+        let k = |ppm: u32| 1.5 * ppm as f64 / 1e6;
+        println!(
+            "| {d} | {:.4} / {:.5} | {:.5} / {:.6} | {:.0} / {:.0} | {:.0} / {:.0} | {} / {} |",
+            k(lb[3]), k(lb[4]), k(b[3]), k(b[4]), 1.0 / k(lb[3]), 1.0 / k(lb[4]), 1.0 / k(b[3]), 1.0 / k(b[4]),
+            h(200.0 * k(b[3])), h(200.0 * k(b[4]))
+        );
+    }
+    println!("\n### Eggs: Legendary / Divine share of eggs and mean wait at 700 kills/h (ordinary) and 200 boss kills/h\n");
+    println!("| Danger | Eggs/h at 700 kills | Live L / D % | Formula C L / D % | Formula D L / D % | Live L / D wait | C L / D wait | D L / D wait | D boss eggs: L / D wait at 200 boss kills/h |");
+    println!("|---:|---:|---|---|---|---|---|---|---|");
+    for d in [1u8, 2, 5, 8, 10, 12, 15, 18, 20] {
+        // Live by tier = danger up to 10 (monster tiers stop at 10).
+        let t = d.min(10);
+        let mut live = [0u32; 5];
+        for u in 0..1000u64 {
+            live[pet::found_rarity(t, false, lw_kernel::rng::mix(u ^ 0xE66)) as usize] += 1;
+        }
+        let live_ppm = live.map(|x| x * 1000);
+        let eggs_live = 700.0 * pet::egg_chance(t, false) as f64 / 10_000.0;
+        let eggs_c = 700.0 * pet::c_egg_chance(d, false) as f64 / 10_000.0;
+        let c = pet::c_quality(d, false).map(|x| x * 100);
+        let dq = pet::d_quality(d, false);
+        let db = pet::d_quality(d, true);
+        let boss_eggs = 200.0 * pet::c_egg_chance(d, true) as f64 / 10_000.0;
+        let pc = |p: u32| format!("{:.4}", p as f64 / 10_000.0);
+        let w = |eggs: f64, p: u32| h(eggs * p as f64 / 1e6);
+        println!(
+            "| {d} | {eggs_c:.1} | {} / {} | {} / {} | {} / {} | {} / {} | {} / {} | {} / {} | {} / {} |",
+            pc(live_ppm[3]), pc(live_ppm[4]), pc(c[3]), pc(c[4]), pc(dq[3]), pc(dq[4]),
+            w(eggs_live, live_ppm[3]), w(eggs_live, live_ppm[4]), w(eggs_c, c[3]), w(eggs_c, c[4]), w(eggs_c, dq[3]), w(eggs_c, dq[4]),
+            w(boss_eggs, db[3]), w(boss_eggs, db[4])
+        );
+    }
+}
+
+/// S61 measurement: recipes and scrap, live against the candidates, by item tier.
+#[test]
+#[ignore]
+fn measure_recipes_and_scrap() {
+    use lw_kernel::progression::{bench_cost, station_upgrade_cost, upgrade_metal, CANDIDATE_ORE_H, SCRAP_PCT_CANDIDATE};
+    use lw_kernel::{item, workshop as ws};
+    let hours = |metal: u8, bars: u32| bars as f64 * (ws::SMELT_ORE as f64 / CANDIDATE_ORE_H[metal as usize] as f64 + ws::smelt_coal(metal) as f64 / CANDIDATE_ORE_H[item::METALS] as f64);
+    println!("| Tier | Live bench herb/ore/essence + ingots | Candidate herb/ore/essence + bars | Candidate bar hours | Live scrap of a Common (15%) | Candidate scrap of a Common ({SCRAP_PCT_CANDIDATE}%) |");
+    println!("|---|---|---|---:|---|---|");
+    for t in 0..=10u8 {
+        let live = ws::bench_cost(t);
+        let li = ws::bench_ingots(t).map_or("none".to_string(), |(m, n)| format!("{n} {}", item::METAL_NAMES[m as usize]));
+        let (c, (m, n)) = bench_cost(t);
+        let ls = live.map(|x| (x * 15 + 50) / 100);
+        let cs = c.map(|x| x * SCRAP_PCT_CANDIDATE / 100);
+        println!(
+            "| T{t} | {:?} + {li} | {:?} + {n} {} | {:.1} | {:?} | {:?} + {} bars |",
+            live, c, item::METAL_NAMES[m as usize], hours(m, n), ls, cs, n * SCRAP_PCT_CANDIDATE / 100
+        );
+        let _ = upgrade_metal(t);
+    }
+    println!("\n| Station | To tier | Live | Candidate |");
+    println!("|---|---:|---|---|");
+    for s in 0..ws::STATIONS as u8 {
+        for to in 2..=3u8 {
+            let (c, (m, n)) = station_upgrade_cost(s, to);
+            println!("| {} | {to} | {:?} | {:?} + {n} {} bars ({:.1} h) |", ws::NAMES[s as usize], ws::upgrade_cost(s, to), c, item::METAL_NAMES[m as usize], hours(m, n));
+        }
+    }
+}

@@ -4586,9 +4586,17 @@ impl World {
                 drops[4] = item::drop_untiered(Some(class), mix(g ^ 0x07A4));
             }
         } else if k.boss {
-            drops[0] = item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, mix(g));
+            // S61 candidate (`--rarity-b`, off by default): a boss's equipment rarity (the boss
+            // profile; a dungeon or boss rule that sets its own keeps it) from rarity B's boss
+            // table by danger instead of the chained boss profile.
+            let boss_tab = self.econ_cfg.boss_rarity.filter(|_| rules.gear.q == crate::loot::Q_BOSS);
+            let boss_piece = |r: u64| match boss_tab {
+                Some(t) => item::drop_for_ppm(rules.gear_danger, true, Some(c.class), k.loot, t.row(rules.gear_danger), rules.gear.e, r),
+                None => item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, r),
+            };
+            drops[0] = boss_piece(mix(g));
             if below(mix(g ^ 2), 100) < (50 * lucky / 100).min(100) {
-                drops[1] = item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, mix(g ^ 3));
+                drops[1] = boss_piece(mix(g ^ 3));
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
             // Now and then an Elixir of Fortune in the potion's place; world event bosses often.
@@ -4599,7 +4607,7 @@ impl World {
                 // A world event's boss: always two pieces, often an egg, and a holiday
                 // season's boss leaves its gear a rarity better.
                 if drops[1] == 0 {
-                    drops[1] = item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, mix(g ^ 3));
+                    drops[1] = boss_piece(mix(g ^ 3));
                 }
                 if k.event == 2 {
                     drops[0] = item::forge_rarity(drops[0], mix(g ^ 7));
@@ -4611,10 +4619,15 @@ impl World {
                 }
                 let egg = below(mix(g ^ 9), 100);
                 if egg < if k.event == 2 { 60 } else { 35 } {
-                    let rarity = match below(mix(g ^ 10), 100) {
-                        0..=4 => 3,
-                        5..=29 => 2,
-                        _ => 1,
+                    let rarity = if self.egg_cfg.formula == crate::pet::EggFormula::D {
+                        // S61 candidate (`--egg-formula-d`, off): Formula D's boss row.
+                        crate::pet::d_found_rarity(k.danger.max(tier), true, mix(g ^ 10))
+                    } else {
+                        match below(mix(g ^ 10), 100) {
+                            0..=4 => 3,
+                            5..=29 => 2,
+                            _ => 1,
+                        }
                     };
                     drops[5] = item::egg_item(rarity);
                 }

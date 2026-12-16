@@ -4191,3 +4191,16 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
   interim ballista sentry).
 - Next for the reviewer: the economy candidates from "Reconcile progression, loot and crafting
   economy" once that thread pushes (rarity b, Formula D eggs, recipe and scrap candidates).
+
+## 2026-12-16: S61 Austin's economy answer as candidates (rarity B, rare eggs, recipes, scrap; all off)
+
+- Austin's words (LOOT-005 answer) and every number: [docs/economy-s61-2026-12-16.md](docs/economy-s61-2026-12-16.md).
+- New server flags, each off by default and forwarded to child worlds: `--rarity-b`
+  (`progression::RARITY_B` ordinary, `RARITY_B_BOSS` = ordinary row `B_BOSS_LEAD` 4 dangers up;
+  a dungeon/boss rule with its own profile keeps it), `--egg-formula-d` (`pet::D_QUALITY`, also
+  used for event-boss eggs), `--recipe-candidate` (`progression::bench_cost`,
+  `station_upgrade_cost`, `BLUEPRINT_INGOTS_X`/`ESSENCE_X`), `--scrap-candidate`
+  (`World::scrap_recipe`, `SCRAP_PCT_CANDIDATE` 5). `EconConfig::B_ALL` = all economy candidates.
+- Tests in `econ_progression.rs` (S61 section) plus `progression.rs` and `pet.rs` unit tests; the
+  live pins are unchanged. Measurements: `measure_rarity_b`, `measure_recipes_and_scrap` (ignored).
+- Not done: client cost display under the recipe/upgrade candidates; guide prices.

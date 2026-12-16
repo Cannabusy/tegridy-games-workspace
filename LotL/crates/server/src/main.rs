@@ -206,6 +206,8 @@ fn egg_config(args: &[String]) -> lw_kernel::pet::EggConfig {
     for a in args {
         if a == "--egg-formula-c" {
             cfg.formula = EggFormula::C;
+        } else if a == "--egg-formula-d" {
+            cfg.formula = EggFormula::D;
         } else if let Some(v) = a.strip_prefix("--egg-incubator-top=") {
             let top = v.parse::<u8>().ok().filter(|&n| (n as usize) < RARITY_NAMES.len()).or_else(|| RARITY_NAMES.iter().position(|n| n.eq_ignore_ascii_case(v)).map(|n| n as u8));
             cfg.incubator_top = top.unwrap_or_else(|| {
