@@ -4028,13 +4028,19 @@ had never been measured. Method, numbers and causes:
   no wire or save format change (the `.claim-<world>` file is transient). Server only. Not
   deployed.
 
-## 2026-12-16: Requirements traceability register (Amendment A §1)
+## 2026-12-16: Requirements register (amendment A §1)
 
-- `docs/requirements-register.md` is the permanent register: 187 granular rows with all 13
-  fields Austin listed, across DOC, PROC, STAB, PERSIST, CLIENT, BUG, NET (first draft on branch
-  `p121a/register`) and FX, EDIT, BENCH, ENC, CLASS, EQUIP, LOOT, GATHER, CRAFT, UPGRADE, RESIDENT,
-  COIN, REWARD, VALUE, PET, MARKET, ECON, AUDIT, MODE, CONTENT, plus Superseded and Conflicts.
-- Found while filling P1 rows: forge rarity upgrades (`workshop::forge_ore`) cost the legacy
-  monster-drop "ore" material, not smelted ingots; ingots are used only by the bench from T3
-  and by tools. Residents still get `RESIDENT_GOLD` (300K) at creation.
-- Keep it current with every commit. Docs only; no code or protocol change.
+- New `docs/requirements-register.md`: the permanent traceability register Austin asked for in
+  `docs/DIRECTIVE-AMENDMENT-P121-A.md` §1. 225 rows in areas DOC, PROC, STAB, PERSIST, CLIENT, BUG,
+  NET, FX, LOOT, PET, GATH, CRAFT, UPG, ECON, RES, MKT, MON, BENCH, CLASS, DUNG, EDIT, CONTENT,
+  UI, DEPLOY, LORE, each with source, priority (A §9 P0-P4), status, files, commit, acceptance,
+  verification, evidence, limits, dependencies and state; a map of every A and P121 section to
+  rows; 13 recorded conflicts with precedence; 18 superseded rulings.
+- Counts: Done 88, Partial 45, Open 86, Experimental-off 3, Deferred 2, Superseded 1.
+- Findings while checking code by grep: aim assist defaults to on (`ui.rs` Settings), against
+  Register 3 K (STAB-011); forge rarity upgrades cost raw ore only, not ingots (CRAFT-001/002);
+  residents still get daily gold (RES-001); gold pouches still drop (ECON-010);
+  `unresolved_decisions.md` item 29 and `proposed_changes_and_migrations.md` item 8 are stale.
+- Docs only; no code or content changed. FX and economy work on `p121a/fx` and `p121a/econ`
+  is recorded as Open (in progress) until merged with evidence.
+- Every session: update the register in the same commit as the work; nothing Done without evidence.
