@@ -695,6 +695,10 @@ impl Front {
             Screen::Characters | Screen::Create => {
                 if auto.stop == Some(Screen::Create) {
                     self.screen = Screen::Create;
+                    // `--class N` with `--stop create` shows that class's card (UI checks).
+                    if playable(class) {
+                        self.new_class = class;
+                    }
                     return;
                 }
                 let class = if playable(class) { class } else { lw_shared::class::KNIGHT };
@@ -1150,7 +1154,7 @@ impl Front {
         for (k, (label, soft)) in [("Permadeath", false), ("Softcore", true)].into_iter().enumerate() {
             let bx = w / 2 - 130 + k as i32 * 134;
             let on = self.new_soft == soft;
-            if button(c, &art.small, ev, bx, my, 126, 28, &if on { format!("[{label}]") } else { label.to_string() }, self.waiting.is_none()) {
+            if ui::toggle(c, &art.small, ev, bx, my, 126, 28, label, on, self.waiting.is_none()) {
                 self.new_soft = soft;
             }
         }
