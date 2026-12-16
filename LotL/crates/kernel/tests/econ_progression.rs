@@ -863,3 +863,62 @@ fn kill_ore_candidate_cuts_kill_ore() {
     assert!(cand_ore * 100 < live_ore * (KILL_ORE_PCT as u64 + 15), "ore {cand_ore} vs live {live_ore}");
     assert!(cand_ess * 2 > live_ess, "essence untouched");
 }
+
+/// ECON-002: the shipped guide prices by tier and rarity, against what the forge route costs
+/// in the guides' own material prices, and against the hours both routes take. Report only:
+/// nothing here sets a price (Austin tunes prices, ECON-006).
+#[test]
+#[ignore]
+fn measure_guides_against_acquisition() {
+    use lw_kernel::progression::*;
+    use lw_kernel::{item, loot, town};
+    let with_rarity = |g: u64, r: u8| g | ((r & 3) as u64) << 8 | ((r >> 2) as u64) << 32;
+    let ingot = |m: u8| town::resource_price(item::RES_INGOT + m);
+    let essence = town::STACK_PRICES[2];
+    let m = |v: f64| if v >= 1e6 { format!("{:.1}M", v / 1e6) } else if v >= 1e4 { format!("{:.0}K", v / 1e3) } else { format!("{v:.0}") };
+    println!("| Tier | Plain guide | Rarity | Guide now | Forge inputs at guide prices | Forge route guide (plain + inputs) | Guide now / forge route | Forge hours fresh | Drop hours fresh (rarity B, payer ring) | Guide gold per forge hour |");
+    println!("|---|---:|---|---:|---:|---:|---:|---:|---:|---:|");
+    for t in 0..=10u8 {
+        let g = *item::all_gear().iter().find(|&&g| item::item(g).is_some_and(|it| it.slot == item::WEAPON && it.tier == t && !it.untiered())).expect("a weapon");
+        let plain = town::default_price(g) as f64;
+        let ring = PAYER_RING[t as usize];
+        let gear = loot::LIVE.ring_bp(ring).0 as f64 / 10_000.0;
+        let (mut inputs, mut hours) = (0.0f64, 0.0f64);
+        for r in 1..=4u8 {
+            let (bars, ess, cat) = (upgrade_bars(t, r), upgrade_essence(t, r), catalysts_for(r));
+            inputs += bars as f64 * ingot(upgrade_metal(t)) as f64 + ess as f64 * essence as f64 + cat as f64 * town::CATALYST_PRICE as f64;
+            hours += bars as f64 * bar_hours(upgrade_metal(t)) + ess as f64 / essence_h(ring, PAYER_KILLS_H);
+            if cat > 0 {
+                // A catalyst: 10x a Divine piece's chance at the payer's ring.
+                hours += 1.0 / (PAYER_KILLS_H as f64 * gear * RARITY_B.row(ring)[4] as f64 * CATALYST_X as f64 / 1e6);
+            }
+            let now = town::default_price(with_rarity(g, r)) as f64;
+            let forge = plain + inputs;
+            let ppm = RARITY_B.row(ring)[r as usize];
+            let drop_h = 1.0 / (PAYER_KILLS_H as f64 * gear * ppm as f64 / 1e6);
+            println!(
+                "| T{t} | {} | {} | {} | {} | {} | {:.1}x | {hours:.1} | {drop_h:.0} | {} |",
+                m(plain), item::RARITY_NAMES[r as usize], m(now), m(inputs), m(forge), now / forge, m((now - plain) / hours.max(1e-9))
+            );
+        }
+    }
+    // The Market lists gear plain (rarity and enchantments wiped, `town::plain`), so the guide
+    // a Market sale meets is the plain one: set it beside the workbench recipe for a Common piece.
+    println!("\n| Tier | Plain guide | Workbench inputs at guide prices | Guide / bench | Bench hours fresh | Guide gold per bench hour | Bench bars / essence | Ingot guide now / to match (60% of plain) | Essence guide now / to match (40%) |");
+    println!("|---|---:|---:|---:|---:|---:|---|---|---|");
+    let cfg = EconConfig::B_ALL;
+    for t in 0..=10u8 {
+        let g = *item::all_gear().iter().find(|&&g| item::item(g).is_some_and(|it| it.slot == item::WEAPON && it.tier == t && !it.untiered())).expect("a weapon");
+        let plain = town::default_price(g) as f64;
+        let ring = PAYER_RING[t as usize];
+        let (c, bars) = cfg.bench(t);
+        let val = c[0] as f64 * town::STACK_PRICES[0] as f64 + c[1] as f64 * town::STACK_PRICES[1] as f64 + c[2] as f64 * essence as f64 + bars.map_or(0.0, |(k, n)| n as f64 * ingot(k) as f64);
+        let h = bars.map_or(0.0, |(k, n)| n as f64 * bar_hours(k)) + c[2] as f64 / essence_h(ring, PAYER_KILLS_H) + c[0] as f64 / (PAYER_KILLS_H as f64 * loot::MATERIALS[0].0 as f64 / 100.0);
+        let (k, n) = bars.unwrap_or((0, 0));
+        println!(
+            "| T{t} | {} | {} | {:.1}x | {h:.1} | {} | {n} {} / {} | {} / {} | {} / {} |",
+            m(plain), m(val), plain / val, m(plain / h.max(1e-9)), item::METAL_NAMES[k as usize], c[2],
+            m(ingot(k) as f64), m(0.6 * plain / n.max(1) as f64), m(essence as f64), m(0.4 * plain / c[2].max(1) as f64)
+        );
+    }
+}
