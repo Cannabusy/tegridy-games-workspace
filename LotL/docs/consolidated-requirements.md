@@ -244,3 +244,4 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | ECON-005 profitability | Combat vs §17 in band only at D1-2, 9-730x over from D4; gathering 0.5-1.2x ([profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md)) |
 | S69 | ECON-012 item lifecycle | economy.tsv gains held carried/bank/escrow, consumed, destroyed, normalized; old-layout file moved aside |
 | S69 | MKT-003 trade records | market-trades.tsv carries every P121 §29 field (run-unique trade id, def key, net, orders and times, taker, participant kind, world, build, economy flags) |
+| S69 | MKT-005/006 Market statistics | market-stats.tsv per thing by 5m/1h/1d (every §30 statistic, thin/none marks, prices from trades only); market-events.tsv start lines |

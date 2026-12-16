@@ -4532,6 +4532,15 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 MKT-005/006, Market statistics by 5-minute, hourly and daily window
+
+Server-side logs only (no player-facing view): `market_log::Stats` aggregates every completed
+trade per thing into 5m/1h/1d windows and writes `market-stats.tsv` (VWAP, median, low/high,
+volatility, last buy- and sell-initiated, human/resident/admin units, fill time, then bid, ask,
+spread and depth from the book, and a thin/none data mark); `market-events.tsv` gets a start line
+(build, protocol, economy flags). `Exchange::depth`, `listed_codes`. Test
+`stats_windows_aggregate_trades_and_mark_thin_data`.
+
 ## 2026-12-16: S69 MKT-003, Market trade records carry the P121 §29 fields
 
 `exchange::Trade` gains id (run serial), both offers' slots, placing ticks (`Offer::placed`, not

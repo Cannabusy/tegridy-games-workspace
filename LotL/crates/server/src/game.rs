@@ -379,6 +379,22 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     }
     let mut prices = crate::market_log::Prices::default();
     let trade_ctx = crate::market_log::LogCtx { run: unix_now() as u64, world: world_name.clone(), build: lw_protocol::auth::BUILD.to_string(), econ: h.world.econ_cfg.describe() };
+    // MKT-005/006: per-thing statistics by 5-minute, hourly and daily window, and the starts
+    // (build and economy flags) to read them against.
+    let stats_path = cfg.data.join("market-stats.tsv");
+    let stats_new = !stats_path.exists();
+    let stats_log = persist::appender(stats_path);
+    if stats_new {
+        let _ = stats_log.send(crate::market_log::STATS_HEADER.to_string());
+    }
+    let events_path = cfg.data.join("market-events.tsv");
+    let events_new = !events_path.exists();
+    let events_log = persist::appender(events_path);
+    if events_new {
+        let _ = events_log.send(crate::market_log::EVENTS_HEADER.to_string());
+    }
+    let _ = events_log.send(crate::market_log::start_line(unix_now() as i64, &trade_ctx));
+    let mut stats = crate::market_log::Stats::default();
     if !dupes_text.is_empty() {
         let _ = items_log.send(dupes_text);
     }
@@ -1135,8 +1151,25 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 Some(_) => "human",
                 None => "-",
             };
+            for t in &trades {
+                // A trade with an admin-touched side is administrative; with a resident on
+                // either side (residents only sell), resident volume; else human.
+                let (b, sl) = (kind(t.buyer), kind(t.seller));
+                let k = if b == "admin" || sl == "admin" { "admin" } else if b == "resident" || sl == "resident" { "resident" } else { "human" };
+                stats.add(t, TICK_HZ, k);
+            }
             let text = crate::market_log::trade_lines(&trades, unix_now(), TICK_HZ, &trade_ctx, |c| owners.of.get(&c).cloned().unwrap_or_else(|| "-".into()), kind);
             let _ = trades_log.send(text);
+        }
+        for (w, &(_, secs)) in crate::market_log::WINDOWS.iter().enumerate() {
+            if h.world.tick > 0 && h.world.tick % (TICK_HZ * secs) == 0 {
+                let listed = h.world.exchange.listed_codes();
+                let ex = &h.world.exchange;
+                let text = stats.take_lines(w, unix_now() as i64, &listed, |c| (ex.quote(c), ex.depth(c)));
+                if !text.is_empty() {
+                    let _ = stats_log.send(text);
+                }
+            }
         }
         if h.world.tick % (TICK_HZ * 3600) == 0 && h.world.tick > 0 {
             let text = prices.take_lines(unix_now(), |code| h.world.guide(code));

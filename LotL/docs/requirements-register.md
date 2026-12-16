@@ -42,9 +42,9 @@ Recount with the script in note 2 of DOC when rows change.
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
 | P1 | 49 | 9 | 7 | 3 | 0 | 0 | 68 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
-| P3 | 14 | 13 | 21 | 2 | 1 | 1 | 52 |
+| P3 | 16 | 13 | 19 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **136** | **44** | **52** | **5** | **2** | **1** | **240** |
+| **All** | **138** | **44** | **50** | **5** | **2** | **1** | **240** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -387,8 +387,8 @@ Notes:
 | MKT-002 | No Market buy limits; abuse protection without economic limits | MEM 2026-12-14 16:03 CT; CR S9, S16, S34 | P3 | Done | town::buy_limit | - | Tests | Tests | S34 "no limit for every category" | PCM 8 stale (C5) | - | active |
 | MKT-003 | Durable server-side transaction records (id, item, price, qty, time, parties) | P121 §29; CR S14 | P3 | Done | kernel Exchange::trades, server market_log.rs, market-trades.tsv | S69 | Every §29 field | Read TSV | Every §29 field has a column: trade id (run-unique), time, stable def key, Market variant (code), qty, price, gross, tax, net, buy/sell order (char:slot), placed and completed times, taker side, human/resident/admin, world, build, economy flags; tests exchange `trades_carry_their_orders`, market_log; old-layout file moved aside ([economy-config.md](economy-config.md)) | Placed times of offers restored from a save are blank (ticks are per run); accounts are in the file, so it stays private | - | active |
 | MKT-004 | 64-bit prices across wire, UI, saves | CR S15 | P3 | Done | protocol 107 | - | - | Tests | S15 | - | - | active |
-| MKT-005 | Market statistics: high buy, low sell, last trades, volumes | P121 §30 | P3 | Open | - | - | Stats per item | Review | Hourly prices TSV (S14) | - | MKT-003 | active |
-| MKT-006 | 5-minute, hourly, daily aggregates | P121 §31 | P3 | Open | - | - | Aggregates | Review | - | - | MKT-003 | active |
+| MKT-005 | Market statistics: high buy, low sell, last trades, volumes | P121 §30 | P3 | Done | server market_log.rs `Stats`, market-stats.tsv | S69 | Stats per item | Review | Every §30 statistic per thing and window: bid, ask, last buy- and sell-initiated, VWAP, median, count, qty, gross, spread, depth, fill time, volatility, human/resident/admin volume; thin/none data marks; prices from completed trades only; test `stats_windows_aggregate_trades_and_mark_thin_data` ([economy-config.md](economy-config.md)) | No player-facing view (UI thread's, if wanted) | MKT-003 | active |
+| MKT-006 | 5-minute, hourly, daily aggregates | P121 §31 | P3 | Done | server market_log.rs `WINDOWS` | S69 | Aggregates | Review | market-stats.tsv windows 5m/1h/1d kept in memory, written through the logging thread; market-events.tsv start lines (build, protocol, economy flags) to read history against | Windows restart with the server; long-term history is the append-only files | MKT-003 | active |
 | MKT-007 | High-low spread and flipping reports | P121 §32 | P3 | Open | - | - | Report | Review | - | - | MKT-005 | active |
 | MKT-008 | Shock and dip detection | P121 §33 | P3 | Open | - | - | Report | Review | - | - | MKT-006 | active |
 | MKT-009 | Read-only public Market API design; activation Austin's | P121 §35, §45 | P3 | Open | - | - | Design doc | Review | - | Activation off | - | active |

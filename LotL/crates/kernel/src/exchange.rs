@@ -519,6 +519,16 @@ impl Exchange {
         Quote { code, bid, bid_qty: sum(&b.bids, bid), ask, ask_qty: sum(&b.asks, ask), last: b.last, volume: b.volume }
     }
 
+    /// Units waiting on each side of a thing's book, at every price (MKT-005: order depth).
+    pub fn depth(&self, code: u64) -> (u64, u64) {
+        self.books.get(&code).map_or((0, 0), |b| (b.bids.iter().map(|r| self.left(r) as u64).sum(), b.asks.iter().map(|r| self.left(r) as u64).sum()))
+    }
+
+    /// Things with offers waiting in their book (MKT-005).
+    pub fn listed_codes(&self) -> Vec<u64> {
+        self.books.iter().filter(|(_, b)| !b.bids.is_empty() || !b.asks.is_empty()).map(|(&c, _)| c).collect()
+    }
+
     /// What has sold, most traded first, for the board. Offers still waiting are not shown:
     /// the board is what things actually sell for.
     pub fn board(&self, n: usize) -> Vec<Quote> {

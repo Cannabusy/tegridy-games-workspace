@@ -132,6 +132,21 @@ no owner (`PUBLIC`) counts on the permadeath row; `egg_listed` counts listings, 
   `seller_kind` (`human`, `resident`, `admin`), `world`, `build` and `econ` (the economy flags).
   A file with an older header is moved aside to `market-trades.tsv.<unix time>` on start.
   The file names accounts, so it is private server data, not public analytics.
+- `market-stats.tsv` (MKT-005/006, 2026-12-16, P121 §30-§31): per thing, at the end of each
+  5-minute (`5m`), hourly (`1h`) and daily (`1d`) window of the run: `trades, qty, gross, vwap,
+  median` (unit-weighted), `low, high, volatility_pct` (unit-weighted standard deviation over the
+  VWAP), `last_buy_taker, last_sell_taker` (the last trade each side initiated), `human_qty,
+  resident_qty, admin_qty` (a resident or admin-touched side makes the trade that kind),
+  `fill_secs_avg` (placing to completion of the offers completed in the window), then from the book
+  at the window's end `bid, ask, spread, bid_depth, ask_depth`, and `data` (`ok`, `thin` under
+  `THIN_TRADES` = 5 trades, `none`). Hourly and daily lines also list things with offers waiting but
+  no trade (`none`). Price columns come only from completed trades, so one unrealistic waiting
+  offer shows only in the book columns. The aggregates are kept in memory a window at a time and
+  written through the logging thread, so nothing rescans the trade file and the simulation never
+  waits on disk. Windows restart with the server.
+- `market-events.tsv`: one `start` line each time the world starts, with the build, protocol and
+  economy flags. Loot, recipe, balance, resident and currency changes arrive with a build or a flag
+  change, so this is what the Market history is read against.
 - `market-prices.tsv`: each hour, one line per thing that traded: `unix_time, code, item,
   trades, qty, low, high, avg, guide` (the guide price at the end of the hour).
 - Both only grow and are never read by the game. Prices are 64-bit everywhere (kernel i64,
