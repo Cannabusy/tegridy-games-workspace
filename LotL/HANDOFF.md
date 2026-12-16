@@ -4779,3 +4779,14 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   - About 80% of issued gold ends dormant or with residents.
 - Register: MKT-009 and ECON-013 are Done.
 
+## 2026-12-16: S69 ECON-018 research references
+
+- docs/research-references-econ018-2026-12-16.md lists the 13 P121 §43 references. Each is mapped
+  to the LotL method and file that uses it, and the alchemy report is recorded as not adopted.
+  The pages were not re-fetched (the session network allows package and GitHub hosts only).
+- tools/audit-export/build_package.py now copies the S69 economy docs into `reports/`:
+  ECON-002/005/010/013/018 and MKT-009.
+- docs/market-api-mkt009: the `mapping` endpoint no longer mentions buy limits (there are none,
+  P121 §13).
+- Register: ECON-018 is Done.
+

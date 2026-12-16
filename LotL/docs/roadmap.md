@@ -96,7 +96,8 @@ portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deploye
 read-only Market API is designed but not built ([market-api-mkt009-2026-12-16.md](market-api-mkt009-2026-12-16.md)).
 tools/econ-sim models populations from 10 to 10,000 players over 30 days to 10 years
 ([economy-simulation-econ013-2026-12-16.md](economy-simulation-econ013-2026-12-16.md)).
-The §19 monthly-vs-seasonal budget decision stays Austin's.
+The §19 monthly-vs-seasonal budget decision stays Austin's. The research references (ECON-018) are
+in [research-references-econ018-2026-12-16.md](research-references-econ018-2026-12-16.md).
 
 **Capped server logs (S69, 2026-12-16, PERSIST-013 / REV-028):** economy, market, items, abuse
 and slow logs rotate at a size cap and keep one or two old files (at most ~227 MB per world).

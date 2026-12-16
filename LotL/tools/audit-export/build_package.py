@@ -493,6 +493,9 @@ def main():
     # Economy Architecture reports (S48, 2026-12-15).
     for f in ("market-normalization-review.md", "gold-generation-model.md", "monetization-architecture.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)
+    # Economy reports (S69, 2026-12-16): ECON-002/005/010/013/018, MKT-009.
+    for f in ("guides-econ002-2026-12-16.md", "profitability-econ005-2026-12-16.md", "dungeon-coins-econ010-2026-12-16.md", "economy-simulation-econ013-2026-12-16.md", "economy-simulation-econ013-report.md", "research-references-econ018-2026-12-16.md", "market-api-mkt009-2026-12-16.md"):
+        shutil.copy(LOTL / "docs" / f, rep / f)
     # Stability, networking and benchmark method (S49, S51, S53; 2026-12-15).
     for f in ("server-pause-investigation.md", "network-latency-report.md", "benchmark-method-and-encounters.md", "live-bugfixes-2026-12-15.md", "client-smoothness-2026-12-15.md", "design-live-editor-and-fx.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)

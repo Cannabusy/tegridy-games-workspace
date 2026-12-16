@@ -42,9 +42,9 @@ Recount with the script in note 2 of DOC when rows change.
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
 | P1 | 50 | 9 | 7 | 3 | 0 | 0 | 69 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
-| P3 | 20 | 13 | 15 | 2 | 1 | 1 | 52 |
+| P3 | 21 | 13 | 14 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **143** | **44** | **46** | **5** | **2** | **1** | **241** |
+| **All** | **144** | **44** | **45** | **5** | **2** | **1** | **241** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -359,7 +359,7 @@ Notes:
 | ECON-015 | Comprehensive economic audit from latest source | P121 §40 | P3 | Open | tools/audit-export | - | Audit covers §40 list | Read | Package a3bdb64 is the last | Rebuild at 8bf5ec9+ (HP) | ECON-006 | active |
 | ECON-016 | Interactive offline economy dashboard | P121 §41 | P3 | Open | tools/audit-export | - | Opens offline | Open file | Calculator exists (drop-calc) | - | ECON-015 | active |
 | ECON-017 | Audit package consistent: one commit, no stale data | P121 §42; CR S24 | P3 | Partial | tools/audit-export | - | Package from one commit | build_package.py | S24; 23/23 checks at a3bdb64 | TEST_SERVER still a3bdb64 (HP); UD/PCM stale (C2, C5) | - | active |
-| ECON-018 | Research references recorded | P121 §43 | P3 | Open | docs | - | Reference list in audit | Read | - | - | ECON-015 | active |
+| ECON-018 | Research references recorded | P121 §43 | P3 | Done | docs, tools/audit-export | S69 | Reference list in audit | Read | [research-references-econ018-2026-12-16.md](research-references-econ018-2026-12-16.md): all 13 §43 references, each mapped to the LotL method and file that uses it (MKT-005-009, ECON-005, CRAFT-006); alchemy report recorded as not adopted; copied into the audit package `reports/` with the other S69 economy docs | Pages not re-fetched (session network); verify descriptions when online | ECON-015 | active |
 | ECON-019 | Central economy configuration; every number exposed; Austin tunes prices and drops himself | CR C1, #6; LMEM 2026-12-14 14:28 | P3 | Partial | docs/economy-config.md | - | Every number in data | Read | Foundation (CR #6) | Not all in data | - | active |
 | ECON-020 | Reward multipliers per mode and category as data, applied once | CR B, #2 | P3 | Done | kernel | - | Tests | Tests | CR #2 (protocol 95) | Knob pages not seen on screen | - | active |
 | ECON-021 | Pricing layers: base, equipment, guide, NPC buy, NPC sell, trade history; price limit | P121 §28; D1339 Pricing; CR S48 | P3 | Done | shared/src/pricing.rs | - | Layers separate | tests/pricing_layers.rs | S48 | `VALUE_CAP` lift open (UD 20) | - | active |

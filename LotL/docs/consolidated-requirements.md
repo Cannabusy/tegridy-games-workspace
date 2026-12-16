@@ -249,3 +249,4 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | PERSIST-013 capped logs (REV-028) | Every server log rotates at a cap and keeps 1-2 old files; a changed header rotates at start (replaces the old move-aside to `.<unix time>`); sizes in operations.md |
 | S69 | MKT-009 Market API design | Static snapshots behind `--market-api` (off), nginx cache and limits, privacy rules; design only |
 | S69 | ECON-013 economy simulation | tools/econ-sim: populations, horizons, monthly vs seasonal budgets, coin configs, monetization; modeled |
+| S69 | ECON-018 research references | The 13 §43 references mapped to the methods that use them; no numbers copied; no alchemy-style conversion; in the audit package |

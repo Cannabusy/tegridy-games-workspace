@@ -33,7 +33,7 @@ has `{"generated": unix, "delay_secs": n, "build": "...", "data": ...}`.
 
 | Path | Rewritten | Contents | Source |
 |---|---|---|---|
-| `mapping` | at start | every tradeable thing: `code`, `def` key, name, icon key, family, tier, stack size, buy limit per 4 h, tax % | `lotl --item-catalogue` rows + `town` limits |
+| `mapping` | at start | every tradeable thing: `code`, `def` key, name, icon key, family, tier, stack size, tax % | `lotl --item-catalogue` rows + `town::EXCHANGE_TAX_PCT` (no buy limits exist, P121 §13) |
 | `latest` | 5 min | per code: last trade price and time, current best bid/ask (price only), guide price | `market-stats` 5m + `Exchange::quote` |
 | `5m` | 5 min | the last closed 5-minute window per code: trades, qty, vwap, median, low, high, data mark | `market-stats.tsv` `5m` rows |
 | `1h` | hourly | same fields, last closed hour | `1h` rows |
