@@ -4111,6 +4111,23 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   Heaven's Fury sheets (flat pale blobs) replaced by PVFX `holy/holy-nova`,
   `shadow/shadow-burst`, `holy/divine-beam` (same keys; re-running `make_props.py` undoes it, so
   run `import_vfx.py --only effects` after it). Not done: a frame-time line.
+- Round 2 (REV-005, same day):
+  - Big bursts (2.5 tiles or more: novas, pillars, the grenade's smoke; `props::big_burst`)
+    are drawn under the bullets and characters (`render::world`, before the depth-sorted list)
+    and thin out over the second half of their life. Grenade blast 4.2 to 3.4 tiles, Heaven's
+    Fury 4.0 to 3.2. Test `big_bursts_leave_bullets_visible`: a 2560 x 1369 scene with four
+    rings of enemy shots through all seven big bursts. The share of bullet pixels under a burst
+    that still show is at least 64% at every moment (it was 57% before the change). The scene
+    images are in project files `previews/fx-006/combat-*.png`.
+  - Cursed is now a hex sigil under the feet (shadow/hex-sigil). Weak is amber chevrons over the
+    head (ui/debuff-arrow, `import_vfx.py` TINT; `MARK_FX` gained a lift column).
+  - Frame-time line: run `lotl --headless --fx-storm` (bursts and marks drawn only, nothing
+    sent) against a local server, in a dungeon, 1300 frames. With the storm a frame took
+    12.5 to 12.9 ms; without it, 11.3 to 12.4 ms. The headless canvas for `--size 2560x1369` is
+    1280 x 684. No frame went over 50 ms beyond one load hitch in each mode.
+  - Austin (07:19 UTC): Invisible on you no longer shows the cloak shimmer. You are drawn at 20%,
+    and while you move you leave `fx-dust` (smoke/dust-puff) behind you every 5 ticks
+    (`game.rs`). `sf-cloak` is no longer drawn.
 - Coordinator note: the art audit of Austin's local folder found a sci-fi plasma cannon turret
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
@@ -4354,6 +4371,10 @@ sources. Linked from charter 3.2b.
 - Design rules from published game UI practice added to docs/ui/UI_DESIGN_SYSTEM.md.
 - lw-client tests 34 passed. Not deployed.
 
+## 2026-12-16: REV-006, ability effects done
+
+FX-002 and FX-006 approved as Done (0fc2173). Release held until the UI batch on main passes
+charter 3.2b, since Austin judged UI batch 1 not production ready.
 ## 2026-12-16: UX-019, buffs as icons on the chat's bottom line
 
 Status effects, food and the Elixir of Fortune show as 28 px icon cells at the bottom middle,

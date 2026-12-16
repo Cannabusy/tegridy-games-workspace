@@ -217,25 +217,27 @@ pub struct Props {
     pub mark_fx: Vec<Option<Prop>>,
 }
 
-/// A loop per shown status, in `lw_shared::status::SHOWN` order: prop name, height in tiles.
-pub const MARK_FX: [(&str, f32); 17] = [
-    ("sf-slowed", 1.0),
-    ("sf-cursed", 0.9),
-    ("sf-weak", 0.7),
-    ("sf-exposed", 1.0),
-    ("sf-broken", 0.8),
-    ("sf-bleeding", 1.0),
-    ("sf-paralyzed", 1.1),
-    ("sf-poisoned", 1.2),
-    ("sf-stasis", 0.9),
-    ("sf-tslow", 0.9),
-    ("sf-locked", 1.0),
-    ("sf-power", 1.0),
-    ("sf-armor", 1.5),
-    ("sf-berserk", 1.3),
-    ("sf-regen", 1.3),
-    ("sf-haste", 0.8),
-    ("sf-inspired", 1.2),
+/// A loop per shown status, in `lw_shared::status::SHOWN` order: prop name, height in tiles,
+/// how far above the feet it is drawn in tiles.
+pub const MARK_FX: [(&str, f32, f32); 17] = [
+    ("sf-slowed", 1.0, 0.0),
+    ("sf-cursed", 1.1, 0.0),
+    // Weak: amber chevrons over the head, apart from Cursed's sigil underfoot (REV-005).
+    ("sf-weak", 0.6, 1.35),
+    ("sf-exposed", 1.0, 0.0),
+    ("sf-broken", 0.8, 0.0),
+    ("sf-bleeding", 1.0, 0.0),
+    ("sf-paralyzed", 1.1, 0.0),
+    ("sf-poisoned", 1.2, 0.0),
+    ("sf-stasis", 0.9, 0.0),
+    ("sf-tslow", 0.9, 0.0),
+    ("sf-locked", 1.0, 0.0),
+    ("sf-power", 1.0, 0.0),
+    ("sf-armor", 1.5, 0.0),
+    ("sf-berserk", 1.3, 0.0),
+    ("sf-regen", 1.3, 0.0),
+    ("sf-haste", 0.8, 0.0),
+    ("sf-inspired", 1.2, 0.0),
 ];
 
 /// Effects looped on a character while a status lasts (`tools/import_vfx.py` STATUS_FX):
@@ -244,7 +246,6 @@ pub const STATUS_FX: [(&str, f32); 8] = [("sf-stun", 0.45), ("sf-haste", 0.8), (
 pub const SF_STUN: usize = 0;
 pub const SF_HASTE: usize = 1;
 pub const SF_WARD: usize = 2;
-pub const SF_CLOAK: usize = 3;
 pub const SF_POWER: usize = 4;
 pub const SF_BERSERK: usize = 5;
 pub const SF_ARMOR: usize = 6;
@@ -252,14 +253,14 @@ pub const SF_REGEN: usize = 7;
 
 /// Spell bursts: prop name, height in tiles, seconds it plays.
 /// From `FX_POOF` on: PVFX Foundry effects (`tools/import_vfx.py` BURST_FX, S58 part 3).
-pub const BURSTS: [(&str, f32, f32); 37] = [
+pub const BURSTS: [(&str, f32, f32); 38] = [
     ("holy-nova", 2.6, 0.55),
     ("heal", 1.9, 0.66),
     ("smite", 1.5, 0.5),
     ("holy-shield", 2.0, 0.6),
     ("dark-burst", 2.6, 0.56),
-    ("heavens-fury", 4.0, 0.75),
-    ("grenade-blast", 4.2, 1.15),
+    ("heavens-fury", 3.2, 0.75),
+    ("grenade-blast", 3.4, 1.15),
     ("fx-poof", 0.9, 0.91),
     ("fx-wreck", 1.4, 0.84),
     ("fx-dispel", 1.6, 1.02),
@@ -292,6 +293,7 @@ pub const BURSTS: [(&str, f32, f32); 37] = [
     ("fx-cast-holy", 1.3, 0.45),
     ("fx-cast-arcane", 1.3, 0.45),
     ("fx-cast-shadow", 1.3, 0.45),
+    ("fx-dust", 0.55, 0.6),
 ];
 /// The first impact burst; impacts run to `FX_CAST_0` (drawn centred where they struck).
 pub const FX_HIT_0: u8 = 19;
@@ -320,6 +322,14 @@ pub const FX_POWER: u8 = 16;
 pub const FX_BERSERK: u8 = 17;
 /// Shifting into or out of a form.
 pub const FX_FORM: u8 = 18;
+/// A burst 2.5 tiles or more across (novas, pillars, the grenade's smoke): drawn under the
+/// bullets and characters, and thinning over its tail, so it never hides a shot (REV-005).
+pub fn big_burst(which: u8) -> bool {
+    BURSTS.get(which as usize).is_some_and(|b| b.1 >= 2.5)
+}
+
+/// Dust kicked up behind you while you are Invisible (Austin 2026-12-16).
+pub const FX_DUST: u8 = 37;
 
 /// The crafting stations' art pixels to a tile.
 pub const STATION_PX: f32 = 19.0;
@@ -356,7 +366,7 @@ impl Props {
         }
         let i = on[(t as usize) % on.len()];
         let Some(Some(p)) = self.mark_fx.get(i) else { return false };
-        p.draw(c, p.frame_at(t), x, y, tile, 1.0, &Look { alpha: 170, ..Look::PLAIN });
+        p.draw(c, p.frame_at(t), x, y - (MARK_FX[i].2 * tile) as i32, tile, 1.0, &Look { alpha: 170, ..Look::PLAIN });
         true
     }
 
@@ -412,7 +422,7 @@ impl Props {
             waystone: read("waystone", 2.2),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
             status_fx: STATUS_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
-            mark_fx: MARK_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
+            mark_fx: MARK_FX.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
             muzzle: read("fx-muzzle", 0.45),
             gone: match index.as_ref() {
                 Some(Json::Obj(entries)) => entries
@@ -577,7 +587,11 @@ impl Props {
         let Some(Some(p)) = self.bursts.get(which as usize) else { return false };
         let n = p.frames();
         let f = ((t.clamp(0.0, 0.999) * n as f32) as usize).min(n - 1);
-        p.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &Look::PLAIN);
+        // REV-005: a big burst (2.5 tiles or more: novas, pillars, the grenade's smoke) thins out
+        // over the second half of its life, so its tail never hides the bullets behind it.
+        let big = big_burst(which);
+        let alpha = if big && t > 0.4 { (256.0 - (t - 0.4) / 0.6 * 196.0).max(60.0) as u32 } else { 256 };
+        p.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &Look { alpha, ..Look::PLAIN });
         true
     }
 

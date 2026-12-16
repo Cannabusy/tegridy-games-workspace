@@ -1206,6 +1206,11 @@ impl Game {
                 if me.form != before.form {
                     self.vfx.push(Vfx::on_me(VfxKind::Burst(FX_FORM), now));
                 }
+                // Invisible (Austin 2026-12-16): you show faintly, and kick up dust that stays
+                // behind you as you move.
+                if me.status & 1 << status::INVISIBLE != 0 && self.moving && self.ticks % 5 == 0 {
+                    self.vfx.push(Vfx::new(VfxKind::Burst(crate::props::FX_DUST), tiles_f(self.pos.x), tiles_f(self.pos.y), now));
+                }
             }
         }
         self.was_dead = dead;

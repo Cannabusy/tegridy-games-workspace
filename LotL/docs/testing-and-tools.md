@@ -94,6 +94,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--report "text"`, `--report-send` | Bug report window |
 | `--admin-tab players\|bots\|tuning[:page]\|reports\|mutes\|server`, `--admin-do "op:arg:text[:target];..."` | Admin panel (target defaults to the first other player) |
 | `--map-zoom`, `--offset-cam`, `--angle`, `--zoom-sweep`, `--busiest` | Camera and perf checks |
+| `--fx-storm` | Twelve bursts every half second round you (one big one beside you) and a status mark on everyone in sight, drawn only: the effect frame-time line (FX-006) |
 | `--content DIR` | Content folder |
 
 ## Environment variables
