@@ -551,6 +551,7 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-042 | 2026-12-16 16:10 | a58aa6d | FX-010 (stays Partial), FX-014 (Partial, blocked on Austin's art) | Holy and arcane hits now read clearly (fx010-before-after.png). Returned: the sf-bleeding mark looks the same before and after in that sheet, a few dark-red pixels at the feet, so a bleeding target is still hard to spot. FX-014 is blocked on art Austin supplies (Rot Spider, plan and recall icons, megarares, Sheath); it goes in the next package as an art request. | Reviewer |
 | REV-043 | 2026-12-16 16:15 | eb51fdf, 864dd1c | REV-040 follow-ups | Approved: the [F] hint is gone, and the opaque window base fixes see-through panels in every window. Returned (small): in hub-shop-2560 the Royal Vault (72M) shows a smaller pile than the Treasure Hoard (46M), and the Gold Chest is dark and hard to read. The picture must grow with the amount. | Reviewer |
 | REV-044 | 2026-12-16 16:18 | 11ab4e6 | FX-010 Done | The bleeding loop now reads at a glance: blood on the body in nearly every frame plus a chest spurt every 0.8 s (fx010-bleeding-before-after.png). All 64 effects have been reviewed. FX-014 stays Partial, blocked on Austin's art. |
+| REV-045 | 2026-12-16 16:22 | 8841e27, abac9be | REV-043 return | Approved: the gold-pack pictures now grow with the amount and the chest reads clearly (hub-shop-2560x1369-rev043.png). | Reviewer |
 
 ## DR: Austin's decision-package response (docs/decision-response-2026-12-16.md)
 
