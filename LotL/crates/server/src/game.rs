@@ -896,7 +896,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 when: unix_now(),
                 place: place(&h.world, f.pos),
             };
-            crate::graveyard::bury(&cfg.accounts_dir, &account, &entry);
+            // On the disk thread: the tick never waits on a file (STAB-012 finding 2).
+            social.bury(&cfg.accounts_dir, &account, entry.clone());
             let class = lw_kernel::class::class(f.class).name;
             println!("  {account}'s {class} died for good (level {}, {} prestige, {} elixirs) in {}", entry.level, entry.prestige, entry.elixirs, entry.place);
             let note = match f.kept {
@@ -2445,9 +2446,28 @@ mod handover_tests {
         // A station upgrade under way, then a softcore death.
         h.world.restore_workshop(a, lw_kernel::workshop::Workshop::load("1,1,1,1,0,600").0, 600);
         h.world.chars[a as usize].soft = true;
+        // Out in the realm (no harm comes in town or the hideout).
+        h.world.chars[a as usize].pos = h.world.terrain.realm();
+        // Past the two untouchable seconds of arriving somewhere new.
+        for _ in 0..70 {
+            h.world.step();
+        }
         h.world.wound(a, 1_000_000);
         h.world.step();
         check_tick(&h, &accounts, &owners, &extras, "softcore death");
+        // STAB-006: the server stops in the same tick as the death (the world asked for a save
+        // at once, `save_soon`). What loads is the character after the death: the pack it lost
+        // does not come back, what it wore stays.
+        assert!(!h.world.chars[a as usize].alive(), "still dead when the server stops");
+        let lost_before = h.world.chars[a as usize].pack;
+        let mut h3 = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+        let (mut accounts3, mut acks3, mut owners3, mut extras3, mut parked3) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let text = account_text(&h, &accounts, &owners, &extras, "ann", "w1");
+        import(&mut h3, &mut accounts3, &mut acks3, &mut owners3, &mut extras3, &mut parked3, "ann", crate::store::parse(&text));
+        let a3 = ch("ann", &owners3);
+        assert_eq!(h3.world.chars[a3 as usize].pack, lost_before, "the pack as it was after the death");
+        assert!(lost_before.iter().all(|&g| g == 0 || item::coins_of(g).is_some()), "the unequipped pack was lost");
+        assert_eq!(h3.world.chars[a3 as usize].equip, h.world.chars[a as usize].equip, "worn gear kept");
         assert!(snapshots >= 18);
     }
 

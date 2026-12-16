@@ -27,6 +27,9 @@ pub enum Job {
     /// pick up `.msg` files, so they never see half of one).
     WriteAs { tmp: PathBuf, to: PathBuf, body: String },
     Remove(PathBuf),
+    /// Add a fallen character to its account's Graveyard (`graveyard::bury`: an append and a
+    /// trim), off the game thread (STAB-012 finding 2).
+    Bury { dir: PathBuf, account: String, entry: lw_protocol::auth::FallenEntry },
     /// Write this world's presence file, then read the other worlds' fresh ones.
     Presence { dir: PathBuf, me: String, body: String, stale: Duration },
     /// Read and remove every `.msg` file in a folder.
@@ -107,6 +110,10 @@ fn work(jobs: Receiver<Job>, news: Sender<News>) {
             }
             Job::Remove(path) => {
                 let _ = std::fs::remove_file(path);
+                Ok(())
+            }
+            Job::Bury { dir, account, entry } => {
+                crate::graveyard::bury(&dir, &account, &entry);
                 Ok(())
             }
             Job::Presence { dir, me, body, stale } => {

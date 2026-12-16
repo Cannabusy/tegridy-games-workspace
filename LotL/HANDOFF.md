@@ -5033,3 +5033,20 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   writes them back unchanged. It doesn't restore the bags, which is exactly the old behaviour.
   Going forward again restores those bags once, with any id clash quarantined. The paired
   seconds stop a stale completion time from being used.
+
+## 2026-12-16: Stream A batch 2 (rollback guard, STAB-012 audit, STAB-006)
+
+- **DR-02 rollback guard.** `server --rollback-check` reads every account file and lists each
+  saved Market offer whose code is not `town::plain(code)`. A protocol-126-or-older build would
+  misread such an offer as Common. Exit 1 if there are any. It runs before anything listens (so
+  does `--scan-items` now), so it is safe beside the live server. docs/operations.md and the
+  release workflow's rollback note say to run it before swapping in a rollback copy. Test:
+  `rarity_keyed_offers_block_a_binary_rollback`.
+- **STAB-012 written audit**:
+  [docs/server-authority-audit-stab012.md](docs/server-authority-audit-stab012.md). Every
+  client message was traced to its server check, and no client-authority gap was found. Its
+  finding 2 is fixed: a permadeath's Graveyard line is now written on the side-disk thread
+  (`sidedisk::Job::Bury`), not in the tick.
+- **STAB-006**: the crash test now also stops the server in the tick of a softcore death and
+  checks what loads: the lost pack stays lost and the worn gear stays.
+- Register: STAB-006 and STAB-012 are Done; PERSIST-009 evidence updated.

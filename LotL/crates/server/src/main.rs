@@ -72,6 +72,40 @@ fn main() {
     let workers = (number("--workers", (cores as u64).saturating_sub(1).clamp(1, 4)) as usize).max(1);
     let web = PathBuf::from(value("--web").unwrap_or_else(|| "web".into()));
 
+    // Offline checks (`--scan-items`, `--rollback-check`): they read the account store, change
+    // nothing and stop, before anything listens, so they are safe beside a running server.
+    {
+        let data = PathBuf::from(value("--data").unwrap_or_else(|| "data".into()));
+        let users_path = value("--users").map(PathBuf::from).unwrap_or_else(|| data.join("users.tsv"));
+        let accounts_dir = users_path.parent().map_or_else(|| PathBuf::from("."), |p| p.to_path_buf());
+        // `--scan-items`: read every account's save for item instance ids claimed more than once,
+        // print them and stop. Changes nothing; safe beside a running server.
+        if args.iter().any(|a| a == "--scan-items") {
+            let store = store::Store::new(&accounts_dir, "scan");
+            let (all, dupes) = (store.instance_ids(), store.duplicate_ids());
+            println!("{} item ids in {}", all.len(), accounts_dir.join("characters").display());
+            for (id, places) in &dupes {
+                println!("DUPLICATE {id:x}: {}", places.join(", "));
+            }
+            println!("{} claimed more than once", dupes.len());
+            std::process::exit(if dupes.is_empty() { 0 } else { 1 });
+        }
+        // `--rollback-check`: may the binary be rolled back to a build whose Market lists plain
+        // codes only (protocol 126 and before)? Such a build reads every saved offer as
+        // `town::plain(code)`, so an offer whose code is not plain (a rarity-keyed listing,
+        // DR-02) would lose what it holds on the way back. Prints each one and exits 1 if there is
+        // any. Run it with the live build before swapping in a rollback copy
+        // (docs/operations.md).
+        if args.iter().any(|a| a == "--rollback-check") {
+            let found = rollback_blockers(&accounts_dir.join("characters"));
+            for f in &found {
+                println!("NOT PLAIN {f}");
+            }
+            println!("{} saved Market offers a plain-listing build would misread", found.len());
+            std::process::exit(if found.is_empty() { 0 } else { 1 });
+        }
+    }
+
     let listener = TcpListener::bind(("0.0.0.0", port as u16)).unwrap_or_else(|e| {
         eprintln!("cannot listen on port {port}: {e}");
         std::process::exit(1);
@@ -115,18 +149,6 @@ fn main() {
     println!("  world: {} ({} in the list)", list[here as usize].entry.name, list.len());
     let child = args.iter().any(|a| a == "--child");
     let accounts_dir = users_path.parent().map_or_else(|| PathBuf::from("."), |p| p.to_path_buf());
-    // `--scan-items`: read every account's save for item instance ids claimed more than once,
-    // print them and stop. Changes nothing; safe beside a running server.
-    if args.iter().any(|a| a == "--scan-items") {
-        let store = store::Store::new(&accounts_dir, "scan");
-        let (all, dupes) = (store.instance_ids(), store.duplicate_ids());
-        println!("{} item ids in {}", all.len(), accounts_dir.join("characters").display());
-        for (id, places) in &dupes {
-            println!("DUPLICATE {id:x}: {}", places.join(", "));
-        }
-        println!("{} claimed more than once", dupes.len());
-        std::process::exit(if dupes.is_empty() { 0 } else { 1 });
-    }
     if !child {
         // Characters are shared by every world: once, before any world starts, the ones each
         // world kept on its own move into the shared store.
@@ -290,5 +312,53 @@ mod args_file_tests {
         let got = super::args_file_flags("--rarity-b --egg-formula-d # loot and eggs\n--wipe --seats 9\n--gather-candidate\n");
         assert_eq!(got, ["--rarity-b", "--egg-formula-d", "--gather-candidate"]);
         assert!(super::args_file_flags("").is_empty());
+    }
+}
+
+/// Every saved Market offer, in every account file of `dir`, whose code is not the plain
+/// listing code (`--rollback-check`): `account/character slot N code C`.
+fn rollback_blockers(dir: &std::path::Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let Ok(files) = std::fs::read_dir(dir) else { return out };
+    let mut paths: Vec<PathBuf> = files.flatten().map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()) == Some("tsv")).collect();
+    paths.sort();
+    for path in paths {
+        let (Some(account), Ok(text)) = (path.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&path)) else { continue };
+        for c in store::parse(&text).chars {
+            for (slot, o) in &c.offers {
+                if o.code != 0 && lw_kernel::town::plain(o.code) != o.code {
+                    out.push(format!("{account}/{} slot {slot} code {:#x}", c.name, o.code));
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod rollback_tests {
+    /// DR-02 rollback guard: plain offers pass; an offer keyed by rarity blocks a binary
+    /// rollback to a plain-listing build.
+    #[test]
+    fn rarity_keyed_offers_block_a_binary_rollback() {
+        use crate::persist::{self, Saved};
+        use lw_kernel::item::{self, Mods};
+        let dir = std::env::temp_dir().join(format!("lotl-rollback-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let plain = item::weapon(lw_kernel::class::KNIGHT, 3);
+        let rare = plain | Mods { rarity: 2, ..Mods::default() }.pack();
+        let offer = |code| lw_kernel::exchange::Offer { code, qty: 1, price: 100, ..Default::default() };
+        let write = |name: &str, code| {
+            let s = Saved { name: name.into(), account: name.to_lowercase(), class: lw_kernel::class::KNIGHT, level: 3, offers: vec![(0, offer(code))], ..Saved::default() };
+            std::fs::write(dir.join(format!("{}.tsv", name.to_lowercase())), crate::store::header("w1", 0) + &persist::line(&s)).unwrap();
+        };
+        write("Ann", plain);
+        assert!(super::rollback_blockers(&dir).is_empty(), "plain offers roll back fine");
+        write("Bo", rare);
+        let found = super::rollback_blockers(&dir);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("bo/Bo slot 0"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
