@@ -40,11 +40,11 @@ Recount with the script in note 2 of DOC when rows change.
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
-| P1 | 42 | 10 | 11 | 4 | 0 | 0 | 67 |
+| P1 | 43 | 10 | 10 | 4 | 0 | 0 | 67 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 12 | 14 | 23 | 1 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **127** | **46** | **58** | **5** | **2** | **1** | **239** |
+| **All** | **128** | **46** | **57** | **5** | **2** | **1** | **239** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -341,7 +341,7 @@ Notes:
 
 | ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| ECON-001 | One interconnected resource flow analysis (sources, quantities, refining, crafting, upgrades, consumption, destruction, residents, demand, supply, acquisition time, provisional value) before the valuation registry | A §7 | P1 | Open | docs | - | Table per resource and equipment category | Read report | - | Before ECON-006 | LOOT-006, GATH-003, CRAFT-003 | active |
+| ECON-001 | One interconnected resource flow analysis (sources, quantities, refining, crafting, upgrades, consumption, destruction, residents, demand, supply, acquisition time, provisional value) before the valuation registry | A §7 | P1 | Done | docs | S68 | Table per resource and equipment category | Read report | [resource-flow-econ001-2026-12-16.md](resource-flow-econ001-2026-12-16.md): every material, equipment band and gold flow, sources/rates/consumers/sinks/residents/value from the measured S62-S68 reports; four imbalances for ECON-002/006 | Before ECON-006 | LOOT-006, GATH-003, CRAFT-003 | active |
 | ECON-002 | Guide prices not assumed valid after rebalancing | A §7 | P1 | Open | shared/src/pricing.rs | - | Guides recomputed after A changes | Review | - | - | ECON-001 | active |
 | ECON-003 | Audit calculator includes rarity candidates, resource production and upgrade costs | A §10 | P1 | Open | tools/drop-calc, tools/audit-export | - | Calculator shows all three | `build.py --test` | Calculator from a3bdb64 | - | LOOT-004, GATH-002, CRAFT-002 | active |
 | ECON-004 | Final dashboard lets gathering speed, refining ratio, upgrade cost, loot and valuation be varied together | A §10; P121 §41 | P3 | Open | tools/audit-export | - | Interactive controls for each | Open dashboard | - | - | ECON-003 | active |

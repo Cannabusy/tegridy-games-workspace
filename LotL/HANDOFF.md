@@ -4532,6 +4532,12 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S68 ECON-001, one resource flow
+
+[docs/resource-flow-econ001-2026-12-16.md](docs/resource-flow-econ001-2026-12-16.md): every
+material, equipment band and gold flow under the deployed flags, from the measured reports; four
+imbalances handed to ECON-002/006 (Untiered too common, herb scarce, guides predate rarity B).
+
 ## 2026-12-16: S68 CRAFT-004/005, recipe inputs on the Market; blueprints against drops
 
 All 18 deployed recipe inputs trade on the Market (`kernel/tests/crafting_trade.rs`): CRAFT-004
