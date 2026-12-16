@@ -11,3 +11,6 @@
 --egg-incubator-top=Rare
 --egg-hatch-up=no-divine
 --gather-candidate
+#
+# REV-003 (upgrade, recipe and scrap candidates) was withdrawn by REV-004 the same day: they still
+# charged raw iron ore and token essence. They come back only after a new review.

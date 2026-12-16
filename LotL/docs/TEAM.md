@@ -7,18 +7,45 @@ roles are called only when a task needs them. All roles follow
 [ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md) and [REVIEW-CHARTER.md](REVIEW-CHARTER.md), and
 log work in [requirements-register.md](requirements-register.md).
 
-| Role | Agent | Owns | Hands off to |
-|---|---|---|---|
-| Lead / producer | `lotl-lead` | Picks work by register priority, assigns roles, keeps handoff and register current, batches Austin's questions | every role; reviewer for sign-off |
-| Design reviewer (acts for Austin) | `lotl-reviewer` | Charter, approvals, candidate switch-on, release approval, REV log | owning role (returns), release |
-| Economy designer | `lotl-economy` | Loot, gathering, recipes, upgrades, scrap, Market, residents, gold; candidates and per-hour measurements | reviewer |
-| Gameplay programmer | `lotl-gameplay` | Kernel and shared rules: classes, abilities, statuses, bosses, dungeons, items | server (wire), techart (visuals), QA |
-| Server / netcode | `lotl-server` | Protocol, instances, persistence, ledger, stability, capacity | client, QA |
-| Client / performance | `lotl-client` | Rendering, UI, input, frame time, headless client | techart, QA |
-| UI/UX and visual QA (Austin 2026-12-16) | `lotl-ui` | Client-wide UI audit, shared components, layout and overflow, rendered verification; ledger in `docs/ui/`; skill `.claude/skills/lotl-senior-ui-ux`; no UI deploy without Austin's OK | client (perf), techart, economy (data), QA |
-| Technical artist / VFX | `lotl-techart` | Real sprites for every ability stage, item, enemy, status; coverage matrix; 2d-art repo | server (missing wire data), reviewer |
-| QA / test | `lotl-qa` | Regression, headless checks, save compatibility, measurement checks | reviewer, owning role |
-| Release engineer | `lotl-release` | Private VPS releases with rollback copy and save backup; rollback | register (DEPLOY, REV) |
+## Hierarchy (Austin, 2026-12-16 06:57 UTC)
+
+```
+Project owner (Austin): final design authority
+  └─ Project coordinator: lotl-lead
+       ├─ Server            ├─ Gameplay        ├─ Economy
+       ├─ Client            ├─ UI/UX           ├─ Technical art
+       └─ Quality assurance + Independent review (lotl-qa, lotl-reviewer)
+            └─ Release management (lotl-release)
+```
+
+Independent verification comes before integration and before any authorised deployment.
+Normally only **two or three implementation threads run at once**, not every role:
+
+| Thread | Covers |
+|---|---|
+| Gameplay and economy | Loot, rarity, recipes, gathering, equipment, progression |
+| Client and presentation | UI overhaul, ability sprites, animation, visual consistency |
+| Engineering and verification | Performance, networking, persistence, regression testing |
+
+## Roles, models and effort
+
+Model and effort are set in each agent's frontmatter (`model`, `effort`), following Austin's
+allocation. Where a model is not available in an installation, the agent falls back to the
+session's model.
+
+| Role | Agent | Model | Effort | Owns | Hands off to |
+|---|---|---|---|---|---|
+| Project coordinator | `lotl-lead` | Opus 5.5 | High | Picks work by register priority, assigns roles, keeps handoff and register current, batches Austin's questions | every role; reviewer for sign-off |
+| Independent review, major architecture decisions, security and transaction auditing (acts for Austin) | `lotl-reviewer` | Fable | High | Charter, approvals, candidate switch-on, release approval, REV log, ARCHITECTURE-SPEC changes, ledger/duplication audits | owning role (returns), release |
+| Server engineering, networking and concurrency | `lotl-server` | Opus 5.5 | High | Protocol, instances, persistence, ledger, stability, capacity | client, QA |
+| Economy architecture | `lotl-economy` | Fable | High | Loot, gathering, recipes, upgrades, scrap, Market, residents, gold; candidates and per-hour measurements | reviewer |
+| Gameplay implementation | `lotl-gameplay` | Opus 5.5 | Medium | Kernel and shared rules: classes, abilities, statuses, bosses, dungeons, items | server (wire), techart (visuals), QA |
+| Client / performance | `lotl-client` | Opus 5.5 | Medium | Rendering, input, frame time, headless client | techart, QA |
+| UI/UX engineering and visual QA | `lotl-ui` | Opus 5.5 | Medium | Client-wide UI audit, shared components, layout and overflow, rendered verification; ledger in `docs/ui/`; skill `.claude/skills/lotl-senior-ui-ux`; no UI deploy without Austin's OK | client (perf), techart, economy (data), QA |
+| Technical art integration | `lotl-techart` | Opus 5.5 | Medium | Real sprites for every ability stage, item, enemy, status; coverage matrix; 2d-art repo | server (missing wire data), reviewer |
+| QA and regression testing | `lotl-qa` | Opus 5.5 | Medium | Regression, headless checks, save compatibility, measurement checks | reviewer, owning role |
+| Release management | `lotl-release` | Opus 5.5 | Medium | Private VPS releases with rollback copy and save backup; rollback | register (DEPLOY, REV) |
+| Documentation and routine asset integration | `lotl-docs` | Sonnet | Medium | HANDOFF, docs, register upkeep, importing already-chosen art | lead; reviewer for asset imports |
 
 ## Flow
 

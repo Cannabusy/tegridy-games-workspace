@@ -704,3 +704,78 @@ fn measure_recipes_and_scrap() {
         }
     }
 }
+
+/// REV-002: what the client shows is what the world charges. For every combination of the
+/// crafting switches, the forge, bench, station upgrade and scrap as the world runs them use up
+/// (and give back) exactly what `EconConfig::from_craft_bits` (the client's copy, from
+/// `S_WORKSHOP`) says.
+#[test]
+fn client_costs_match_the_world_for_every_switch() {
+    use lw_kernel::item::{self, Mods};
+    use lw_kernel::progression::EconConfig;
+    use lw_kernel::workshop as ws;
+    use lw_kernel::world::{Command, World};
+    let count = |w: &World, id: u32, m: u8| item::id_total(&w.chars[id as usize].pack, item::base(item::ingot(m, 1)));
+    let stock = |w: &World, id: u32| [HERB, ORE, ESSENCE].map(|k| w.chars[id as usize].inv[k]);
+    for bits in 0..8u8 {
+        let cfg = EconConfig { recipes: bits & 2 != 0, upgrade_bars: bits & 1 != 0, scrap: bits & 4 != 0, ..EconConfig::LIVE };
+        let shown = EconConfig::from_craft_bits(cfg.craft_bits());
+        let fill = |w: &mut World, id: u32| {
+            let i = id as usize;
+            for m in 0..item::METALS as u8 {
+                if let Some(f) = w.chars[i].pack.iter().position(|&g| g == 0) {
+                    w.chars[i].pack[f] = item::ingot(m, 999);
+                }
+            }
+        };
+        // Forge: a worn T3 Common to Uncommon.
+        {
+            let (mut w, id) = bench_world(cfg, ws::FORGE);
+            fill(&mut w, id);
+            let g = item::weapon(lw_kernel::class::KNIGHT, 3);
+            w.chars[id as usize].equip[0] = g;
+            let (_, cost, bars) = shown.forge_cost(g, 1).unwrap();
+            let (s0, b0) = (stock(&w, id), bars.map(|(m, _)| count(&w, id, m)));
+            w.command(id, Command::Workshop { op: ws::OP_FORGE, a: 0, b: 0 });
+            w.step();
+            assert_eq!(item::item(w.chars[id as usize].equip[0]).unwrap().mods.rarity, 1, "bits {bits}: forged");
+            let s1 = stock(&w, id);
+            assert_eq!([s0[0] - s1[0], s0[1] - s1[1], s0[2] - s1[2]], cost, "bits {bits}: forge materials");
+            if let (Some((m, n)), Some(b)) = (bars, b0) {
+                assert_eq!(b - count(&w, id, m), n, "bits {bits}: forge bars");
+            }
+        }
+        // Bench: a T2 weapon; station upgrade: the forge to tier 2.
+        for (op, station, a, b) in [(ws::OP_CRAFT, ws::BENCH, item::WEAPON, 2u8), (ws::OP_UPGRADE, ws::FORGE, ws::FORGE, 0)] {
+            let (mut w, id) = bench_world(cfg, station);
+            fill(&mut w, id);
+            let (cost, bars) = if op == ws::OP_CRAFT { shown.bench(b) } else { shown.station(ws::FORGE, 2) };
+            let (s0, b0) = (stock(&w, id), bars.map(|(m, _)| count(&w, id, m)));
+            w.command(id, Command::Workshop { op, a, b });
+            w.step();
+            let s1 = stock(&w, id);
+            assert_eq!([s0[0] - s1[0], s0[1] - s1[1], s0[2] - s1[2]], cost, "bits {bits} op {op}: materials");
+            if let (Some((m, n)), Some(b)) = (bars, b0) {
+                assert_eq!(b - count(&w, id, m), n, "bits {bits} op {op}: bars");
+            }
+        }
+        // Scrap: a T6 Rare from the pack.
+        {
+            let (mut w, id) = bench_world(cfg, ws::FORGE);
+            let g = item::weapon(lw_kernel::class::KNIGHT, 6) | Mods { rarity: 2, ..Mods::default() }.pack();
+            let slot = w.chars[id as usize].pack.iter().position(|&x| x == 0).unwrap();
+            w.chars[id as usize].pack[slot] = g;
+            let content = pack();
+            let (back, bars) = shown.scrap_back(g, &content.blueprints).unwrap();
+            let s0 = stock(&w, id);
+            w.command(id, Command::Workshop { op: ws::OP_SCRAP, a: slot as u8, b: 0 });
+            w.step();
+            assert!(!w.chars[id as usize].pack.contains(&g), "bits {bits}: scrapped");
+            let s1 = stock(&w, id);
+            assert_eq!([s1[0] - s0[0], s1[1] - s0[1], s1[2] - s0[2]], back, "bits {bits}: scrap materials");
+            for (m, n) in bars.into_iter().flatten() {
+                assert_eq!(count(&w, id, m), n, "bits {bits}: scrap bars");
+            }
+        }
+    }
+}

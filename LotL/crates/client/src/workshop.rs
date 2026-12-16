@@ -49,11 +49,14 @@ pub struct Shop {
     plan_wait: u16,
     /// Set when the Blueprints tab wants the account's record from the server.
     pub want_record: bool,
+    /// What the world charges (`S_WORKSHOP`'s last byte, `EconConfig::craft_bits`; live when a
+    /// server sends none): every cost shown goes through it, like the server's (REV-002).
+    pub econ: lw_shared::progression::EconConfig,
 }
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false, econ: lw_shared::progression::EconConfig::LIVE }
     }
 }
 
@@ -62,6 +65,7 @@ impl Shop {
     /// when an upgrade has just finished.
     pub fn on_message(&mut self, b: &[u8], now: f64) -> Option<String> {
         let (w, secs) = ws::Workshop::decode(b.get(1..)?)?;
+        self.econ = lw_shared::progression::EconConfig::from_craft_bits(b.get(1 + STATIONS + 5).copied().unwrap_or(0));
         let done = (0..STATIONS).find(|&s| self.have && w.tiers[s] > self.state.tiers[s]);
         (self.state, self.secs, self.got_at, self.have) = (w, secs, now, true);
         done.map(|s| format!("{} is now tier {}", ws::NAMES[s], w.tiers[s]))
@@ -273,9 +277,9 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     } else {
         // Upgrade button on the left with what it gives and how long it takes under it; what
         // it needs on the right, a row a material (UX-002).
-        let cost = ws::upgrade_cost(st, tier + 1);
+        let (cost, bars) = g.workshop.econ.station(st, tier + 1);
         let other = g.workshop.state.upgrading.filter(|&u| u != st);
-        let needs = mat_needs(g, have, cost, None);
+        let needs = mat_needs(g, have, cost, bars);
         if button(c, small, ev, x + 14, fy - 2, 190, 28, &format!("Upgrade to tier {}", tier + 1), other.is_none() && all_met(&needs)) {
             req = Some((ws::OP_UPGRADE, st, 0));
         }
@@ -348,7 +352,9 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let small = &art.small;
     let (s, cols) = (40, 10);
     let gap = (w - 28 - cols * s) / (cols - 1);
-    if g.workshop.scrap.is_some_and(|k| ws::scrap_yield(g.pack[k as usize]).is_none()) {
+    let content = g.content.clone();
+    let scrap_back = |code: Gear| g.workshop.econ.scrap_back(code, &content.blueprints);
+    if g.workshop.scrap.is_some_and(|k| scrap_back(g.pack[k as usize]).is_none()) {
         g.workshop.scrap = None;
     }
     if g.workshop.scrap.is_none() {
@@ -357,7 +363,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     for k in 0..item::PACK_SLOTS {
         let (bx, by) = (x + 14 + (k as i32 % cols) * (s + gap), y + (k as i32 / cols) * (s + 6));
         let code = g.pack[k];
-        let gear = ws::scrap_yield(code).is_some();
+        let gear = scrap_back(code).is_some();
         let picked = g.workshop.scrap == Some(k as u8);
         let hot = gear && inside(ev, bx, by, s, s);
         c.fill(bx, by, s, s, 0x060B11);
@@ -387,7 +393,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         return None;
     };
     let code = g.pack[k as usize];
-    let back = ws::scrap_yield(code)?;
+    let (back, bars) = scrap_back(code)?;
     let it = item::item(code)?;
     c.text(&art.body, x + 14, ty, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
     // Scrapping destroys the item: the first press arms, the second confirms.
@@ -398,7 +404,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         c.outline(x + 14, ty + 30, half, 28, crate::ui::MISSING);
     }
     c.text(small, x + 24 + half, ty + 30, "You get", MUTE);
-    c.text(small, x + 24 + half, ty + 46, &crate::ui::clip_text(small, &cost_text(back), half), SOFT);
+    c.text(small, x + 24 + half, ty + 46, &crate::ui::clip_text(small, &scrap_text(back, bars), half), SOFT);
     hint(c, small, x + 14, ty + 64, w - 28, if armed { "Press again to destroy it." } else { "The item is destroyed." }, if armed { crate::ui::MISSING } else { MUTE });
     if hit && !armed {
         g.workshop.scrap_armed = true;
@@ -464,9 +470,9 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
     show_item(c, art, x, y + 34, w, by - 6 - (y + 34 + 52), worn);
     let it = item::item(worn)?;
     if st == FORGE {
-        match ws::forge_plan(worn, tier) {
-            Ok((to, ore)) => {
-                let needs = mat_needs(g, have, [0, ore, 0], None);
+        match g.workshop.econ.forge_cost(worn, tier) {
+            Ok((to, cost, bars)) => {
+                let needs = mat_needs(g, have, cost, bars);
                 let half = (w - 40) / 2;
                 let hit = button(c, small, ev, x + 14, by, half, 28, &format!("Raise to {}", item::RARITY_NAMES[to as usize]), all_met(&needs));
                 requirements(c, art, x + 26 + half, by + 5, half, 18, None, &needs);
@@ -524,8 +530,7 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let made = ws::bench_item(g.class, g.workshop.bench_slot, g.workshop.bench_tier)?;
     let by = y + 170;
     show_item(c, art, x, y + 70, w, by - 6 - (y + 70 + 52), made);
-    let cost = ws::bench_cost(g.workshop.bench_tier);
-    let ingots = ws::bench_ingots(g.workshop.bench_tier);
+    let (cost, ingots) = g.workshop.econ.bench(g.workshop.bench_tier);
     let room = g.pack.contains(&0);
     let mut needs = mat_needs(g, have, cost, ingots);
     needs.push(Need::flag("Pack space", room));
@@ -535,6 +540,13 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let why = missing_reason(&needs).unwrap_or_else(|| "Plain (Common) gear for your class. Raise its rarity at the forge.".to_string());
     hint(c, small, x + 14, by + 34, half, &why, MUTE);
     hit.then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
+}
+
+/// What scrapping gives back, in words: materials and any bars.
+pub fn scrap_text(back: ws::Cost, bars: [Option<(u8, u32)>; 2]) -> String {
+    let mats = (back != [0, 0, 0] || bars.iter().all(|b| b.is_none())).then(|| cost_text(back));
+    let metal = bars.into_iter().flatten().map(|(m, n)| format!("{n} {}", item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize]));
+    mats.into_iter().chain(metal).collect::<Vec<_>>().join(", ")
 }
 
 fn has_ingots(g: &Game, ingots: Option<(u8, u32)>) -> bool {
@@ -609,6 +621,7 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         let name = item::item(made).map_or(String::new(), |it| it.name());
         c.text(small, x + 58, ry + 4, &crate::ui::clip_text(small, &name, w - 170), if known { FROST } else { MUTE });
         let part = bp.component.map(|d| item::item(item::def_gear(d)).map_or(String::new(), |it| it.name()));
+        let (bp_ingots, bp_essence) = g.workshop.econ.blueprint(bp);
         let holds = bp.component.is_none_or(|d| g.pack.iter().any(|&p| p != 0 && item::stack_count(p) <= 1 && item::def_id(p) == d));
         let note = if bp.tier > tier {
             Some(format!("Tier {} forge", bp.tier))
@@ -624,14 +637,14 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
                 c.text(small, x + 58, ry + 21, &crate::ui::clip_text(small, &n, w - 170), MUTE);
             }
             None => {
-                let mut needs = mat_needs(g, have, [0, 0, bp.essence as u32], Some((bp.metal, bp.ingots as u32)));
+                let mut needs = mat_needs(g, have, [0, 0, bp_essence], Some((bp.metal, bp_ingots)));
                 if let Some(p) = &part {
                     needs.push(Need::flag(p.clone(), holds));
                 }
                 needs_inline(c, small, x + 58, ry + 21, w - 170, &needs);
             }
         }
-        let ok = known && bp.tier <= tier && room && holds && affords(have, [0, 0, bp.essence as u32]) && has_ingots(g, Some((bp.metal, bp.ingots as u32)));
+        let ok = known && bp.tier <= tier && room && holds && affords(have, [0, 0, bp_essence]) && has_ingots(g, Some((bp.metal, bp_ingots)));
         if button(c, small, ev, x + w - 98, ry + 8, 74, 24, "Forge", ok) {
             out = Some((ws::OP_BLUEPRINT, k as u8, 0));
         }
@@ -789,4 +802,32 @@ pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
     let at = to_tiles(ws::spot(&g.map, st));
     let me = g.me_at(1.0);
     Some(crate::game::angle_of(at.1 + 1.0 - me.1, at.0 - me.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lw_shared::progression::EconConfig;
+
+    /// `S_WORKSHOP` without the crafting byte (an older server) reads as live; with it, the
+    /// client takes the world's switches, the same ones the kernel charges by (REV-002).
+    #[test]
+    fn workshop_message_carries_the_worlds_costs() {
+        let w = ws::Workshop::default();
+        for cfg in [EconConfig::LIVE, EconConfig::B_ALL, EconConfig { recipes: true, ..EconConfig::LIVE }] {
+            let mut b = Vec::new();
+            w.encode(0x30, 12, &mut b);
+            let mut shop = Shop::default();
+            shop.on_message(&b, 0.0);
+            assert_eq!(shop.econ, EconConfig::LIVE, "no byte: live");
+            b.push(cfg.craft_bits());
+            shop.on_message(&b, 0.0);
+            assert_eq!(shop.econ.craft_bits(), cfg.craft_bits());
+            assert_eq!(shop.econ.bench(6), cfg.bench(6));
+            assert_eq!(shop.econ.station(ws::FORGE, 3), cfg.station(ws::FORGE, 3));
+            let g = item::weapon(0, 6) | item::Mods { rarity: 2, ..item::Mods::default() }.pack();
+            assert_eq!(shop.econ.forge_cost(g, 3), cfg.forge_cost(g, 3));
+            assert_eq!(shop.econ.scrap_back(g, &[]), cfg.scrap_back(g, &[]));
+        }
+    }
 }

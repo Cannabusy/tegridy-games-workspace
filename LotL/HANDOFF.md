@@ -4232,7 +4232,7 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
   (`World::scrap_recipe`, `SCRAP_PCT_CANDIDATE` 5). `EconConfig::B_ALL` = all economy candidates.
 - Tests in `econ_progression.rs` (S61 section) plus `progression.rs` and `pet.rs` unit tests; the
   live pins are unchanged. Measurements: `measure_rarity_b`, `measure_recipes_and_scrap` (ignored).
-- Not done: client cost display under the recipe/upgrade candidates; guide prices.
+- Client cost display: done after REV-002 (see the next section). Guide prices still open.
 
 ## 2026-12-16: REV-002, economy candidates switched on for the private server
 
@@ -4274,6 +4274,20 @@ to the private VPS without asking (tests on, no wipe). REV-002 released by run 4
   `class_screen_fits_every_supported_width`, `requirement_rows`). Renders in
   `/mnt/project-files/previews/ui-overhaul/`. No protocol, save or gameplay change; not deployed.
 
+## 2026-12-16: REV-002 follow-up, the client shows the world's crafting costs
+
+- `progression::EconConfig` now holds every crafting cost the server charges in one place:
+  `forge_cost`, `bench`, `station`, `blueprint`, `recipe_of`, `scrap_back`. The kernel
+  (`stations.rs`) and the client (`client/src/workshop.rs`, forge, bench, station upgrades,
+  blueprints, scrap preview) both call them, so they cannot drift.
+- The server appends one byte to `S_WORKSHOP` after the stations: `EconConfig::craft_bits`
+  (bit 0 `--upgrade-candidate`, bit 1 `--recipe-candidate`, bit 2 `--scrap-candidate`). The
+  client reads it with `from_craft_bits`; a message without it reads as live, and older clients
+  stop reading before it, so protocol 121 is unchanged.
+- Tests: `econ_progression.rs` `client_costs_match_the_world_for_every_switch` (all 8
+  combinations: what the world burns or gives equals what the client shows), client
+  `workshop_message_carries_the_worlds_costs`, shared `craft_bits_round_trip_and_live_is_zero`.
+- Flags stay the reviewer's to switch (`deploy/server.args`); none changed here.
 ## 2026-12-16: UX-009, Purchase Gold badges removed (Austin's choice)
 
 Austin picked "Remove both badges" on the card: `town::GOLD_PACKS` "Most popular" and "Best
@@ -4287,3 +4301,24 @@ Alchemy Cook rows list fish and coal (counted like `Cook::held`) then herbs and 
 owned/required with tick or cross; Forge Smelt rows show ore (and coal) owned per ingot; long
 ingot names clipped so they no longer run into the note. Rendered `--station smelt|plans|tools|cook`.
 No recipe values touched. Not deployed.
+
+## 2026-12-16: team hierarchy and model allocation
+
+Austin's allocation and hierarchy are now in `docs/TEAM.md` and each `.claude/agents/lotl-*.md`
+frontmatter (`model`, `effort`): coordinator Opus 5.5 high; reviewer (independent and
+architecture review, security/transaction audits) and economy Fable high; server Opus 5.5 high;
+gameplay, client, UI, tech art, QA, release Opus 5.5 medium; new `lotl-docs` (docs and routine
+asset integration) Sonnet medium. Two or three implementation threads at a time.
+
+## 2026-12-16: REV-003, crafting cost candidates switched on (release held for UI OK)
+
+Reviewer approved the client cost fix (1d9a353) and added `--upgrade-candidate`,
+`--recipe-candidate`, `--scrap-candidate` to `deploy/server.args`. Not released yet: main also
+carries UI batch 1, which needs Austin's OK before any deploy (docs/UI-DIRECTIVE.md).
+
+## 2026-12-16: REV-004, crafting candidates withdrawn; charter tightened
+
+Austin found the stations still charge iron ore and token essence. REV-003 is withdrawn (flags out
+of deploy/server.args; never released). Charter 3.0 (shippable bar, check the rendered screens and
+Austin's words) and 3.4 (ingots not ore, essence a third of the hours, station tiers 10 h / 30 h of
+inputs, kill-dropped ore counted) added. Release 49736316012 (0a60184, REV-002) succeeded.

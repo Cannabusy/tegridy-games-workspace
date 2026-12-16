@@ -351,6 +351,110 @@ impl EconConfig {
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
 
+    // ---- What things cost under this configuration (one place for the kernel and the client) --
+
+    /// The crafting switches as one byte for the client (`S_WORKSHOP`, appended after the
+    /// stations; an old server sends none and the client reads it as live): bit 0 forge in
+    /// bars, bit 1 recipes by tier, bit 2 scrap from the recipe.
+    pub fn craft_bits(&self) -> u8 {
+        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2
+    }
+
+    /// The other side of `craft_bits`: a configuration with only those switches (the client
+    /// shows costs; it never rolls loot or gathers).
+    pub fn from_craft_bits(b: u8) -> EconConfig {
+        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, ..EconConfig::LIVE }
+    }
+
+    /// The forge's next rarity for `g` with a forge of `tier`: the rarity it goes to, kill
+    /// materials (herb, ore, essence) and bars, or why not.
+    pub fn forge_cost(&self, g: crate::item::Gear, tier: u8) -> Result<(u8, crate::workshop::Cost, Option<(u8, u32)>), &'static str> {
+        let (to, ore) = crate::workshop::forge_plan(g, tier)?;
+        if self.upgrade_bars {
+            let t = item::item(g).map_or(0, |it| it.tier);
+            Ok((to, [0, 0, upgrade_essence(t, to)], Some((upgrade_metal(t), upgrade_bars(t, to)))))
+        } else {
+            Ok((to, [0, ore, 0], None))
+        }
+    }
+
+    /// The workbench recipe for a piece of `item_tier`.
+    pub fn bench(&self, item_tier: u8) -> (crate::workshop::Cost, Option<(u8, u32)>) {
+        if self.recipes {
+            let (m, b) = bench_cost(item_tier);
+            (m, Some(b))
+        } else {
+            (crate::workshop::bench_cost(item_tier), crate::workshop::bench_ingots(item_tier))
+        }
+    }
+
+    /// Taking `station` up to tier `to`.
+    pub fn station(&self, station: u8, to: u8) -> (crate::workshop::Cost, Option<(u8, u32)>) {
+        if self.recipes {
+            let (m, b) = station_upgrade_cost(station, to);
+            (m, Some(b))
+        } else {
+            (crate::workshop::upgrade_cost(station, to), None)
+        }
+    }
+
+    /// A blueprint's ingots and essence.
+    pub fn blueprint(&self, bp: &crate::workshop::Blueprint) -> (u32, u32) {
+        if self.recipes {
+            (bp.ingots as u32 * BLUEPRINT_INGOTS_X, bp.essence as u32 * BLUEPRINT_ESSENCE_X)
+        } else {
+            (bp.ingots as u32, bp.essence as u32)
+        }
+    }
+
+    /// What `g` took to make (S61): kill materials, its making's bars (its blueprint if it is
+    /// an Untiered piece with one, else its workbench recipe) and its forge path's bars.
+    pub fn recipe_of(&self, g: crate::item::Gear, blueprints: &[crate::workshop::Blueprint]) -> Option<(crate::workshop::Cost, Option<(u8, u32)>, Option<(u8, u32)>)> {
+        let it = item::item(g).filter(|it| it.slot <= item::RING)?;
+        let def = item::def_id(g);
+        let (mut m, made_bars) = if let Some(bp) = blueprints.iter().find(|b| b.def == def) {
+            let (ing, ess) = self.blueprint(bp);
+            ([0, 0, ess], Some((bp.metal, ing)))
+        } else {
+            self.bench(it.tier)
+        };
+        let forge_bars = if self.upgrade_bars {
+            let n: u32 = (1..=it.mods.rarity).map(|to| upgrade_bars(it.tier, to)).sum();
+            m[2] += (1..=it.mods.rarity).map(|to| upgrade_essence(it.tier, to)).sum::<u32>();
+            (n > 0).then_some((upgrade_metal(it.tier), n))
+        } else {
+            m[1] += (1..=it.mods.rarity).map(|r| crate::workshop::forge_ore(it.tier, r)).sum::<u32>();
+            None
+        };
+        Some((m, made_bars, forge_bars))
+    }
+
+    /// What scrapping `g` gives back: kill materials and up to two kinds of bars (one kind when
+    /// both are the same metal). None for anything but gear.
+    pub fn scrap_back(&self, g: crate::item::Gear, blueprints: &[crate::workshop::Blueprint]) -> Option<(crate::workshop::Cost, [Option<(u8, u32)>; 2])> {
+        let mut back = crate::workshop::scrap_yield(g)?;
+        let it = item::item(g)?;
+        if self.scrap {
+            let (m, b1, b2) = self.recipe_of(g, blueprints)?;
+            let pct = |n: u32| n * SCRAP_PCT_CANDIDATE / 100;
+            let mut bars = [b1.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0), b2.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0)];
+            if let [Some(a), Some(b)] = bars {
+                if a.0 == b.0 {
+                    bars = [Some((a.0, a.1 + b.1)), None];
+                }
+            }
+            Some((m.map(pct), bars))
+        } else if self.upgrade_bars {
+            // S59: the forge's share comes back as bars, not as iron ore.
+            let pct = |n: u32| (n * crate::workshop::SCRAP_PCT + 50) / 100;
+            back[1] = pct(crate::workshop::bench_cost(it.tier)[1]).max(1);
+            let n = pct((1..=it.mods.rarity).map(|to| upgrade_bars(it.tier, to)).sum());
+            Some((back, [(n > 0).then_some((upgrade_metal(it.tier), n)), None]))
+        } else {
+            Some((back, [None, None]))
+        }
+    }
+
     /// The flags that select this configuration, for a world server's children.
     pub const FLAGS: [&'static str; 6] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate"];
 }
@@ -390,6 +494,17 @@ mod tests {
         // Danger 20, endgame 2,600 kills/h at 11% gear: a Divine takes ~35 active hours.
         let per_h = 2_600.0 * 0.11 * RARITY_B.row(20)[4] as f64 / 1e6;
         assert!((25.0..50.0).contains(&(1.0 / per_h)), "{:.1} h", 1.0 / per_h);
+    }
+
+    #[test]
+    fn craft_bits_round_trip_and_live_is_zero() {
+        assert_eq!(EconConfig::LIVE.craft_bits(), 0);
+        assert_eq!(EconConfig::from_craft_bits(0), EconConfig::LIVE);
+        for b in 0..8u8 {
+            assert_eq!(EconConfig::from_craft_bits(b).craft_bits(), b);
+        }
+        let all = EconConfig::from_craft_bits(EconConfig::B_ALL.craft_bits());
+        assert!(all.upgrade_bars && all.recipes && all.scrap);
     }
 
     #[test]
