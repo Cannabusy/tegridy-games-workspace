@@ -124,6 +124,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 ## Drop rate calculator
 
 `python3 tools/valuation/valuation.py --test` checks the candidate valuation (DR-03), and
+`python3 tools/econ-sim/seasonal_dr04.py --test` checks the DR-04 seasonal grid,
 `python3 tools/valuation/acquisition.py --test` checks the specific-item acquisition times
 (DR-08). Its
 inputs come from the ignored tests in kernel/tests/valuation.rs, and the audit package builds

@@ -110,6 +110,11 @@ in-game window.
 verified in kernel/tests/egg_hatch_off.rs; the reviewer switches it on). Every egg route and the
 wait for a specific pet are in [egg-sources-dr01-2026-12-16.md](egg-sources-dr01-2026-12-16.md).
 
+**Seasonal reward model (S70, DR-04, modeled):** tools/econ-sim/seasonal_dr04.py runs 60, 75 and
+90-day seasons (15M free / 30M member inclusive, pass returning 75%) under no, low and high
+purchased gold, with completion, retention and adoption variants
+(docs/seasonal-dr04-2026-12-16.md). Candidate only.
+
 **Market keeps rarity, built behind a flag (S70, DR-02, protocol 127):** `--market-rarity` (off)
 gives each rarity of a design its own Market book; enchantments are still wiped, and the player
 confirms once. Saved offers are read with their rarity whatever the flag says. The material

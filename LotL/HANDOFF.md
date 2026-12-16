@@ -5187,3 +5187,20 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   "[F]" (no key hints); the six gold packs each have their own picture from the game's art
   (pouch, coin pile, open chest, big pile, two prop stack piles); `ui::window` lays an opaque
   `WINDOW_FILL` base under the panel art, so world name tags no longer ghost through windows.
+
+## 2026-12-16: S70 DR-04, seasonal reward model variants (modeled)
+
+- tools/econ-sim/seasonal_dr04.py (`--test`) runs econ-sim over 60, 75 and 90-day seasons:
+  - 15M free / 30M member, inclusive;
+  - a pass returning 75% of its price in gold;
+  - no, low and high purchased gold;
+  - completion, retention and adoption variants;
+  - 1,000 players, from 90 days to 3 years.
+- Output: 540 rows. docs/seasonal-dr04-2026-12-16.md has the tables.
+- Findings:
+  - the season tracks are 96-100% of new gold without heavy buying;
+  - about 14% of total supply circulates after a year, with the rest held by players who left
+    and by residents;
+  - completion is the biggest lever;
+  - 60 days issues 25% more a year than 75.
+- Modeled candidate only.
