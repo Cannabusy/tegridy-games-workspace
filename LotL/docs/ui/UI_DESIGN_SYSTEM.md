@@ -47,7 +47,11 @@ slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas i
 | Text field | `ui::field` | focused caret | |
 | Scrolling text | `textbox::draw` (id per area; `textbox::frame` routes the wheel) | wheel, clamp, thumb | use for any text that can outgrow its box |
 | Clip to width | `ui::clip_text` | "..." | for one-line names |
-| Requirements block | `ui::requirements` + `ui::Need` (2026-12-16) | met / missing, gold short labels, yes/no flags | outside the action button, rows of icon, name, owned/required, tick/cross |
+| Window frame | `ui::window`, `ui::window_at`, `ui::title_note`, `ui::close_button`, `ui::TITLE_H` | close hover/click | every window: bank, shop, market, gold, workshop, pets, prestige, insurance, trade, report, admin, missions/pass/calendar/record |
+| Space prompt | `ui::space_prompt` | hover, click | every station and NPC |
+| Requirement grid | `ui::need_grid`, `ui::need_grid_h`, `ui::Need` | met / missing cell edge + tick/cross, count under, name on hover, wraps | the standard way to show what an action needs |
+| Action block | `workshop::action_block` (to move to `ui` when a second screen uses it) | | "Requires" + grid left, fixed `ACTION_W` button right |
+| Fixed sizes | `ui::ACTION_W/H` 150x28, `ui::ROW_W/H` 64x24, `NEED_CELL` 40 | | |
 | Requirements inline | `ui::needs_inline` | same, one line, cut with "..." | list rows |
 | Disabled reason | `ui::missing_reason` | | "Missing: Iron Ore" / "Missing N requirements" |
 | Bar | `skin::Skin::bar` | value, ticks, label | |
@@ -67,3 +71,38 @@ quantity stepper, confirmation dialog, empty state, shared `wrap`/`clock` helper
   cooks, smelt and enchant; the pack for owned counts. Never invent a cost.
 - Destroying something takes two presses (Scrap: "Scrap" then "Confirm scrap").
 - Long text gets its own bounded box that scrolls; headers and actions stay put.
+
+## Professional rules adopted (research 2026-12-16, Austin asked for it)
+
+Sources: [7 beginner HUD mistakes, a UI/UX art director](https://medium.com/design-bootcamp/7-obvious-beginner-mistakes-with-your-games-hud-from-a-ui-ux-art-director-d852e255184a),
+[Game settings checklist, Game Developer](https://gamedeveloper.com/design/create-better-game-settings-options-handy-checklist-),
+[Unity: video game UX/UI basics](https://unity.com/blog/video-game-ui-ux-basics),
+[Xbox accessibility guidelines](https://devdocs.xbox.com/gaming/accessibility/xbox-accessibility-guidelines/112), WCAG 2.2.
+
+1. **Grid.** Every position and size is a multiple of 4 px (8 for gaps between groups).
+   Window padding 14 is the one legacy exception kept until each window is redone (then 16).
+2. **Fixed controls.** Buttons have fixed sizes from one table and never grow with nearby
+   text: `ACTION` 150x28 (a window's primary or secondary action), `ROW` 64x24 (an action
+   inside a list row), `TAB` (equal widths across the tab bar), close 24x22. Labels are verbs.
+3. **One primary action per window**, in the footer, right-aligned; secondary actions to its
+   left; destructive actions need confirmation.
+4. **Requirements are data, not label text**: a wrapping grid of slot cells (icon, have/need
+   under it, tick or cross on the corner, name on hover) in its own region. It wraps to new
+   rows, so 6+ entries (UT recipes) never move the buttons.
+5. **Two fonts**: title (`art.body`/`art.title`) and body (`art.small`); text over the world
+   gets an outline (`c.label`/`c.outlined`).
+6. **Colour roles**: one navigation colour (`ACCENT`: selection, focus, tabs), one hot-action
+   colour for the primary button, rarity colours only for rarity, `MET`/`MISSING` only for
+   requirements, never colour alone.
+7. **HUD priority**: rank every HUD element; nothing low-priority in the middle of the play
+   area; each screen corner holds one topic (top-left: currency and pass; top-right: system;
+   bottom-left: chat; bottom middle at the chat's baseline: buffs and prompts; right: sidebar).
+   Prefer icons and meters to text; details on hover.
+8. **Settings**: categories in a left rail (General, Interface, Camera, Controls, Sound,
+   Accessibility), one control type per kind of value (toggle, choice stepper, slider, key
+   bind), labels left and controls right on one aligned column, Reset to defaults per page,
+   Back returns one level, changes save as made (current behaviour).
+9. **Windows**: title bar (title left, notes right, close), optional tab bar, bounded content
+   that scrolls inside itself, footer. One window open at a time (Austin).
+10. **Consistency over novelty**: a new screen is assembled from these parts; if a part is
+    missing, add it here first.

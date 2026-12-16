@@ -5,7 +5,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, clip_text, ACCENT, FROST, HAZE, LINE, PANEL, SOFT};
+use crate::ui::{button, clip_text, FROST, HAZE, LINE, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
@@ -69,25 +69,17 @@ impl Insurance {
             self.confirm = false;
             return false;
         }
-        let (small, body) = (&art.small, &art.body);
+        let (small, _body) = (&art.small, &art.body);
         let vh = c.h as i32;
         if !self.open {
             let p = "Space   Speak to the Fatekeeper";
-            let tw = body.width(p) + 28;
-            let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
-            c.panel(x, y, tw, 36, PANEL, ACCENT);
-            c.text(body, x + 14, y + 6, p, FROST);
+            crate::ui::space_prompt(c, art, ev, view_w, p);
             return false;
         }
         let (w, h) = (420, 130);
         let (x, y) = ((view_w - w) / 2, (vh - h) / 2 - 30);
         let over = ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h;
-        c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
-        c.fill(x, y, w, h, PANEL);
-        c.outline(x, y, w, h, LINE);
-        c.fill(x, y, w, 3, HAZE);
-        c.text(body, x + 14, y + 12, "Character mode", FROST);
-        if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
+        if crate::ui::window(c, art, ev, x, y, w, h, "Character mode", HAZE) {
             self.esc();
             return over;
         }

@@ -4286,3 +4286,17 @@ asset integration) Sonnet medium. Two or three implementation threads at a time.
 Reviewer approved the client cost fix (1d9a353) and added `--upgrade-candidate`,
 `--recipe-candidate`, `--scrap-candidate` to `deploy/server.args`. Not released yet: main also
 carries UI batch 1, which needs Austin's OK before any deploy (docs/UI-DIRECTIVE.md).
+
+## 2026-12-16: UI batch 2, one window frame and fixed-size actions (Austin 07:04-07:11 UTC)
+
+- `ui::window` (shadow, panel frame, 2 px accent strip, title left, divider, drawn close cross),
+  `ui::window_at`, `ui::title_note`, `ui::space_prompt`, `ui::TITLE_H`. Moved onto it: bank,
+  shop, market, purchase gold, all Hideout stations, pets, prestige, insurance, player trade,
+  bug report, admin, missions/pass/calendar/record. Every Space prompt uses `ui::space_prompt`.
+- Requirements now a wrapping grid of slot cells (`ui::need_grid`): icon, edge and corner
+  tick/cross, owned/required under it, name on hover; 6+ entries add rows, never move buttons.
+  Buttons have fixed sizes (`ui::ACTION_W/H` 150x28, `ROW_W/H` 64x24). The station window is
+  560 wide; its footer (the station upgrade) grows with the upgrade's requirement rows.
+  `ui::requirements` (row list) removed in favour of the grid.
+- Design rules from published game UI practice added to docs/ui/UI_DESIGN_SYSTEM.md.
+- lw-client tests 34 passed. Not deployed.
