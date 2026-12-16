@@ -240,7 +240,7 @@ STATUS_FX = [
 # What a device leaves as it goes (expires or is destroyed): its "gone" burst. Devices that go
 # off (a burst) show their explosion instead.
 GONE = {
-    "turret": "fx-wreck", "seeker": "fx-wreck", "mine": "fx-wreck", "snare-trap": "fx-poof",
+    "turret": "fx-wreck", **{f"turret-{n}": "fx-wreck" for n in ("mg", "autocannon", "flame", "laser", "plasma", "beam", "missile")}, "seeker": "fx-wreck", "mine": "fx-wreck", "snare-trap": "fx-poof",
     "decoy": "fx-poof", "wisp-minion": "fx-poof", "swarmling": "fx-poof", "leech-wisp": "fx-poof",
     "guardian": "fx-poof", "valor-aura": "fx-dispel", "warding-aura": "fx-dispel",
 }
@@ -266,6 +266,16 @@ OBJECTS = [
     # turret of SmallScaleInt's 2D Fantasy Dungeon pack (Animations/Traps/Turret1), eight frames
     # that are eight facings from facing right, clockwise; the client turns it to its target.
     ("turret", ("files", [f"art-src/small/turret/CB{i}.png" for i in range(1, 9)]), 1.4, None, 1.0, False),
+    # The Sentry's other looks (Austin, 2026-12-16: "there cant just be 1 single sentry"): his AI
+    # turret sheet, cut by tools/slice_turrets.py; world.json's "turret-*" rows say which
+    # Grenade wears which. The ballista stays for the low tiers.
+    ("turret-mg", ("files", [f"art-src/turrets/mg/f{i}.png" for i in range(8)]), 1.4, None, 1.0, False),
+    ("turret-autocannon", ("files", [f"art-src/turrets/autocannon/f{i}.png" for i in range(8)]), 1.4, None, 1.0, False),
+    ("turret-flame", ("files", [f"art-src/turrets/flame/f{i}.png" for i in range(8)]), 1.4, None, 1.0, False),
+    ("turret-laser", ("files", [f"art-src/turrets/laser/f{i}.png" for i in range(8)]), 1.4, None, 1.0, False),
+    ("turret-plasma", ("files", [f"art-src/turrets/plasma/f{i}.png" for i in range(8)]), 1.4, None, 1.0, False),
+    ("turret-beam", ("files", [f"art-src/turrets/beam/f{i}.png" for i in range(8)]), 1.4, None, 1.0, False),
+    ("turret-missile", ("files", [f"art-src/turrets/missile/f{i}.png" for i in range(8)]), 1.4, None, 1.0, False),
     # The Summoner's Mace styles: small violet spirits, a crimson hungry wisp, a spectral guardian
     # (a rock golem turned ally blue and see-through, so it never reads as an enemy golem).
     ("swarmling", ("pvfx", "shadow/ghost-wisp"), 0.6, ("#D0A0FF", 0.7), 1.0, False),
@@ -518,10 +528,10 @@ UNIQUES = [
     ("bow-shattered-sky", "arrow", "ut-shattered-sky", "projectiles/ice-shard-flight", None, "pivot", 1.1, "#9AE0FF"),
     ("sword-legionbreaker", "sword-slash", "ut-legionbreaker", "melee/spin-slash", ("#E05040", 0.6), "center", 1.6, "#E05040"),
     ("rifle-final-directive", "rifle-round", "ut-final-directive-round", "scifi/plasma-bolt-flight", None, "pivot", 1.1, "#5AE0FF"),
-    ("bow-final-verse", "arrow", "ut-final-verse", "projectiles/arrow-flight", ("#B090FF", 0.85), "pivot", 1.1, "#B090FF"),
+    ("bow-final-verse", "arrow", "ut-final-verse", "projectiles/arrow-flight", ("#C8A8FF", 0.7), "pivot", 2.2, "#C8A8FF"),
     ("pistol-frontier-justice", "pistol-round", "ut-frontier-justice-round", "scifi/bullet-tracer", ("#FFF4D0", 0.9), "pivot", 1.3, "#FFF4D0"),
     ("greatsword-kingsbane", "great-cleave", "ut-kingsbane", "melee/greatsword-sweep", ("#E03A3A", 0.75), "center", 1.8, "#E03A3A"),
-    ("staff-dead-star", "staff-wave", "ut-dead-star", "projectiles/acid-glob-flight", ("#5A2A90", 0.9), "pivot", 1.3, "#6A3AA0"),
+    ("staff-dead-star", "staff-wave", "ut-dead-star", "projectiles/acid-glob-flight", ("#A060F0", 0.75), "pivot", 1.9, "#A060F0"),
     ("katana-moonless-blade", "katana-slash", "ut-moonless", "melee/quickdraw-slash", ("#4A5AA0", 0.85), "center", 1.6, "#4A5AA0"),
     ("dagger-silence", "dagger-stab", "ut-silence", "melee/dagger-slash", ("#E8ECF4", 0.9), "center", 1.0, "#E8ECF4"),
     ("wand-benediction", "wand-bolt", "ut-benediction", "projectiles/arcane-bolt-flight", ("#FFE070", 0.8), "pivot", 1.3, "#FFE070"),
@@ -535,7 +545,7 @@ UNIQUES = [
     ("sword-sacred-flame", "sword-slash", "ut-sacred-flame", "melee/axe-smear", ("#FF7A2A", 0.75), "center", 1.6, "#FF7A2A"),
     ("staff-yesterday", "staff-wave", "ut-yesterday", "projectiles/bone-spear-flight", ("#A8C8FF", 0.85), "pivot", 1.3, "#A8C8FF"),
     ("dagger-witching-hour", "dagger-stab", "ut-witching-hour", "melee/uppercut", ("#A040E0", 0.8), "center", 1.1, "#A040E0"),
-    ("wand-covenant", "wand-bolt", "ut-covenant", "projectiles/fireball-flight", ("#FFF0A0", 0.85), "pivot", 1.2, "#FFD060"),
+    ("wand-covenant", "wand-bolt", "ut-covenant", "projectiles/fireball-flight", ("#FFF0A0", 0.6), "pivot", 1.9, "#FFD060"),
     ("wand-ancient-root", "wand-bolt", "ut-ancient-root", "projectiles/thorn-shot-flight", ("#A08A40", 0.6), "pivot", 1.2, "#8AA040"),
 ]
 

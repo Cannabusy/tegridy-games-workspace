@@ -21,10 +21,15 @@ struct Setup {
 
 /// A player standing inside a fresh dungeon instance, with a Potion of Recall.
 fn setup() -> Setup {
+    setup_in(|d| !d.legendary)
+}
+
+/// The same, in the first dungeon that `pick` accepts.
+fn setup_in(pick: impl Fn(&lw_kernel::dungeon::DungeonDef) -> bool) -> Setup {
     let content = Arc::new(Content::shipped());
     let mut h = Harness::new(WorldConfig::for_seats(0x5EC, 4), content.clone(), 0);
     h.world.sites.clear();
-    let kind = content.dungeons.iter().position(|d| !d.legendary).unwrap() as u8;
+    let kind = content.dungeons.iter().position(|d| !d.legendary && pick(d)).unwrap() as u8;
     let at = h.world.terrain.realm();
     assert!(h.world.open_instance(kind, at, 3600, 0));
     let slot = h.world.instances.iter().position(|i| i.open && i.dungeon == kind).unwrap();
@@ -144,4 +149,82 @@ fn a_recall_cannot_be_used_to_leave_a_fight() {
     assert_eq!(s.h.world.chars[s.id as usize].pack[0], s.potion, "kept");
     assert_eq!(s.h.world.terrain.pocket_at(s.h.world.chars[s.id as usize].pos), Some(s.slot), "still inside");
     let _ = before;
+}
+
+/// What a clear paid this character: loot bags, the dungeon on their record, clears counted.
+fn paid(s: &Setup) -> (usize, u32) {
+    let w = &s.h.world;
+    let kind = w.instances[s.slot].dungeon as u16;
+    (w.bags.iter().filter(|b| b.owner == s.id).count(), w.legacy(s.id).dungeons.get(&kind).copied().unwrap_or(0))
+}
+
+#[test]
+fn a_cleared_dungeon_can_be_recalled_into_but_pays_nothing_twice() {
+    let mut s = setup_in(|d| d.objective.is_none());
+    let inst = s.h.world.instances[s.slot];
+    let boss = inst.first + inst.count - 1;
+    let before = paid(&s);
+    s.h.world.strike(boss, s.id, 100_000_000);
+    s.h.world.step();
+    let cleared = paid(&s);
+    assert!(cleared.0 > before.0 && cleared.1 == before.1 + 1, "the clear paid once: {before:?} -> {cleared:?}");
+    let close_at = s.h.world.instances[s.slot].close_at;
+    assert!(close_at <= s.h.world.tick + secs(lw_kernel::dungeon::CLEARED_SECS), "a cleared dungeon closes soon");
+    // Home, then straight back by the potion while it is still open.
+    go_home(&mut s);
+    assert!(s.h.world.can_recall(s.id), "still open: the way back is fine");
+    s.h.world.command(s.id, Command::UseItem { slot: 0 });
+    s.h.world.step();
+    assert_eq!(s.h.world.terrain.pocket_at(s.h.world.chars[s.id as usize].pos), Some(s.slot), "back inside");
+    // The boss stays dead, a second blow is no second kill, and nothing new is paid.
+    for _ in 0..secs(5) {
+        s.h.world.strike(boss, s.id, 100_000_000);
+        s.h.world.step();
+        assert_ne!(s.h.world.monsters[boss as usize].respawn_at, 0, "the boss does not come back");
+    }
+    assert_eq!(paid(&s), cleared, "no second loot roll, no second clear on the record");
+    assert_eq!(s.h.world.instances[s.slot].close_at, close_at, "coming back does not keep it open longer");
+    // Home again (after the teleport wait) with another potion; once it closes (instances are
+    // tended once a second), the way back
+    // is gone.
+    s.h.world.chars[s.id as usize].pack[0] = s.potion;
+    while s.h.world.tick < s.h.world.chars[s.id as usize].tp_ready && s.h.world.tick + 2 < close_at {
+        s.h.world.step();
+    }
+    go_home(&mut s);
+    while s.h.world.tick <= close_at + TICK_HZ {
+        s.h.world.step();
+    }
+    assert!(!s.h.world.instances[s.slot].open, "closed on time");
+    refused(&mut s, 3, "the cleared dungeon has closed");
+}
+
+#[test]
+fn leaving_and_recalling_back_does_not_reset_or_skip_an_objective() {
+    let mut s = setup_in(|d| d.objective.is_some());
+    let inst = s.h.world.instances[s.slot];
+    let boss = inst.first + inst.count - 1;
+    let standing = |s: &Setup| {
+        let w = &s.h.world;
+        w.devices.iter().filter(|d| d.live && d.foe == boss && w.content.device(d.kind).objective > 0).count()
+    };
+    let n = standing(&s);
+    assert!(n > 0, "the objective stands");
+    let bags = paid(&s);
+    go_home(&mut s);
+    for _ in 0..secs(3) {
+        s.h.world.step();
+    }
+    s.h.world.command(s.id, Command::UseItem { slot: 0 });
+    s.h.world.step();
+    assert_eq!(s.h.world.terrain.pocket_at(s.h.world.chars[s.id as usize].pos), Some(s.slot), "back inside");
+    assert_eq!(standing(&s), n, "the objective is neither reset nor done for them");
+    // Still sealed: a killing blow does nothing while it stands.
+    for _ in 0..3 {
+        s.h.world.strike(boss, s.id, 100_000_000);
+        s.h.world.step();
+    }
+    assert_eq!(s.h.world.monsters[boss as usize].respawn_at, 0, "the sealed boss cannot be skipped to");
+    assert!(s.h.world.instances[s.slot].open);
+    assert_eq!(paid(&s), bags, "nothing paid");
 }

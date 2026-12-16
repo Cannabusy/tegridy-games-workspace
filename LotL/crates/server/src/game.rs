@@ -2474,6 +2474,35 @@ mod handover_tests {
         h.world.command(b, Command::MoveItem { from: item::AT_BAG + 1, to: item::AT_PACK + free + 1 });
         h.world.step();
         check_tick(&h, &accounts, &owners, &extras, "bag picked up");
+        // Equipment swaps: the picked-up weapon onto Bo's hand (the worn one goes to the pack),
+        // then the same swap sent twice in one tick, then back. Every tick, each piece once.
+        {
+            let picked = h.world.chars[b as usize].pack[free as usize];
+            assert_ne!(picked, 0, "the bag's weapon is in the pack");
+            let worn = h.world.chars[b as usize].equip[0];
+            h.world.command(b, Command::MoveItem { from: item::AT_PACK + free, to: item::AT_EQUIP });
+            h.world.step();
+            assert_eq!(h.world.chars[b as usize].equip[0], picked, "equipped");
+            check_tick(&h, &accounts, &owners, &extras, "weapon swapped on");
+            h.world.command(b, Command::MoveItem { from: item::AT_PACK + free, to: item::AT_EQUIP });
+            h.world.command(b, Command::MoveItem { from: item::AT_PACK + free, to: item::AT_EQUIP });
+            h.world.step();
+            check_tick(&h, &accounts, &owners, &extras, "a doubled swap");
+            let w = &h.world.chars[b as usize];
+            assert!(w.equip[0] == picked && w.pack[free as usize] == worn || w.equip[0] == worn && w.pack[free as usize] == picked, "two swaps in a tick are two swaps, nothing more");
+            if h.world.chars[b as usize].equip[0] != worn {
+                h.world.command(b, Command::MoveItem { from: item::AT_PACK + free, to: item::AT_EQUIP });
+                h.world.step();
+                check_tick(&h, &accounts, &owners, &extras, "weapon swapped back");
+            }
+            // The armour Ann got from Bo in the direct trade, onto Ann.
+            let slot = at(&h.world, a, armor);
+            assert_eq!(h.world.chars[a as usize].pack[slot as usize], armor);
+            h.world.command(a, Command::MoveItem { from: item::AT_PACK + slot, to: item::AT_EQUIP + 2 });
+            h.world.step();
+            assert_eq!(h.world.chars[a as usize].equip[2], armor, "armour worn");
+            check_tick(&h, &accounts, &owners, &extras, "armour swapped on");
+        }
         // A station upgrade under way, then a softcore death.
         h.world.restore_workshop(a, lw_kernel::workshop::Workshop::load("1,1,1,1,0,600").0, 600);
         h.world.chars[a as usize].soft = true;
@@ -2500,7 +2529,7 @@ mod handover_tests {
         assert!(lost_before.iter().all(|&g| g == 0 || item::coins_of(g).is_some()), "the unequipped pack was lost");
         assert_eq!(h3.world.chars[a3 as usize].equip, h.world.chars[a as usize].equip, "worn gear kept");
         assert!(converted, "the conversion went through");
-        assert!(snapshots >= 18);
+        assert!(snapshots >= 21);
     }
 
     /// STAB-010: hatch and station timers are saved as wall-clock completion times, so they

@@ -27,7 +27,8 @@ art standing in for something it is not), **code** (pixels drawn by a script), *
 | Druid Hawk form | stand-in | `sky-predator` (black grouse) |
 | Sky Predator (Grove enemy) | stand-in | black grouse; Austin has not answered grouse or imp |
 | Rot Spider | stand-in | a zombie skin; no spider art in the packs |
-| Sentry turret | stand-in | the Fantasy Dungeon ballista; a sci-fi turret exists in Austin's local folder but is not in 2d-art yet |
+| Sentry turret | real | ballista for Grenades T0-T2, then one of Austin's AI turrets per Grenade (`world.json` `turret-*` rows, `tools/slice_turrets.py`); evidence `render.rs` test `turret_looks_draw` |
+| Spare turrets (29 of Austin's 36) | spare | sliced on demand by `tools/slice_turrets.py --all DIR`: heavy-cannon, rail, flak, rocket, gauss, sniper, artillery, gatling, emp, tesla, minigun, mortar, bomber, repair, shield, scanner, sentry, anti-air, anti-vehicle, spotlight, jammer, hack, drone, burst, cryo, toxin, acid, nuke, experimental (same design as laser). Free for later turret abilities; content freeze, so none added now |
 
 ## Items
 
