@@ -33,18 +33,18 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-Counts at this commit (225 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (227 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 52 | 10 | 2 | 0 | 0 | 0 | 64 |
+| P0 | 54 | 10 | 2 | 0 | 0 | 0 | 66 |
 | P1 | 15 | 11 | 31 | 1 | 0 | 0 | 58 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 10 | 14 | 24 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 3 | 0 | 1 | 0 | 14 |
-| **All** | **93** | **47** | **79** | **3** | **2** | **1** | **225** |
+| **All** | **95** | **47** | **79** | **3** | **2** | **1** | **227** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -123,6 +123,8 @@ Notes:
 | PROC-008 | No PRs for Claude's work; push to the repo (branches merged to main by the working session) | LMEM 2026-12-09 | P0 | Done | - | - | Work pushed, no PRs | git remote | branches p121/*, p121a/* | Ongoing | - | active |
 | PROC-009 | Never mention RotMG in game text | LMEM | P0 | Done | content/*.json | - | No "RotMG" or "Realm of the Mad God" in content | grep content | grep of content/ for RotMG: none (2026-12-16) | Recheck on text changes | - | active |
 | PROC-010 | Distinguish modeled results from measured live data; scripted controllers are not human play | P121 §4, §38; UD limits | P0 | Done | docs | - | Reports label measured vs projected | Read reports | equipment-measurements.md keeps them apart (S39) | Ongoing | - | active |
+| PROC-011 | A standing reviewer checks finished work for Austin against a written charter, approves or returns it, may switch on candidates meeting his targets and release privately; only real forks, money, wipes and public releases reach him | Austin 2026-12-16 06:07 UTC (cmsg_01K7Wr6VohgkS7Jbx2dnC6rQ6YDRKV3CrEXkEWcwMcdxS5) | P0 | Done | docs/REVIEW-CHARTER.md | this commit | Charter in repo; every verdict logged in REV | Read charter and REV | REVIEW-CHARTER.md; REV section below | Ongoing | - | active |
+| PROC-012 | A dev team of role agents, each tuned for its role | Austin 2026-12-16 06:08 UTC (cmsg_01K7Wr6VohgkS7Jbx2dnC6rQUj5VdMmW7uQcc3tUjp5Lw6) | P0 | Done | .claude/agents/lotl-*.md, docs/TEAM.md | this commit | Nine roles with scope, binding rules, handoffs | ls .claude/agents | 9 agents; TEAM.md roster | Austin's Claude-Code-Game-Studios / awesome-gamedev-agent-skills repos not reachable from this project | - | active |
 
 ## STAB: server stability and gameplay correctness
 
@@ -483,6 +485,14 @@ Notes:
 | LORE-002 | Architect "frozen worlds" story; Abyss boss demon with voiced mage intro; Abyss always stays as realm-close finale | MEM 2026-12-14; LMEM 2026-12-14 01:11 | P2 | Partial | content | - | In game | Play | Abyss in game | Voiced intro not checked | - | active |
 | LORE-003 | Realm procgen weighted by dimension name | LMEM 2026-12-14 01:11; MEM | P2 | Partial | kernel world gen | - | - | - | Not rechecked | - | - | active |
 | LORE-004 | Never mention RotMG in game text (same as PROC-009) | LMEM | P0 | Done | content | - | No mention | grep content | grep of content/ for RotMG: none (2026-12-16) | - | PROC-009 | active |
+
+## REV: reviewer verdicts (REVIEW-CHARTER.md)
+
+Every approval or return by the standing reviewer, so Austin can audit or reverse it. Newest last.
+
+| ID | Date (UTC) | Commit(s) | Rows | Verdict | Reasons | Follow-ups / returned items |
+|---|---|---|---|---|---|---|
+| REV-001 | 2026-12-16 06:40 | 2e2f47d, cd511cb, 751c2a2 (S58 FX) | FX-001, FX-003, FX-004, FX-005, FX-007 (Done); FX-002, FX-010, FX-012 (Partial) | **Approved with follow-ups** for private release; FX-002 stays **Partial** | Release workflow run 49727156622 on 751c2a2: tests green, rollback/backup steps in the workflow; grenade, decoy, sentry, device ends, step trails, buff starts and status loops use real art from repo/2d-art (preview ability-sprites-2026-12-16.png); telegraph rings kept; no wipe | Returned to "Replace ability shapes with real sprites": (1) 40 PLACEHOLDER stages: send enemy/ally statuses on the wire (PROTOCOL bump) and draw them with art; (2) 90 PROCEDURAL stages (45 impact sparks, 24 cast rings, 15 colour pulse rings, 5 muzzle flashes) are primitive shapes, charter 3.2 forbids them: replace with 2d-art VFX (impacts, cast, muzzle); (3) 4 missing item icons: search 2d-art and zips before asking Austin; (4) FX-006 per-effect check (scale, layer, lifetime, readability) with a screenshot per stage; (5) Sentry is a wooden ballista on the modern Soldier: accepted as interim (no modern turret in any archive), swap when art exists |
 
 ## Amendment and P121 section map
 

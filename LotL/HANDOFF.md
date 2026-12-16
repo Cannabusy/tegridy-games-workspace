@@ -4171,3 +4171,23 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   recorded in register LOOT-005.
 - Register rows LOOT-001/002/004/005/006, GATH-001/002, CRAFT-001/002/003, UPG-001,
   RES-001/002/003 updated. Not deployed; protocol 121 unchanged.
+
+---
+
+## 2026-12-16: standing reviewer, review charter and dev team (REV-001)
+
+Austin asked for an agent that reviews work for him and for a role-tuned dev team.
+
+- `docs/REVIEW-CHARTER.md`: the rules finished work must pass (process, no placeholder or
+  primitive art except telegraphs, no PvP/Wilderness, softcore/permadeath, economy targets with
+  the reviewer's pass lines per active hour, LOOT-005 B approved), what the reviewer may do alone
+  (approve, switch on passing candidates, private VPS release with tests on and no wipe) and the
+  short list that still goes to Austin (unsettled forks, real money, wipes, public/Steam).
+- `docs/TEAM.md` and `.claude/agents/lotl-*.md`: lead, reviewer, economy, gameplay, server,
+  client, techart, QA, release. One lead drives; roles are called as needed.
+- Register: PROC-011, PROC-012 and a new REV section. REV-001 reviewed the S58 ability sprites:
+  approved for private release (run 49727156622), FX-002 kept Partial and returned with five
+  follow-ups (status sync over the wire, 90 procedural shapes, 4 icons, per-effect checks,
+  interim ballista sentry).
+- Next for the reviewer: the economy candidates from "Reconcile progression, loot and crafting
+  economy" once that thread pushes (rarity b, Formula D eggs, recipe and scrap candidates).

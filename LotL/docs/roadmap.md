@@ -3,6 +3,8 @@
 Updated 2026-12-13. Austin's priority: **finish the full game loop first**, then polish and
 change classes. Move items between sections as work lands, with the date.
 
+**2026-12-16:** finished work now passes the standing reviewer ([REVIEW-CHARTER.md](REVIEW-CHARTER.md), team in [TEAM.md](TEAM.md)) before it counts as done or is released; verdicts are REV rows in the register.
+
 ## Done (as of 2026-12-12, protocol 39)
 
 - Engine: authoritative 30 Hz server, deterministic kernel, client prediction, interest
