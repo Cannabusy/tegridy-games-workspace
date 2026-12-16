@@ -1,6 +1,11 @@
 //! Drawing the world: the ground under a turning camera, then characters, creatures, loot,
 //! portals, bullets and effects.
 
+/// An enemy's status mark was drawn on screen (headless `--shot-on-mark`, UX-102).
+pub static ENEMY_MARK_DRAWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Where (x, y on the canvas) and which shown bits, packed: x << 48 | y << 32 | bits.
+pub static ENEMY_MARK_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 use crate::props::Portal;
 use crate::assets::*;
 use crate::game::{Ent, Game};
@@ -588,6 +593,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 // Its statuses (protocol 122 marks), standing at its feet like your own (FX-006).
                 if let Some(&bits) = g.marks.get(id) {
                     art.props.marks(c, bits, sx, sy + mid + (0.1 * v.tile) as i32, v.tile, now + *id as f64 * 0.37);
+                    if bits != 0 && sx > 40 && sy > 60 && sx < c.w as i32 - crate::ui::SIDEBAR - 40 && sy < c.h as i32 - 60 {
+                        ENEMY_MARK_DRAWN.store(true, std::sync::atomic::Ordering::Relaxed);
+                        ENEMY_MARK_AT.store((sx as u64) << 48 | (sy as u64 & 0xFFFF) << 32 | bits as u64, std::sync::atomic::Ordering::Relaxed);
+                    }
                 }
                 if r.stunned() && art.props.status_fx(c, crate::props::SF_STUN, sx, top - 2, v.tile, now + *id as f64 * 0.37, 256) {
                     // Stars circling over its head (PVFX status/stun-stars).

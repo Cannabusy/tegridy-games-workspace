@@ -122,6 +122,8 @@ struct Args {
     keys: Vec<(u8, bool, u64)>,
     /// Headless UI fixture: start with auto-fire on (`--autofire`).
     autofire: bool,
+    /// Headless: end a few frames after an enemy shows a status mark (`--shot-on-mark`).
+    shot_on_mark: bool,
     /// Headless: say this in chat once in the world.
     say: Option<String>,
     /// Headless: open this side-panel tab (inventory, equipment, stats, social).
@@ -146,7 +148,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, shot_on_mark: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -171,6 +173,7 @@ fn args() -> Args {
             "--fixture" => a.fixture = it.next().unwrap_or_default(),
             "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
             "--autofire" => a.autofire = true,
+            "--shot-on-mark" => a.shot_on_mark = true,
             "--clicks" => {
                 a.clicks = it.next().unwrap_or_default().split(';').filter_map(|c| {
                     let (p, f) = c.split_once('@')?;
@@ -1508,6 +1511,17 @@ fn main() {
             }
         }
 
+        // `--shot-on-mark`: end a few frames after an enemy first shows a status mark, so the
+        // shot catches it (UX-102: statuses on live enemies).
+        if args.headless && args.shot_on_mark {
+            if render::ENEMY_MARK_DRAWN.load(std::sync::atomic::Ordering::Relaxed) && frames + 6 < args.frames {
+                args.frames = frames + 6;
+                args.shot_on_mark = false;
+                let at = render::ENEMY_MARK_AT.load(std::sync::atomic::Ordering::Relaxed);
+                let names: Vec<&str> = lw_shared::status::shown_list(at as u32).map(|s| lw_shared::status::NAMES[s as usize]).collect();
+                println!("enemy mark at {},{}: {}", at >> 48, at >> 32 & 0xFFFF, names.join(", "));
+            }
+        }
         if args.headless && frames >= args.frames {
             if let Some((g, _)) = &session {
                 println!("played {} ticks as a level {} {}: hp {}/{}, mp {}/{}", g.ticks, g.me.level, class(g.class).name, g.me.hp, g.me.max_hp, g.me.mp, g.me.max_mp);

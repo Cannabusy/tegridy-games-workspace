@@ -5373,3 +5373,10 @@ owners. Nothing activated. Live: 5d91bc5 (Market rarity and Table B coins on).
 - UX-102, statuses on a live enemy: still unverified. Headless aids were added for it
   (`--keys` holds the key down, `--admin-do "realm;..."`), but no run caught a marked enemy,
   because each realm is new. It needs a real play session (see UI_BACKLOG).
+
+## 2026-12-16: UX-102 verified on a live enemy (stream C)
+
+- Headless `--shot-on-mark` (main.rs, with `render::ENEMY_MARK_DRAWN`/`ENEMY_MARK_AT`) ends the
+  run once an enemy's status mark is drawn in the play area and logs it. A Death Knight casting
+  Soul Reap in the realm under the deployed flags caught "Cursed" on an Ashpelt Wolf (shots in
+  project files previews/s7/ux102-*). UX-102 is closed.
