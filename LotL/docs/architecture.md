@@ -33,7 +33,7 @@ It is a real client/server game:
 | `crates/server` | `lw-server` (bin `server`) | Runs the kernel on one thread, replication, networking, saving | `game.rs` (kernel thread), `frame.rs` (what each player sees), `net.rs` (workers), `persist.rs` (character lines), `store.rs` (account store and world handover), `claims.rs` (claims, hand-over requests and release files off the tick thread), `sidedisk.rs` (social disk thread), `users.rs` (accounts, sign-in thread), `characters.rs` (roster), `worlds.rs` (`worlds.cfg`), `social.rs`, `admin.rs`, `reports.rs`, `petframe.rs` |
 | `crates/draw` | `lw-draw` | Window (Win32), software renderer, sprite atlas, PNG | `gfx.rs`, `atlas.rs` (animation poses), `paint.rs`, `ground.rs`, `png.rs`, `platform/win32.rs` |
 | `crates/client` | `lw-client` (bin `lotl`) | The game client | see [client.md](client.md) |
-| `crates/editor` | `lw-editor` (bin `lotl-editor`) | Content editor with live arena | `main.rs`, `panels.rs`, `arena.rs`, `places.rs`, `preview.rs`, `kit.rs` |
+| `crates/editor` | `lw-editor` (bin `lotl-editor`) | Content editor with live arena; Dungeons tab edits layout overlays | `main.rs`, `panels.rs`, `arena.rs`, `places.rs`, `layouts.rs`, `preview.rs`, `kit.rs` |
 | `crates/dev` | `lw-dev` (bin `lotl-dev`) | Dev client: an admin's live control of a running world ([dev-client.md](dev-client.md)) | `main.rs` (uses the editor's `kit.rs` and the client's `net.rs`) |
 | `crates/bots` | (bin `bots`) | Load tester: fake players speaking the real protocol, prints PASS/FAIL | `main.rs` |
 | `crates/worldd` | (bin `worldd`) | Kernel benchmarks, soak and determinism checks | `main.rs` |

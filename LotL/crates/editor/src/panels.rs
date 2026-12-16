@@ -7,19 +7,23 @@ use lw_kernel::monster::*;
 use lw_kernel::shot::*;
 use std::path::Path as FsPath;
 
-pub const TABS: [&str; 5] = ["Enemies", "Shots", "Skins", "Rigs", "Places"];
+pub const TABS: [&str; 6] = ["Enemies", "Shots", "Skins", "Rigs", "Places", "Dungeons"];
 pub const ENEMIES: usize = 0;
 pub const SHOTS: usize = 1;
 pub const SKINS: usize = 2;
 pub const RIGS: usize = 3;
 /// Points of interest: prefab places the realm generator stamps onto the map and joins by road.
 pub const PLACES: usize = 4;
+/// Dungeons' layout overlays (`lw_shared::layout`, EDIT-003): hand edits on generated maps.
+pub const DUNGEONS: usize = 5;
 
 /// The pack being edited, and where in it the editor is looking.
 pub struct Edit {
     pub content: Content,
     pub tab: usize,
-    pub sel: [usize; 5],
+    pub sel: [usize; 6],
+    /// The Dungeons stage's tools (`layouts.rs`).
+    pub lt: crate::layouts::Tools,
     /// The tile the Places painter lays with the left button: a place in `POI_LEGEND`.
     pub brush: usize,
     pub phase: usize,
@@ -85,7 +89,7 @@ fn png_width(path: &FsPath) -> Option<u32> {
 
 impl Edit {
     pub fn new(content: Content, sprites: &FsPath) -> Edit {
-        Edit { content, tab: 0, sel: [0; 5], brush: 1, phase: 0, attack: 0, layer: 0, clip: 0, part: 0, preview: 0, folders: scan_folders(sprites), sprites_dir: sprites.to_path_buf(), import_from: 0, status: (String::new(), SOFT), dirty: false }
+        Edit { content, tab: 0, sel: [0; 6], lt: crate::layouts::Tools::new(sprites), brush: 1, phase: 0, attack: 0, layer: 0, clip: 0, part: 0, preview: 0, folders: scan_folders(sprites), sprites_dir: sprites.to_path_buf(), import_from: 0, status: (String::new(), SOFT), dirty: false }
     }
 
     pub fn say(&mut self, text: impl Into<String>, color: u32) {
@@ -93,7 +97,7 @@ impl Edit {
     }
 
     fn count(&self, tab: usize) -> usize {
-        [self.content.monsters.len(), self.content.shots.len(), self.content.skins.len(), self.content.rigs.len(), self.content.pois.len()][tab]
+        [self.content.monsters.len(), self.content.shots.len(), self.content.skins.len(), self.content.rigs.len(), self.content.pois.len(), self.content.dungeons.len()][tab]
     }
 
     /// Keep every selection inside its list.
@@ -131,12 +135,19 @@ impl Edit {
             SHOTS => c.shots.iter().map(|s| (s.name.clone(), s.color | 0x01_000000)).unzip(),
             SKINS => c.skins.iter().map(|k| (k.id.clone(), 0)).unzip(),
             PLACES => c.pois.iter().map(|p| (p.name.clone(), [0, 0, 0, 0, 0xFF9A3A, 0xFF3B30][p.rings.1.min(5) as usize])).unzip(),
+            // Marked: has hand edits; greyed: the Abyss, which takes none yet.
+            DUNGEONS => c.dungeons.iter().map(|d| (d.name.clone(), if c.layouts.iter().any(|o| o.dungeon == d.id && !o.edits.is_empty()) { ACCENT | 0x01_000000 } else if d.legendary { MUTE | 0x01_000000 } else { 0 })).unzip(),
             _ => c.rigs.iter().map(|r| (r.id.clone(), 0)).unzip(),
         };
         let tab = self.tab;
         ui.scope(900 + tab as u64);
         if ui.list("entries", &items, &marks, &mut self.sel[tab], rows) {
             (self.phase, self.attack, self.layer, self.clip, self.preview) = (0, 0, 0, 0, 0);
+            self.lt.home = None;
+        }
+        // Dungeons are made in world.json; here only their layouts are edited.
+        if tab == DUNGEONS {
+            return;
         }
         let i = self.sel[tab];
         match ui.buttons(&["New", "Copy", "Delete"]) {
@@ -205,7 +216,81 @@ impl Edit {
             SHOTS => self.shot(ui),
             SKINS => self.skin(ui),
             PLACES => self.place(ui),
+            DUNGEONS => self.dungeon_layout(ui),
             _ => self.rig(ui),
+        }
+    }
+
+    fn dungeon_layout(&mut self, ui: &mut Ui) {
+        use crate::layouts::*;
+        let i = self.sel[DUNGEONS];
+        let Some(d) = self.content.dungeons.get(i).cloned() else { return };
+        ui.scope(8000 + i as u64);
+        ui.heading("Dungeon layout");
+        ui.note(&format!("{}  ({})", d.name, d.id), SOFT);
+        if d.legendary {
+            ui.note("The Abyss's stages take no overlay yet.", MUTE);
+            return;
+        }
+        let n_edits = self.content.layouts.iter().find(|o| o.dungeon == d.id).map_or(0, |o| o.edits.len());
+        ui.number("Preview seed", &mut self.lt.seed, (0, 9999), 1, 1, "");
+        ui.heading("Tool");
+        let mut tool = self.lt.tool;
+        if ui.choice("Left button", &mut tool, &TOOLS) {
+            self.lt.home = None;
+        }
+        self.lt.tool = tool;
+        match self.lt.tool {
+            GROUND => {
+                let kinds: Vec<&str> = lw_kernel::layout::KINDS.iter().map(|(id, _)| *id).collect();
+                ui.choice("Ground", &mut self.lt.kind, &kinds);
+            }
+            PROP => {
+                let names = self.lt.prop_names(d.style);
+                let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                ui.choice("Prop", &mut self.lt.prop, &names);
+            }
+            _ => {}
+        }
+        if matches!(self.lt.tool, GROUND | BARE) {
+            let sizes: Vec<String> = SIZES.iter().map(|s| format!("{s} x {s}")).collect();
+            let sizes: Vec<&str> = sizes.iter().map(String::as_str).collect();
+            ui.choice("Brush", &mut self.lt.size, &sizes);
+        }
+        let mut anchor = self.lt.corner as usize;
+        ui.choice("Count from", &mut anchor, &["Nearest room", "Map corner"]);
+        self.lt.corner = anchor == 1;
+        ui.heading("Edits");
+        ui.note(&format!("{n_edits} edit(s) on this dungeon"), SOFT);
+        match ui.buttons(&["Undo", "Remove all"]) {
+            Some(0) => self.undo_layout(ui),
+            Some(1) if n_edits > 0 => {
+                if let Some(o) = self.content.layouts.iter_mut().find(|o| o.dungeon == d.id) {
+                    o.edits.clear();
+                    ui.st.changed = true;
+                }
+            }
+            _ => {}
+        }
+        for line in [
+            "Edits are laid on every opening's fresh map,",
+            "counted from the nearest room, so they follow",
+            "it on other seeds. A map an edit would break",
+            "(entrance, boss or a spawn walled in, the way",
+            "through blocked) gets the plain map instead.",
+            "Props are looks only; walls and lava block.",
+        ] {
+            ui.note(line, MUTE);
+        }
+    }
+
+    /// Take back the last edit on the selected dungeon's layout.
+    pub fn undo_layout(&mut self, ui: &mut Ui) {
+        let Some(id) = self.content.dungeons.get(self.sel[DUNGEONS]).map(|d| d.id.clone()) else { return };
+        if let Some(o) = self.content.layouts.iter_mut().find(|o| o.dungeon == id) {
+            if o.edits.pop().is_some() {
+                ui.st.changed = true;
+            }
         }
     }
 

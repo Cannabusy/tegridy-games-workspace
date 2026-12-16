@@ -41,10 +41,10 @@ Recount with the script in note 2 of DOC when rows change.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 65 | 3 | 0 | 0 | 1 | 0 | 69 |
 | P1 | 60 | 6 | 3 | 1 | 0 | 0 | 70 |
-| P2 | 13 | 8 | 14 | 2 | 0 | 0 | 37 |
+| P2 | 14 | 8 | 13 | 2 | 0 | 0 | 37 |
 | P3 | 24 | 14 | 10 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **166** | **37** | **31** | **5** | **3** | **1** | **243** |
+| **All** | **167** | **37** | **30** | **5** | **3** | **1** | **243** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -453,9 +453,9 @@ Notes:
 
 | ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| EDIT-001 | Live admin editor for dungeons and world, saving to production, without code changes | P121 §10; T-1215-1540CT | P2 | Partial | docs/design-live-editor-and-fx.md Part A | - | Admin edits live, saves, reverts | Test + client | Step 1 built (EDIT-002, 2026-12-16): overlays laid by server and client | - | EDIT-002 | active |
+| EDIT-001 | Live admin editor for dungeons and world, saving to production, without code changes | P121 §10; T-1215-1540CT | P2 | Partial | docs/design-live-editor-and-fx.md Part A | - | Admin edits live, saves, reverts | Test + client | Steps 1-2 built (EDIT-002, EDIT-003, 2026-12-16): overlays laid by server and client, edited offline in lotl-editor; live mode (EDIT-004) open | - | EDIT-002 | active |
 | EDIT-002 | Step 1: overlay format applied after generation; empty overlay changes nothing; seeded hashes equal | DES A step 1 | P2 | Done | crates/shared/src/layout.rs, terrain.rs (`carve_with`, `layout_base`), content.rs (`layouts`), kernel world.rs `open_pocket`, client game.rs + decor.rs | 2651532 (merged to main 857aad4) | Tests | Tests | `layout::tests` (4), `terrain::tests::layout_overlays_apply_whole_or_not_at_all` (6 styles x 8 seeds), `content::tests::layout_overlays_read_write_and_hash` (shipped hash = old formula), kernel `tests/layout_overlay.rs`; full `cargo test --release --no-fail-fast` 631 passed, 0 failed, 83 ignored | Ops tile/prop/spawn only: `grow` refused (needs bigger instance slot, DUNG-001), props never block, spawn moves homes only, no Abyss overlays; no overlay shipped; live-saved files would be overwritten by the release rsync (EDIT-004 must export) | - | active |
-| EDIT-003 | Step 2: offline editor support in `lotl-editor` (open, edit overlay, preview) | DES A step 2 | P2 | Open | lotl-editor | - | Works offline | Run | - | - | EDIT-002 | active |
+| EDIT-003 | Step 2: offline editor support in `lotl-editor` (open, edit overlay, preview) | DES A step 2 | P2 | Done | crates/editor/src/layouts.rs, panels.rs, main.rs; shared layout.rs (`Overlay::lay`, `Anchor::nearest`, `Edit::footprint`); content.rs save | (EDIT-003 commit, see HANDOFF) | Works offline | Run | Headless editor: map with markers, a wall accepted, a wall on the entrance refused, 64-seed check (a lava overlay 33/64), Save writes layouts/wolf-den.json; server reads it (pack hash changes); real client entering Wolf Den against that server draws the rubble, concrete and bone props at the entrance. Screenshots in project files edit-003/. `layout::tests` 7 pass; full `cargo test --release --no-fail-fast` 632 passed, 0 failed, 85 ignored | Props drawn as markers in the editor (sprites in game); no rectangle drag tool (brush 1/3/5); no Abyss | EDIT-002 | active |
 | EDIT-004 | Step 3: live admin mode (protocol bump, server validation, live apply, save, revert, logged by admin, size limits) | DES A step 3 | P2 | Open | server, protocol | - | Tests | Tests | - | - | EDIT-003 | active |
 | EDIT-005 | Dev client live server control (knobs, boosts, edits, tuning.cfg) | LMEM dev-client.md; H 2021 | P2 | Partial | dev client | - | - | - | Built; per-class knobs and follow-bots not done (H 2021) | - | - | active |
 

@@ -60,7 +60,9 @@ layout decision he wants to make with this editor, not a generator change made f
    Note for step 3: the release workflow `rsync --delete`s `content/`, so a layout saved live
    on the server is overwritten by the next release unless it is exported to the repo first.
 2. Editor (`lotl-editor`) support first, offline: open a dungeon, edit the overlay, preview.
-   This alone lets Austin improve layouts and textures without the live mode.
+   This alone lets Austin improve layouts and textures without the live mode. **Built
+   2026-12-16 (EDIT-003)**: Dungeons tab (`crates/editor/src/layouts.rs`), world.md "Editing
+   overlays". Props show as markers in the editor, as sprites in the game.
 3. Live admin mode: wire messages (protocol bump), server validation, live apply, save and
    revert.
 

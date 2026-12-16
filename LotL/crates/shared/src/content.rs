@@ -1454,11 +1454,15 @@ impl Content {
         }
         // Overlays the pack holds. A file whose overlay was taken out of the pack is left for
         // the editor to remove on purpose (`layouts/` is never swept here).
-        if !files.layouts.is_empty() {
+        if self.layouts.iter().any(|o| !o.edits.is_empty() || dir.join(crate::layout::DIR).join(format!("{}.json", o.dungeon)).exists()) {
             let ldir = dir.join(crate::layout::DIR);
             std::fs::create_dir_all(&ldir).map_err(|e| format!("{}: {e}", ldir.display()))?;
-            for (name, text) in &files.layouts {
+            for (o, (name, text)) in self.layouts.iter().zip(&files.layouts) {
                 let (path, tmp) = (ldir.join(format!("{name}.json")), ldir.join(format!("{name}.json.tmp")));
+                // An empty overlay changes nothing: written only to empty a file already there.
+                if o.edits.is_empty() && !path.exists() {
+                    continue;
+                }
                 std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("{}: {e}", path.display()))?;
             }
         }

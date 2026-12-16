@@ -5540,3 +5540,34 @@ EDIT-004 live admin mode (protocol bump, validation, save/revert, audit log). No
 EDIT-004: the release workflow `rsync --delete`s `content/`, so live-saved layouts must be
 exported to the repo before the next release. No dungeon ships an overlay. Rollback: revert
 the commit (no data written anywhere).
+
+## 2026-12-16: Live dungeon editor step 2, editing overlays in lotl-editor (EDIT-003)
+
+Reviewer approved step 1 (REV-062) and asked to continue. This batch is step 2 of
+docs/design-live-editor-and-fx.md Part A: offline editing, no network code.
+
+- **Editor, new Dungeons tab** (`crates/editor/src/layouts.rs`; `panels.rs` tab 5 `DUNGEONS`,
+  `Edit::lt` tools, `dungeon_layout` inspector, `undo_layout`; `main.rs` stage + Ctrl+Z). The
+  stage carves the selected dungeon for a preview seed in a small world's instance slot, the
+  same `carve_styled` the server uses, lays its overlay with `Overlay::lay` and shows
+  `layout::check`'s verdict plus how many of 64 seeds take it. Tools: Ground (brush 1/3/5),
+  Place prop (the style's decor first), Clear scenery, Move spawn; right button removes the
+  edits covering a tile; edits count from the nearest room or the corner. Save writes
+  `content/layouts/<id>.json`. The Abyss stages are listed but greyed (no overlay yet).
+- **Shared** (`layout.rs`): `Overlay::lay` (unchecked, for the editor; `apply` = lay + check,
+  unchanged behaviour), `Anchor::resolve`/`nearest`, `Edit::at`/`footprint`, one
+  implementation for the editor now and the live mode later. Test
+  `edits_count_from_the_nearest_room_and_cover_their_tiles`.
+- **Content::save**: an empty overlay is written only to empty a file already there (the
+  editor never leaves stray empty files).
+
+Verification: headless editor screenshots (map, accepted wall, refused entrance wall, a lava
+overlay that only 33 of 64 seeds take), Save wrote the file; a server started on that pack
+(hash changed) and the real headless client entered Wolf Den with `--dungeon` and drew the
+rubble, concrete and bone props at the entrance. Images and the test overlay: project files
+`edit-003/`. Full suite: see the register row. No protocol, save or wire change (persist
+suite not needed). No overlay is shipped in `content/`.
+
+Not done: EDIT-004 live admin mode (protocol bump, server validation, live apply, save with
+backup, revert, audit log, export to the repo because the release rsync replaces
+`content/`). Editor limits: props drawn as markers (sprites in game), no drag-rectangle tool.

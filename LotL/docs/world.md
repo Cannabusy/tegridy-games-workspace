@@ -199,8 +199,18 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   same on server (`World::open_pocket`) and client (`Game` stepping in), both via
   `Terrain::carve_with`. Overlays are part of the content hash (a pack without any, or with
   only empty ones, hashes as before). Limits: 4,096 edits, 512 placed props. Not yet: `grow`
-  (bigger maps need a bigger instance slot, DUNG-001), overlays on the Abyss stages, the
-  editor (EDIT-003) and live admin mode (EDIT-004). No dungeon ships an overlay yet.
+  (bigger maps need a bigger instance slot, DUNG-001), overlays on the Abyss stages and live
+  admin mode (EDIT-004). No dungeon ships an overlay yet.
+- **Editing overlays** (EDIT-003, 2026-12-16): `lotl-editor`, Dungeons tab. The stage shows
+  the dungeon's map for a preview seed (carved as the server carves it) with its overlay laid
+  on: entrance, boss, numbered spawns and the residents' way through marked, edited tiles
+  tinted, placed props as purple dots. Tools: Ground (14 kinds, brush 1/3/5), Place prop
+  (the style's own decor first), Clear scenery, Move spawn (click a spawn, then its new tile).
+  Right button removes the edits covering a tile; Undo / Ctrl+Z takes back the last one.
+  Edits count from the nearest room (or the map corner). The top line says whether this
+  seed's map takes the overlay, and how many of 64 seeds do (a seed that refuses gets the
+  plain map in game). Save / Ctrl+S writes `content/layouts/<id>.json` with the pack; a
+  server reads it at start. Headless: `--tab dungeons --select N --click X,Y`.
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
   [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
 

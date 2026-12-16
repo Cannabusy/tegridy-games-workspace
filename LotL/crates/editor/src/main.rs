@@ -7,17 +7,20 @@
 //! scatters) and previews everything live:
 //!
 //! - enemies fight in an arena that runs the real simulation kernel, in this process;
-//! - skins play their clips in every facing, at any zoom.
+//! - skins play their clips in every facing, at any zoom;
+//! - dungeons show their generated map with their layout overlay laid on (`layouts.rs`), to
+//!   paint ground, place or clear scenery and move spawns.
 //!
 //! It has no network code. It cannot reach a running server, and nothing in the game client
 //! or the server listens for it: what it makes reaches a game only as files, read when a
 //! server starts. So there is no developer mode to switch on in a live session.
 //!
-//! Testing flags: --headless --frames N --shot out.png --tab enemies|shots|skins|rigs|places
+//! Testing flags: --headless --frames N --shot out.png --tab enemies|shots|skins|rigs|places|dungeons
 //! --select N --part N --fight --click X,Y (may repeat) --resave
 
 mod arena;
 mod kit;
+mod layouts;
 mod panels;
 mod places;
 mod preview;
@@ -115,6 +118,7 @@ fn main() {
     let mut shots = Shots::with_art(&live, 40, Some(&sprites));
     let mut arena = Arena::new(live.clone(), 3, 3);
     let painter = places::Painter::new();
+    let mut mapper = layouts::Mapper::new();
     if args.fight {
         arena.fight(e.sel[ENEMIES] as u16);
     }
@@ -239,6 +243,11 @@ fn main() {
             arena.advance(dt, step, &controls, now);
         } else if e.tab == PLACES {
             painter.stage(&mut ui, &mut e, stage);
+        } else if e.tab == DUNGEONS {
+            if ctrl && ev.hit(b'Z') {
+                e.undo_layout(&mut ui);
+            }
+            mapper.stage(&mut ui, &mut e, stage);
         } else {
             if over_stage && ev.wheel != 0 {
                 zoom = (zoom + ev.wheel * 20).clamp(40, 320);
@@ -305,7 +314,7 @@ fn main() {
                 (Some(p), _) => e.say(format!("Not saved: {p}"), EMBER),
                 (None, Ok(())) => {
                     e.dirty = false;
-                    e.say(format!("Saved {} enemies, {} shots, {} skins, {} rigs, {} places. A server reads them when it starts.", live.monsters.len(), live.shots.len(), live.skins.len(), live.rigs.len(), live.pois.len()), LEAF);
+                    e.say(format!("Saved {} enemies, {} shots, {} skins, {} rigs, {} places, {} dungeon layouts. A server reads them when it starts.", live.monsters.len(), live.shots.len(), live.skins.len(), live.rigs.len(), live.pois.len(), live.layouts.len()), LEAF);
                 }
                 (None, Err(why)) => e.say(format!("Could not save: {why}"), EMBER),
             }

@@ -264,28 +264,22 @@ impl Overlay {
 
     /// Lay the overlay on a generated map, or say why that map cannot take it.
     pub fn apply(&self, base: &Base) -> Result<Laid, String> {
+        let laid = self.lay(base);
+        check(&laid.tiles, base, &laid.homes)?;
+        Ok(laid)
+    }
+
+    /// Lay the overlay without checking that the map still works (the editor shows this,
+    /// with `check`'s verdict beside it; the game only ever uses `apply`).
+    pub fn lay(&self, base: &Base) -> Laid {
         let n = POCKET;
         let mut laid = Laid { tiles: base.tiles.clone(), homes: base.homes.clone(), props: Vec::new(), bare: Vec::new() };
-        let anchor = |homes: &[(i32, i32)], a: Anchor| -> Option<(i32, i32)> {
-            match a {
-                Anchor::Corner => Some((0, 0)),
-                Anchor::Entrance => Some(base.entrance),
-                Anchor::Boss => Some(base.boss),
-                // The generated home, so moving a home never moves edits made from it.
-                Anchor::Home(j) => base.homes.get(j as usize).or(homes.get(j as usize)).copied(),
-            }
-        };
-        let tile = |homes: &[(i32, i32)], at: &At| anchor(homes, at.from).map(|(x, y)| (x + at.x, y + at.y));
-        // Inside the slot's rock ring, inclusive.
-        let rect = |(x, y): (i32, i32), w: u8, h: u8| -> Option<(i32, i32, i32, i32)> {
-            let (x0, y0, x1, y1) = (x.max(1), y.max(1), (x + w as i32 - 1).min(n - 2), (y + h as i32 - 1).min(n - 2));
-            (x0 <= x1 && y0 <= y1).then_some((x0, y0, x1, y1))
-        };
         let inside = |(x, y): (i32, i32)| x >= 1 && y >= 1 && x <= n - 2 && y <= n - 2;
         for e in &self.edits {
+            let fp = e.footprint(base);
             match e {
-                Edit::Tile { at, w, h, kind } => {
-                    if let Some((x0, y0, x1, y1)) = tile(&laid.homes, at).and_then(|p| rect(p, *w, *h)) {
+                Edit::Tile { kind, .. } => {
+                    if let Some((x0, y0, x1, y1)) = fp {
                         for y in y0..=y1 {
                             for x in x0..=x1 {
                                 laid.tiles[(y * n + x) as usize] = *kind;
@@ -293,28 +287,79 @@ impl Overlay {
                         }
                     }
                 }
-                Edit::Prop { at, sprite } => {
-                    if let Some(p) = tile(&laid.homes, at).filter(|&p| inside(p)) {
-                        laid.props.retain(|(x, y, _)| (*x, *y) != p);
-                        laid.props.push((p.0, p.1, sprite.clone()));
+                Edit::Prop { sprite, .. } => {
+                    if let Some((x, y, _, _)) = fp {
+                        laid.props.retain(|(px, py, _)| (*px, *py) != (x, y));
+                        laid.props.push((x, y, sprite.clone()));
                     }
                 }
-                Edit::Bare { at, w, h } => {
-                    if let Some(r @ (x0, y0, x1, y1)) = tile(&laid.homes, at).and_then(|p| rect(p, *w, *h)) {
+                Edit::Bare { .. } => {
+                    if let Some(r @ (x0, y0, x1, y1)) = fp {
                         laid.props.retain(|(x, y, _)| !(*x >= x0 && *x <= x1 && *y >= y0 && *y <= y1));
                         laid.bare.push(r);
                     }
                 }
-                Edit::Spawn { home, at } => {
-                    if let (Some(p), Some(slot)) = (tile(&laid.homes, at).filter(|&p| inside(p)), laid.homes.get_mut(*home as usize)) {
-                        *slot = p;
+                Edit::Spawn { home, .. } => {
+                    if let (Some((x, y, _, _)), Some(slot)) = (fp.filter(|&(x, y, _, _)| inside((x, y))), laid.homes.get_mut(*home as usize)) {
+                        *slot = (x, y);
                     }
                 }
             }
         }
         laid.props.sort_by_key(|&(x, y, _)| (y, x));
-        check(&laid.tiles, base, &laid.homes)?;
-        Ok(laid)
+        laid
+    }
+}
+
+impl Anchor {
+    /// Where this anchor stands on a generated map. Homes are the generated ones, so moving
+    /// a home never moves edits made from it.
+    pub fn resolve(self, base: &Base) -> Option<(i32, i32)> {
+        match self {
+            Anchor::Corner => Some((0, 0)),
+            Anchor::Entrance => Some(base.entrance),
+            Anchor::Boss => Some(base.boss),
+            Anchor::Home(j) => base.homes.get(j as usize).copied(),
+        }
+    }
+
+    /// The anchor nearest tile `p` (entrance, boss, then homes in order on a tie), for an
+    /// edit made there to follow that room when the seed changes.
+    pub fn nearest(base: &Base, p: (i32, i32)) -> (Anchor, i32, i32) {
+        let mut best = (Anchor::Corner, i32::MAX);
+        let all = [Anchor::Entrance, Anchor::Boss].into_iter().chain((0..base.homes.len().min(MINIONS) as u8).map(Anchor::Home));
+        for a in all {
+            if let Some((x, y)) = a.resolve(base) {
+                let d = (p.0 - x).abs().max((p.1 - y).abs());
+                if d < best.1 {
+                    best = (a, d);
+                }
+            }
+        }
+        let (ax, ay) = best.0.resolve(base).unwrap_or((0, 0));
+        (best.0, p.0 - ax, p.1 - ay)
+    }
+}
+
+impl Edit {
+    pub fn at(&self) -> &At {
+        match self {
+            Edit::Tile { at, .. } | Edit::Prop { at, .. } | Edit::Bare { at, .. } | Edit::Spawn { at, .. } => at,
+        }
+    }
+
+    /// The tiles this edit covers on a generated map (x0, y0, x1, y1, inclusive), clipped to
+    /// the inside of the slot's rock ring; None when it falls wholly outside.
+    pub fn footprint(&self, base: &Base) -> Option<(i32, i32, i32, i32)> {
+        let n = POCKET;
+        let at = self.at();
+        let (x, y) = at.from.resolve(base).map(|(x, y)| (x + at.x, y + at.y))?;
+        let (w, h) = match self {
+            Edit::Tile { w, h, .. } | Edit::Bare { w, h, .. } => (*w as i32, *h as i32),
+            _ => (1, 1),
+        };
+        let (x0, y0, x1, y1) = (x.max(1), y.max(1), (x + w - 1).min(n - 2), (y + h - 1).min(n - 2));
+        (x0 <= x1 && y0 <= y1).then_some((x0, y0, x1, y1))
     }
 }
 
@@ -430,6 +475,25 @@ mod tests {
         let edge = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Corner, x: -5, y: -5 }, w: 40, h: 40, kind: FLOOR }] };
         let laid = edge.apply(&b).unwrap();
         assert!((0..POCKET).all(|i| laid.tiles[i as usize] == WALL && laid.tiles[(i * POCKET) as usize] == WALL));
+    }
+
+    /// The editor's helpers: an edit counts from the nearest room, and covers the tiles it
+    /// says, clipped inside the rock ring.
+    #[test]
+    fn edits_count_from_the_nearest_room_and_cover_their_tiles() {
+        let b = base();
+        assert_eq!(Anchor::nearest(&b, (21, 33)), (Anchor::Entrance, 1, -2));
+        assert_eq!(Anchor::nearest(&b, (19, 7)), (Anchor::Boss, -1, 2));
+        assert_eq!(Anchor::nearest(&b, (10, 21)), (Anchor::Home(2), 1, 1));
+        let tile = Edit::Tile { at: At { from: Anchor::Boss, x: -1, y: -1 }, w: 3, h: 3, kind: LAVA };
+        assert_eq!(tile.footprint(&b), Some((19, 4, 21, 6)));
+        let edge = Edit::Bare { at: At { from: Anchor::Corner, x: -3, y: 37 }, w: 5, h: 5 };
+        assert_eq!(edge.footprint(&b), Some((1, 37, 1, 38)));
+        assert_eq!(Edit::Prop { at: At { from: Anchor::Corner, x: 0, y: 0 }, sprite: "x".into() }.footprint(&b), None);
+        // Laying unchecked shows what a refused overlay would have done.
+        let wall = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Entrance, x: 0, y: 0 }, w: 1, h: 1, kind: WALL }] };
+        assert_eq!(wall.lay(&b).tiles[(35 * POCKET + 20) as usize], WALL);
+        assert!(wall.apply(&b).is_err());
     }
 
     #[test]
