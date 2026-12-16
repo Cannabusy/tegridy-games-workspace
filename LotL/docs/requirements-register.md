@@ -488,6 +488,7 @@ Notes:
 | DEPLOY-005 | Final integration, extended load tests, real-client validation, public release prep (Phase H) | A §9 P4; P121 §44 H | P4 | Open | - | - | Phase H list | Review | - | After P0-P3 | NET-004, NET-007 | active |
 | DEPLOY-006 | Integration of branches and regression before each release | CR S44, S52 | P4 | Done | - | 8bf5ec9 | Tests pass | CI | 504 tests (MEM 2026-12-15 19:18 CT) | - | - | active |
 | DEPLOY-007 | Client ships as LotL.exe with auto-update from Austin's VPS; Steam later | LMEM | P4 | Done | updates.tegridy.games | - | - | - | LMEM | Steam held (MON-004) | - | active |
+| DEPLOY-008 | Release workflow can reach the VPS over SSH from GitHub Actions | REV 2026-12-16 | P1 | Open | .github/workflows/lotl-release.yml | - | Release run green | CI | Runs 49775095894 (twice) and 49784820651 timed out on port 22 at 10:30-11:41 UTC; tests passed each time; live stays on df28be3. Austin to check Hostinger firewall / fail2ban / VPS state. | Austin | Reviewer | active |
 
 ## LORE: lore and story
 
@@ -529,6 +530,7 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-023 | 2026-12-16 11:15 | d80f8c8, 18513b6 (UI batch 7) | UI-005, PROC-014 | **UI-005 and PROC-014 Done** for the current client; any new or changed window must pass UI-REVIEW-CHECKLIST.md before release | REV-020 lines closed on screenshots (previews/ui-overhaul-batch7): named spacing steps in every window builder, station accents as tokens, keyboard focus ring (Tab/Shift+Tab/Enter/Space, only while a window is open and no text field has the keyboard), disabled reasons on hover (why-bank), trade card buttons at ACTION size, class names at 1024 fit (create-1024); checklist sheet docs/ui/UI_CHECKLIST_PASS.md all P except staff-only admin, dummy readout and Settings applying at once, accepted as by design; full cargo test passed | Austin may reopen on review. Nit for the next text pass: class blurbs use "his" (Knight); prefer neutral wording |
 | REV-024 | 2026-12-16 11:25 | 0984a04 (S69) | ECON-010 | Accepted as a disabled candidate; stays OFF. Reran dungeon_coins (3 passed). Measured gold/h is 1.4-5x the stage targets from danger 7 up, and gold is the monetized currency, so it is not switched on. Scaling DUNGEON_COINS to the targets waits on ECON-025 (Austin). | Reviewer |
 | REV-025 | 2026-12-16 11:25 | 899e13a (S69) | ECON-005 | Report accepted, stays Partial (crafting margin, per-boss and net-of-costs columns owed). No numbers changed. Combat value is in band only at D1-2 and runs 20-730x over §17 from D8 up because of the gear guide ladder; this goes into the ECON-006 pricing batch for Austin with ECON-002. | Reviewer |
+| REV-026 | 2026-12-16 11:50 | d9237c2, b03bf62 (S69) | ECON-012 | Approved, Done. Reran item_lifecycle (4 passed). Logging only, no play change. The old economy.tsv is set aside (renamed), not deleted, so no data is lost. Gaps (quick-slot potions not counted as consumed, resident line without the new counters) are noted, not blocking. | Reviewer |
 
 ## Amendment and P121 section map
 
