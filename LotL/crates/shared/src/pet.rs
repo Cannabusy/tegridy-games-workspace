@@ -449,6 +449,11 @@ pub enum EggFormula {
     /// Divine possible everywhere and never above 1.74% of ordinary eggs (2.86% of a boss's);
     /// the egg chance grows to danger 10 and then stays (`c_egg_chance`, `c_quality`).
     C,
+    /// Formula D (Austin 2026-12-16: "divine and legendary eggs should be incredibly rare
+    /// too"): Formula C's chance and Uncommon/Rare shares, with Legendary and Divine cut to
+    /// `D_QUALITY` (Legendary 0.01% to 0.2%, Divine 0.0001% to 0.03% of eggs, danger 1 to 20;
+    /// bosses `C_BOSS_LEAD` dangers up). Candidate, off (`--egg-formula-d`).
+    D,
 }
 
 /// How hatching up (one egg in twelve hatches a rarity higher) works.
@@ -498,6 +503,7 @@ impl EggConfig {
         let f = match self.formula {
             EggFormula::Live => "live formula (by tier)",
             EggFormula::C => "Formula C (by danger, experimental)",
+            EggFormula::D => "Formula D (by danger, Legendary and Divine incredibly rare, experimental)",
         };
         let up = HATCH_UPS.iter().find(|(_, h)| *h == self.hatch_up).map_or("?", |(n, _)| n);
         format!("{f}; incubator sells up to {}; hatch up {up}", RARITY_NAMES[(self.incubator_top as usize).min(RARITIES - 1)])
@@ -511,6 +517,7 @@ impl EggConfig {
         match self.formula {
             EggFormula::Live => (below(r, 10_000) < egg_chance(tier, boss) * (100 + forager) / 100).then(|| found_rarity(tier, boss, mix(r))),
             EggFormula::C => (below(r, 10_000) < c_egg_chance(danger, boss) * (100 + forager) / 100).then(|| c_found_rarity(danger, boss, mix(r))),
+            EggFormula::D => (below(r, 10_000) < c_egg_chance(danger, boss) * (100 + forager) / 100).then(|| d_found_rarity(danger, boss, mix(r))),
         }
     }
 
@@ -518,7 +525,7 @@ impl EggConfig {
     pub fn chance(&self, tier: u8, danger: u8, boss: bool) -> u32 {
         match self.formula {
             EggFormula::Live => egg_chance(tier, boss),
-            EggFormula::C => c_egg_chance(danger, boss),
+            EggFormula::C | EggFormula::D => c_egg_chance(danger, boss),
         }
     }
 }
@@ -566,6 +573,54 @@ pub fn c_egg_chance(danger: u8, boss: bool) -> u32 {
 pub fn c_found_rarity(danger: u8, boss: bool, r: u64) -> u8 {
     let mut x = below(r, 10_000);
     for (rarity, p) in c_quality(danger, boss).into_iter().enumerate() {
+        if x < p {
+            return rarity as u8;
+        }
+        x -= p;
+    }
+    RARITIES as u8 - 1
+}
+
+/// Formula D's egg rarities by danger 1-24 (a boss reads `C_BOSS_LEAD` rows down), parts per
+/// million of eggs: Common, Uncommon, Rare as Formula C (rounded to its 1/10,000), Legendary
+/// 100 to 2,000 ppm and Divine 1 to 300 ppm over danger 1-20, geometric, continued to 24.
+pub const D_QUALITY: [[u32; RARITIES]; 24] = [
+    [727_799, 214_800, 57_300, 100, 1],
+    [710_082, 225_700, 64_100, 117, 1],
+    [691_761, 236_600, 71_500, 137, 2],
+    [672_838, 247_400, 79_600, 160, 2],
+    [653_409, 258_000, 88_400, 188, 3],
+    [633_476, 268_400, 97_900, 220, 4],
+    [613_136, 278_400, 108_200, 258, 6],
+    [592_690, 287_900, 119_100, 302, 8],
+    [572_036, 296_800, 130_800, 353, 11],
+    [551_472, 305_000, 143_100, 413, 15],
+    [531_196, 312_300, 156_000, 484, 20],
+    [511_206, 318_700, 169_500, 567, 27],
+    [491_900, 323_900, 183_500, 663, 37],
+    [473_273, 328_000, 197_900, 777, 50],
+    [455_524, 330_900, 212_600, 909, 67],
+    [439_046, 332_400, 227_400, 1_064, 90],
+    [423_732, 332_600, 242_300, 1_246, 122],
+    [409_776, 331_500, 257_100, 1_459, 165],
+    [397_370, 329_000, 271_700, 1_708, 222],
+    [386_700, 325_100, 285_900, 2_000, 300],
+    [377_653, 320_000, 299_600, 2_342, 405],
+    [370_412, 313_600, 312_700, 2_741, 547],
+    [364_752, 306_200, 325_100, 3_210, 738],
+    [360_945, 297_700, 336_600, 3_758, 997],
+];
+
+/// Formula D's egg rarities at `danger` (1-20; bosses four dangers up), parts per million.
+pub fn d_quality(danger: u8, boss: bool) -> [u32; RARITIES] {
+    let d = danger.clamp(1, C_TOP) + if boss { C_BOSS_LEAD } else { 0 };
+    D_QUALITY[d as usize - 1]
+}
+
+/// Formula D's rarity for roll `r`: `below(r, 1_000_000)` against `d_quality`.
+pub fn d_found_rarity(danger: u8, boss: bool, r: u64) -> u8 {
+    let mut x = below(r, 1_000_000);
+    for (rarity, p) in d_quality(danger, boss).into_iter().enumerate() {
         if x < p {
             return rarity as u8;
         }
@@ -724,6 +779,24 @@ impl Book {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn formula_d_rows_sum_and_are_far_rarer_than_c() {
+        for d in 1..=20u8 {
+            for boss in [false, true] {
+                let row = d_quality(d, boss);
+                assert_eq!(row.iter().sum::<u32>(), 1_000_000, "danger {d} boss {boss}");
+                let c = c_quality(d, boss);
+                // Legendary at least 10x and Divine at least 5x rarer than Formula C.
+                assert!(row[3] * 10 <= c[3] as u32 * 100 && row[4] * 5 <= c[4] as u32 * 100, "danger {d} boss {boss}");
+            }
+        }
+        let mut n = [0u32; RARITIES];
+        for i in 0..1_000_000u64 {
+            n[d_found_rarity(20, false, mix(i)) as usize] += 1;
+        }
+        assert!(n[4] < 600 && n[3] > 1_500 && n[3] < 2_500, "{n:?}");
+    }
 
     #[test]
     fn species_cover_every_rarity_and_hatching_is_sane() {

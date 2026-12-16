@@ -1,0 +1,13 @@
+# Economy candidate switches for the private VPS (play.tegridy.games). The release workflow
+# copies this file to ~/live/server.args; the server reads it at start and forwards the flags to
+# its child worlds. Only candidate switches are read (EconConfig::FLAGS, --loot-candidate,
+# --egg-*). Each line is turned on by a reviewer verdict in docs/requirements-register.md (REV);
+# delete a line and release to turn it off. No wipe is needed either way.
+#
+# REV-002 (2026-12-16): rarity B for ordinary and boss gear (LOOT-001/004/005), Formula D eggs
+# with the Pet Sitter and hatch-up capped so they do not bypass it (PET), ore rates (GATH-001/002).
+--rarity-b
+--egg-formula-d
+--egg-incubator-top=Rare
+--egg-hatch-up=no-divine
+--gather-candidate

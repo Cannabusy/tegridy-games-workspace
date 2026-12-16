@@ -64,6 +64,8 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
+**UI/UX overhaul (Austin, 2026-12-16).** A dedicated thread works through [UI-DIRECTIVE.md](UI-DIRECTIVE.md) phases 0-4; ledger and state in [ui/UI_HANDOFF.md](ui/UI_HANDOFF.md). Batch 1: class panel overflow, shared requirements lists on the Hideout stations, toggle control, scrap confirm. No UI deploy without Austin.
+
 **Content freeze (Austin, 2026-12-15, from the integrated commit).** The Protocol 107
 corrections and the danger 1-20 dungeons are integrated into `main` (protocol 119) and the
 audit package and drop calculator are rebuilt from that one commit. **No new content** (items,

@@ -84,6 +84,7 @@ fn table(cfg: EggConfig, tier: u8, danger: u8, boss: bool) -> (u32, [u32; RARITI
     match cfg.formula {
         EggFormula::Live => (pet::egg_chance(tier, boss), live_quality(tier, boss)),
         EggFormula::C => (pet::c_egg_chance(danger, boss), pet::c_quality(danger, boss)),
+        EggFormula::D => (pet::c_egg_chance(danger, boss), pet::d_quality(danger, boss).map(|p| p / 100)),
     }
 }
 

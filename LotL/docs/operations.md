@@ -69,9 +69,15 @@ backups; used once on 2026-12-11).
    with `/home/lotl/.lotl-signing.key` (ed25519; the key never leaves the VPS).
 5. **call_off**: on failure or cancel, removes the heads-up.
 
+**Candidate switches on the VPS (2026-12-16).** `deploy/server.args` lists the economy candidate
+flags the reviewer approved (REV rows in the register). The release copies it to
+`~/live/server.args`; the main server reads it at start (only candidate flags: `EconConfig::FLAGS`,
+`--loot-candidate`, `--egg-*`) and forwards them to its child worlds. Remove a line and release to
+turn one off; saves are untouched either way.
+
 Before the publish step replaces anything, it keeps a **rollback point** (Austin, 2026-12-15:
 preserve rollback builds and save backups): the running build (server, content, web,
-worlds.cfg, VERSION) in `~/rollback/<old commit>-<time>/` and every save in
+worlds.cfg, server.args, VERSION) in `~/rollback/<old commit>-<time>/` and every save in
 `~/backups/pre-release-<time>-<old commit>.tgz`; the five newest of each are kept. To roll
 back by hand on the VPS: `sudo systemctl stop lotl`, copy the rollback folder's files over
 `~/live/` (never `data/`), restore the matching `pre-release` saves if the newer build wrote

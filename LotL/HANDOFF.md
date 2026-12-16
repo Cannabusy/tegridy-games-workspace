@@ -4220,3 +4220,70 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
   interim ballista sentry).
 - Next for the reviewer: the economy candidates from "Reconcile progression, loot and crafting
   economy" once that thread pushes (rarity b, Formula D eggs, recipe and scrap candidates).
+
+## 2026-12-16: S61 Austin's economy answer as candidates (rarity B, rare eggs, recipes, scrap; all off)
+
+- Austin's words (LOOT-005 answer) and every number: [docs/economy-s61-2026-12-16.md](docs/economy-s61-2026-12-16.md).
+- New server flags, each off by default and forwarded to child worlds: `--rarity-b`
+  (`progression::RARITY_B` ordinary, `RARITY_B_BOSS` = ordinary row `B_BOSS_LEAD` 4 dangers up;
+  a dungeon/boss rule with its own profile keeps it), `--egg-formula-d` (`pet::D_QUALITY`, also
+  used for event-boss eggs), `--recipe-candidate` (`progression::bench_cost`,
+  `station_upgrade_cost`, `BLUEPRINT_INGOTS_X`/`ESSENCE_X`), `--scrap-candidate`
+  (`World::scrap_recipe`, `SCRAP_PCT_CANDIDATE` 5). `EconConfig::B_ALL` = all economy candidates.
+- Tests in `econ_progression.rs` (S61 section) plus `progression.rs` and `pet.rs` unit tests; the
+  live pins are unchanged. Measurements: `measure_rarity_b`, `measure_recipes_and_scrap` (ignored).
+- Not done: client cost display under the recipe/upgrade candidates; guide prices.
+
+## 2026-12-16: REV-002, economy candidates switched on for the private server
+
+- Reviewer checked S61 (77efed2) and the S59 gather candidate against REVIEW-CHARTER §3.4 and
+  reproduced the rarity B measurements. Approved and switched on: `--rarity-b`,
+  `--egg-formula-d` (with `--egg-incubator-top=Rare --egg-hatch-up=no-divine`),
+  `--gather-candidate`. Returned: upgrade, recipe and scrap candidates stay off until the client
+  shows the server's costs.
+- New `deploy/server.args` (versioned list of live candidate switches), read by the server at
+  start (`args_file_flags` in `crates/server/src/main.rs`, test `only_candidate_flags_are_taken`),
+  copied by the release workflow and kept in each rollback point. See docs/operations.md.
+
+## 2026-12-16: standing release approval for the reviewer (PROC-013)
+
+Austin chose "Release now, and future ones too": the reviewer may release reviewer-approved builds
+to the private VPS without asking (tests on, no wipe). REV-002 released by run 49736316012 (0a60184).
+
+## 2026-12-16: UI/UX overhaul batch 1 (Austin's UI directive, phase 0 and first phase 1 fixes)
+
+- New role and docs: skill `.claude/skills/lotl-senior-ui-ux/SKILL.md` and
+  [`docs/UI-DIRECTIVE.md`](docs/UI-DIRECTIVE.md) saved verbatim from Austin's pack; agent
+  `.claude/agents/lotl-ui.md`; TEAM.md row; register UI-005. Ledger and docs in
+  [`docs/ui/`](docs/ui/UI_HANDOFF.md) (inventory, backlog `UX-nnn`, design system, test
+  matrix, references). **No UI deploy without Austin's OK** (overrides the reviewer for UI).
+- UX-001: the new-character class panel. The description is a 3-line scrolling box
+  (`textbox::draw`), the ability text wraps to two lines then scrolls, and `ui::class_layout`
+  shrinks panel then cards so the grid fits from 1024 px (it ran off both edges and the text
+  ran into the weapon row at 1024x768). Headless `--stop create --class N` now shows that class.
+- UX-002: shared requirements component `ui::Need`, `ui::requirements`, `ui::needs_inline`,
+  `ui::missing_reason`, `ui::need_mark` (green tick / red cross, owned/required, short gold).
+  Hideout stations migrated: forge raise, enchant reroll (gold and Essence each beside its
+  button), workbench craft (+ pack space), tools, brews, blueprint rows, station upgrades.
+  Buttons now say only the verb. Costs still come from `lw_shared::workshop`; nothing changed
+  there. Workshop window 398 -> 440 px tall. Cook and Smelt rows still to do.
+- UX-003: `ui::toggle` (selected state as lit frame + accent bar) for the Permadeath/Softcore
+  choice, admin tabs and station tabs, replacing "[Label]" brackets.
+- UX-004: Forge > Scrap asks for a second press ("Confirm scrap") before destroying an item.
+- Tests: `cargo test --release -p lw-client` 33 passed (new `layout_tests`:
+  `class_screen_fits_every_supported_width`, `requirement_rows`). Renders in
+  `/mnt/project-files/previews/ui-overhaul/`. No protocol, save or gameplay change; not deployed.
+
+## 2026-12-16: UX-009, Purchase Gold badges removed (Austin's choice)
+
+Austin picked "Remove both badges" on the card: `town::GOLD_PACKS` "Most popular" and "Best
+value" are now empty, so no pack carries a claim with no data behind it. Small change in a file
+the economy owns (`shared/src/town.rs`, badge text only; amounts and prices untouched). Rendered
+(`--menu shop`). lw-shared tests 99 passed. Not deployed.
+
+## 2026-12-16: UX-002, Cook and Smelt rows use the requirements component
+
+Alchemy Cook rows list fish and coal (counted like `Cook::held`) then herbs and essence, each
+owned/required with tick or cross; Forge Smelt rows show ore (and coal) owned per ingot; long
+ingot names clipped so they no longer run into the note. Rendered `--station smelt|plans|tools|cook`.
+No recipe values touched. Not deployed.

@@ -1,0 +1,92 @@
+# UI inventory
+
+Every reachable screen, window, tab, popup and HUD state of the client, with its source, how
+to reach it headless, and whether it has been looked at in a real render. Owner: the UI/UX
+thread ("Overhaul the game client UI", role `lotl-ui`). Started 2026-12-16 at `main` 2aca1b8.
+
+Render status: **Seen** = captured with the headless client at 2560x1369 (canvas 1280x684)
+in this phase; **Fixed** = changed and re-captured; **Unseen** = not rendered yet in this
+phase (no claim about it). Headless flags are in [../testing-and-tools.md](../testing-and-tools.md).
+
+## Way in (front.rs, space.rs)
+
+| Screen | Source | Headless | Status | Notes |
+|---|---|---|---|---|
+| Sign in / create account | `front.rs` `Screen::Login`, `ui::field` | (first screen; no stop flag) | Unseen | needs a `--stop login` flag (UX-010) |
+| World list | `front.rs` `Screen::Worlds` | `--stop worlds` | Seen | |
+| Characters (8 slots) | `front.rs` `Screen::Characters` | `--stop characters` | Seen | |
+| New character: class grid + detail | `front.rs` `create_screen`, `ui::class_cards`, `ui::class_layout` | `--stop create --class N` | Fixed | UX-001; mode toggle UX-003 |
+| Graveyard | `front.rs` | `--stop graveyard` | Unseen | |
+| Reconnect / errors / notices | `front.rs` `message` | (network fault) | Unseen | |
+
+## HUD (ui.rs `hud`, render.rs, restart.rs, chat.rs)
+
+| Element | Source | Headless | Status |
+|---|---|---|---|
+| Sidebar: minimap, HP/MP/XP, tab icons, quick slots | `ui::hud` | any in-world shot | Seen |
+| Inventory tab (20-slot pack) | `ui::Tab::Inventory` | default | Seen |
+| Gear tab | `ui::Tab::Gear` | `--tab gear` | Seen |
+| Stats tab | `ui::Tab::Stats` | `--tab stats` | Seen |
+| Social tab: Friends / Clan / Ignored | `ui::Tab::Social` | `--tab social|clan|ignored` | Seen (Friends) |
+| Loot panel beside the sidebar | `ui::hud` | loot underfoot | Unseen |
+| Item tooltips | `ui::item_tip`, `draw_tip_at` | `--tip key,...` | Unseen |
+| Drag ghost | `ui::draw_drag` | (mouse) | Unseen |
+| Gold counter, Pass button, bug button | `ui::hud`, `missions::pass_button`, `report.rs` | any | Seen |
+| Space prompts, status chips | `chat::prompt_at`, station `prompt` fns | `--station X:look` | Seen (hideout) |
+| Chat box, open line, whispers | `chat.rs` | `--say`, `--chat-open` | Unseen |
+| Announcements, restart countdown, boss bar, event banner | `restart.rs`, `missions::banner` | admin / events | Unseen |
+| Teleport cooldown box, danger note | `ui::hud` | realm play | Unseen |
+| Waystone hover | `ui::hud` | realm | Unseen |
+| Death / respawn | `front.rs`, `game.rs` | (die) | Unseen |
+| Loading / joining | `main.rs`, `boot.rs` | startup | Unseen |
+
+## Esc menu (ui.rs `menu`, `Page`)
+
+| Page | Headless | Status |
+|---|---|---|
+| Main | `--menu main` | Seen |
+| Settings | `--menu settings` | Seen |
+| Controls | `--menu controls` | Seen |
+| Sound | (click) | Unseen |
+| Shop (Purchase Gold) | `--menu shop` | Seen (UX-009) |
+| Pass / Calendar / Record (open windows) | (click) | Unseen |
+
+## Station windows
+
+| Window | Source | Headless | Status |
+|---|---|---|---|
+| Bank | `trade.rs` `Window::Bank` | `--station bank` | Seen |
+| Shop (NPC) | `trade.rs` `Window::Shop` | `--station shop` | Seen |
+| Market: slots / pick / setup / detail | `trade.rs` `Window::Exchange`, `Mode` | `--station market` | Seen (Slots only) |
+| Purchase gold | `trade.rs` `Window::Gold` | `--menu shop` | Seen |
+| Player stalls | `trade.rs` | `--station stalls` | Seen |
+| Player trade window, request card | `barter.rs` | `--trade B` | Unseen |
+| Forge: Weapon/Ability/Armour/Ring | `workshop.rs` `gear_job` | `--station forge` | Fixed (UX-002) |
+| Forge: Scrap | `workshop.rs` `scrap_job` | `--station scrap` | Fixed (UX-004); confirm state unseen (needs gear in pack) |
+| Forge: Smelt | `workshop.rs` `smelt_job` | `--station smelt` | Fixed |
+| Forge: Plans | `workshop.rs` `plans_job` | `--station plans` | Fixed (locked rows seen) |
+| Workbench: gear, Tools | `workshop.rs` `bench_job`, `tools_job` | `--station bench` | Fixed (gear, `--station tools`) |
+| Enchanting table | `workshop.rs` `gear_job` | `--station enchant` | Fixed (common-item state only) |
+| Alchemy: Brew / Cook | `workshop.rs` `brew_job` | `--station alchemy` | Fixed (Brew, `--station cook`) |
+| Station upgrade footer | `workshop.rs` `window` | any station | Fixed |
+| Pets / incubator | `pets.rs` `window` | `--station pets` | Seen |
+| Ascendant (prestige) | `prestige.rs` | `--station prestige` | Seen |
+| Insurance agent | `insurance.rs` | `--station insurance` | Unseen |
+| Wayfinder missions | `missions.rs` `Windows` | (walk + Space) | Unseen |
+| Battle pass, login calendar | `missions.rs` | (Pass button) | Unseen |
+| Event banner | `missions::banner` | events | Unseen |
+| Record window | `record.rs` | (menu) | Unseen |
+| Training dummies / DPS meter | `dummies.rs` | `--station dummy` | Unseen |
+| Gathering progress | `gather.rs` | (vein + F) | Unseen |
+
+## Staff and tools (not shown to players)
+
+| Window | Source | Headless | Status |
+|---|---|---|---|
+| Admin panel: Players/Items/Bots/Tuning/Reports/Mutes/Server | `admin.rs` | `--admin-tab` | Unseen (tabs migrated to `ui::toggle`) |
+| Bug report | `report.rs` | `--report` | Unseen |
+| lotl-dev pages | `crates/dev` | `lotl-dev --headless --page` | Out of scope (dev tool) |
+
+## Coverage
+
+Baseline 2026-12-16: about 60 screens/states listed, 19 rendered, 6 changed and re-rendered.

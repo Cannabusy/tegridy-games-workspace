@@ -127,7 +127,8 @@ pub struct GoldPack {
     /// The price in US cents.
     pub cents: u32,
     pub gold: i64,
-    /// A ribbon over the card: "Most popular", "Best value", or nothing.
+    /// A ribbon over the card, or nothing. Empty on every pack: Austin removed the unbacked
+    /// "Most popular" / "Best value" claims (2026-12-16, UI ledger UX-009).
     pub badge: &'static str,
 }
 
@@ -136,10 +137,10 @@ pub struct GoldPack {
 pub const GOLD_PACKS: [GoldPack; 6] = [
     GoldPack { name: "Coin Pouch", cents: 500, gold: 5_000_000, badge: "" },
     GoldPack { name: "Coin Purse", cents: 1000, gold: 10_500_000, badge: "" },
-    GoldPack { name: "Gold Chest", cents: 2000, gold: 22_000_000, badge: "Most popular" },
+    GoldPack { name: "Gold Chest", cents: 2000, gold: 22_000_000, badge: "" },
     GoldPack { name: "Treasure Hoard", cents: 4000, gold: 46_000_000, badge: "" },
     GoldPack { name: "Royal Vault", cents: 6000, gold: 72_000_000, badge: "" },
-    GoldPack { name: "Dragon's Hoard", cents: 10000, gold: 130_000_000, badge: "Best value" },
+    GoldPack { name: "Dragon's Hoard", cents: 10000, gold: 130_000_000, badge: "" },
 ];
 
 /// What the shop asks for a health potion (residents never pay more on the Market).

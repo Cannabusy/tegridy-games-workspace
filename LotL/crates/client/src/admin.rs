@@ -229,8 +229,7 @@ impl Admin {
         // Tabs, refresh, close.
         let mut tx = x + 74;
         for (t, name) in [(Tab::Players, "Players"), (Tab::Items, "Items"), (Tab::Bots, "Bots"), (Tab::Tuning, "Tuning"), (Tab::Reports, "Reports"), (Tab::Mutes, "Mutes"), (Tab::Server, "Server")] {
-            let label = if t == self.tab { format!("[{name}]") } else { name.to_string() };
-            if button(c, small, ev, tx, y + 10, 66, 24, &label, true) {
+            if crate::ui::toggle(c, small, ev, tx, y + 10, 66, 24, name, t == self.tab, true) {
                 self.tab = t;
                 self.scroll = 0;
                 self.focus = None;
@@ -400,8 +399,7 @@ impl Admin {
                 let to = self.picked.and_then(|ch| panel.players.iter().find(|p| p.ch == ch)).or(panel.players.iter().find(|p| p.ch == panel.me));
                 let gw = 84;
                 for (k, name) in SHOP_GROUPS.iter().enumerate() {
-                    let label = if k == self.shop_group { format!("[{name}]") } else { name.to_string() };
-                    if button(c, small, ev, x + 12 + k as i32 * (gw + 4), top, gw, 24, &label, true) {
+                    if crate::ui::toggle(c, small, ev, x + 12 + k as i32 * (gw + 4), top, gw, 24, name, k == self.shop_group, true) {
                         (self.shop_group, self.shop_family, self.scroll) = (k, 0, 0);
                     }
                 }
@@ -512,8 +510,7 @@ impl Admin {
                 // Pages on the left, the page's knobs on the right.
                 let (px, pw) = (x + 12, 96);
                 for (i, name) in TABS.iter().chain(["Boosts"].iter()).enumerate() {
-                    let label = if i == self.tune_page { format!("[{name}]") } else { name.to_string() };
-                    if button(c, small, ev, px, top + i as i32 * 30, pw, 26, &label, true) {
+                    if crate::ui::toggle(c, small, ev, px, top + i as i32 * 30, pw, 26, name, i == self.tune_page, true) {
                         self.tune_page = i;
                         self.scroll = 0;
                     }

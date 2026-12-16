@@ -27,6 +27,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | `ui.rs` | Sidebar HUD, tabs, class cards, Esc menu and Settings, drag and drop |
 | `skin.rs` | Nine-slice dark-slate frames for panels, slots, buttons, bars |
 | `textbox.rs` | Wrapping, scrolling text areas (use for any long window text) |
+| (shared UI parts) | `ui::button`, `ui::toggle`, `ui::requirements`/`Need`, `ui::clip_text`: see [ui/UI_DESIGN_SYSTEM.md](ui/UI_DESIGN_SYSTEM.md) before adding a widget |
 | `assets.rs` | Skins, shots, item icons (`icon_key`, `fit_icon`) |
 | `props.rs` | Loot bags, chests, portals (`GATES`), coin piles, bursts, teleport beam |
 | `gates.rs` | Portal opening/closing animations from `S_PORTALS` changes |

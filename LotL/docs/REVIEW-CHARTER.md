@@ -15,7 +15,9 @@ reviewer's reading and says so; Austin's later word replaces it.
 
 - **Approve or reject** finished work against the rules below.
 - **Switch on a candidate** (server flag) once its measurements meet every target in section 3
-  and its regression run is green. Log the measurements in the REV row.
+  and its regression run is green: add the flag to `LotL/deploy/server.args` (copied to the VPS by
+  the release workflow, read by the server at start) and log the measurements in the REV row.
+  Turning it off is deleting the line and releasing.
 - **Release to the private VPS** (play.tegridy.games) through the `LotL release` workflow with
   `run_tests=true` and `wipe_saves=false`. The workflow keeps the rollback build and the
   pre-release save backup; check both steps succeeded.
@@ -91,12 +93,15 @@ endgame character. The reviewer assumes **2-3 active hours a day** to turn "days
 | Upgrades | Deterministic, no failure gambling, no paid shortcut | `forge_plan` has no roll; no money path |
 | Bosses | **LOOT-005 Candidate B approved** (boss rarity by danger) | Applied through the candidate switch with the tables above |
 
-Candidates stay off until they pass every line above; once they do, the reviewer may switch them
+Pass lines apply to a character without drop boosts; boosts (luck builds, events) may shorten waits in proportion. Candidates stay off until they pass every line above; once they do, the reviewer may switch them
 on for the private server and logs it. Austin tunes final prices and drop rates himself; all
 economy numbers stay data-driven.
 
 ### 3.5 Never without Austin
-No wipes, no payments, no Steam or public release, no real-money price change.
+No wipes, no payments, no Steam or public release, no real-money price change. **No UI change
+deployed without Austin's OK** (docs/UI-DIRECTIVE.md, 2026-12-16): before a release, check
+`git diff <live commit>..main -- LotL/crates/client` for UI work and hold the release (or ask him)
+if any is unapproved.
 
 ## 4. How a review runs
 
