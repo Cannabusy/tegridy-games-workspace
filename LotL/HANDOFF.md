@@ -4894,3 +4894,87 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   writes sample logs; `econ_report.py --test`.
 - Register: ECON-014 is Done.
 
+
+## 2026-12-16: S70 DR-01, hatching up off verified, every egg source audited
+
+- Austin's decision 1 (docs/decision-response-2026-12-16.md): egg rarity decides pet rarity.
+  The switch `--egg-hatch-up=off` already existed. The new kernel/tests/egg_hatch_off.rs (4 tests)
+  checks it under the deployed egg configuration:
+  - every egg rarity through the incubator gives a pet of exactly that rarity, with no hatch-up
+    counted;
+  - a bought Rare egg hatches Rare;
+  - pets that hatched up before the switch keep species, rarity, level and abilities, and save
+    the same.
+- The ignored `per_pet_acquisition` prints species pools and the wait for one specific pet.
+- docs/egg-sources-dr01-2026-12-16.md lists every egg and pet route, the five species pools
+  (Divine-only: Dire Wolf, White Tiger, Mammoth, Elephant, T-Rex, Armored T-Rex, Armored
+  Triceratops, Sphynx Cat) and specific-pet mean/median/p90/p99.
+- Not activated: the reviewer swaps `--egg-hatch-up=no-divine` for `off` in deploy/server.args.
+
+## 2026-12-16: S70 DR-03, candidate valuation of every item
+
+- Austin's decision 3: tools/valuation/valuation.py writes a candidate value and one of his
+  appraisal bands for each of the 741 items and each rarity a piece can have. That is 2,835 rows.
+  A value is the cheapest route to the item, in hours times an hour value at the danger played:
+  - drop at the best danger;
+  - forge (bench plus upgrade steps plus catalysts);
+  - gathering;
+  - for Untiered items, home dungeon clears or the event pool.
+- Inputs come from kernel/tests/valuation.rs, two ignored tests:
+  - `design_shares` gives each item's share of drops by danger (`LOTL_SHARE_N` sets draws);
+  - `craft_hours` gives bench and step hours by tier.
+- The audit package builds it (build_package step 4b). The dashboard Items tab has new Candidate
+  and Band columns.
+- Nothing live changes. Findings are in docs/valuation-dr03-2026-12-16.md:
+  - D2: material rows 215-217 are priced 800 per unit instead of the stack price;
+  - 184 rows are above the Mythical band;
+  - 49 Untiered items come only from the event pool;
+  - Divine T0-T5 is catalyst-bound.
+- The D2 code fix and the uncapped-guide flag ship in the protocol 127 batch, together with
+  Market rarity.
+
+## 2026-12-16: gallery defects fixed (Austin's decision response §11, DR-11)
+
+- Workbench > Tools: the "press F by a vein" footer hint is gone (Austin: no on-screen control
+  hints); the tool's tooltip still says it.
+- Reward icon cells (missions, pass, calendar) fit the picture itself, not the 41 px icon box,
+  so the thin Tincture of Warding bottle no longer shrinks to a sliver.
+- Battle Pass "< Tiers" / "Tiers >" are `ACTION_W x ACTION_H`.
+- Characters screen: Play/Delete sit `SP_L` under the card grid; cards give up height (234 to
+  at least 200) on short windows instead of running into them.
+- Gold-pack cards show coin-stack pictures that grow with the pack (`item::coins` looks).
+- Ground textures (draw/src/ground.rs): slab joints (marble, concrete, floor, rubble) and wall
+  mortar are 3 texels wide. At the farthest zoom a pixel spans about 2.3 texels, so 1-texel
+  joints were hit on some rows only and showed as stray dark lines (Pocket Dim floor).
+- Headless `--fixture needsN` pads every station requirement list to N entries (display only)
+  to check wrapping: 6, 10 and 14 stay inside the window at 1024x768 and 2560x1369.
+
+## 2026-12-16: S70 DR-02, coordinated Market rarity migration plan
+
+- docs/market-normalization-review.md §4 is the one migration plan Austin asked for (15:09 UTC).
+  It covers:
+  - existing listings: never converted or destroyed;
+  - server authority: the listing code comes from the escrowed piece;
+  - unconditional rarity readers from 127 on;
+  - rollback: flag off first, and a binary rollback to 126 refused once rarity offers exist;
+  - tests, client confirmation, and one protocol 127 release (with the D2 fix and the
+    uncapped-guide flag, both off or with live guides kept).
+- No code yet. It waits for stream A to agree, because stream A has priority on persistence and
+  protocol.
+
+## 2026-12-16: S70 DR-08, specific-item acquisition times across all sources
+
+- tools/valuation/acquisition.py, run in audit package step 4b and with a `--test`, writes
+  `dr08_specific_item_acquisition.csv`. Each row is one design, rarity and profile (fresh D8,
+  intermediate D14, endgame D20): 8,118 rows of mean, median, p90 and p99.
+- Sources combined: realm kills, dungeon bosses, event bosses and the Abyss add up as drops; the
+  forge (bench, steps, catalyst wait) competes with them.
+- Also written: `dr08_untiered_pool_candidates.csv`, the 49 pieces only the event pool gives,
+  under a smaller pool, a rotation of 10, and the chance multiplier for a 1,000 h median.
+- Findings, in docs/acquisition-dr08-2026-12-16.md:
+  - the forge makes a specific tiered Legendary 1-12 h and a Divine 7-37 h at endgame
+    (median), the same mechanism as UPG-005;
+  - the pool-only Untiered pieces have a median of 86K h, and no pool change alone brings them
+    into the thousands;
+  - Riftbolt Case, Order's End and The Last Barricade come only from holiday events.
+- Analysis only.

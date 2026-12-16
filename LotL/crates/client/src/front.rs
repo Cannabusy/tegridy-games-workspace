@@ -980,10 +980,15 @@ impl Front {
             return;
         }
         let cols = 4;
-        let (cw, ch, gap) = (((w - 80 - (cols - 1) * 14) / cols).min(230), 234, 12);
         let rows = (self.slots as i32 + cols - 1) / cols;
+        // Play and Delete sit a full step (SP_L) under the grid; the cards give up height on short
+        // windows rather than run into them.
+        let by = h - CTA_H - crate::ui::SP_L;
+        let room = by - crate::ui::SP_L - 122;
+        let gap = 12;
+        let (cw, ch) = (((w - 80 - (cols - 1) * 14) / cols).min(230), ((room - (rows - 1) * gap) / rows.max(1)).clamp(200, 234));
         let x0 = (w - (cols * cw + (cols - 1) * gap)) / 2;
-        let y0 = 122 + ((h - 230 - rows * (ch + gap)) / 2).max(0);
+        let y0 = 122 + ((room - rows * (ch + gap) + gap) / 2).max(0);
         let mut play = None;
         for slot in 0..self.slots {
             let (x, y) = (x0 + (slot as i32 % cols) * (cw + gap), y0 + (slot as i32 / cols) * (ch + gap));
@@ -1045,7 +1050,6 @@ impl Front {
             let t = "No characters yet. Make one to begin.";
             c.text(&art.body, (w - art.body.width(t)) / 2, y0 - 30, t, SOFT);
         }
-        let by = h - 80;
         let some = !self.chars.is_empty() && self.waiting.is_none();
         if button(c, &art.body, ev, w / 2 - CTA_W / 2, by, CTA_W, CTA_H, "Play", some) || (some && ev.hit(KEY_ENTER)) {
             play = Some(self.picked);

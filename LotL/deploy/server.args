@@ -9,7 +9,7 @@
 --rarity-b
 --egg-formula-d
 --egg-incubator-top=Rare
---egg-hatch-up=no-divine
+--egg-hatch-up=off
 --gather-candidate
 #
 # REV-003 (upgrade, recipe and scrap candidates) was withdrawn by REV-004 the same day: they still

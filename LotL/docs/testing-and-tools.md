@@ -122,6 +122,12 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 
 ## Drop rate calculator
 
+`python3 tools/valuation/valuation.py --test` checks the candidate valuation (DR-03), and
+`python3 tools/valuation/acquisition.py --test` checks the specific-item acquisition times
+(DR-08). Its
+inputs come from the ignored tests in kernel/tests/valuation.rs, and the audit package builds
+it in step 4b. See [tools/valuation/README.md](../tools/valuation/README.md).
+
 `python tools/drop-calc/build.py --test` (or `tools/drop-calc/build.bat`) writes
 `tools/drop-calc/drop-calc.html`: the game's loot code and content pack in WebAssembly, one
 file that opens from disk. It simulates kills of any enemy or boss by mode, class and loot
