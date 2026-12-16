@@ -124,7 +124,7 @@ no owner (`PUBLIC`) counts on the permadeath row; `egg_listed` counts listings, 
 
 | What | Where | Kind |
 |---|---|---|
-| Per-item guide-price override | `items.json` row `"guide"` (1..`MAX_PRICE`); empty by default | Content |
+| Per-item guide-price override | `items.json` row `"guide"` (1..`MAX_PRICE`); empty by default | Content. Validity against the S62 recipes: [guides-econ002-2026-12-16.md](guides-econ002-2026-12-16.md) |
 | Guide band 1/4..4x of the default | `Exchange::drift`; `--guide-unbounded` (off) removes it | Code, server flag (candidate) |
 | Price limit | `town::MAX_PRICE` = `i64::MAX / MAX_QTY` (technical) | Code |
 | Default-worth cap | `town::VALUE_CAP` = 2,000,000,000 | Code (content decision) |

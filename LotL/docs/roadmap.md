@@ -92,6 +92,13 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Drop calculator (S69, 2026-12-16, ECON-003):** the Economy panel shows the deployed
+economy (rarity B, gathering, bars, essence, catalyst) against old live.
+
+**Guide prices (S69, 2026-12-16, ECON-002, report):** the guides were recomputed against the
+forge and workbench routes. Pricing anchor waits on ECON-006 (Austin). See
+[guides-econ002-2026-12-16.md](guides-econ002-2026-12-16.md).
+
 **Untiered rarity (S69, 2026-12-16, protocol 126, candidate `--ut-rare`, off):** Untiered home
 rows /25, plan rows /20, a blueprint uses up its plan; a named piece 36-127 h fresh by drop,
 blueprint 1.02-1.67x of that. Waits on the reviewer. See

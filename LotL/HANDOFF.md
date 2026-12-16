@@ -4532,6 +4532,23 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 ECON-003, drop calculator shows what is deployed
+
+Economy panel now compares old live against deployed: rarity B for kills and bosses (sim
+`economy_json` dangers carry `b`/`b_boss`; P121-A kept in brackets), gathering and bars labelled
+deployed, and the upgrade table adds essence, the Divine Catalyst wait at the tier's payer ring and
+inputs at guide prices (`catalyst_x`, `catalyst_price`, `essence_price`, tier `ring`/`catalysts`).
+`build.py --test` 9 passed. ECON-003 Done.
+
+## 2026-12-16: S69 ECON-002, guide prices against acquisition times (report)
+
+[docs/guides-econ002-2026-12-16.md](docs/guides-econ002-2026-12-16.md), from the new ignored
+`econ_progression.rs` `measure_guides_against_acquisition`. Plain gear guides are 3-11x the
+workbench recipe at material guides from T3 up, and one essence price can't match every tier.
+Rarity guides are 1.8-17x the forge route, but the Market lists plain, so they reach only
+insurance. Divine cost is mostly the 25M catalyst. No price changed; the anchor is ECON-006.
+Register: ECON-002 Done, CRAFT-005 Done (REV-021), summary recounted.
+
 ## 2026-12-16: S69 CRAFT-005, Untiered pieces made rare (candidate `--ut-rare`, off; protocol 126)
 
 REV-019: Untiered home rows roll 25x less often, their plan rows 20x, and a blueprint uses up its

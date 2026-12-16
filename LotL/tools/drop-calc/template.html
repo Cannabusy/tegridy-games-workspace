@@ -162,16 +162,16 @@
   </div>
   <div class="legend" id="legend"></div>
   <details id="exactBox" open><summary>Exact chances a kill (the game's own arithmetic, before the character mode's copies)</summary><div id="exact" class="info"></div></details>
-  <details id="econBox"><summary>Economy (S59, amendment P121-A): rarity, ore, refining and upgrades, live against candidate</summary>
-    <div class="info">Every candidate number is a candidate, not approved; all are off on live servers (<code>--rarity-candidate</code>, <code>--gather-candidate</code>, <code>--upgrade-candidate</code>). Guide = the Market's initial guide price. Ore rates are the measured active-hour rates of <code>econ_progression.rs measure_gathering</code> (no travel to bank, no monsters). Change any input and the tables follow.</div>
+  <details id="econBox"><summary>Economy: rarity, ore, refining and upgrades (old live against what is deployed now)</summary>
+    <div class="info">"Old live" is the game before the economy candidates. "Deployed" is what <code>deploy/server.args</code> switches on now: rarity B for kills and bosses (<code>--rarity-b</code>), the gathering candidate, bars and essence at the forge (<code>--upgrade-candidate</code>), the Divine Catalyst on the Legendary to Divine step (<code>--divine-catalyst</code>), and kill ore at a fifth (<code>--kill-ore-candidate</code>). The older P121-A rarity candidate (never deployed) is in the every-danger table for reference. Guide = the Market's initial guide price. Ore rates are the measured active-hour rates of <code>econ_progression.rs measure_gathering</code> (no travel to bank, no monsters). Change any input and the tables follow.</div>
     <div class="row" style="flex-wrap:wrap;gap:8px;margin:6px 0">
       <div><label>Danger</label><input type="number" id="eDanger" value="10" min="1" max="20"></div>
       <div><label>Kills an hour</label><input type="number" id="eKph" value="700" min="1" max="60000" step="100"></div>
       <div><label>Gear chance x (luck build)</label><input type="number" id="eLuck" value="1" min="0" max="5" step="0.05"></div>
       <div><label>Guide multiplier Legendary / Divine (x Common)</label><input type="text" id="eMult" value="20/100"></div>
-      <div><label>Ore rate: live x / candidate x (%)</label><input type="text" id="eOre" value="100/100"></div>
+      <div><label>Ore rate: old live x / deployed x (%)</label><input type="text" id="eOre" value="100/100"></div>
       <div><label>Ore a bar</label><input type="number" id="eSmelt" value="2" min="1" max="10"></div>
-      <div><label>Candidate bars x (%)</label><input type="number" id="eBars" value="100" min="1" max="1000" step="5"></div>
+      <div><label>Deployed bars x (%)</label><input type="number" id="eBars" value="100" min="1" max="1000" step="5"></div>
       <div><label>Abyss clear (min)</label><input type="number" id="eClear" value="3.4" min="0.5" max="60" step="0.1"></div>
       <div><label>Realm collapse cycle (min)</label><input type="number" id="eCycle" value="50" min="1" max="600" step="1"></div>
       <div><label>D20 endgame kills an hour</label><input type="number" id="eKph20" value="2600" min="1" max="60000" step="100"></div>
@@ -462,32 +462,34 @@ function econ() {
   const per = (row, ppm) => kph * luck * row.gear_bp / 10000 * ppm / 1e6;
   const row = E.dangers[d - 1], g = guide(row);
   let h = `<h4>Danger ${d}: ${kph} kills an hour, gear ${(row.gear_bp / 100 * luck).toFixed(2)}% a kill (${(kph * luck * row.gear_bp / 10000).toFixed(0)} pieces an hour)</h4>`;
-  h += `<table><tr><th>Rarity</th><th>Guide a piece</th><th>Share live / cand</th><th>Per hour live / cand</th><th>Mean wait live / cand</th><th>Median wait live / cand</th><th>Guide/h live / cand</th></tr>`;
+  h += `<table><tr><th>Rarity</th><th>Guide a piece</th><th>Share old live / deployed</th><th>Per hour old live / deployed</th><th>Mean wait old live / deployed</th><th>Median wait old live / deployed</th><th>Guide/h old live / deployed</th></tr>`;
   let gl = 0, gc = 0;
   for (let k = 0; k < 5; k++) {
-    const a = per(row, row.live[k]), b = per(row, row.cand[k]); gl += a * g[k]; gc += b * g[k];
-    h += `<tr><td>${R[k]}</td><td>${fmt(Math.round(g[k]))}</td><td>${(row.live[k] / 1e4).toFixed(3)}% / ${(row.cand[k] / 1e4).toFixed(3)}%</td><td>${a.toFixed(3)} / ${b.toFixed(3)}</td><td>${t(1 / a)} / ${t(1 / b)}</td><td>${t(Math.LN2 / a)} / ${t(Math.LN2 / b)}</td><td>${fmt(Math.round(a * g[k]))} / ${fmt(Math.round(b * g[k]))}</td></tr>`;
+    const a = per(row, row.live[k]), b = per(row, row.b[k]); gl += a * g[k]; gc += b * g[k];
+    h += `<tr><td>${R[k]}</td><td>${fmt(Math.round(g[k]))}</td><td>${(row.live[k] / 1e4).toFixed(3)}% / ${(row.b[k] / 1e4).toFixed(4)}%</td><td>${a.toFixed(3)} / ${b.toFixed(3)}</td><td>${t(1 / a)} / ${t(1 / b)}</td><td>${t(Math.LN2 / a)} / ${t(Math.LN2 / b)}</td><td>${fmt(Math.round(a * g[k]))} / ${fmt(Math.round(b * g[k]))}</td></tr>`;
   }
   h += `<tr><td><b>All</b></td><td></td><td></td><td></td><td></td><td></td><td><b>${fmt(Math.round(gl))} / ${fmt(Math.round(gc))}</b> (${fmt(Math.round(gl / 12))} / ${fmt(Math.round(gc / 12))} per 5 min)</td></tr></table>`;
-  h += `<h4>Every danger at ${kph} kills an hour</h4><table><tr><th>Danger</th><th>Legendary/h live / cand</th><th>Divine/h live / cand</th><th>Guide/h live / cand</th><th>Boss piece L / D %</th></tr>`;
+  h += `<h4>Every danger at ${kph} kills an hour</h4><table><tr><th>Danger</th><th>Legendary/h old live / deployed (P121-A)</th><th>Divine/h old live / deployed (P121-A)</th><th>Guide/h old live / deployed</th><th>Boss piece L / D % old live / deployed</th></tr>`;
   for (const r of E.dangers) {
-    const gg = guide(r); let a = 0, b = 0; for (let k = 0; k < 5; k++) { a += per(r, r.live[k]) * gg[k]; b += per(r, r.cand[k]) * gg[k]; }
-    h += `<tr><td>${r.danger}</td><td>${per(r, r.live[3]).toFixed(2)} / ${per(r, r.cand[3]).toFixed(3)}</td><td>${per(r, r.live[4]).toFixed(3)} / ${per(r, r.cand[4]).toFixed(4)}</td><td>${fmt(Math.round(a))} / ${fmt(Math.round(b))}</td><td>${(r.boss[3] / 1e4).toFixed(2)} / ${(r.boss[4] / 1e4).toFixed(3)}</td></tr>`;
+    const gg = guide(r); let a = 0, b = 0; for (let k = 0; k < 5; k++) { a += per(r, r.live[k]) * gg[k]; b += per(r, r.b[k]) * gg[k]; }
+    h += `<tr><td>${r.danger}</td><td>${per(r, r.live[3]).toFixed(2)} / ${per(r, r.b[3]).toFixed(3)} (${per(r, r.cand[3]).toFixed(3)})</td><td>${per(r, r.live[4]).toFixed(3)} / ${per(r, r.b[4]).toFixed(4)} (${per(r, r.cand[4]).toFixed(4)})</td><td>${fmt(Math.round(a))} / ${fmt(Math.round(b))}</td><td>${(r.boss[3] / 1e4).toFixed(2)} / ${(r.b_boss[3] / 1e4).toFixed(3)} &middot; ${(r.boss[4] / 1e4).toFixed(3)} / ${(r.b_boss[4] / 1e4).toFixed(4)}</td></tr>`;
   }
-  h += `</table><h4>Gathering (advanced miner: Prospector 2 pieces), and refining at ${smelt} ore a bar</h4><table><tr><th>Ore</th><th>Live ore/h</th><th>Candidate ore/h (working s, yield %)</th><th>Target</th><th>999 ore live / cand</th><th>Bars/h live / cand</th><th>Ore guide each</th></tr>`;
+  h += `</table><h4>Gathering (advanced miner: Prospector 2 pieces), and refining at ${smelt} ore a bar</h4><table><tr><th>Ore</th><th>Old live ore/h</th><th>Deployed ore/h (working s, yield %)</th><th>Target</th><th>999 ore old live / deployed</th><th>Bars/h old live / deployed</th><th>Ore guide each</th></tr>`;
   const coalL = E.ore_live[7] * oL, coalC = E.ore_cand[7] * oC;
   E.metals.forEach((m, i) => {
     const a = E.ore_live[i] * oL, b = E.ore_cand[i] * oC;
     h += `<tr><td>${m}</td><td>${fmt(Math.round(a))}</td><td>${fmt(Math.round(b))} (${E.gather_secs[i]} s, ${E.gather_pct[i]}%)</td><td>${E.targets[i][0]}-${E.targets[i][1]}</td><td>${t(999 / a)} / ${t(999 / b)}</td><td>${(a / smelt).toFixed(0)} / ${(b / smelt).toFixed(0)}</td><td>${E.ore_price[i]}</td></tr>`;
   });
   h += `<tr><td>Coal</td><td>${fmt(Math.round(coalL))}</td><td>${fmt(Math.round(coalC))} (${E.gather_secs[7]} s, ${E.gather_pct[7]}%)</td><td>-</td><td>${t(999 / coalL)} / ${t(999 / coalC)}</td><td></td><td></td></tr></table>`;
-  h += `<h4>Upgrading Common to Divine, self-farmed (live: iron ore at the forge; candidate: bars of the tier's metal x ${(barsX * 100).toFixed(0)}%, a coal a bar from cobalt)</h4><table><tr><th>Tier</th><th>Live iron ore</th><th>Live hours</th><th>Candidate bars (C>U / U>R / R>L / L>D)</th><th>Essence</th><th>Candidate hours</th><th>Weapon guide Common > Divine</th><th>Guide gained per hour of upgrading, live / cand</th></tr>`;
+  h += `<h4>Upgrading Common to Divine, self-farmed (old live: iron ore at the forge; deployed: bars of the tier's metal x ${(barsX * 100).toFixed(0)}%, a coal a bar from cobalt, essence, and ${E.catalyst_x}x-Divine-chance catalyst on the last step, waited for at the tier's payer ring at ${kph} kills an hour)</h4><table><tr><th>Tier</th><th>Old live iron ore</th><th>Old live hours</th><th>Deployed bars (C>U / U>R / R>L / L>D)</th><th>Essence</th><th>Bar hours</th><th>Catalyst (guide ${fmt(E.catalyst_price)}): wait at ring</th><th>Weapon guide Common > Divine</th><th>Inputs at guide prices</th><th>Guide gained per hour of upgrading, old live / deployed (bars + catalyst)</th></tr>`;
   for (const r of E.tiers) {
     const lo = r.forge_ore.reduce((x, y) => x + y, 0), lh = lo / (E.ore_live[1] * oL);
     const bars = r.bars.map(x => Math.round(x * barsX)), tb = bars.reduce((x, y) => x + y, 0);
     const ch = tb * (smelt / (E.ore_cand[r.metal] * oC) + (r.metal >= 4 ? 1 / coalC : 0));
     const gain = r.weapon * ((mD || 100) - 1);
-    h += `<tr><td>T${r.tier}</td><td>${lo}</td><td>${t(lh)}</td><td>${E.metals[r.metal]}: ${bars.join(" / ")} (${tb})</td><td>${r.essence.reduce((x, y) => x + y, 0)}</td><td>${t(ch)}</td><td>${fmt(r.weapon)} > ${fmt(r.weapon * (mD || 100))}</td><td>${fmt(Math.round(gain / lh))} / ${fmt(Math.round(gain / ch))}</td></tr>`;
+    const pr = E.dangers[r.ring - 1], cw = r.catalysts / Math.max(1e-12, per(pr, pr.b[4]) * E.catalyst_x);
+    const ess = r.essence.reduce((x, y) => x + y, 0), inputs = ess * E.essence_price + r.catalysts * E.catalyst_price;
+    h += `<tr><td>T${r.tier}</td><td>${lo}</td><td>${t(lh)}</td><td>${E.metals[r.metal]}: ${bars.join(" / ")} (${tb})</td><td>${ess}</td><td>${t(ch)}</td><td>${r.catalysts}: ${t(cw)} (ring ${r.ring})</td><td>${fmt(r.weapon)} > ${fmt(r.weapon * (mD || 100))}</td><td>${fmt(Math.round(inputs))} + bars</td><td>${fmt(Math.round(gain / lh))} / ${fmt(Math.round(gain / (ch + cw)))}</td></tr>`;
   }
   h += `</table>`;
   // REV-012: the Abyss finale against D20 endgame ordinary farming under rarity B.

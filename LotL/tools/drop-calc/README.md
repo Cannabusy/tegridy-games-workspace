@@ -53,6 +53,13 @@ Added for CRAFT-005 (S69, REV-019): a **REV-019 Untiered rows /25** switch (`--u
 dungeon tables' Untiered item rows roll 25 times less often and plan rows 20 times; the row roll
 and the exact panel both use `EconConfig::table_scale`.
 
+Changed for ECON-003 (S69, 2026-12-16): the Economy panel compares **old live** against
+**deployed** (what `deploy/server.args` switches on): rarity B for kills and bosses (the never
+deployed P121-A candidate stays in brackets in the every-danger table), deployed gathering and
+bars, and in the upgrade table the essence, the Divine Catalyst (one on the Legendary to Divine
+step, waited for at the tier's payer ring at the kills-an-hour input) and the inputs at guide
+prices.
+
 ## Build or refresh it
 
 From `LotL/`:
