@@ -4027,3 +4027,14 @@ had never been measured. Method, numbers and causes:
   requirements.md (S57), HANDOFF-P119.md start table, roadmap.md. Protocol unchanged (121):
   no wire or save format change (the `.claim-<world>` file is transient). Server only. Not
   deployed.
+
+## 2026-12-16: Requirements traceability register (Amendment A §1)
+
+- `docs/requirements-register.md` is the permanent register: 187 granular rows with all 13
+  fields Austin listed, across DOC, PROC, STAB, PERSIST, CLIENT, BUG, NET (first draft on branch
+  `p121a/register`) and FX, EDIT, BENCH, ENC, CLASS, EQUIP, LOOT, GATHER, CRAFT, UPGRADE, RESIDENT,
+  COIN, REWARD, VALUE, PET, MARKET, ECON, AUDIT, MODE, CONTENT, plus Superseded and Conflicts.
+- Found while filling P1 rows: forge rarity upgrades (`workshop::forge_ore`) cost the legacy
+  monster-drop "ore" material, not smelted ingots; ingots are used only by the bench from T3
+  and by tools. Residents still get `RESIDENT_GOLD` (300K) at creation.
+- Keep it current with every commit. Docs only; no code or protocol change.

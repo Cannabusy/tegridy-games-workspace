@@ -33,7 +33,12 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-<!-- SUMMARY -->
+Counted 2026-12-16 over 187 rows: 74 Done (many are standing rules marked "Done (rule)"), 41 Partial,
+68 Open, 3 Experimental-off, 1 Deferred. Open P1 work, in order: FX-001 (ground objects with art),
+FX-002 (coverage matrix), LOOT-002/003, GATHER-001/002, CRAFT-001/002, UPGRADE-001/002,
+RESIDENT-001..003. Open P0: STAB-003 (hand-over polling), STAB-005/006, STAB-010, PERSIST-008/009,
+DOC-001 (line-by-line HANDOFF.md pass). Austin's open calls: Convergence (ENC-002), Demon Pit
+(ENC-006), Druid and Bard (CLASS-001/002), survival figures (BENCH-001 follow-up).
 
 ## Sources and abbreviations
 
@@ -178,3 +183,254 @@ Notes:
 | NET-007 | Load tests: two 1,000-player worlds on one machine, dungeons and transfers under load, production hardware; up to 2,000 players per machine | UD 28; D1339 §6; CR M13 | P4 | Open | - | - | Measured on production hardware | Load run | CR M13 "Designed (4b.7, stage L)" | Not run | NET-006 | active |
 | NET-008 | Every realm, Pocket Dim and dungeon its own instance; scale toward 20,000+ players | CR M7 | P4 | Partial | ARCHITECTURE-SPEC 4b | - | Instances movable to threads, then processes | Review | CR M7 "stage B built" | Later stages open | - | active |
 | NET-009 | No arbitrary world cap; limits come from load results | CR J, #16 | P4 | Partial | kernel load scenes | - | Measured limits published | Load report | CR #16 engine foundation | No network or persistence measurements in that row | NET-007 | active |
+
+## FX: ability visual effects (A §8, P121 §9)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| FX-001 | Thrown grenade lying on the ground drawn with real art (its explosion already has art); every class with the same gap fixed | A §8; T-1216-0434Z | P1 | Open | crates/client/src/render.rs (`Draw::Device` fallback), assets.rs | - | No physical object drawn as a plain circle where art exists | Headless screenshot per class with the object on the ground | BUG-005: render.rs draws devices without art as a plain marker | Art source: Austin's art repo `Cannabusy/2d-art` first, then repo art, then the ability icon | FX-002 | active |
+| FX-002 | Per-ability visual coverage matrix: every class, every ability family, every applicable stage (icon, cast, activation, thrown, projectile, ground object, device, summon, persistent, warning, impact, explosion, status, expiry, destruction) | A §8 | P1 | Open | docs/ability-visual-coverage.md (to write) | - | Every applicable cell inspected and marked art / telegraph / placeholder | Generated from content + headless screenshots | - | - | - | active |
+| FX-003 | Physical grenades, mines, drones, turrets, sentries, traps and devices use existing art or the adapted ability icon, never a generic circle | A §8; P121 §9 | P1 | Partial | assets.rs `dv-<device id>` props | 5df1f35 (LMEM) | Every device id has a sprite | Grep device ids against props | 24 devices got PVFX art (asset-archive memory) | Which devices still fall back: not listed | FX-002 | active |
+| FX-004 | Circles kept where they are telegraphs (range, blast radius, area, warning); physical object and indicator stay distinct | A §8 | P1 | Done (rule) | render.rs | - | Telegraph rings untouched by FX-001 | Review in FX-002 | - | Ongoing rule | - | active |
+| FX-005 | Each visual verified for scale, position, orientation, animation, transparency, lifetime, layering, sync, visibility, performance, readability | A §8 | P1 | Open | - | - | Columns in FX-002 filled | Headless screenshots, frame time | - | - | FX-002 | active |
+| FX-006 | Every remaining placeholder recorded explicitly; effects work not called complete until every stage is inspected | A §8 | P1 | Open | docs/ability-visual-coverage.md | - | Placeholder list in the matrix | Review | - | - | FX-002 | active |
+| FX-007 | Effects communicate authoritative behaviour; no particle build-up, extra allocations or draw-call blowups | P121 §9 | P1 | Open | client vfx.rs | - | Frame time unchanged with every effect on screen | Headless bench | - | - | FX-002 | active |
+| FX-008 | Players 8-direction 64x64; enemies 4 or 8 direction; keep approved substitutions | P121 §9; LMEM character-art | P1 | Done (rule) | - | - | - | - | - | - | - | active |
+| FX-009 | No placeholder sprites: use unused art from Austin's archives and repo; no mismatched stand-ins; Herosmith is the visual standard | CR M2, L; LMEM asset-archive | P1 | Partial | docs/asset-mapping.md | - | Missing-art register empty or each gap waits on Austin | Read asset-mapping.md | Grove beasts done | Birds, shots, device pictures, Sheath icon missing | - | active |
+| FX-010 | Missing-art register across all 20 classes, directional attacks, enemies, bosses, Druid forms, summons, devices, Sheath, projectiles, statuses, terrain, props, food, portals | CR L, #19 | P1 | Partial | docs/asset-mapping.md | - | Register lists every category | Read | Items only | Other categories missing | - | active |
+| FX-011 | Aura of Warding readable; any effect stretched over its reach drawn see-through | T-1215-1737CT | P0 | Done | render.rs | bcabea4 | Small see-through dome | Run client | BUG-004 | - | - | active |
+| FX-012 | Every effect chosen or altered to suit this game (Austin's effects rule) | MEM 2026-12-15 17:37 CT; HP | P1 | Open | - | - | Reviewed per row of FX-002 | Review | HP Start here | - | FX-002 | active |
+
+## EDIT: administrative dungeon and world editor (P121 §10)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| EDIT-001 | Live admin editor: layouts, enemy placement, spawn groups, encounters, bosses, portals, props, collision view, density, difficulty, preview and validation, save/reload, export/import, undo/redo | P121 §10; T-1215-1540CT | P2 | Open | docs/design-live-editor-and-fx.md Part A | - | Each listed operation works on a running test server | Tests + screenshot | Design only | Next step: layout overlay format (Part A step 1) | - | active |
+| EDIT-002 | Editor permission-controlled; malformed configs and bad references refused; versioned and recoverable; players can never invoke it | P121 §10 | P2 | Open | - | - | Tests for refusal and rollback | Tests | - | - | EDIT-001 | active |
+| EDIT-003 | Dungeons felt too small (playtest) | T-1215-1540CT | P2 | Open | content/dungeons | - | Sizes reviewed with the editor | Review | - | Through the editor, not code | EDIT-001 | active |
+
+## BENCH: benchmark method and encounter measurements
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BENCH-001 | Corrected S53 survival rows primary, human-like dodge beside them, old rows historical with the leash defect named | P121 §4; UD 12 | P2 | Done | crates/kernel/tests/class_bench.rs | 387c659 | Rows labelled | Read report | docs/benchmark-method-and-encounters.md | - | - | active |
+| BENCH-002 | Benchmarks separate engaged/disengaged time, damage dealt/received, healing, mitigation, targeting, ability use, mana, consumables, completion, death attribution, solo and group | P121 §4 | P2 | Partial | class_bench.rs, combat_investigation.rs | 387c659 | Every listed column present | Read CSV headers | S53 engaged-time, threat target, death attribution | Mitigation and consumable columns unconfirmed | - | active |
+| BENCH-003 | Multiple seeds and realistic compositions before significant balance recommendations | P121 §4 | P2 | Partial | class_bench.rs | - | Every recommendation backed by more than one seed | Review | Bosses 5 seeds | Class survival one seed (UD limits) | - | active |
+| BENCH-004 | Abyss realm-collapse stages measured with a harness, without changing collapse progression | P121 §12; CR S44 | P2 | Open | dungeon_runs.rs | - | Each stage: requirements, difficulty, time, clear rate, rewards | Harness run | - | Stages open only on collapse | - | active |
+
+## ENC: Convergence and Demon Pit
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ENC-001 | Convergence stays pinnacle; no Architect nerf because the controller struggles; mechanics over numbers | P121 §5; CR H | P2 | Done (rule) | - | - | - | - | - | - | - | active |
+| ENC-002 | Off-by-default config: Convergence ordinary enemies at danger 20 / 18 / 16, Architect always 20; same seeds; 1/2/4/8 players; clear rates, death attribution, trash time, boss time, profitability | P121 §5; UD 14 | P2 | Open | content/dungeons, kernel | - | Flag off by default; comparison report | Tests + report | S53 counterfactual danger 13 only | Austin's open call "Convergence" | ENC-003 | experimental |
+| ENC-003 | Better benchmark controller: route planning, prioritisation, avoiding needless fights, coordination, threat awareness, abilities, human-like dodge | P121 §5 | P2 | Partial | kernel brain, combat_investigation.rs | 387c659 | Controller features listed exist | Review | Dodge overlay (S53) | Route planning, coordination missing | - | active |
+| ENC-004 | Convergence objective with dimensional anchors that change the final fight; harder unstable-anchor variant | CR H, #12 | P2 | Open | - | - | Objective playable | Test + playtest | Four-seal attempt withdrawn | - | - | deferred |
+| ENC-005 | Testers learn stagger-window burst and consumables | CR #13 | P2 | Open | brain | - | Controller uses both | Test | - | - | ENC-003 | active |
+| ENC-006 | Demon Pit: two off-by-default demon-spawn attack tables (~235 DPS; 350-400 DPS; starting numbers in P121 §6); all 12 spawn and the Demon Lord kept; same-seed comparison | P121 §6; UD 15 | P2 | Open | content/monsters | - | Flags off; report with received damage, death attribution, clear rates, duration | Tests + report | S53: spawn fire the boss's attacks (178 of 212 killing blows) | Austin's open call "Demon Pit" | - | experimental |
+
+## CLASS: Druid, Bard and class rules
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CLASS-001 | Druid: every Charm and form benchmarked separately on the P121 §7 list; forms keep identities; disabled candidates where justified | P121 §7; UD 13 | P2 | Partial | combat_investigation.rs | - | Per-form table | Report | Wolf/Bear 72 health lost per engaged second | Austin's open call "Druid/Bard" | BENCH-003 | active |
+| CLASS-002 | Bard: personal DPS, ally DPS gained, uptime, range, mana, solo and party survival at 2/4/8, each Lute | P121 §8; UD 13 | P2 | Partial | - | - | Per-Lute table | Report | Ballad adds range not damage | Austin's open call "Druid/Bard" | - | active |
+| CLASS-003 | No generic class-wide buffs, new forms or new equipment | P121 §1, §7, §8 | P2 | Done (rule) | - | - | - | - | - | - | - | active |
+| CLASS-004 | Classes with similar weapon, ability or armour types share equipment families; new families allowed when they change play | VR; LMEM 2026-12-14 | P2 | Done (rule) | - | - | - | - | - | - | - | active |
+| CLASS-005 | Three builds per class minimum; each class set balanced on its own for endgame; T7-T10 identities by danger band | LMEM IR2 2026-12-14 | P2 | Partial | class_bench.rs | - | Three viable builds measured per class | Bench | 220 loadouts measured (S32) | Not judged per class | - | active |
+
+## EQUIP: equipment utility measurements (P121 §11, S50)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| EQUIP-001 | Measure each listed item by its real function (Prospector, Alchemist, Echo Chamber, Equilibrium, Architect's Seal, Event Horizon, Vial, Realitybreaker, The Origin, Mantle, Legionbreaker, others flagged) | P121 §11 | P2 | Partial | equipment_measure.rs, unique_utility.rs | 9b2bd1d, a8f3a72 | Every item has a function-appropriate measure | Report | equipment-measurements.md, unique-utility.md | Legionbreaker; Event Horizon in dense groups and control; Seal across ability types | - | active |
+| EQUIP-002 | Prospector and Alchemist two-piece consolidation without new pieces | P121 §11; UD 6-7 | P2 | Experimental-off | bal/equipment | 98f7a7c | Decision recorded | Review | S36 | Decision pending | - | experimental |
+| EQUIP-003 | No recursion, duplication, cooldown bypass or reward multiplication from equipment effects | P121 §11 | P2 | Done | equipment_echo.rs, equipment_chains.rs | 98f7a7c | Tests | Tests | S35-S37 | - | - | active |
+| EQUIP-004 | Vial of Black Rot bounded spread, incl. pet-triggered kills where appropriate | P121 §11; UD 11 | P2 | Partial | devices::Chain | 98f7a7c | Tests; pet trigger decided | Tests | equipment_chains.rs | Pet trigger: decision pending | - | active |
+| EQUIP-005 | Event Horizon wearers take 42-71% more damage in survival runs | CR S43 | P2 | Open | unique_utility.rs (#[ignore] expectation) | a8f3a72 | Explained or fixed | Test | Failing ignored expectation | - | - | active |
+
+## LOOT: loot rarity progression (A §2-§3, P121 §25)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| LOOT-001 | Legendary and Divine genuinely rare, above all in danger 1-10 (playtest: over 200M guide value in about 5 minutes; 14-20 feels closer) | A §2; T-1216-0434Z | P1 | Open | crates/shared/src/loot.rs | - | Measured Legendary/Divine per active hour in danger 1-10 within the candidate targets | Kernel measurement per hour, live vs candidate | - | - | LOOT-002 | active |
+| LOOT-002 | Audit the whole acquisition pipeline (base rates, kill frequency, boss, elite, conditional rarity, independent rolls, class weighting, luck, Fortunate, Fortune, sets, UT, completion rewards, residents, upgrading, guide multipliers) and say whether the excess is supply, valuation or both | A §2 | P1 | Open | docs/loot-progression-audit.md (to write) | - | Report attributes the 200M/5 min to its sources | Exact + measured | - | Not solved by lowering guide prices alone | - | active |
+| LOOT-003 | Danger-based ordinary rarity table (A §3 table, conditional on a gear drop) as an off-by-default candidate | A §3 | P1 | Open | loot.rs (`LootConfig`) | - | Flag off; exact tables tested | Tests | - | Austin reviews numbers | LOOT-002 | experimental |
+| LOOT-004 | Boss, elite, set and signature UT rarity tables evaluated separately; no universal multiplier that makes low bosses beat high ordinary farming | A §3 | P1 | Open | loot.rs | - | Per-source tables in the candidate | Exact | - | - | LOOT-003 | experimental |
+| LOOT-005 | Report per active hour: drops, each rarity, mean/median intervals, percentiles, sellable value, direct gold, profitability; low-level and endgame characters on low danger; both modes; luck builds; live and candidate | A §3; P121 §25 | P1 | Open | kernel tests | - | Table per danger 1-20 | Measurement | - | Reuse S42 harness | LOOT-003 | active |
+| LOOT-006 | Ordinary loot stays available for new players; do not cut every reward | A §3 | P1 | Done (rule) | - | - | Common/Uncommon per hour not lower than live in the candidate | Measurement | - | - | - | active |
+| LOOT-007 | Earlier candidate (`--loot-candidate`): danger 11-20 gear 11-15%, potions on the tier row | CR S42, S45; UD 1-2 | P1 | Experimental-off | loot::CANDIDATE | fff9967 | Flag off | Tests | loot-candidate-comparison.md | To be reconciled with LOOT-003 (conflict C-3) | - | experimental |
+| LOOT-008 | 119 acquisition classifications, batches A-G | CR S45; UD 4 | P3 | Partial | docs/acquisition-review.md | fff9967 | Decision applied | Review | Proposals only | Decision pending | - | active |
+| LOOT-009 | Danger 11-20 gear and potion chance stop at ring 10 | CR S18 | P1 | Partial | loot.rs | - | Addressed by the candidate | Exact | Investigated only | Feeds LOOT-003 | - | active |
+| LOOT-010 | Per-player damage threshold loot, independent rolls, personal bags; XP killer full, others half | MEM 2026-12-12 | P1 | Done (rule) | kernel | - | - | - | - | - | - | active |
+
+## GATHER: gathering production (A §4, P121 §18)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GATHER-001 | Audit every ore and gathering resource: node density, capacity, respawn, action time, success, yield, tools, skill, Prospector, modifiers, travel, residents, routes, danger | A §4 | P1 | Open | crates/kernel/src/gather.rs, crates/shared/src/gather.rs | - | Report per resource | Measurement + exact | - | Playtest: ore far too fast | - | active |
+| GATHER-002 | Candidate ore per active hour: Copper 450-500, Iron 425-475, Silver 400-450, Gold 375-425, Cobalt 350-400, Crimsonite 275-350, Riftstone 200-300 (names match `item::METAL_NAMES`); Coal and every new resource included | A §4 | P1 | Open | shared/src/gather.rs | - | Ordinary, advanced and optimized setups measured inside the bands | Kernel measurement | - | Austin reviews numbers | GATHER-001 | experimental |
+| GATHER-003 | Optimized bonuses do not trivialize; tool and skill progression kept | A §4 | P1 | Done (rule) | - | - | Optimized stays under ~2x ordinary | Measurement | - | - | GATHER-002 | active |
+| GATHER-004 | Same analysis for herbalism, fishing, cooking and other professions; fishing's 3.75M/h is item value, not gold | A §4; P121 §18; UD 18 | P1 | Open | fishing-rng-correction.md | - | Per-profession table | Measurement | - | - | GATHER-001 | active |
+| GATHER-005 | Fishing 1-3 fish a third each; rod lands its tier's fish | CR S47; FND 26 | P1 | Done | kernel gather | bf0306b, c60ef39 | Tests | Tests | S47 | Keep or revert species fix: decision pending | - | active |
+| GATHER-006 | Resources stack to 999 | MEM 2026-12-12 | P1 | Done (rule) | item.rs | - | - | - | - | - | - | active |
+
+## CRAFT: refining and crafting recipes (A §5, §7; P121 §34)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CRAFT-001 | Full crafting dependency graph: raw ore, bars, fuel, secondary materials, processing, smelting, crafting, forging, upgrade, enchanting, stations | A §5; P121 §34 | P1 | Open | crates/shared/src/workshop.rs, kernel/src/stations.rs | - | Generated graph exported | Tool + test | - | - | - | active |
+| CRAFT-002 | Unused resources, obsolete recipes, missing dependencies and disproportionate costs identified | A §5; T-1216-0434Z | P1 | Open | workshop.rs | - | Listed in the graph report | Review | Seen 2026-12-16: forge rarity upgrades (`forge_ore`) cost the legacy monster-drop "ore" material, not smelted ingots; ingots used only by the bench from T3 (`bench_ingots`) and tools | - | CRAFT-001 | active |
+| CRAFT-003 | Recipe rework candidate: raw resources demanded by refining; bars demanded by crafting and upgrading; no trivial legacy recipe bypasses the new economy | A §5 | P1 | Open | workshop.rs | - | Off-by-default recipe set | Tests | - | Austin reviews numbers | CRAFT-001 | experimental |
+| CRAFT-004 | Detect circular recipes, item multiplication, currency generation, invalid references, duplicate outputs, loops, conversion exploits | P121 §34; A §6 | P1 | Open | kernel tests | - | Graph test fails on any of these | Test | - | Scrap (15%) included | CRAFT-001 | active |
+| CRAFT-005 | Players can specialize (gather, refine, fight) and trade materials | A §5 | P1 | Done (rule) | - | - | - | - | - | - | - | active |
+| CRAFT-006 | One interconnected resource flow analysis per resource and equipment category (sources, quantities, conversions, dependencies, consumption, destruction, residents, demand, supply, time, guide value) before valuations | A §7 | P1 | Open | docs (to write) | - | Table per resource | Report | - | Blocks VALUE-001 | GATHER-001, CRAFT-001, LOOT-002 | active |
+
+## UPGRADE: equipment rarity upgrading (A §6)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| UPGRADE-001 | Every upgrade path evaluated (C-U, U-R, R-L, L-D, direct, tier, special, set, UT) with total material and self-farmed time | A §6; T-1216-0434Z | P1 | Open | workshop.rs `forge_ore`, `forge_plan` | - | Table per path and tier | Exact + gather rates | Today `forge_ore` = 10 x r^2 x (tier+2) legacy ore per step, forge tier caps rarity | Playtest: Divine too easy | GATHER-001 | active |
+| UPGRADE-002 | Candidate bar costs (mid-tier illustration 10/30/120/350 bars at 3 ore a bar) with secondary materials, tier- and item-specific | A §6 | P1 | Open | workshop.rs | - | Off-by-default cost table | Tests | - | Today SMELT_ORE = 2 | UPGRADE-001 | experimental |
+| UPGRADE-003 | Common-to-Divine self-farmed targets: T1-T3 2-4 h, T4-T6 4-8 h, T7-T8 8-15 h, T9 15-25 h, T10 25-50 h; eligible UT individually | A §6 | P1 | Open | - | - | Candidate lands inside the bands | Exact from GATHER-002 rates | - | - | UPGRADE-002 | experimental |
+| UPGRADE-004 | No failure gambling, no paid shortcut, no artificial waiting as the cost | A §6 | P1 | Done (rule) | - | - | - | - | - | - | - | active |
+| UPGRADE-005 | Combat drops vs crafted upgrades: neither invalidates the other; rarity and enchant interactions checked; no profitable loops, multiplication or rarity bypass | A §6 | P1 | Open | - | - | Report + CRAFT-004 test | Test | - | - | CRAFT-004 | active |
+
+## RESIDENT: resident economy corrections (P121 §14, approved)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RESIDENT-001 | No starting gold for residents | P121 §14 | P1 | Open | crates/kernel/src/config.rs `RESIDENT_GOLD`, world.rs | - | New residents start with 0 | Test | Code still grants 300K (`RESIDENT_GOLD`) | Approved correction | - | active |
+| RESIDENT-002 | No passive daily gold for residents | P121 §14 | P1 | Open | kernel | - | No daily grant | Test | - | Approved | - | active |
+| RESIDENT-003 | Residents never buy on the Market or place buy orders | P121 §14; MEM 2026-12-12 | P1 | Open | kernel brain / market | - | No resident buy in any run | Test | UD 23 (whether residents buy) | Approved | - | active |
+| RESIDENT-004 | Resident selling kept and configurable | P121 §14 | P1 | Done (rule) | - | - | - | - | - | - | - | active |
+| RESIDENT-005 | Resident balances tracked apart: loot, sales, earlier grants, production, listings, human purchases from residents, unsold stock; reported as sequestered | P121 §14, §36 | P1 | Partial | kernel/src/watch.rs, economy-residents.tsv | 37b6afc | Each listed counter exists | Test | S48 split | Split by origin missing | - | active |
+| RESIDENT-006 | No mission, calendar, membership or pass currency for residents; no fake trades or history | P121 §14 | P1 | Open | kernel | - | Test | Test | - | - | - | active |
+| RESIDENT-007 | Existing balances not deleted without a reviewed migration; no human wipe | P121 §14; A §10 | P1 | Done (rule) | - | - | - | - | - | - | - | active |
+
+## COIN: currency issuance and dungeon coins (P121 §15-16)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| COIN-001 | 1M gold = about $1 purchase reference; no NPC selling, no alchemy, Shop never buys | P121 §15; MEM | P3 | Done (rule) | town.rs | - | - | - | - | - | - | active |
+| COIN-002 | Currency creation tracked apart from transfers | P121 §15, §36 | P3 | Partial | kernel/src/econ.rs | - | Every source and sink a column | Test | gold_made, calendar_gold (S12) | Full source list in P121 §36 | - | active |
+| COIN-003 | Renewable gold pouches replaced by dungeon boss coin stacks (P121 §16 table) as a candidate; old pouches keep working | P121 §16 | P3 | Open | - | - | Flag off; exactly-once, atomic, checked 64-bit, reconnect, crash and replay safe | Tests | - | Decision pending | - | experimental |
+| COIN-004 | Coin rolls independent of Fortunate, Fortune, Forager; knobs per mode, dungeon, boss, eligibility, distribution, events; softcore 25/50/100% compared | P121 §16 | P3 | Open | - | - | Knobs exist | Tests | - | - | COIN-003 | experimental |
+| COIN-005 | Accounts start with 0 gold; gold scarce; no gold from kills; short labels | MEM 2026-12-13 | P3 | Done (rule) | - | - | - | - | - | Coin candidate is the directive's exception | - | active |
+
+## REWARD: profitability, recurring rewards, pass, monetization (P121 §17-21)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| REWARD-001 | Profitability targets per activity (P121 §17 table) with new gold, item value, rare EV, costs, losses, tax and realized profit kept apart | P121 §17 | P3 | Open | - | - | Table per encounter and profession | Simulation | gold-generation-model.md (partial) | - | LOOT-005, GATHER-001 | active |
+| REWARD-002 | Recurring rewards 15M free / 30M member, monthly and seasonal both modeled, neither active | P121 §19 | P3 | Open | - | - | Both models in the simulation | Simulation | - | Decision pending | ECON-004 | experimental |
+| REWARD-003 | Membership $5-10 ($7.99 reference), no paid power, no punishing missed days | P121 §19, §21 | P3 | Open | monetization-architecture.md | - | Model | Simulation | Proposal only | - | - | experimental |
+| REWARD-004 | 60-90 day pass, about 50 levels, premium returns about 75% as gold ($9.99 / 7.5M), retroactive premium unlock | P121 §20 | P3 | Open | - | - | Model | Simulation | - | - | - | experimental |
+| REWARD-005 | No real payments, loot boxes, fake discounts, paid best-in-slot | P121 §21; A §10 | P3 | Done (rule) | - | - | - | - | - | - | - | active |
+
+## VALUE: item valuation (P121 §22-24)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| VALUE-001 | Complete per-item valuation registry with every P121 §22 field; retired, internal and unobtainable apart | P121 §22 | P3 | Open | tools/audit-export | - | Every item id has a row | Export | item_availability.json (S30) | After CRAFT-006 (A §7) | CRAFT-006 | active |
+| VALUE-002 | Acquisition-time distributions (median, p90, p95, p99) from the P121 §23 formula | P121 §23 | P3 | Open | - | - | Per rare item | Exact | - | - | LOOT-005 | active |
+| VALUE-003 | Rare and megarare classifications on existing items; no new megarares | P121 §24 | P3 | Open | - | - | Candidates listed | Review | - | - | VALUE-001 | active |
+| VALUE-004 | Austin sets final prices and drop rates; all numbers data-driven | SCE; CR C1 | P3 | Done (rule) | economy-config.md | - | - | - | - | - | - | active |
+| VALUE-005 | E1 VALUE_CAP, E2 guide band, E3 plain listings, E4 resident listing prices, E5 issuance by stage, E6 abuse thresholds | UD 20-25 | P3 | Partial | pricing.rs, watch.rs | 37b6afc | Decisions applied | Review | Reports written | Decision pending | - | active |
+
+## PET: pets (P121 §26)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PET-001 | Formula C, incubator top off, hatch-up options, all off | P121 §26; CR S46; UD 16 | P3 | Experimental-off | kernel pet config flags | e030482 | Flags off | pet_config.rs | S46 | Decision pending | - | experimental |
+| PET-002 | Unlimited high-rarity NPC egg supply vs rare pet acquisition | P121 §26 | P3 | Partial | - | - | Recommendation with measurements | Report | pet-economy-investigation.md §11 | - | - | active |
+| PET-003 | One home for resident egg counts | UD 17 | P3 | Open | econ.rs, watch.rs | - | One file | Review | - | - | - | active |
+| PET-004 | Pets in the Hideout; hi-res pets only | MEM | P3 | Done (rule) | - | - | - | - | - | - | - | active |
+
+## MARKET: Market architecture and analytics (P121 §27-35)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| MARKET-001 | No economic buy limits, floors, bands or automatic corrections; flipping legitimate | P121 §13, §28; CR S9, S34 | P3 | Done | town::buy_limit | 7254ee3 | Test | economic_integrity | S34 | - | - | active |
+| MARKET-002 | Rarity normalization A vs B compared; listing confirmation says what is removed; no silent change | P121 §27; UD 22 | P3 | Partial | market-normalization-review.md | 37b6afc | Decision + confirmation text | Review | Report | Decision pending | - | active |
+| MARKET-003 | Separate price layers, per-item guide overrides, checked 64-bit totals | P121 §28 | P3 | Done | shared/src/pricing.rs | 37b6afc | Tests | Tests | S48 | - | - | active |
+| MARKET-004 | Durable, idempotent transaction records with every P121 §29 field | P121 §29 | P3 | Partial | market-trades.tsv | - | Every field present; no duplicate on replay | Test | S14 history | Missing fields (offer ids, config version, participant class) unchecked | - | active |
+| MARKET-005 | Statistics (bid/ask, VWAP, medians, depth, fill times, volatility, human/resident/admin volume) and 5m/1h/1d aggregates with update markers, off the tick | P121 §30-31 | P3 | Open | - | - | Aggregates written | Test | market-prices.tsv hourly (S14) | - | MARKET-004 | active |
+| MARKET-006 | Spread/flip, shock and processing reports; read-only API architecture | P121 §32-35 | P3 | Open | - | - | Reports from records | Review | - | - | MARKET-005 | active |
+| MARKET-007 | Global Market across machines | CR S23, S31 | P4 | Open | cross-world-market-requirements.md | - | - | - | Design only | - | - | deferred |
+| MARKET-008 | Enchantments wiped on listing so listings stack | MEM 2026-12-11 | P3 | Done (rule) | town::listing | - | - | - | - | - | - | active |
+
+## ECON: telemetry, configuration, simulation, dashboard (P121 §36-39, CR C)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ECON-001 | Telemetry by mode; admin shop, god mode and generated items excluded | CR C2-C3, #5, #7 | P3 | Done | econ.rs, economy.tsv | - | Tests | Tests | CR #5, #7 | No dev-client page | - | active |
+| ECON-002 | Central configuration and editing for item values, shop prices, Market fees, drop tables, mode multipliers, resource rates, crafting costs, plan rates, currency sources and sinks | CR C1, #6 | P1 | Partial | economy-config.md | - | Every listed number in data | Grep | CR #6 | Still in code: drop odds by ring, UT odds, shop fixed prices, crafting and station costs, gather amounts, fees. The P1 candidates (LOOT, GATHER, UPGRADE) should land as data | - | active |
+| ECON-003 | Currency and item lifecycle accounting (P121 §36-37) | P121 §36-37 | P3 | Partial | econ.rs, pet_econ.rs | - | Every listed bucket | Test | - | - | - | active |
+| ECON-004 | Configurable simulation, 10 to 10,000 players, 30 days to 10 years | P121 §38 | P3 | Open | - | - | Simulator runs every scenario | Report | - | - | - | active |
+| ECON-005 | Admin economy reporting with alerts that never change values | P121 §39 | P3 | Open | - | - | - | - | - | Conflict C-4 | - | active |
+| ECON-006 | Measure gold production, sinks, resource production, recipe costs and acquisition times per mode before any value is final | CR C4 | P1 | Open | - | - | - | - | - | Same work as LOOT-005, GATHER-001, UPGRADE-001 | - | active |
+
+## AUDIT: audit package, calculator, dashboard (P121 §40-42, A §10)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AUDIT-001 | Calculator covers the revised rarity candidates, resource production and upgrade costs | A §10 | P1 | Open | tools/lotl-drop-calc.html | - | Calculator shows each candidate beside live | Open in browser | Live/candidate loot only (S42) | - | LOOT-003, GATHER-002, UPGRADE-002 | active |
+| AUDIT-002 | Interactive dashboard relating gathering speed, refining ratio, upgrade cost, loot acquisition and item value | A §10; P121 §41 | P3 | Open | - | - | Edits recompute the chain; CSV/JSON export with stable ids; never applied live | Open in browser | - | - | AUDIT-001 | active |
+| AUDIT-003 | Comprehensive audit (25 items of P121 §40) | P121 §40 | P3 | Open | tools/audit-export | - | Every item present | Review | - | - | - | active |
+| AUDIT-004 | Offline dashboard features of P121 §41 | P121 §41 | P3 | Open | - | - | - | - | - | - | AUDIT-002 | active |
+| AUDIT-005 | No unsupported confidence on prices | P121 §40 | P3 | Done (rule) | - | - | - | - | - | - | - | active |
+| AUDIT-006 | Package, calculator and dashboard from one revision with build metadata; stale findings removed; TEST_SERVER refreshed | P121 §42 | P3 | Partial | tools/audit-export/build_package.py | a3bdb64 | Metadata matches the live build | Build | HP: TEST_SERVER still a3bdb64 | Refresh at next build | - | active |
+
+## MODE: character modes and death (CR A, B)
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| MODE-001 | Softcore death keeps the four worn pieces, level, XP, elixirs, prestige, mastery; the whole pack is destroyed | CR A1, #1; SCE | P0 | Done | kernel modes.rs | - | Tests | Tests | Protocol 95 | Not human played | - | active |
+| MODE-002 | Mode indicators at selection, inspection, nameplates, records, leaderboards; separate records by mode | CR A4, #4 | P2 | Partial | client | - | All five places | Screenshot | Character cards seen | Nameplate unseen; Record window and separate records missing | - | active |
+| MODE-003 | Reward multipliers per mode and category, applied once, guaranteed rewards never chance | CR B, #2 | P1 | Done | kernel | - | Tests | Tests | CR #2 | Knob pages not seen on screen | - | active |
+| MODE-004 | One unified economy across modes (shared bank, Market, trading, crafting) | SCE; CR A5 | P1 | Done (rule) | - | - | - | cross_mode.rs | S47 | - | - | active |
+
+## CONTENT: content, world and progression systems
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CONTENT-001 | Content freeze: no new items, equipment or unrelated features | P121 §1; A §10 | P0 | Done (rule) | - | - | - | - | - | - | - | active |
+| CONTENT-002 | Twelve missing danger levels built | CR #14; S44 | P2 | Partial | content/dungeons | merged at protocol 119 | Each dungeon has its region | dungeon_runs.rs | Built and tested | Regions for 11+ wait | - | active |
+| CONTENT-003 | Older dungeons raised to their standard one by one | CR I1, #15 | P2 | Open | - | - | - | - | - | Content freeze | - | deferred |
+| CONTENT-004 | Abyss stays; danger 1-20 smooth; nothing retired; 20 dungeons a target not a cap | LMEM 2026-12-14 | P2 | Done (rule) | - | - | - | - | - | - | - | active |
+| CONTENT-005 | Unique rewards reviewed against identities; per-mode acquisition time; slower routes; more plan-only recipes | CR E, F, #9, #10 | P2 | Partial | unique-rewards.md | a8f3a72 | - | - | S27, S43 | - | - | active |
+| CONTENT-006 | Mastery challenges, survival feats, cosmetics, cosmetic ability effects | CR G, #11 | P2 | Partial | client record.rs | - | - | - | Feats and titles seen | Cosmetics not implemented | - | active |
+| CONTENT-007 | Realm procgen up front, waystones, friend teleports, 10 s cooldown | CR M8-M12 | P2 | Partial | kernel world.rs | - | - | - | M9-M11 done | M12 up-front generation stage D | - | active |
+
+## BUG additions from the 2026-12-16 playtest
+
+| ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BUG-009 | Legendary and Divine far too common in danger 1-10 | T-1216-0434Z | P1 | Open | - | - | See LOOT-001 | - | - | - | LOOT-001 | active |
+| BUG-010 | Hideout upgrades reach Divine far too easily | T-1216-0434Z | P1 | Open | workshop.rs | - | See UPGRADE-001 | - | - | - | UPGRADE-001 | active |
+| BUG-011 | Ore far too fast (target 2-3 h per 999 stack) | T-1216-0434Z | P1 | Open | gather.rs | - | See GATHER-002 | - | - | - | GATHER-002 | active |
+| BUG-012 | New ores, bars and smelting unused by crafting and upgrade recipes | T-1216-0434Z | P1 | Open | workshop.rs | - | See CRAFT-002 | - | - | - | CRAFT-002 | active |
+
+## Superseded
+
+| ID | Was | Now | Source |
+|---|---|---|---|
+| SUP-001 | Phase order A-H (P121 §44) | Priorities 0-4 (A §9) | A §9 |
+| SUP-002 | Release to live when a batch is done (2026-12-11) | Private VPS deploys after full regression with backups and rollback; public release only on Austin's yes | P121 §1; CR O |
+| SUP-003 | Insurance Agent cover | Fatekeeper converts modes only; old cover paid back on load | CR S8 |
+| SUP-004 | Permadeath bags anyone can open for 5 minutes | Items destroyed | CR S7 |
+| SUP-005 | Renewable ultra-rare Gold Pouch | Dungeon boss coin candidate (COIN-003); old pouches keep working | P121 §16 |
+| SUP-006 | 4 h Market buy limits | No economic buy limits | CR S9, S34; P121 §13 |
+| SUP-007 | Softcore keeps 12 pack slots; mode switch either way | CR "Superseded" table | SCE |
+| SUP-008 | "No economy dashboard" (2026-12-12) | Admin reporting and offline dashboard required | P121 §39, §41; A §10 |
+
+## Conflicts between sources
+
+| ID | Conflict | Applies | Status |
+|---|---|---|---|
+| C1 | Boss Divine 0.758% vs 0.735%: UD 5 says not shown within sampling error, HP S45 says sampling noise (z 1.67; 96M pieces z 0.67) | S45 evidence is newer and has the test; update UD 5 at the next package | Open (doc fix) |
+| C2 | MEM "bots never buy" vs code that may still let residents buy (UD 23) | RESIDENT-003 enforces it as an approved correction | Open until RESIDENT-003 |
+| C3 | Earlier `--loot-candidate` raises danger 11-20 gear vs A §3 lowering high rarity at low danger | Both stay off; build A §3 so both can be compared | Open |
+| C4 | MEM login calendar 500K/month and pass 1M/month vs P121 §19 15M/30M budgets | P121 budgets are candidates; live amounts stay until Austin reviews | Open, decision pending |
+| C5 | HP "hand-over polling, then Phase B effects, then editor" vs A §9 | A order: P0 (hand-over polling, register, integrity) then P1 (visuals, loot, gathering, recipes, upgrades, residents) before the editor (P2) | Resolved by precedence |
