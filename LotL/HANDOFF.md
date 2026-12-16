@@ -4916,3 +4916,16 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   joints were hit on some rows only and showed as stray dark lines (Pocket Dim floor).
 - Headless `--fixture needsN` pads every station requirement list to N entries (display only)
   to check wrapping: 6, 10 and 14 stay inside the window at 1024x768 and 2560x1369.
+
+## 2026-12-16: S70 DR-02, coordinated Market rarity migration plan
+
+- docs/market-normalization-review.md §4 is the one migration plan Austin asked for (15:09 UTC).
+  It covers:
+  - existing listings: never converted or destroyed;
+  - server authority: the listing code comes from the escrowed piece;
+  - unconditional rarity readers from 127 on;
+  - rollback: flag off first, and a binary rollback to 126 refused once rarity offers exist;
+  - tests, client confirmation, and one protocol 127 release (with the D2 fix and the
+    uncapped-guide flag, both off or with live guides kept).
+- No code yet. It waits for stream A to agree, because stream A has priority on persistence and
+  protocol.

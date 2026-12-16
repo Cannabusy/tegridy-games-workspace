@@ -115,3 +115,76 @@ decides.
 3. **The resident pricing mismatch** (section 1): fix on its own now (price the plain code),
    or let the new books fix it.
 4. **The 5M tax cap per item**: with rarity books, Divine pieces trade far above it.
+
+## 4. Coordinated migration plan (DR-02, protocol 127)
+
+Austin approved the direction on 2026-12-16 at 14:56 UTC. He asked for one coordinated migration
+plan at 15:09 UTC. Stream A approved the format with changes A-E; they are folded in below. Stream
+A has priority on persistence, protocol and server authority, so this plan goes to stream A before
+any code.
+
+**One release, protocol 127.** It carries:
+- Market rarity, behind `--market-rarity` (off);
+- the D2 material unit-price fix;
+- the uncapped-guide candidate flag (off);
+- any compatible change stream A has waiting.
+
+Nothing is activated by the release itself.
+
+**Existing listings.** Nothing is converted or destroyed.
+- Every open offer today holds a plain code, which is rarity 0. It stays in the Common book with
+  the same escrow, count, price and owner.
+- Items listed before this release already lost their rarity when they were listed (live rule
+  since the Market began). That cannot be undone, and this release does not touch it.
+- `guides.tsv` plain rows stay the Common guides. The D2 fix only changes the default for rows
+  with no live guide, so live guides are never overwritten.
+
+**Server authority.**
+- With the flag on, the Offer handler takes the listing code from the escrowed pack item
+  (`town::listing` of the piece actually taken), never from the client's code.
+- With the flag off, it uses `town::plain` exactly as live does.
+- Resident listings at rarity books sit behind the same flag.
+
+**Backward compatibility.**
+- These read rarity-keyed codes in every build from 127 on, whatever the flag:
+  - `Exchange::restore`, `World::restore_trade`, `pay_out_offer`, `collect` and
+    `restore_guides` use `town::listing` unconditionally;
+  - an offer written while the flag was on reads back correctly after the flag is turned off.
+- The save format is unchanged, because codes are already 64-bit.
+- market-trades and market-stats rows get rarity as their last column. A row without it reads as
+  Common, so old logs and reports still parse.
+- If the client must learn the flag, that is one bit in an existing message inside the 127 bump.
+  The 127 bump also keeps clients older than 127 out.
+
+**Rollback and recovery.**
+1. The first rollback is to turn the flag off, not to swap the binary. Open rarity offers stay in
+   their books and still fill and collect. No new ones are made.
+2. Rolling the binary back to 126 is safe only while the flag has never been on: no rarity code
+   exists yet. After the flag has been on, a 126 build would read a Rare offer as Common. Before
+   any binary rollback, the release step therefore checks the saves for non-Common offer codes
+   (one grep) and refuses if any exist. Recovery is then the backup the release keeps, not a
+   conversion.
+3. Every escrow and collect writes items.log events with the full code, so any listed piece can be
+   traced and reconstructed.
+
+**Tests before the reviewer can pass it** (stream A's C and D included):
+- one book per rarity;
+- flag off behaves exactly like live (golden test against current matching);
+- flag on: the client cannot forge a rarity it did not escrow;
+- instance ids: a listed Rare retires its id at escrow, and exactly one new id appears at collect.
+  This also holds for a double collect in one tick, a disconnect and reconnect, and a full pack
+  (the goods stay in the offer);
+- a Rare offer survives a real save-text restart, and a world hand-over and back;
+- a flag on → off → restart round trip;
+- old market-trades rows without the column;
+- the persist audit lists one code per rarity;
+- D2 prices with a live guide present (kept) and absent (fixed default).
+
+**Client** (stream C reviews the screens):
+- a rarity picker on buy;
+- rarity frames on offers and the board;
+- before listing an enchanted piece, the confirmation "Enchantments will be removed. Rarity is
+  kept."
+
+**Activation.** Turning `--market-rarity` on is an economic activation, so it waits for Austin.
+The reviewer verifies; Austin approves.
