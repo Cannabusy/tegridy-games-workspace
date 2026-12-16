@@ -230,3 +230,4 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S63 | LOOT-003 loot by source | `World::loot_log`, `loot_sources.rs`; elites the biggest live source; supply and multipliers both; deployed flags remove it ([loot-sources-loot003-2026-12-16.md](loot-sources-loot003-2026-12-16.md)) |
 | S63 | GATH-003/005, UPG-002/005, CRAFT-006 | Reports only, no rule changed ([gathering-audit-gath003-2026-12-16.md](gathering-audit-gath003-2026-12-16.md), [upgrade-paths-upg002-2026-12-16.md](upgrade-paths-upg002-2026-12-16.md)); UPG-005 decision open |
 | S64 | REV-011 eggs | `--egg-guaranteed-top`, Pets window shows only sold eggs (protocol 123); guaranteed sources listed ([egg-sources-rev011-2026-12-16.md](egg-sources-rev011-2026-12-16.md)) |
+| S65 | REV-010 Divine Catalyst | `--divine-catalyst`: Divine step takes a drop-only catalyst (10x the Divine chance), protocol 124 ([divine-catalyst-rev010-2026-12-16.md](divine-catalyst-rev010-2026-12-16.md)) |

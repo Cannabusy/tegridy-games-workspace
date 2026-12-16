@@ -150,7 +150,10 @@ pub const RES_FISH: u8 = 14;
 pub const FISH: usize = 8;
 pub const RES_FOOD: u8 = RES_FISH + FISH as u8;
 pub const FOOD_KINDS: usize = 6;
-pub const RESOURCES: usize = RES_FOOD as usize + FOOD_KINDS;
+/// The Divine catalyst (REV-010, `--divine-catalyst`): a rare drop the forge's Legendary to
+/// Divine step takes one of. Appended after the foods.
+pub const RES_CATALYST: u8 = RES_FOOD + FOOD_KINDS as u8;
+pub const RESOURCES: usize = RES_CATALYST as usize + 1;
 
 /// A food: its name, the two stats it raises while it lasts (an amount of 0: nothing) and
 /// for how many minutes. One food at a time: eating another replaces it. Milder and far
@@ -186,6 +189,7 @@ pub const RESOURCE_NAMES: [&str; RESOURCES] = [
     "Copper Ingot", "Iron Ingot", "Silver Ingot", "Gold Ingot", "Cobalt Ingot", "Crimsonite Ingot", "Riftsteel Ingot",
     "Perch", "Catfish", "Trout", "Eel", "Salmon", "Pufferfish", "Swordfish", "Rift Koi",
     "Grilled Perch", "Smoked Trout", "Fisherman's Stew", "Spiced Salmon", "Abyssal Fish Fillet", "Hunter's Feast",
+    "Divine Catalyst",
 ];
 const RESOURCE_BASE: Id = 0x201;
 const RESOURCE_END: Id = RESOURCE_BASE + RESOURCES as Id;
@@ -1817,7 +1821,7 @@ fn paged_item(g: Gear) -> Option<Item> {
             ut_def(RING, UT_RING_KIND, mods.ext + if id == UT_RING_ID_2 { UT_RINGS_PER_ID } else { 0 })?;
             Some(Item { id, slot: RING, kind: UT_RING_KIND, tier: UT_TIER, mods })
         }
-        RESOURCE_BASE..RESOURCE_END if id - RESOURCE_BASE >= RES_FOOD as Id => Some(Item { id, slot: FOOD, kind: (id - RESOURCE_BASE) as u8 - RES_FOOD, tier: 0, mods: Mods::default() }),
+        RESOURCE_BASE..RESOURCE_END if id - RESOURCE_BASE >= RES_FOOD as Id && id - RESOURCE_BASE < RES_CATALYST as Id => Some(Item { id, slot: FOOD, kind: (id - RESOURCE_BASE) as u8 - RES_FOOD, tier: 0, mods: Mods::default() }),
         RESOURCE_BASE..RESOURCE_END => Some(Item { id, slot: RESOURCE, kind: (id - RESOURCE_BASE) as u8, tier: 0, mods: Mods::default() }),
         PICKAXE_BASE..ROD_BASE if id - PICKAXE_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: PICKAXE, tier: (id - PICKAXE_BASE) as u8, mods: Mods::default() }),
         ROD_BASE.. if id - ROD_BASE < TOOL_TIERS as Id => Some(Item { id, slot: TOOL, kind: ROD, tier: (id - ROD_BASE) as u8, mods: Mods::default() }),

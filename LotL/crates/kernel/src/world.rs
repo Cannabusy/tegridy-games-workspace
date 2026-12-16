@@ -4682,6 +4682,17 @@ impl World {
                 }
             }
         }
+        // REV-010 candidate (`--divine-catalyst`, off): a Divine Catalyst at ten times rarity
+        // B's Divine gear chance for this danger (`progression::catalyst_chance`).
+        if self.econ_cfg.catalyst_x > 0 {
+            let boss = k.boss || k.final_boss;
+            let per = crate::loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck);
+            let p = crate::progression::catalyst_chance(rules.gear_danger, boss, per, self.econ_cfg.catalyst_x);
+            let r = mix(g ^ 0xCA7A_1157);
+            if ((r >> 16) % 10_000_000_000) < p {
+                own.push(item::resource(item::RES_CATALYST, 1));
+            }
+        }
         // The content's pools: region, dungeon, boss, event and exceptional rolls.
         if !content.pool_rolls.is_empty() {
             let place = crate::loot::KillPlace { kind: k.kind, boss: k.boss || k.final_boss, region: dungeon.is_none().then(|| self.terrain.zone(at)), dungeon, event: k.event };

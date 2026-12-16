@@ -524,7 +524,13 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
     if st == FORGE {
         match g.workshop.econ.forge_cost(worn, tier) {
             Ok((to, cost, bars)) => {
-                let needs = mat_needs(g, have, cost, bars);
+                let mut needs = mat_needs(g, have, cost, bars);
+                // REV-010 candidate: the Divine step takes a Divine Catalyst.
+                let cats = g.workshop.econ.forge_catalysts(worn);
+                if cats > 0 {
+                    let code = item::resource(item::RES_CATALYST, 1);
+                    needs.push(Need::new(Some(code), item::RESOURCE_NAMES[item::RES_CATALYST as usize], item::id_total(&g.pack, item::base(code)) as u64, cats as u64));
+                }
                 let rh = requires(c, art, ev, x + 14, by, w - 28, &needs);
                 hint(c, small, x + 14, by + rh + 8, w - 28, &format!("{} > {}: +1 enchantment slot, and one enchantment grows a grade.", item::RARITY_NAMES[it.mods.rarity as usize], item::RARITY_NAMES[to as usize]), MUTE);
                 footer_action(c, art, ev, x, fy, w, &format!("Raise to {}", item::RARITY_NAMES[to as usize]), &needs, None, "").then_some((ws::OP_FORGE, slot, 0))

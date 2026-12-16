@@ -371,13 +371,37 @@ pub struct EconConfig {
     /// Kills drop Iron Ore this percent as often, bosses' big stacks this percent as large
     /// (`--kill-ore-candidate`): kill ore otherwise rivals the mining band (GATH-002).
     pub kill_ore_pct: Option<u32>,
+    /// REV-010 (`--divine-catalyst`, `CATALYST_X`; 0 off): kills and bosses drop a Divine
+    /// Catalyst at this many times rarity B's Divine gear chance, and the forge's Legendary to
+    /// Divine step takes one.
+    pub catalyst_x: u32,
+}
+
+/// The Divine Catalyst drops this many times as often as a Divine piece under rarity B.
+pub const CATALYST_X: u32 = 10;
+
+/// Catalysts the forge takes to raise a piece to `to`.
+pub const fn catalysts_for(to: u8) -> u32 {
+    if to == item::MAX_RARITY { 1 } else { 0 }
+}
+
+/// One kill's chance of a Divine Catalyst, in parts per 10^10: the gear chance (per 10,000)
+/// times rarity B's Divine share (ppm) times `CATALYST_X`; a boss's 1.5 pieces on the boss row.
+pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u64 {
+    if boss {
+        RARITY_B_BOSS.row(danger)[4] as u64 * 15 / 10 * 10_000 * x as u64
+    } else {
+        gear_per_10000 as u64 * RARITY_B.row(danger)[4] as u64 * x as u64
+    }
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0 };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0 };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT) };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0 };
+    /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
+    pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
     pub fn is_live(&self) -> bool {
         *self == Self::LIVE
@@ -395,6 +419,7 @@ impl EconConfig {
             recipes: on("--recipe-candidate"),
             scrap: on("--scrap-candidate"),
             kill_ore_pct: on("--kill-ore-candidate").then_some(KILL_ORE_PCT),
+            catalyst_x: if on("--divine-catalyst") { CATALYST_X } else { 0 },
         }
     }
 
@@ -421,6 +446,9 @@ impl EconConfig {
         if let Some(p) = self.kill_ore_pct {
             v.push(format!("kill ore {p}%"));
         }
+        if self.catalyst_x > 0 {
+            v.push(format!("divine catalyst x{}", self.catalyst_x));
+        }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
 
@@ -428,15 +456,15 @@ impl EconConfig {
 
     /// The crafting switches as one byte for the client (`S_WORKSHOP`, appended after the
     /// stations; an old server sends none and the client reads it as live): bit 0 forge in
-    /// bars, bit 1 recipes by tier, bit 2 scrap from the recipe.
+    /// bars, bit 1 recipes by tier, bit 2 scrap from the recipe, bit 3 the Divine catalyst.
     pub fn craft_bits(&self) -> u8 {
-        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2
+        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3
     }
 
     /// The other side of `craft_bits`: a configuration with only those switches (the client
     /// shows costs; it never rolls loot or gathers).
     pub fn from_craft_bits(b: u8) -> EconConfig {
-        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, ..EconConfig::LIVE }
+        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ..EconConfig::LIVE }
     }
 
     /// The forge's next rarity for `g` with a forge of `tier`: the rarity it goes to, kill
@@ -448,6 +476,14 @@ impl EconConfig {
             Ok((to, [0, 0, upgrade_essence(t, to)], Some((upgrade_metal(t), upgrade_bars(t, to)))))
         } else {
             Ok((to, [0, ore, 0], None))
+        }
+    }
+
+    /// Divine Catalysts the forge's next step on `g` takes (`--divine-catalyst`).
+    pub fn forge_catalysts(&self, g: crate::item::Gear) -> u32 {
+        match item::item(g) {
+            Some(it) if self.catalyst_x > 0 && it.slot <= item::RING => catalysts_for(it.mods.rarity + 1),
+            _ => 0,
         }
     }
 
@@ -537,7 +573,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 7] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate"];
+    pub const FLAGS: [&'static str; 8] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst"];
 }
 
 #[cfg(test)]

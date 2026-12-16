@@ -19,8 +19,10 @@ pub mod ws;
 
 pub use trade::*;
 
+/// Protocol 124 (REV-010): the Divine Catalyst resource and craft bit 3 (`--divine-catalyst`).
+pub const PROTOCOL: u8 = 124;
+
 /// Protocol 123 (REV-011): `S_WORKSHOP` ends with the egg byte after the craft byte (`pet::EggConfig::client_byte`).
-pub const PROTOCOL: u8 = 123;
 
 /// Protocol 122 (S58 review, 2026-12-16): after a snapshot's volleys, its marks: a count (u8)
 /// and that many records of `MARK_BYTES`: entity id (u16) and the statuses others see on it

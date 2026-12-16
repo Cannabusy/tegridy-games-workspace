@@ -128,11 +128,15 @@ impl World {
                 // S59 candidate (`--upgrade-candidate`, off by default): bars of the item tier's
                 // metal and essence instead of iron ore (`EconConfig::forge_cost`).
                 let Ok((_, cost, bars)) = self.econ_cfg.forge_cost(g, tier) else { return };
-                if !self.has_materials(id, cost) || !has_ingots(&c.pack, bars) {
+                // REV-010 candidate (`--divine-catalyst`, off): the Divine step takes a catalyst.
+                let catalyst = item::base(item::resource(item::RES_CATALYST, 1));
+                let cats = self.econ_cfg.forge_catalysts(g);
+                if !self.has_materials(id, cost) || !has_ingots(&c.pack, bars) || item::id_total(&c.pack, catalyst) < cats {
                     return;
                 }
                 self.burn_materials(id, cost);
                 burn_ingots(&mut self.chars[i].pack, bars);
+                item::id_out(&mut self.chars[i].pack, catalyst, cats);
                 let ch = &mut self.chars[i];
                 ch.equip[slot] = item::forge_rarity(g, roll(c.seed ^ g, tick, P_FORGE));
                 ch.inv_rev += 1;
