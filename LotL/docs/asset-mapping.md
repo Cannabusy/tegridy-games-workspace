@@ -338,6 +338,11 @@ status/poisoned, status/frozen-chill, arcane/time-stop, status/petrified, status
 holy/divine-beam (was the older Holy Nova / Dark Spell / Heaven's Fury sheets). Bolt Case
 icons 0-6 = craftpix-net-912769 arrow-and-bolt icons Icon26, 28, 30, 35, 37, 39, 42.
 
+Status icons (2026-12-16, for the HUD buff row): `content/sprites/ui/status.png`, one 32 x 32
+cell per `lw_shared::status` id in id order, with `status.json` (`cell`, `ids`). Each is the
+fullest frame of a PVFX (CC0) effect; the mapping is the ICONS list in
+`tools/import_status_icons.py` (Weak, Sick, Drunk, Temporal Slow tinted).
+
 REV-005 (2026-12-16): `sf-cursed` = shadow/hex-sigil (was shadow/doom-mark), `sf-weak` =
 ui/debuff-arrow tinted amber #F0A030, `fx-dust` = smoke/dust-puff (Invisible trail), all PVFX CC0.
 

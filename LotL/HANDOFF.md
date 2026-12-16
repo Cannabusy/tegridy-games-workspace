@@ -4128,6 +4128,10 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   - Austin (07:19 UTC): Invisible on you no longer shows the cloak shimmer. You are drawn at 20%,
     and while you move you leave `fx-dust` (smoke/dust-puff) behind you every 5 ticks
     (`game.rs`). `sf-cloak` is no longer drawn.
+- Status icons for the HUD buff row (UI thread's request): `content/sprites/ui/status.png`,
+  32 x 32 cells, cell N = status id N (`lw_shared::status::IDS` order), `status.json` lists the
+  ids; built by `tools/import_status_icons.py` from PVFX frames. Wiring into `ui.rs` is the UI
+  thread's (UX-104).
 - Coordinator note: the art audit of Austin's local folder found a sci-fi plasma cannon turret
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
