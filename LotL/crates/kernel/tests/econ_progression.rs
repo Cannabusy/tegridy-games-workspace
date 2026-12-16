@@ -222,3 +222,175 @@ fn measure_loot_by_danger() {
         println!("| {d} | {sh} | {:.0} | {:.3} |", m[2], pct_of(cnt[1][3] + cnt[1][4], n));
     }
 }
+
+// ---- Part 3: gathering ---------------------------------------------------------------------------
+
+/// One miner's hour on the veins of one kind in one realm, greedy: always the next vein it
+/// can finish soonest (walk at `tps` tiles a second along a straight line times `detour`, wait
+/// for it to be back if spent, work `work_s`). Ore per working is the game's own roll
+/// (`gather::roll`, 5-25) times `mult` percent and, with `cand`, the candidate percent, each
+/// with its fraction rolled for. Returns (ore, workings).
+fn route(nodes: &[(f64, f64)], kind: u8, tps: f64, detour: f64, work_s: f64, mult: u32, cand: Option<u32>, seed: u64) -> (u64, u32) {
+    use lw_kernel::{gather as ga, rng::{below, mix}};
+    if nodes.is_empty() {
+        return (0, 0);
+    }
+    let respawn = ga::RESPAWN_SECS as f64;
+    let mut ready = vec![0f64; nodes.len()];
+    let (mut t, mut at, mut ore, mut n) = (0f64, nodes[0], 0u64, 0u32);
+    let mut r = mix(seed);
+    while t < 3600.0 {
+        let (best, done) = (0..nodes.len())
+            .map(|i| {
+                let d = ((nodes[i].0 - at.0).powi(2) + (nodes[i].1 - at.1).powi(2)).sqrt() * detour / tps;
+                (i, (t + d).max(ready[i]) + work_s)
+            })
+            .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
+            .unwrap();
+        if done > 3600.0 {
+            break;
+        }
+        t = done;
+        at = nodes[best];
+        ready[best] = t + respawn;
+        r = mix(r ^ n as u64);
+        let (_, mut k) = ga::roll(kind, 6, r);
+        if let Some(p) = cand {
+            let s = k * p;
+            k = (s / 100 + (below(mix(r ^ 0x5959_6A7E), 100) < s % 100) as u32).max(1);
+        }
+        let s = k * mult;
+        ore += (s / 100 + (below(mix(r ^ 0x6A7E), 100) < s % 100) as u32).max(1) as u64;
+        n += 1;
+    }
+    (ore, n)
+}
+
+/// The three miners of `measure_gathering`: (name, tiles a second, detour, yield percent,
+/// speed percent). Ordinary: SPD 25, no Prospector, a winding path. Advanced: SPD 50,
+/// Prospector 2 pieces (+15% yield, measured S36). Optimized: SPD 75, the 4-piece Prospector
+/// (+41.5% yield, +15% speed: projected in S36, cannot be worn today), a tight route.
+pub const MINERS: [(&str, f64, f64, u32, u32); 3] = [("ordinary", 5.87, 1.6, 100, 0), ("advanced", 7.73, 1.4, 115, 0), ("optimized", 9.6, 1.25, 142, 15)];
+
+fn vein_coords(w: &lw_kernel::world::World, realm: usize, kind: u8) -> Vec<(f64, f64)> {
+    let (ox, oy) = lw_kernel::terrain::realm_origin(w.terrain.island, realm);
+    let n = w.terrain.island;
+    (oy..oy + n)
+        .flat_map(|y| (ox..ox + n).map(move |x| (x, y)))
+        .filter_map(|(x, y)| lw_kernel::gather::node_at(&w.terrain, x, y))
+        .filter(|nd| nd.kind == kind)
+        .map(|nd| (nd.x as f64, nd.y as f64))
+        .collect()
+}
+
+/// Part 3: veins of every kind, live and with the gathering candidate, per active hour by the
+/// three miners, averaged over the five realms of a 210-seat world (the live default).
+#[test]
+#[ignore]
+fn measure_gathering() {
+    use lw_kernel::progression::{GATHER_P121A, GATHER_SECS_P121A, ORE_TARGETS};
+    use lw_kernel::{gather as ga, item, world::World};
+    let w = World::new(WorldConfig::for_seats(48, 210), pack());
+    println!("island {} tiles; vein 1 open tile in {}, fishing 1 shore tile in {}; work {} s; respawn {} s per player; ore {:?} a working, fish {:?}", w.terrain.island, ga::VEIN_EVERY, ga::FISH_EVERY, ga::GATHER_SECS, ga::RESPAWN_SECS, ga::ORE_YIELD, ga::FISH_YIELD);
+    println!("mode gathering percent: permadeath {}, softcore {}", w.tune.mode_pct(false, lw_kernel::tune::M_GATHER), w.tune.mode_pct(true, lw_kernel::tune::M_GATHER));
+    let names: Vec<String> = (0..ga::KINDS as u8).map(|k| ga::Node { kind: k, x: 0, y: 0 }.name()).collect();
+    println!("\n| Node | Per realm (mean of 5) | Pickaxe/rod tier | Rings | Live ore/h ordinary / advanced / optimized | Hours to 999, advanced | Candidate s / % | Candidate ore/h ordinary / advanced / optimized | Hours to 999, advanced | Target (advanced) |");
+    println!("|---|---:|---|---|---|---:|---:|---|---:|---|");
+    for kind in 0..ga::KINDS as u8 {
+        let mut count = 0usize;
+        let mut live = [0f64; 3];
+        let mut cand = [0f64; 3];
+        for realm in 0..lw_kernel::terrain::REALMS {
+            let v = vein_coords(&w, realm, kind);
+            count += v.len();
+            for (m, &(_, tps, detour, y, sp)) in MINERS.iter().enumerate() {
+                let work = ga::GATHER_SECS as f64 * 100.0 / (100.0 + sp as f64);
+                live[m] += route(&v, kind, tps, detour, work, y, None, realm as u64).0 as f64 / 5.0;
+                let cwork = GATHER_SECS_P121A[kind as usize] as f64 * 100.0 / (100.0 + sp as f64);
+                let (o, n) = route(&v, kind, tps, detour, cwork, y, Some(GATHER_P121A[kind as usize]), realm as u64);
+                cand[m] += o as f64 / 5.0;
+                if m == 1 && realm == 0 {
+                    print!("[{} cand workings/h {n}] ", names[kind as usize]);
+                }
+            }
+        }
+        let node = ga::Node { kind, x: 0, y: 0 };
+        let (tool, tier) = node.tool();
+        let rings = if kind < ga::COAL_SEAM { format!("{}-{}", 3 * kind as u32 + 1, (3 * kind as u32 + 9).min(20)) } else if kind == ga::COAL_SEAM { "9-20".into() } else { "shore".into() };
+        let target = if (kind as usize) < item::METALS { format!("{}-{}", ORE_TARGETS[kind as usize].0, ORE_TARGETS[kind as usize].1) } else { "-".into() };
+        let f = |a: [f64; 3]| format!("{:.0} / {:.0} / {:.0}", a[0], a[1], a[2]);
+        println!(
+            "| {} | {:.0} | {} T{} | {} | {} | {:.1} | {} | {} | {:.1} | {} |",
+            names[kind as usize],
+            count as f64 / 5.0,
+            if tool == item::ROD { "rod" } else { "pickaxe" },
+            tier,
+            rings,
+            f(live),
+            999.0 / live[1].max(1.0),
+            format!("{} s / {}%", GATHER_SECS_P121A[kind as usize], GATHER_P121A[kind as usize]),
+            f(cand),
+            999.0 / cand[1].max(1.0),
+            target
+        );
+    }
+}
+
+/// With the gathering candidate on, a real working through the world takes the candidate's
+/// time and gives the candidate's share (several copper veins, every count within 1 to
+/// ceil(25 x 19%) and the mean near 15 x 19%); off, the live 3 s and 5-25.
+#[test]
+fn gather_candidate_through_the_world() {
+    use lw_kernel::fx::*;
+    use lw_kernel::gather::{self as ga, Node};
+    use lw_kernel::item;
+    use lw_kernel::progression::{EconConfig, GATHER_P121A, GATHER_SECS_P121A};
+    use lw_kernel::world::{Command, Kind, World};
+    for on in [false, true] {
+        let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+        if on {
+            w.econ_cfg = EconConfig { gather_pct: Some(GATHER_P121A), ..EconConfig::LIVE };
+        }
+        let id = w.add_character(Kind::Visitor, 22, lw_kernel::class::KNIGHT);
+        w.set_online(id, true);
+        let i = id as usize;
+        w.monsters.iter_mut().for_each(|m| m.stun_until = u32::MAX);
+        w.chars[i].pack = [0; item::PACK_SLOTS];
+        w.chars[i].pack[0] = item::tool(item::PICKAXE, item::METALS as u8 - 1);
+        let veins: Vec<Node> = vein_coords(&w, 0, 0).into_iter().take(12).map(|(x, y)| Node { kind: 0, x: x as i32, y: y as i32 }).collect();
+        let want = if on { GATHER_SECS_P121A[0] } else { ga::GATHER_SECS };
+        let (mut sum, mut n) = (0u32, 0u32);
+        for v in veins {
+            let p = v.pos();
+            let Some(at) = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().map(|&(dx, dy)| V2::new(p.x + dx * ONE, p.y + dy * ONE)).find(|&q| !lw_kernel::terrain::blocked(w.terrain.at(q)) && ga::node_at(&w.terrain, q.x.div_euclid(ONE), q.y.div_euclid(ONE)).is_none()) else { continue };
+            w.chars[i].pos = at;
+            w.command(id, Command::Gather);
+            w.chars[i].pos = at;
+            w.step();
+            let started = w.gather_view(id).1;
+            if started.state != ga::WORKING || started.kind != 0 {
+                continue;
+            }
+            assert_eq!(started.secs as u32, want, "working time, candidate {on}");
+            for _ in 0..secs(want) + 5 {
+                w.chars[i].pos = at;
+                w.chars[i].hp = w.chars[i].stats[0] as i32;
+                w.step();
+            }
+            let v = w.gather_view(id).1;
+            assert_eq!(v.state, ga::DONE);
+            let hi = if on { (25 * GATHER_P121A[0]).div_ceil(100) } else { 25 };
+            assert!((1..=hi as u16).contains(&v.count), "count {} candidate {on}", v.count);
+            sum += v.count as u32;
+            n += 1;
+        }
+        assert!(n >= 6, "worked {n} veins");
+        let mean = sum as f64 / n as f64;
+        println!("candidate {on}: {n} workings, mean {mean:.2}");
+        if on {
+            assert!(mean < 5.0, "mean {mean}");
+        } else {
+            assert!(mean >= 5.0);
+        }
+    }
+}

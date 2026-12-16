@@ -75,7 +75,12 @@ impl World {
         // speed) as long. A fraction of a tick left over is rolled for, so small bonuses count
         // on average instead of rounding away.
         let speed = (c.set_fx[crate::set::FX_GATHER_SPEED] as u32).min(crate::set::UTILITY_MAX as u32);
-        let work = secs(ga::GATHER_SECS) * 100;
+        // S59 candidate (`--gather-candidate`, off by default): a longer working by node kind.
+        let base = match self.econ_cfg.gather_pct {
+            Some(_) => crate::progression::GATHER_SECS_P121A[node.kind as usize % ga::KINDS],
+            None => ga::GATHER_SECS,
+        };
+        let work = secs(base) * 100;
         let r = roll(self.cfg.seed ^ ((id as u64) << 40) ^ (node.x as u32 as u64) << 20 ^ node.y as u32 as u64, tick, P_GATHER);
         let ticks = work / (100 + speed) + (below(mix(r ^ 0x5BED), 100 + speed) < work % (100 + speed)) as u32;
         self.gather_say(id, ga::WORKING, Some(node), ticks.div_ceil(TICK_HZ));

@@ -204,3 +204,73 @@ What it does and does not do:
   Set pieces (`Q_SET`, at least Rare) and Untiered (`Q_UNTIERED`, at least Rare, 10% Divine of
   Legendary) come only from tables and events, by design rare; evaluate them with the item
   valuation registry. Per-boss table in the boss section above.
+
+## 3. Gathering (§4)
+
+**Resources in the code** (`item::METAL_NAMES`, `RES_*`): the amendment's seven ores are all
+there under the same names: Copper, Iron, Silver, Gold, Cobalt, Crimsonite, Riftstone (iron ore
+is the old material `Iron Ore` and goes through the stock count and the ledger; the others are
+pack stacks). Also: Coal (Coal Seam), seven ingots (Copper ... Crimsonite Ingot, **Riftsteel
+Ingot** from riftstone), eight fish (Perch, Catfish, Trout, Eel, Salmon, Pufferfish, Swordfish,
+Rift Koi), six foods, and the kill materials Ditch Weed (herb) and Essence.
+
+**Rules, live** (`shared/src/gather.rs`): a vein on 1 open tile in 600 (a hash of the map, the
+same for every client), a fishing spot on 1 shore tile in 40. A vein's metal is its ring's best
+metal or one of the two below it (each metal spans nine rings); 1 vein in 7 from ring 9 is coal.
+**Capacity:** a node is each player's own; working it **takes 3 s**, **always succeeds**, gives
+**5-25 ore** (fish 1-3), and is then spent **for that player for 600 s** (no shared depletion,
+no racing). **Tools:** a pickaxe works veins up to one metal past its own (coal any pickaxe), a
+rod of tier t lands the first t+2 fish; the tool tier changes nothing else (no yield or speed).
+**Skill:** there is no gathering skill or level. **Bonuses:** Prospector set, 2 pieces +15%
+yield (measured S36), 3 pieces +15% speed, 4 pieces +25% more yield (projected; no 3- or
+4-piece set can be worn today); the character mode's gathering multiplier is 100% in both modes.
+**Residents** do not gather (no resident code works nodes). **Travel** is the real limit: there
+are hundreds of veins of each metal per realm, so a miner never waits for one to come back.
+
+**How measured.** `measure_gathering` (`#[ignore]`, 20 s): the five realms of a 210-seat world
+(the live default), every vein of each kind from `gather::node_at`; a miner walks greedily to
+the vein it can finish soonest (straight line times a detour factor), works it for the game's
+time, and takes the game's own roll (`gather::roll`) times its yield, for one hour. Ordinary:
+SPD 25 (5.9 tiles/s), detour 1.6, no Prospector. Advanced: SPD 50 (7.7 tiles/s), detour 1.4,
+Prospector 2 pieces (+15%). Optimized: SPD 75 (9.6 tiles/s), detour 1.25, the 4-piece
+Prospector (+41.5% yield, +15% speed, projected). No monsters, pack space or banking trips:
+upper bounds for an active hour.
+
+    cargo test --release -p lw-kernel --test econ_progression measure_gathering -- --ignored --nocapture
+
+| Node | Per realm (mean of 5) | Pickaxe/rod tier | Rings | Live ore/h ordinary / advanced / optimized | Hours to 999, advanced | Candidate s / % | Candidate ore/h ordinary / advanced / optimized | Hours to 999, advanced | Target (advanced) |
+|---|---:|---|---|---|---:|---:|---|---:|---|
+| Copper Vein | 560 | pickaxe T0 | 1-9 | 5705 / 8387 / 13288 | 0.1 | 20 s / 19% | 389 / 486 / 713 | 2.1 | 450-500 |
+| Iron Vein | 527 | pickaxe T0 | 4-12 | 4505 / 6741 / 10642 | 0.1 | 22 s / 20% | 350 / 448 / 661 | 2.2 | 425-475 |
+| Silver Vein | 691 | pickaxe T1 | 7-15 | 4237 / 6621 / 10576 | 0.2 | 24 s / 21% | 341 / 430 / 635 | 2.3 | 400-450 |
+| Gold Vein | 805 | pickaxe T2 | 10-18 | 3956 / 6107 / 9716 | 0.2 | 26 s / 21% | 311 / 400 / 582 | 2.5 | 375-425 |
+| Cobalt Vein | 868 | pickaxe T3 | 13-20 | 4224 / 6326 / 10248 | 0.2 | 28 s / 20% | 289 / 368 / 533 | 2.7 | 350-400 |
+| Crimsonite Vein | 619 | pickaxe T4 | 16-20 | 4025 / 6177 / 9737 | 0.2 | 32 s / 20% | 251 / 318 / 472 | 3.1 | 275-350 |
+| Riftstone Vein | 293 | pickaxe T5 | 19-20 | 3537 / 5444 / 8753 | 0.2 | 36 s / 18% | 203 / 255 / 375 | 3.9 | 200-300 |
+| Coal Seam | 611 | pickaxe T0 | 9-20 | 3233 / 5043 / 8064 | 0.2 | 24 s / 16% | 229 / 307 / 446 | 3.3 | - |
+| Fishing Spot | 808 | rod T0 | shore | 561 / 878 / 1375 | 1.1 | 3 s / 100% | 561 / 878 / 1375 | 1.1 | - |
+
+**Live: 4,000-13,000 ore an hour, 10-25x Austin's target; a stack of 999 in 5-15 minutes**
+(advanced: 6-9 minutes). Fishing: 560-1,375 fish an hour.
+
+**Candidate (`--gather-candidate`, off):** a longer working by node kind (20 s copper rising to
+36 s riftstone, 24 s coal; `progression::GATHER_SECS_P121A`) and a yield percent (16-21%,
+`GATHER_P121A`) on the 5-25 roll, fraction rolled for, at least 1 a working. Measured with it
+on, the advanced miner lands inside every §4 band (copper 486, iron 448, silver 430, gold
+400, cobalt 368, crimsonite 318, riftstone 255 an hour; **999 in 2.1-3.9 h**); ordinary is 20%
+under, optimized 45-50% over (999 copper in 1.4 h). Coal 307 an hour (smelting cobalt and up
+burns one coal an ingot, two ore: half the ore rate). Fishing is unchanged. The server sends the
+working's time and count, so the client shows them correctly with no change.
+`gather_candidate_through_the_world` checks a real working through `World`: 20 s and 1-5 copper
+on, 3 s and 5-25 off.
+
+Notes: the longer working is the candidate's main lever, because travel, not the 600 s respawn,
+sets the live rate; cutting only the yield would leave 1 ore a working. Density and respawn are
+alternatives, but density is part of the map every client draws (a protocol change) and a
+longer respawn barely binds with hundreds of veins per metal. Optimized gathering is 1.5x
+advanced: within reason, not trivialising.
+
+**Herbalism:** there are no herb nodes. Ditch Weed (herb) is a kill material (ring material
+chances, `loot::MATERIALS`), like Essence; it is not gathered, so §4's herbalism analysis
+applies to kill rates (part 1). **Fishing:** 1-3 fish a working (S47), the rod tier sets which
+fish; fish go into cooking (foods) and the Market. Report only; no candidate.

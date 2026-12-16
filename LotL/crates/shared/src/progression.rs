@@ -99,7 +99,12 @@ pub fn chain_ppm(q: crate::loot::Quality) -> Ppm {
 /// for. Chosen from the measured live route rates so an advanced miner (Prospector 2 pieces)
 /// lands inside Austin's §4 target band per metal. Coal follows the metals it is burnt with;
 /// fishing is unchanged (report only).
-pub const GATHER_P121A: [u32; crate::gather::KINDS] = [100, 100, 100, 100, 100, 100, 100, 100, 100];
+pub const GATHER_P121A: [u32; crate::gather::KINDS] = [19, 20, 21, 21, 20, 20, 18, 16, 100];
+
+/// The S59 gathering candidate's working time in seconds by node kind (live: 3 for every
+/// kind, `gather::GATHER_SECS`): longer for the better metals, so the miner's time, not only
+/// the count, is the investment. Fishing unchanged.
+pub const GATHER_SECS_P121A: [u32; crate::gather::KINDS] = [20, 22, 24, 26, 28, 32, 36, 24, 3];
 
 /// Austin's §4 targets, ore an active hour (low, high), by metal.
 pub const ORE_TARGETS: [(u32, u32); item::METALS] = [(450, 500), (425, 475), (400, 450), (375, 425), (350, 400), (275, 350), (200, 300)];
