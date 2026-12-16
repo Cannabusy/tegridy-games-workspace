@@ -4611,7 +4611,7 @@ impl World {
         if k.final_boss {
             // Everyone who stood in the throne room is rewarded too; this is the killer's.
             let class = c.class;
-            let [a, b, c] = item::drop_final_boss(Some(class), mix(g));
+            let [a, b, c] = item::drop_final_boss_with(Some(class), self.econ_cfg.finale, mix(g));
             (drops[0], drops[1], drops[2]) = (a, b, c);
             if below(mix(g ^ 0x07A0), item::UT_FINAL_ODDS) == 0 {
                 drops[4] = item::drop_untiered(Some(class), mix(g ^ 0x07A4));
@@ -4922,7 +4922,7 @@ impl World {
         let here: Vec<u32> = self.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor && c.id != killer && self.terrain.pocket_at(c.pos) == Some(slot)).map(|c| c.id).collect();
         for (k, &id) in here.iter().enumerate() {
             let class = self.chars[id as usize].class;
-            for gear in item::drop_final_boss(Some(class), mix(g ^ (k as u64 + 1) << 16)) {
+            for gear in item::drop_final_boss_with(Some(class), self.econ_cfg.finale, mix(g ^ (k as u64 + 1) << 16)) {
                 if gear != 0 {
                     self.drop_item(id, at, gear);
                 }

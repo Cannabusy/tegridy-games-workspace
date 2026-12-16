@@ -271,9 +271,11 @@ fn route(nodes: &[(f64, f64)], kind: u8, tps: f64, detour: f64, work_s: f64, mul
 
 /// The three miners of `measure_gathering`: (name, tiles a second, detour, yield percent,
 /// speed percent). Ordinary: SPD 25, no Prospector, a winding path. Advanced: SPD 50,
-/// Prospector 2 pieces (+15% yield, measured S36). Optimized: SPD 75, the 4-piece Prospector
-/// (+41.5% yield, +15% speed: projected in S36, cannot be worn today), a tight route.
-pub const MINERS: [(&str, f64, f64, u32, u32); 3] = [("ordinary", 5.87, 1.6, 100, 0), ("advanced", 7.73, 1.4, 115, 0), ("optimized", 9.6, 1.25, 142, 15)];
+/// Prospector 2 pieces (+15% yield, measured S36). Optimized: SPD 75, a tight route, and the
+/// most gathering gear can give: Prospector 2 pieces, +15% (GATH-004: the set's pieces are three
+/// armours and a ring, so two is all anyone can wear, and no other row gives gathering; the
+/// S36 projection of a 4-piece +41.5% yield / +15% speed can never be worn).
+pub const MINERS: [(&str, f64, f64, u32, u32); 3] = [("ordinary", 5.87, 1.6, 100, 0), ("advanced", 7.73, 1.4, 115, 0), ("optimized", 9.6, 1.25, 115, 0)];
 
 fn vein_coords(w: &lw_kernel::world::World, realm: usize, kind: u8) -> Vec<(f64, f64)> {
     let (ox, oy) = lw_kernel::terrain::realm_origin(w.terrain.island, realm);

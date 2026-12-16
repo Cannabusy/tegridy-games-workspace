@@ -85,5 +85,8 @@ the lever is the working time (3 s now) or the fish reference prices, both his c
 ## Open after this
 
 - GATH-004 (optimized stays within about 1.5x ordinary): measured 1.8-1.85x ordinary and 1.45-1.5x
-  advanced. Austin has not set the ratio.
-- Prospector 3 and 4 pieces cannot be worn today, so their figures are projections.
+  advanced. Austin has not set the ratio. **Superseded (S67):** "optimized" here used the
+  unwearable 4-piece Prospector projection. With what can be worn, it is 1.32-1.44x for ores
+  ([gathering-gath004-2026-12-16.md](gathering-gath004-2026-12-16.md)).
+- Prospector 3 and 4 pieces cannot be worn today, so their figures are projections. (S67: they
+  never can be, because the set is three armours and a ring.)

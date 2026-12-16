@@ -530,5 +530,5 @@ Austin's 2d-art GitHub repository (2026-12-14): catalogued in `art-catalogue-2d-
 what is used, what is unused and fits the planned dungeons, and what is still missing.
 
 Divine Catalyst (REV-010, 2026-12-16): `res/28` in `content/sprites/items/icons.png` is
-`PNG/Transperent/Icon20.png` (golden shards) from 2d-art `craftpix-754441-magic-gems-pixel-art-icons.zip`
+`PNG/Transperent/Icon27.png` (amber crystal; REV-014 swapped out Icon20, golden shards that read as a flaming weapon) from 2d-art `craftpix-754441-magic-gems-pixel-art-icons.zip`
 (Craftpix licence in the zip), placed by `tools/import_catalyst_icon.py`.

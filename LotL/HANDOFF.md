@@ -4532,6 +4532,36 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: register, candidates live since release 49757691317
+
+Rows whose flags are in deploy/server.args and went out in release runs 49736316012 (REV-002) and
+49757691317 (eb7cf3e, REV-007/012) are now Done/live: LOOT-001/004/005/021, PET-002/006/007,
+GATH-001/002/009, CRAFT-002/008/009, UPG-001. UPG-005 (--divine-catalyst) and LOOT-022
+(--abyss-finale) are switched on and go out with the next release. Summary recounted (239 rows).
+
+## 2026-12-16: S67 GATH-006, fishing value re-evaluated
+
+Realistic T6 fishing is ~1.37M reference value an hour (route-limited; the 3.75M was continuous),
+1.2-1.8x mining only with T0 tools and 0.24-0.8x from T1. No change.
+Doc: [docs/fishing-value-gath006-2026-12-16.md](docs/fishing-value-gath006-2026-12-16.md).
+
+## 2026-12-16: S67 GATH-004, optimized gathering within 1.5x
+
+Reachable optimized mining is 1.32-1.44x ordinary (gear: Prospector 2, +15%, the only gathering
+row; its 3-4 piece bonus can never be worn). `econ_progression::MINERS` optimized now uses what
+can be worn; guard test `gathering.rs gathering_gear_cannot_trivialize_the_work`. Fishing 1.93x goes
+to GATH-006. Doc: [docs/gathering-gath004-2026-12-16.md](docs/gathering-gath004-2026-12-16.md).
+
+## 2026-12-16: S66 REV-012, the Abyss finale row (candidate `--abyss-finale`, off)
+
+The Abyss's last boss draws each player's three pieces from `progression::FINALE_OWN` /
+`FINALE_OTHER` (0.10 Legendary, 0.015 Divine a clear after REV-017; live chained `Q_FINAL_*` 0.69 / 0.16) through
+`item::drop_final_boss_with`, on both throne paths. Tests and measurements in
+`kernel/tests/abyss_finale.rs` (real collapse and clear: 203 s for five, 156 s for eight; a realm
+collapses about every 50 min with 175 residents). Drop calculator: finale switch and an Economy
+panel table. Also: the Divine Catalyst icon is now an amber crystal (Icon27, REV-014 follow-up).
+Doc: [docs/abyss-finale-rev012-2026-12-16.md](docs/abyss-finale-rev012-2026-12-16.md).
+
 ## 2026-12-16: S65 REV-010, the Divine Catalyst (candidate `--divine-catalyst`, off)
 
 New resource `item::RES_CATALYST` (kind 28, id 0x21D, items.json `resource-divine-catalyst`,

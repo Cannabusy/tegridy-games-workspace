@@ -375,6 +375,24 @@ pub struct EconConfig {
     /// Catalyst at this many times rarity B's Divine gear chance, and the forge's Legendary to
     /// Divine step takes one.
     pub catalyst_x: u32,
+    /// REV-012 (`--abyss-finale`): the Abyss's last boss draws each player's three pieces from
+    /// `FINALE_OWN` (their own piece) and `FINALE_OTHER` (the other two) instead of the chained
+    /// `loot::Q_FINAL_*` odds, which give about 0.69 Legendary and 0.16 Divine a clear.
+    pub finale: bool,
+}
+
+/// REV-012 finale row, the player's own piece: at least Rare, Legendary 5%, Divine 0.75%.
+pub const FINALE_OWN: Ppm = [0, 0, 942_500, 50_000, 7_500];
+/// REV-012 finale row, each of the other two pieces: at least Uncommon, Legendary 2.5%,
+/// Divine 0.375%. All three: 0.10 Legendary and 0.015 Divine a clear (one Divine in about 67
+/// clears; REV-017 took it down from 0.12 / 0.018). Measured against the real clear and collapse in docs/abyss-finale-rev012-2026-12-16.md.
+pub const FINALE_OTHER: Ppm = [0, 600_000, 371_250, 25_000, 3_750];
+
+/// The finale's expected Legendary and Divine pieces per clear per player: (own, other, other).
+pub fn finale_per_clear() -> (f64, f64) {
+    let l = (FINALE_OWN[3] + 2 * FINALE_OTHER[3]) as f64 / 1e6;
+    let d = (FINALE_OWN[4] + 2 * FINALE_OTHER[4]) as f64 / 1e6;
+    (l, d)
 }
 
 /// The Divine Catalyst drops this many times as often as a Divine piece under rarity B.
@@ -396,10 +414,10 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0 };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0 };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0 };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -420,6 +438,7 @@ impl EconConfig {
             scrap: on("--scrap-candidate"),
             kill_ore_pct: on("--kill-ore-candidate").then_some(KILL_ORE_PCT),
             catalyst_x: if on("--divine-catalyst") { CATALYST_X } else { 0 },
+            finale: on("--abyss-finale"),
         }
     }
 
@@ -448,6 +467,9 @@ impl EconConfig {
         }
         if self.catalyst_x > 0 {
             v.push(format!("divine catalyst x{}", self.catalyst_x));
+        }
+        if self.finale {
+            v.push("abyss finale row".to_string());
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
@@ -573,7 +595,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 8] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst"];
+    pub const FLAGS: [&'static str; 9] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale"];
 }
 
 #[cfg(test)]

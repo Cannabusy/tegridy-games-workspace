@@ -68,6 +68,8 @@ pub struct Sim {
     pub elites: bool,
     /// The S59 rarity candidate (`World::econ_cfg.rarity`, `--rarity-candidate`): none, live.
     pub rarity: Option<&'static lw_shared::progression::RarityTable>,
+    /// REV-012 Abyss finale row (`World::econ_cfg.finale`, `--abyss-finale`): off, live.
+    pub finale: bool,
 }
 
 /// One looter's settings.
@@ -102,7 +104,7 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false }
     }
 
     /// One kill of `p` (at realm ring `ring` where it stands in the realm), rolled by one
@@ -157,7 +159,7 @@ impl Sim {
             drops[3] = item::BANK_EXPANSION as Gear;
         }
         if p.final_boss {
-            let [a, b, c] = item::drop_final_boss(Some(who.class), mix(g));
+            let [a, b, c] = item::drop_final_boss_with(Some(who.class), self.finale, mix(g));
             (drops[0], drops[1], drops[2]) = (a, b, c);
             if below(mix(g ^ 0x07A0), item::UT_FINAL_ODDS) == 0 {
                 drops[4] = item::drop_untiered(Some(who.class), mix(g ^ 0x07A4));
@@ -508,7 +510,15 @@ impl Sim {
         add("stat elixir", ex, "per kill", "from tier 6; mode: Elixirs");
         add("bank expansion", if p.boss && tier >= item::BANK_EXPANSION_TIER { 1.0 / item::BANK_EXPANSION_ODDS as f64 } else { 0.0 }, "per kill", "bosses from tier 9; never scaled");
         if p.final_boss {
-            add("gear pieces (3, T8)", 1.0, "per kill", "item::drop_final_boss");
+            add("gear pieces (3, T8)", 1.0, "per kill", if self.finale { "item::drop_final_boss_with: REV-012 finale row (--abyss-finale)" } else { "item::drop_final_boss" });
+            let (l, d) = if self.finale {
+                lw_shared::progression::finale_per_clear()
+            } else {
+                let (o, t) = (lw_shared::progression::chain_ppm(loot::Q_FINAL_OWN_BEST), lw_shared::progression::chain_ppm(loot::Q_FINAL_OTHER));
+                ((o[3] + 2 * t[3]) as f64 / 1e6, (o[4] + 2 * t[4]) as f64 / 1e6)
+            };
+            add("  Legendary pieces (expected of the 3)", l, "per kill", "own piece + two others");
+            add("  Divine pieces (expected of the 3)", d, "per kill", "own piece + two others");
             add("untiered piece", 1.0 / item::UT_FINAL_ODDS as f64, "per kill", "");
         } else if p.boss {
             add("gear piece 1", 1.0, "per kill", &format!("item::drop_for_q(danger {}, boss, {})", rules.gear_danger, quality_note(rules.gear)));
@@ -670,7 +680,22 @@ impl Sim {
                 town::WEAPON_PRICES[t as usize]
             );
         }
-        o.push_str("]}");
+        // REV-012: the Abyss finale (live chain and candidate rows, per clear per player).
+        let (fl, fd) = pg::finale_per_clear();
+        let (o1, t1) = (pg::chain_ppm(loot::Q_FINAL_OWN_BEST), pg::chain_ppm(loot::Q_FINAL_OTHER));
+        let _ = write!(
+            o,
+            "],\"finale\":{{\"own\":{:?},\"other\":{:?},\"live_own\":{:?},\"live_other\":{:?},\"legendary\":{fl},\"divine\":{fd},\"live_legendary\":{},\"live_divine\":{},\"b20\":{:?},\"gear_bp20\":{}}}",
+            pg::FINALE_OWN,
+            pg::FINALE_OTHER,
+            o1,
+            t1,
+            (o1[3] + 2 * t1[3]) as f64 / 1e6,
+            (o1[4] + 2 * t1[4]) as f64 / 1e6,
+            pg::RARITY_B.row(20),
+            loot::LIVE.ring_bp(20).0
+        );
+        o.push('}');
         o
     }
 
@@ -858,6 +883,12 @@ mod wasm {
         with(|s| s.rarity = (on != 0).then_some(&lw_shared::progression::RARITY_P121A));
     }
 
+    /// The REV-012 Abyss finale row (`--abyss-finale`): 0 off (live), 1 on.
+    #[no_mangle]
+    pub extern "C" fn set_finale(on: u32) {
+        with(|s| s.finale = on != 0);
+    }
+
     /// The Economy panel's data (`Sim::economy_json`).
     #[no_mangle]
     pub extern "C" fn economy() -> *const u8 {
@@ -998,7 +1029,10 @@ mod tests {
     fn economy_json_is_the_game() {
         let s = Sim::new();
         let j = s.economy_json(50);
-        assert!(j.starts_with("{\"dangers\":[{\"danger\":1,") && j.ends_with("]}"), "{}", &j[..200.min(j.len())]);
+        assert!(j.starts_with("{\"dangers\":[{\"danger\":1,") && j.ends_with("}}"), "{}", &j[..200.min(j.len())]);
+        // REV-012: the finale rows and the danger-20 rarity B row they are compared with.
+        assert!(j.contains(&format!("\"own\":{:?}", lw_shared::progression::FINALE_OWN)));
+        assert!(j.contains(&format!("\"b20\":{:?}", lw_shared::progression::RARITY_B.row(20))));
         assert_eq!(j.matches("\"danger\":").count(), 20);
         assert_eq!(j.matches("\"tier\":").count(), 11);
         assert!(j.contains(&format!("{:?}", lw_shared::progression::RARITY_P121A.row(20))));
