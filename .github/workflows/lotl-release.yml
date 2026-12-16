@@ -112,27 +112,11 @@ jobs:
           cargo test --release -p lotl-manifest
           cargo build --release -p lotl-release
 
-      - name: Set up SSH
-        env:
-          KEY: ${{ secrets.VPS_SSH_KEY }}
-          HOST: ${{ secrets.VPS_HOST }}
-          KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
-          # DEPLOY-008: one shared connection per job (many fresh connections trip rate limits) and patient retries.
-          printf '%s\n' 'Host *' '  ConnectTimeout 20' '  ConnectionAttempts 3' '  ServerAliveInterval 15' '  ControlMaster auto' '  ControlPath ~/.ssh/cm-%r@%h:%p' '  ControlPersist 30m' > ~/.ssh/config
-          if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; waiting 30 s"; sleep 30; done; fi
-
-      - name: Install the release tool on the VPS and read the signing key
+      - name: Read the update signing key
         id: key
-        env:
-          HOST: ${{ secrets.VPS_HOST }}
+        # DEPLOY-008: the public key is in the repo, so this job needs no SSH; publish checks it against the VPS.
         run: |
-          ssh lotl@"$HOST" 'mkdir -p ~/bin'
-          rsync -az LotL/launcher/target/release/lotl-release lotl@"$HOST":bin/lotl-release
-          PUB=$(ssh lotl@"$HOST" '~/bin/lotl-release pubkey --key ~/.lotl-signing.key')
+          PUB=$(tr -d '[:space:]' < LotL/deploy/update-signing.pub)
           test -n "$PUB"
           echo "pubkey=$PUB" >> "$GITHUB_OUTPUT"
 
@@ -209,6 +193,17 @@ jobs:
           # DEPLOY-008: one shared connection per job (many fresh connections trip rate limits) and patient retries.
           printf '%s\n' 'Host *' '  ConnectTimeout 20' '  ConnectionAttempts 3' '  ServerAliveInterval 15' '  ControlMaster auto' '  ControlPath ~/.ssh/cm-%r@%h:%p' '  ControlPersist 30m' > ~/.ssh/config
           if [ -n "${HOST:-}" ]; then for i in $(seq 1 12); do ssh -o ControlMaster=no lotl@"$HOST" true && break; echo "SSH try $i failed; waiting 30 s"; sleep 30; done; fi
+
+      - name: Install the release tool on the VPS and check the signing key
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          TOOL=$(find artifacts/linux -name lotl-release -type f)
+          ssh lotl@"$HOST" 'mkdir -p ~/bin'
+          rsync -az "$TOOL" lotl@"$HOST":bin/lotl-release
+          ssh lotl@"$HOST" 'chmod +x ~/bin/lotl-release'
+          PUB=$(ssh lotl@"$HOST" '~/bin/lotl-release pubkey --key ~/.lotl-signing.key')
+          test "$PUB" = "$(tr -d '[:space:]' < LotL/deploy/update-signing.pub)" || { echo "VPS signing key differs from LotL/deploy/update-signing.pub"; exit 1; }
 
       - name: Build the update files
         run: |
