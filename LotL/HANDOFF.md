@@ -4204,3 +4204,14 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
 - Tests in `econ_progression.rs` (S61 section) plus `progression.rs` and `pet.rs` unit tests; the
   live pins are unchanged. Measurements: `measure_rarity_b`, `measure_recipes_and_scrap` (ignored).
 - Not done: client cost display under the recipe/upgrade candidates; guide prices.
+
+## 2026-12-16: REV-002, economy candidates switched on for the private server
+
+- Reviewer checked S61 (77efed2) and the S59 gather candidate against REVIEW-CHARTER §3.4 and
+  reproduced the rarity B measurements. Approved and switched on: `--rarity-b`,
+  `--egg-formula-d` (with `--egg-incubator-top=Rare --egg-hatch-up=no-divine`),
+  `--gather-candidate`. Returned: upgrade, recipe and scrap candidates stay off until the client
+  shows the server's costs.
+- New `deploy/server.args` (versioned list of live candidate switches), read by the server at
+  start (`args_file_flags` in `crates/server/src/main.rs`, test `only_candidate_flags_are_taken`),
+  copied by the release workflow and kept in each rollback point. See docs/operations.md.
