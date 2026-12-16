@@ -90,3 +90,16 @@ is chosen by danger (1-4 beginner, 5-8 early, 9-12 midgame, 13-16 late, 17-20 en
 - So the candidate stays off. Switching it on would roughly triple to quintuple organic gold from
   the midgame up. Scaling the table (fewer stacks or smaller stacks) is a number for Austin
   (ECON-006/025): the table is one constant (`DUNGEON_COINS`).
+
+## 2026-12-16 17:05 UTC: Table B replaces §16's table (DR-05)
+
+Austin, 17:01 UTC: "gold coin drops can be enabled". `DUNGEON_COINS` now holds Table B from the
+decision package (`decision-package/3588ee7/data/09_dungeon_coin_candidates.csv`): 2% at danger
+1-8, 3% at 9-20, stacks from 1,000-17,500 (danger 1) to 14,500-280,000 (danger 20). Nothing
+else changed: the flag, its behaviour, no kill or overworld coins, no luck multiplier, no coins
+for residents, existing pouches kept. Server-side table only (the client never rolls it), so no
+protocol change.
+
+Measured (`measure_gold_per_hour`, 5 min between clears): beginner 2.0K, early 7.5-8.7K,
+midgame 13.3-14.5K, late 25.0-25.5K, endgame 37.4-37.6K gold/h, each inside its stage band
+(1-5K, 5-15K, 10-25K, 20-40K, 30-60K). Expected a clear at danger 20: 4,418 gold.

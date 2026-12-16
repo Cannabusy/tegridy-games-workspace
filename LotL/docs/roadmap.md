@@ -174,7 +174,9 @@ above P121 §17 at guide prices; gathering near it. See
 [profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md).
 
 **Dungeon coin stacks (S69, 2026-12-16, ECON-010, candidate `--dungeon-coins`, off):** P121 §16's
-clear coin rolls instead of kill pouches; pays several times the gold targets, so it stays off. See
+clear coin rolls instead of kill pouches. 2026-12-16 17:01 UTC: Austin approved Table B (2-3% jackpot
+stacks, inside every stage's gold band with 5 min between clears) and coin drops may be enabled;
+`DUNGEON_COINS` now holds Table B; the reviewer switches the flag on in the bundled release. See
 [dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md).
 
 **Drop calculator (S69, 2026-12-16, ECON-003):** the Economy panel shows the deployed

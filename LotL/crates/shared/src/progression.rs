@@ -401,30 +401,31 @@ pub struct EconConfig {
     pub market_rarity: bool,
 }
 
-/// ECON-010 (`--dungeon-coins`): P121 §16's table by dungeon danger 1-20: (chance in percent,
-/// least gold, most gold), the amount uniform between them. At danger 20 that is 34,500 gold
-/// expected a clear for each looter before the character mode's currency multiplier.
+/// ECON-010 (`--dungeon-coins`): Table B (DR-05, Austin approved 2026-12-16 17:01 UTC) by
+/// dungeon danger 1-20: (chance in percent, least gold, most gold), the amount uniform between
+/// them. Rare jackpot stacks: at danger 20 that is 4,418 gold expected a clear for each looter
+/// before the character mode's currency multiplier (§16's old table gave 34,500).
 pub const DUNGEON_COINS: [(u32, i64, i64); 20] = [
-    (5, 500, 5_000),
-    (5, 500, 5_000),
-    (6, 1_000, 20_000),
-    (6, 1_000, 20_000),
-    (7, 5_000, 35_000),
-    (7, 5_000, 35_000),
-    (8, 10_000, 50_000),
-    (8, 10_000, 50_000),
-    (9, 15_000, 75_000),
-    (9, 15_000, 75_000),
-    (10, 20_000, 120_000),
-    (10, 20_000, 120_000),
-    (11, 25_000, 180_000),
-    (11, 25_000, 180_000),
-    (12, 30_000, 240_000),
-    (12, 30_000, 240_000),
-    (13, 35_000, 320_000),
-    (13, 35_000, 320_000),
-    (14, 40_000, 380_000),
-    (15, 40_000, 420_000),
+    (2, 1_000, 17_500),
+    (2, 1_000, 18_000),
+    (2, 1_000, 18_500),
+    (2, 1_000, 19_000),
+    (2, 4_000, 71_500),
+    (2, 4_500, 81_500),
+    (2, 4_500, 81_500),
+    (2, 4_500, 81_500),
+    (3, 4_500, 86_500),
+    (3, 4_500, 86_500),
+    (3, 4_500, 86_500),
+    (3, 4_500, 86_500),
+    (3, 8_500, 159_500),
+    (3, 8_500, 163_000),
+    (3, 8_500, 163_000),
+    (3, 9_000, 169_000),
+    (3, 14_000, 266_000),
+    (3, 14_000, 270_000),
+    (3, 14_500, 277_000),
+    (3, 14_500, 280_000),
 ];
 
 /// The dungeon coin row for a dungeon of `danger` (clamped to 1-20).

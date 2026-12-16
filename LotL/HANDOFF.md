@@ -5234,6 +5234,14 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   unchanged): list, abort, collect, buy, collect, rarity books valued apart. Flag off renders
   as before. Shots: project files previews/dr02/. lw-client tests 40 passed.
 
+## 2026-12-16: Dungeon coins use Table B (DR-05, Austin approved 17:01 UTC)
+
+`progression::DUNGEON_COINS` now holds Table B (2-3% a clear, jackpot stacks); §16's table is
+gone. `--dungeon-coins` is unchanged and still off by default; the reviewer switches it on in
+the bundled release once protocol 127 verifies. No protocol or save change. Tests:
+dungeon_coins (3 passed; `the_table_is_the_directives` now pins Table B) and bag_persistence (9
+passed). Gold/h table in docs/dungeon-coins-econ010-2026-12-16.md.
+
 ## 2026-12-16: S70 REV-046 follow-ups in protocol 127: no self-trades, buy-limit underflow
 
 - `Exchange::fill` skips resting offers of the same owner, so nobody moves a guide by trading

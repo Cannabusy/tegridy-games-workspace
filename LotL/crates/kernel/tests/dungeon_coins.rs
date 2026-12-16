@@ -21,14 +21,15 @@ fn the_flag_parses_and_is_off_live() {
     assert!(on.describe().contains("coin"));
 }
 
-/// The table is P121 §16's: chances rise 5% to 15% and amounts with them; at danger 20 the
-/// expected stack is 34,500 gold a clear, and the roll lands on the table's chance and range.
+/// The table is DR-05's Table B: rare jackpot stacks at 2-3% a clear, amounts rising with
+/// danger; at danger 20 the expected stack is 4,418 gold a clear, and the roll lands on the
+/// table's chance and range.
 #[test]
 fn the_table_is_the_directives() {
     let (p, lo, hi) = dungeon_coin_row(20);
-    assert_eq!(p as i64 * (lo + hi) / 2 / 100, 34_500);
-    assert_eq!(dungeon_coin_row(1), (5, 500, 5_000));
-    assert_eq!(dungeon_coin_row(19), (14, 40_000, 380_000));
+    assert_eq!(p as i64 * (lo + hi) / 2 / 100, 4_417); // 4,417.5 truncated
+    assert_eq!(dungeon_coin_row(1), (2, 1_000, 17_500));
+    assert_eq!(dungeon_coin_row(19), (3, 14_500, 277_000));
     for d in 2..=20u8 {
         let (a, b) = (dungeon_coin_row(d - 1), dungeon_coin_row(d));
         assert!(b.0 >= a.0 && b.1 >= a.1 && b.2 >= a.2, "danger {d}");
