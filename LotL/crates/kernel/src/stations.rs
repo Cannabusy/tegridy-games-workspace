@@ -227,7 +227,7 @@ impl World {
                 if a > item::ROD || b >= item::TOOL_TIERS || ws::metal_tier(b) > tier {
                     return;
                 }
-                let (cost, ingots) = ws::tool_cost(a, b);
+                let (cost, ingots) = self.econ_cfg.tool(a, b);
                 if !self.has_materials(id, cost) || !has_ingots(&c.pack, ingots) {
                     return;
                 }

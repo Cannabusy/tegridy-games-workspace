@@ -187,5 +187,5 @@ read back by the game.
 S59 `--rarity-candidate`, `--gather-candidate`, `--upgrade-candidate`
 ([economy-progression-2026-12-16.md](economy-progression-2026-12-16.md)); S61 `--rarity-b`,
 `--egg-formula-d`, `--recipe-candidate`, `--scrap-candidate`
-([economy-s61-2026-12-16.md](economy-s61-2026-12-16.md)). Tables and multipliers live in
+([economy-s61-2026-12-16.md](economy-s61-2026-12-16.md)); S62 `--kill-ore-candidate`, and all crafting costs in bars + essence ([crafting-hours-s62-2026-12-16.md](crafting-hours-s62-2026-12-16.md)). Tables and multipliers live in
 `crates/shared/src/progression.rs` and `pet.rs` (`D_QUALITY`).

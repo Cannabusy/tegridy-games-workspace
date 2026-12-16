@@ -4322,3 +4322,14 @@ Austin found the stations still charge iron ore and token essence. REV-003 is wi
 of deploy/server.args; never released). Charter 3.0 (shippable bar, check the rendered screens and
 Austin's words) and 3.4 (ingots not ore, essence a third of the hours, station tiers 10 h / 30 h of
 inputs, kill-dropped ore counted) added. Release 49736316012 (0a60184, REV-002) succeeded.
+
+## 2026-12-16: S62 crafting in bars and essence (REV-004 return; candidates, off)
+
+- Austin 07:04 UTC: "crafting cost still says iron ore instead of ingots ... upgrading tier should
+  just cost a shit ton of essence". All in `progression.rs`: `UPGRADE_TOTAL_BARS`/`_ESSENCE`
+  (60/40 of §6 hours for the at-level payer, `PAYER_RING`), `ESSENCE_MIN` 20, `BENCH_PCT` 15,
+  `STATION_ESSENCE` [1,000, 4,000] + `STATION_BARS` [600 iron, 1,500 gold], `blueprint_cost`,
+  `tool_cost`; `EconConfig::tool` added (kernel and client). New `--kill-ore-candidate`
+  (`KILL_ORE_PCT` 20) in `world.rs` `roll_loot`.
+- Headless `--station scrap@K` picks pack slot K on the Scrap tab (for screenshots).
+- Doc, tables, screenshots: [docs/crafting-hours-s62-2026-12-16.md](docs/crafting-hours-s62-2026-12-16.md).

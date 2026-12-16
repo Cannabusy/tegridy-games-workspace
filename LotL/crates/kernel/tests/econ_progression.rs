@@ -520,7 +520,7 @@ fn bench_world(cfg: lw_kernel::progression::EconConfig, station: u8) -> (lw_kern
     let id = w.add_character(Kind::Visitor, 21, lw_kernel::class::KNIGHT);
     w.set_online(id, true);
     w.chars[id as usize].pos = ws::spot(&w.terrain, station);
-    for (k, n) in [(HERB, 900), (ORE, 900), (ESSENCE, 900)] {
+    for (k, n) in [(HERB, 900), (ORE, 900), (ESSENCE, 3_500)] {
         let g = w.chars[id as usize].give_stock(k, n);
         w.ledger.minted[k] += g as u64;
     }
@@ -547,8 +547,9 @@ fn recipe_candidate_bench_takes_bars() {
     w.step();
     assert_eq!(made(&w), before + 1);
     assert_eq!(item::id_total(&w.chars[i].pack, item::base(item::ingot(metal, 1))), 0);
-    assert_eq!(w.chars[i].inv[ORE], 900 - m[1]);
-    assert_eq!(m, ws::bench_cost(1).map(|n| n * 2));
+    assert_eq!(w.chars[i].inv[ORE], 900, "no Iron Ore in the candidate bench");
+    assert_eq!((m[0], m[1]), (0, 0), "bars and essence only");
+    assert_eq!(w.chars[i].inv[ESSENCE], 3_500 - m[2]);
     w.audit().expect("ledger");
 }
 
@@ -569,7 +570,9 @@ fn recipe_candidate_station_upgrade_takes_bars() {
     w.command(id, Command::Workshop { op: ws::OP_UPGRADE, a: ws::FORGE, b: 0 });
     w.step();
     assert_eq!(w.workshop(id).upgrading, Some(ws::FORGE));
-    assert_eq!(w.chars[i].inv[ORE], 900 - m[1]);
+    assert_eq!(w.chars[i].inv[ORE], 900, "no Iron Ore");
+    assert_eq!(w.chars[i].inv[ESSENCE], 3_500 - m[2]);
+    assert!(m[2] >= 1_000, "a large amount of essence");
     w.audit().expect("ledger");
 }
 
@@ -601,8 +604,12 @@ fn scrap_candidate_gives_far_less() {
                 assert!(got * 3 <= live[k].max(1), "material {k}: {got} vs live {}", live[k]);
             }
         }
-        for (metal, n) in [b1, b2].into_iter().flatten() {
-            assert!(item::id_total(&w.chars[i].pack, item::base(item::ingot(metal, 1))) <= n * 5 / 100 + n * 5 / 100);
+        let content = pack();
+        let (_, back_bars) = cfg.scrap_back(g, &content.blueprints).unwrap();
+        for (metal, n) in back_bars.into_iter().flatten() {
+            let made: u32 = [b1, b2].into_iter().flatten().filter(|b| b.0 == metal).map(|b| b.1).sum();
+            assert_eq!(item::id_total(&w.chars[i].pack, item::base(item::ingot(metal, 1))), n);
+            assert!(n * 100 <= made * 10, "at most ~10% of the recipe's bars");
         }
         w.audit().expect("ledger");
     }
@@ -674,34 +681,87 @@ fn measure_rarity_b() {
     }
 }
 
-/// S61 measurement: recipes and scrap, live against the candidates, by item tier.
+/// S62 measurement (REV-004): every candidate cost line in hours of income of each input for
+/// the player who pays it (fresh 700 kills/h at the payer's ring; endgame 2,600 at the same
+/// ring), bars at the candidate's advanced gathering rate; and kill-dropped Iron Ore against
+/// the iron mining band.
 #[test]
 #[ignore]
 fn measure_recipes_and_scrap() {
-    use lw_kernel::progression::{bench_cost, station_upgrade_cost, upgrade_metal, CANDIDATE_ORE_H, SCRAP_PCT_CANDIDATE};
-    use lw_kernel::{item, workshop as ws};
-    let hours = |metal: u8, bars: u32| bars as f64 * (ws::SMELT_ORE as f64 / CANDIDATE_ORE_H[metal as usize] as f64 + ws::smelt_coal(metal) as f64 / CANDIDATE_ORE_H[item::METALS] as f64);
-    println!("| Tier | Live bench herb/ore/essence + ingots | Candidate herb/ore/essence + bars | Candidate bar hours | Live scrap of a Common (15%) | Candidate scrap of a Common ({SCRAP_PCT_CANDIDATE}%) |");
-    println!("|---|---|---|---:|---|---|");
-    for t in 0..=10u8 {
-        let live = ws::bench_cost(t);
-        let li = ws::bench_ingots(t).map_or("none".to_string(), |(m, n)| format!("{n} {}", item::METAL_NAMES[m as usize]));
-        let (c, (m, n)) = bench_cost(t);
-        let ls = live.map(|x| (x * 15 + 50) / 100);
-        let cs = c.map(|x| x * SCRAP_PCT_CANDIDATE / 100);
+    use lw_kernel::progression::*;
+    use lw_kernel::{item, loot, workshop as ws};
+    let content = pack();
+    let metal = |m: u8| item::METAL_NAMES[m as usize];
+    let line = |what: String, m: ws::Cost, bars: Option<(u8, u32)>, ring: u8| {
+        let (ef, ee) = (essence_h(ring, PAYER_KILLS_H), essence_h(ring, ENDGAME_KILLS_H));
+        let bh = bars.map_or(0.0, |(k, n)| n as f64 * bar_hours(k));
+        let herb_h = m[0] as f64 / (PAYER_KILLS_H as f64 * loot::MATERIALS[0].0 as f64 / 100.0);
+        let (eh_f, eh_e) = (m[2] as f64 / ef, m[2] as f64 / ee);
+        let (tf, te) = (bh + eh_f + herb_h, bh + eh_e + herb_h);
+        let b = bars.map_or("-".to_string(), |(k, n)| format!("{n} {} bars", metal(k)));
         println!(
-            "| T{t} | {:?} + {li} | {:?} + {n} {} | {:.1} | {:?} | {:?} + {} bars |",
-            live, c, item::METAL_NAMES[m as usize], hours(m, n), ls, cs, n * SCRAP_PCT_CANDIDATE / 100
+            "| {what} | {b} | {} | {} | ring {ring} | {bh:.1} | {eh_f:.1} / {eh_e:.1} | {herb_h:.1} | **{tf:.1}** / {te:.1} | {:.0}% / {:.0}% | {} |",
+            m[2], m[0], 100.0 * eh_f / tf.max(1e-9), 100.0 * eh_e / te.max(1e-9), if m[1] == 0 { "none" } else { "IRON ORE" }
         );
-        let _ = upgrade_metal(t);
+    };
+    let head = || {
+        println!("| Cost | Bars | Essence | Herb | Payer | Bar hours | Essence hours fresh / endgame | Herb hours | Total hours fresh / endgame | Essence share fresh / endgame | Raw ore |");
+        println!("|---|---|---:|---:|---|---:|---|---:|---|---|---|");
+    };
+    let cfg = EconConfig::B_ALL;
+    println!("### Forge rarity upgrades (whole Common to Divine path, and each step)\n");
+    head();
+    for t in 0..=10u8 {
+        let ring = PAYER_RING[t as usize];
+        let bars: u32 = (1..=4).map(|to| upgrade_bars(t, to)).sum();
+        let ess: u32 = (1..=4).map(|to| upgrade_essence(t, to)).sum();
+        line(format!("T{t} Common to Divine"), [0, 0, ess], Some((upgrade_metal(t), bars)), ring);
     }
-    println!("\n| Station | To tier | Live | Candidate |");
-    println!("|---|---:|---|---|");
-    for s in 0..ws::STATIONS as u8 {
-        for to in 2..=3u8 {
-            let (c, (m, n)) = station_upgrade_cost(s, to);
-            println!("| {} | {to} | {:?} | {:?} + {n} {} bars ({:.1} h) |", ws::NAMES[s as usize], ws::upgrade_cost(s, to), c, item::METAL_NAMES[m as usize], hours(m, n));
+    for t in [1u8, 6, 10] {
+        for to in 1..=4u8 {
+            line(format!("T{t} to {}", item::RARITY_NAMES[to as usize]), [0, 0, upgrade_essence(t, to)], Some((upgrade_metal(t), upgrade_bars(t, to))), PAYER_RING[t as usize]);
         }
+    }
+    println!("\n### Workbench, a Common piece\n");
+    head();
+    for t in 0..=10u8 {
+        let (m, b) = cfg.bench(t);
+        line(format!("T{t} piece"), m, b, PAYER_RING[t as usize]);
+    }
+    println!("\n### Station tier upgrades (every station the same), plus the build timer\n");
+    head();
+    for to in [2u8, 3] {
+        let (m, b) = cfg.station(ws::FORGE, to);
+        line(format!("Any station to tier {to} (timer {} min)", ws::upgrade_secs(to) / 60), m, b, STATION_PAYER_RING[(to - 2) as usize]);
+    }
+    println!("\n### Blueprints (Untiered pieces; payer at ring 20)\n");
+    head();
+    for bp in content.blueprints.iter() {
+        let (ing, ess) = cfg.blueprint(bp);
+        let name = item::item(item::def_gear(bp.def)).map_or(String::new(), |it| it.name());
+        line(format!("{name}"), [0, 0, ess], Some((bp.metal, ing)), 20);
+    }
+    println!("\n### Gathering tools\n");
+    head();
+    for t in 0..item::TOOL_TIERS {
+        let (m, b) = cfg.tool(item::PICKAXE, t);
+        line(format!("Pickaxe T{t}"), m, b, PAYER_RING[(t as usize * 2).min(10)]);
+    }
+    println!("\n### Scrap: what comes back, against the item's own recipe\n");
+    println!("| Item | Recipe (materials, making bars, forge bars) | Back (live) | Back (candidate, {SCRAP_PCT_CANDIDATE}%) |");
+    println!("|---|---|---|---|");
+    for (t, r) in [(1u8, 0u8), (6, 2), (10, 4)] {
+        let g = item::weapon(0, t) | item::Mods { rarity: r, ..item::Mods::default() }.pack();
+        let rec = cfg.recipe_of(g, &content.blueprints).unwrap();
+        println!("| T{t} {} | {rec:?} | {:?} | {:?} |", item::RARITY_NAMES[r as usize], EconConfig::LIVE.scrap_back(g, &content.blueprints).unwrap(), cfg.scrap_back(g, &content.blueprints).unwrap());
+    }
+    println!("\n### Iron Ore dropped by kills against the iron mining band (425-475 an hour)\n");
+    println!("| Ring | Kill ore chance live | Fresh 700 kills/h live / candidate | Endgame 2,600 kills/h live / candidate |");
+    println!("|---:|---:|---|---|");
+    for ring in [1u8, 3, 5, 8, 10, 15, 20] {
+        let p = loot::MATERIALS[ring as usize - 1].1 as f64 / 100.0;
+        let k = KILL_ORE_PCT as f64 / 100.0;
+        println!("| {ring} | {:.0}% | {:.0} / {:.0} | {:.0} / {:.0} |", p * 100.0, 700.0 * p, 700.0 * p * k, 2600.0 * p, 2600.0 * p * k);
     }
 }
 
@@ -778,4 +838,26 @@ fn client_costs_match_the_world_for_every_switch() {
             }
         }
     }
+}
+
+/// `--kill-ore-candidate`: the same matured world mints far less Iron Ore from kills.
+#[test]
+fn kill_ore_candidate_cuts_kill_ore() {
+    use lw_kernel::progression::{EconConfig, KILL_ORE_PCT};
+    let run = |cfg: EconConfig| {
+        let mut h = Harness::new(WorldConfig::for_seats(48, 60), pack(), 0);
+        h.world.econ_cfg = cfg;
+        h.mature();
+        let (o0, e0) = (h.world.ledger.minted[ORE], h.world.ledger.minted[ESSENCE]);
+        for _ in 0..secs(240) {
+            h.step();
+        }
+        (h.world.ledger.minted[ORE] - o0, h.world.ledger.minted[ESSENCE] - e0)
+    };
+    let (live_ore, live_ess) = run(EconConfig::LIVE);
+    let (cand_ore, cand_ess) = run(EconConfig { kill_ore_pct: Some(KILL_ORE_PCT), ..EconConfig::LIVE });
+    println!("ore live {live_ore} candidate {cand_ore}; essence live {live_ess} candidate {cand_ess}");
+    assert!(live_ore > 100, "the world kills enough to measure: {live_ore}");
+    assert!(cand_ore * 100 < live_ore * (KILL_ORE_PCT as u64 + 15), "ore {cand_ore} vs live {live_ore}");
+    assert!(cand_ess * 2 > live_ess, "essence untouched");
 }
