@@ -539,6 +539,7 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-031 | 2026-12-16 13:10 | b6e4b6b, db8c894 (S69) | ECON-018, ECON-016 | Accepted. The offline dashboard is checked on screen (previews/econ016): readable, no network calls, edits stay in the browser. Its guide-vs-stack price mismatch (800 vs 169-420 for ore, herbs and essence) goes into Austin's ECON-006 batch. | Reviewer |
 | REV-032 | 2026-12-16 13:40 | 1e8c171, 5119839 (S69) | ECON-011, RES-004 | Approved. Reran currency_accounting (2) and integration (13), all pass. The integration change narrows a tester check to the statistics fields, which is correct because the flows count testers on purpose and statistics exclude them. Logging only. | Reviewer |
 | REV-033 | 2026-12-16 13:52 | 91ccc92 (S69) | ECON-015, ECON-014 ruling | ECON-015 package accepted (574 tests passed, validation 21/21); it stays Partial on Austin's parts 5 and 24. Ruling on C4/ECON-014: build it as an offline report tool reading currency.tsv and economy*.tsv, like market-report, with no in-game window for now. An in-game admin tab would be UI-thread work later. | Reviewer |
+| REV-034 | 2026-12-16 14:20 | 4dab15a, ac4895f (S69) | ECON-014 | Approved: an offline report tool plus holdings columns in currency.tsv, with no in-game window (per REV-033). Self-test and wealth_stats test pass (full workspace 575 passed). | Reviewer |
 
 ## Amendment and P121 section map
 
