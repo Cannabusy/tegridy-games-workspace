@@ -263,7 +263,7 @@ impl World {
         let month = jn::month_index(today);
         let days = if j.cal_month == month { j.cal_days } else { 0 };
         let day = days as usize + 1;
-        let reward = if day <= jn::CALENDAR_DAYS { jn::calendar_reward(day) } else { Reward { points: jn::PASS_LOGIN, ..Reward::default() } };
+        let reward = if day <= jn::CALENDAR_DAYS { jn::cap_egg(jn::calendar_reward(day), self.egg_cfg.guaranteed_top) } else { Reward { points: jn::PASS_LOGIN, ..Reward::default() } };
         // A full pack only keeps the extra back: the gold and points always come.
         let minted = self.ledger.gold_minted;
         if !self.give_reward(id, &reward, tn::M_SEASON) {
@@ -435,7 +435,7 @@ impl World {
                 if (if premium { j.prem } else { j.free }) & bit != 0 {
                     return;
                 }
-                if self.give_reward(id, &jn::pass_reward(tier, premium), tn::M_SEASON) {
+                if self.give_reward(id, &jn::cap_egg(jn::pass_reward(tier, premium), self.egg_cfg.guaranteed_top), tn::M_SEASON) {
                     let jm = self.journey_mut(id);
                     if premium {
                         jm.prem |= bit;

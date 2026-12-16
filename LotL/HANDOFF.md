@@ -4489,3 +4489,11 @@ crafting is the main route to Legendary/Divine (UPG-005).
 - Rewards hub: `--menu shop` opens the Shop tab again (the menu no longer closes the page
   before main.rs turns it into the hub). Calendar cells show two reward lines at most and the
   whole reward on hover; battle pass rewards cut short show whole on hover.
+
+## 2026-12-16: S64 REV-011, no guaranteed Legendary/Divine eggs (candidate, off)
+
+`--egg-guaranteed-top=<rarity>` (`EggConfig::guaranteed_top`, `journey::cap_egg`) caps battle
+pass and calendar eggs; protocol 123 appends `EggConfig::client_byte` to `S_WORKSHOP` so the Pets
+window lists only the eggs the Pet Sitter sells and the pass shows the capped egg. Tests
+`kernel/tests/egg_sources.rs`. Source list (Abyss last boss still guaranteed):
+[docs/egg-sources-rev011-2026-12-16.md](docs/egg-sources-rev011-2026-12-16.md).

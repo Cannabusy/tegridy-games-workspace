@@ -477,10 +477,13 @@ pub struct EggConfig {
     /// out of the incubator.
     pub incubator_top: u8,
     pub hatch_up: HatchUp,
+    /// The rarest egg a guaranteed reward gives (battle pass, login calendar; REV-011,
+    /// `--egg-guaranteed-top=<rarity>`): rarer eggs there come as this rarity. 4 today.
+    pub guaranteed_top: u8,
 }
 
 /// Today's rules.
-pub const EGG_LIVE: EggConfig = EggConfig { formula: EggFormula::Live, incubator_top: RARITIES as u8 - 1, hatch_up: HatchUp::Live };
+pub const EGG_LIVE: EggConfig = EggConfig { formula: EggFormula::Live, incubator_top: RARITIES as u8 - 1, hatch_up: HatchUp::Live, guaranteed_top: RARITIES as u8 - 1 };
 
 impl Default for EggConfig {
     fn default() -> Self {
@@ -506,7 +509,25 @@ impl EggConfig {
             EggFormula::D => "Formula D (by danger, Legendary and Divine incredibly rare, experimental)",
         };
         let up = HATCH_UPS.iter().find(|(_, h)| *h == self.hatch_up).map_or("?", |(n, _)| n);
-        format!("{f}; incubator sells up to {}; hatch up {up}", RARITY_NAMES[(self.incubator_top as usize).min(RARITIES - 1)])
+        format!(
+            "{f}; incubator sells up to {}; hatch up {up}; guaranteed eggs up to {}",
+            RARITY_NAMES[(self.incubator_top as usize).min(RARITIES - 1)],
+            RARITY_NAMES[(self.guaranteed_top as usize).min(RARITIES - 1)]
+        )
+    }
+
+    /// What the client is told (appended to `S_PETBOOK`): the incubator's top rarity in the low
+    /// nibble, the guaranteed rewards' top in the high one. An old server sends none: live.
+    pub fn client_byte(&self) -> u8 {
+        self.incubator_top.min(15) | self.guaranteed_top.min(15) << 4
+    }
+
+    /// The other side of `client_byte` (only the two tops; the client rolls nothing).
+    pub fn from_client_byte(b: Option<u8>) -> EggConfig {
+        match b {
+            Some(b) => EggConfig { incubator_top: (b & 15).min(RARITIES as u8 - 1), guaranteed_top: (b >> 4).min(RARITIES as u8 - 1), ..EGG_LIVE },
+            None => EGG_LIVE,
+        }
     }
 
     /// A kill's egg, if any: `tier` and `danger` are the monster's (`Monster::tier`, and
@@ -773,6 +794,11 @@ impl Book {
             at += 3 + 2 * MAX_ABILITIES;
         }
         Some((book, secs))
+    }
+
+    /// The bytes `encode` writes for this book (what a reader finds appended after it).
+    pub fn encoded_len(&self) -> usize {
+        6 + 1 + 2 * self.eggs.len() + 1 + self.pets.len() * (3 + 2 * MAX_ABILITIES)
     }
 }
 

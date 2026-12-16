@@ -221,6 +221,12 @@ fn egg_config(args: &[String]) -> lw_kernel::pet::EggConfig {
                 eprintln!("--egg-incubator-top: {v:?} is not a rarity (Common .. Divine, or 0-4)");
                 std::process::exit(2)
             });
+        } else if let Some(v) = a.strip_prefix("--egg-guaranteed-top=") {
+            let top = v.parse::<u8>().ok().filter(|&n| (n as usize) < RARITY_NAMES.len()).or_else(|| RARITY_NAMES.iter().position(|n| n.eq_ignore_ascii_case(v)).map(|n| n as u8));
+            cfg.guaranteed_top = top.unwrap_or_else(|| {
+                eprintln!("--egg-guaranteed-top: {v:?} is not a rarity (Common .. Divine, or 0-4)");
+                std::process::exit(2)
+            });
         } else if let Some(v) = a.strip_prefix("--egg-hatch-up=") {
             cfg.hatch_up = HATCH_UPS.iter().find(|(n, _)| *n == v).map(|(_, h)| *h).unwrap_or_else(|| {
                 eprintln!("--egg-hatch-up: {v:?} is not live, no-divine or off");

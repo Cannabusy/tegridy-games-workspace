@@ -52,11 +52,14 @@ pub struct Shop {
     /// What the world charges (`S_WORKSHOP`'s last byte, `EconConfig::craft_bits`; live when a
     /// server sends none): every cost shown goes through it, like the server's (REV-002).
     pub econ: lw_shared::progression::EconConfig,
+    /// What the world's Pet Sitter sells and its rarest guaranteed egg (`S_WORKSHOP`'s byte
+    /// after the craft byte, `EggConfig::client_byte`, protocol 123; live when none is sent).
+    pub eggs: lw_shared::pet::EggConfig,
 }
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false, econ: lw_shared::progression::EconConfig::LIVE }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false, econ: lw_shared::progression::EconConfig::LIVE, eggs: lw_shared::pet::EGG_LIVE }
     }
 }
 
@@ -66,6 +69,7 @@ impl Shop {
     pub fn on_message(&mut self, b: &[u8], now: f64) -> Option<String> {
         let (w, secs) = ws::Workshop::decode(b.get(1..)?)?;
         self.econ = lw_shared::progression::EconConfig::from_craft_bits(b.get(1 + STATIONS + 5).copied().unwrap_or(0));
+        self.eggs = lw_shared::pet::EggConfig::from_client_byte(b.get(1 + STATIONS + 6).copied());
         let done = (0..STATIONS).find(|&s| self.have && w.tiers[s] > self.state.tiers[s]);
         (self.state, self.secs, self.got_at, self.have) = (w, secs, now, true);
         done.map(|s| format!("{} is now tier {}", ws::NAMES[s], w.tiers[s]))

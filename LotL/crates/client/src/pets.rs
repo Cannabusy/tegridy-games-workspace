@@ -847,7 +847,8 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let sy = iy + 20 + 3 * (eh + 3) + 10;
     c.text(small, gx, sy, "Buy an egg", MUTE);
     let bw = (w - 28 - 4 * 8) / 5;
-    for r in 0..pet::RARITIES {
+    // Only what this world's Pet Sitter sells (REV-011: rarer eggs are found, never bought).
+    for r in (0..pet::RARITIES).filter(|&r| g.workshop.eggs.sells(r as u8)) {
         let price = pet::EGG_PRICE[r];
         let bx = gx + r as i32 * (bw + 8);
         let ok = at_sitter && gold >= price && st.book.eggs.len() < pet::MAX_EGGS;

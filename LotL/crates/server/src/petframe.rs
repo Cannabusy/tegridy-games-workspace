@@ -71,6 +71,9 @@ pub fn build(world: &World) -> PetFrame {
         // The world's crafting switches, so the client shows what the server will charge
         // (`EconConfig::craft_bits`; older clients stop reading before it).
         f.bytes.push(world.econ_cfg.craft_bits());
+        // Protocol 123: what the Pet Sitter sells and the rarest guaranteed egg
+        // (`EggConfig::client_byte`), sent on joining like the craft byte.
+        f.bytes.push(world.egg_cfg.client_byte());
         f.shops[c.id as usize] = (w.rev, from as u32, (f.bytes.len() - from) as u32);
     }
     for (id, book) in world.pets.iter().enumerate() {
