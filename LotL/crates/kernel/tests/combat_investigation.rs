@@ -397,6 +397,13 @@ fn baseline(w: &mut World, id: u32, allies: &[u32], pol: Policy, t: u32) {
 /// The skilled policy for one character this tick. `tr` are the bullets in view (shared by a
 /// party, computed once a tick).
 fn skilled(w: &mut World, id: u32, allies: &[u32], sk: &Skill, tr: &[Track], t: u32) {
+    skilled_focus(w, id, allies, sk, tr, t, None);
+}
+
+/// `skilled` with the party's chosen target (`focus`, when it lives) in place of the nearest
+/// enemy, and (only then) a way round walls when the target is behind one (DR-12 route
+/// controller). With `focus` None it is exactly `skilled`.
+fn skilled_focus(w: &mut World, id: u32, allies: &[u32], sk: &Skill, tr: &[Track], t: u32, focus: Option<usize>) {
     let content = w.content.clone();
     let tick = w.tick;
     let c = w.chars[id as usize];
@@ -414,8 +421,9 @@ fn skilled(w: &mut World, id: u32, allies: &[u32], sk: &Skill, tr: &[Track], t: 
     // The nearest enemy that can be hurt within 20 tiles (`target`); if that is an untouchable
     // boss, the nearest one that can be hurt within 40 tiles (a boss's anchors may stand far
     // apart in a hall).
-    let mut tgt = target(w, c.pos);
-    if tgt.is_some_and(|m| w.monsters[m].state(&content, tick) == 2) {
+    let focus = focus.filter(|&m| w.monsters[m].respawn_at == 0 && w.monsters[m].hp > 0);
+    let mut tgt = focus.or_else(|| target(w, c.pos));
+    if focus.is_none() && tgt.is_some_and(|m| w.monsters[m].state(&content, tick) == 2) {
         if let Some(o) = w.monsters.iter().enumerate().filter(|(_, m)| m.respawn_at == 0 && m.hp > 0 && m.state(&content, tick) != 2 && m.pos.dist2(c.pos) < sq(tiles(40))).min_by_key(|(_, m)| m.pos.dist2(c.pos)).map(|(i, _)| i) {
             tgt = Some(o);
         }
@@ -443,6 +451,12 @@ fn skilled(w: &mut World, id: u32, allies: &[u32], sk: &Skill, tr: &[Track], t: 
             } else {
                 None
             };
+            // A chosen target behind a wall: walk round it (the nearest-enemy policy never
+            // picks one it cannot see past, so this only changes the route controller).
+            if focus.is_some() && (dist > want + ONE / 2 || !w.terrain.line_open(c.pos, at, 0, false)) && !w.terrain.line_open(c.pos, at, CHAR_RADIUS, true) {
+                desired = route_dir(w, c.pos, at).or(desired);
+                input.fire = input.fire && w.terrain.line_open(c.pos, at, 0, false);
+            }
         }
     }
     // Dodge: the desired move if nothing predicted hits it, else the least-hit move, nearest to
@@ -1924,6 +1938,15 @@ fn hits_by_enemy(w: &World, id: u32, before: &[u32; PIERCE_MEMORY], mask: status
 /// only) sets every monster of the dungeon to that danger after it opens.
 #[allow(clippy::too_many_arguments)]
 fn enc_run(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, gear: u8, salt: u64, dodge_sk: Option<Skill>, danger: Option<u8>, limit_s: u32) -> EncRun {
+    enc_run_ctl(content, dungeon, classes, level, gear, salt, dodge_sk, danger, limit_s, false)
+}
+
+/// `enc_run` with the choice of controller: `route` false is the resident brain (with the
+/// dodge laid over it when `dodge_sk` is set); `route` true takes the brains off the party and
+/// plays it with the DR-12 route controller (`Route`), dodging with `dodge_sk` (HUMANLIKE when
+/// None).
+#[allow(clippy::too_many_arguments)]
+fn enc_run_ctl(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, gear: u8, salt: u64, dodge_sk: Option<Skill>, danger: Option<u8>, limit_s: u32, route: bool) -> EncRun {
     let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
     let mut h = Harness::new(WorldConfig::for_seats(0xD06 + classes.len() as u64 + (salt << 20), classes.len() as u32), content.clone(), 0);
     h.world.sites.clear();
@@ -1955,7 +1978,9 @@ fn enc_run(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, ge
         c.pos = entrance;
         let me = h.world.chars[id];
         h.director.brains[id].summoned(&me, &h.world.senses(), h.world.tick);
+        h.director.manual[id] = route;
     }
+    let mut plan = Route::new(entrance);
     let potions0: u32 = ids.iter().map(|&i| h.world.chars[i].inv[POTION]).sum();
     let boss_max = h.world.monsters[boss].max_hp(content);
     let inside = |h: &Harness| ids.iter().filter(|&&i| h.world.chars[i].online && h.world.chars[i].alive() && h.world.terrain.pocket_at(h.world.chars[i].pos) == Some(slot)).count();
@@ -1965,7 +1990,9 @@ fn enc_run(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, ge
     let mut spent = 0u32;
     let mut shooters: BTreeMap<VolleyKey, String> = BTreeMap::new();
     while t < limit_s * TICK_HZ && h.world.monsters[boss].respawn_at == 0 && h.world.instances[slot].open && (t < 60 || inside(&h) > 0) {
-        if let Some(sk) = dodge_sk {
+        if route {
+            plan.tick(&mut h.world, &ids, slot, inst.first as usize, boss, &dodge_sk.unwrap_or(HUMANLIKE), t);
+        } else if let Some(sk) = dodge_sk {
             let tr = tracks(&h.world, entrance, tiles(400), &sk);
             for &i in &ids {
                 dodge(&mut h.world, i as u32, &sk, &tr);
@@ -2698,4 +2725,393 @@ fn dr12_builds() {
     }
     write_csv("dr12_builds.csv", "class,build,wears,health,defence,speed,ability_controls,one_target_dps,five_target_dps,mana_per_s,boss_cleared,boss_runs,boss_deaths,boss_clear_secs,boss_lost_per_s_alive,same4_cleared,same4_runs,same4_deaths,mixed4_cleared,mixed4_runs,mixed4_deaths", &rows);
     println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+// ---- DR-12 (CD-06): a route-planning party controller for Convergence (DUNG-002) --------------
+
+/// Which way to walk from `from` to `to`: straight when the way is open, else toward the next
+/// point of an A* route round the walls (the kernel's own `Nav`, as monsters use it).
+fn route_dir(w: &World, from: V2, to: V2) -> Option<Angle> {
+    if from.dist2(to) < sq(ONE / 2) {
+        return None;
+    }
+    if w.terrain.line_open(from, to, CHAR_RADIUS, true) {
+        return Some(from.angle_to(to));
+    }
+    let mut nav = lw_kernel::nav::Nav::default();
+    nav.route(&w.terrain, from, to, CHAR_RADIUS).map(|p| from.angle_to(p)).or(Some(from.angle_to(to)))
+}
+
+/// What the route controller is doing between fights.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Leg {
+    /// Waiting for the party to close up and heal before the next pull.
+    Regroup,
+    /// Walking to the chosen enemy and pulling it (from range when anyone can shoot it).
+    Travel,
+}
+
+/// The route controller (DR-12, DUNG-002): plays a party the way an organised group of
+/// players clears a dungeon, as opposed to the resident brain, which walks at whatever it
+/// sees. Between fights the party closes up behind its sturdiest member and waits to heal
+/// (at most 15 s); then it picks the next enemy, preferring the near one that stands
+/// furthest from other enemies (a lone enemy before a pack), walks to it round the walls and
+/// pulls it, shooting from the longest reach anyone has. When something turns on the party
+/// it falls back along the way it came (6 tiles behind where the pull began, at most 6 s),
+/// so the pulled enemies follow it out of the sight of the rest; it then fights them one at
+/// a time, everyone on the same target (the weakest engaged enemy), with the skilled
+/// controller's dodge, abilities and potions at the given skill. When three or more enemies
+/// are on it, it falls back again. With the trash gone it walks into the boss hall and fights
+/// the boss with the skilled controller as `fight` does. Nothing is exploited: it never runs
+/// past an enemy's leash to reset it (fall-backs are at most 6 s and stay on the path the
+/// party already cleared), never stands outside a boss room shooting in, and dead members
+/// stay out (they respawn outside the dungeon). Enemies it cannot reach in 60 s are skipped.
+struct Route {
+    leg: Leg,
+    since: u32,
+    trail: Vec<V2>,
+    target: Option<usize>,
+    target_since: u32,
+    skipped: Vec<usize>,
+    pull_at: Option<u32>,
+    fallback: V2,
+    retreat_until: u32,
+    /// Walking distance (tiles, 4-way) to a goal tile over the whole dungeon, by goal tile:
+    /// the long way round that `Nav`'s 56-tile window cannot see.
+    fields: BTreeMap<(i32, i32), Vec<u32>>,
+}
+
+impl Route {
+    fn new(entrance: V2) -> Route {
+        Route { leg: Leg::Regroup, since: 0, trail: vec![entrance], target: None, target_since: 0, skipped: Vec::new(), pull_at: None, fallback: entrance, retreat_until: 0, fields: BTreeMap::new() }
+    }
+
+    /// Which way to walk from `from` to `to` anywhere in pocket `slot`: straight when open,
+    /// else down the distance field to the furthest point of the way in a straight line.
+    fn way(&mut self, w: &World, slot: usize, from: V2, to: V2) -> Option<V2> {
+        if from.dist2(to) < sq(ONE / 2) {
+            return None;
+        }
+        if w.terrain.line_open(from, to, CHAR_RADIUS, true) {
+            return Some(to);
+        }
+        let pk = &w.terrain.pockets[slot];
+        let (cx, cy, sw, sh) = (pk.corner.0, pk.corner.1, pk.size.0, pk.size.1);
+        let tile = |p: V2| (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
+        let goal = tile(to);
+        if self.fields.len() > 12 {
+            self.fields.clear();
+        }
+        let terrain = &w.terrain;
+        let field = self.fields.entry(goal).or_insert_with(|| {
+            let mut d = vec![u32::MAX; (sw * sh) as usize];
+            let ix = |x: i32, y: i32| ((y - cy) * sw + (x - cx)) as usize;
+            let inside = |x: i32, y: i32| x >= cx && y >= cy && x < cx + sw && y < cy + sh;
+            let mut q = std::collections::VecDeque::new();
+            if inside(goal.0, goal.1) {
+                d[ix(goal.0, goal.1)] = 0;
+                q.push_back(goal);
+            }
+            while let Some((x, y)) = q.pop_front() {
+                let here = d[ix(x, y)];
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let (nx, ny) = (x + dx, y + dy);
+                    if inside(nx, ny) && d[ix(nx, ny)] == u32::MAX && !lw_kernel::terrain::blocked(terrain.tile(nx, ny)) {
+                        d[ix(nx, ny)] = here + 1;
+                        q.push_back((nx, ny));
+                    }
+                }
+            }
+            d
+        });
+        let ix = |x: i32, y: i32| -> Option<usize> { (x >= cx && y >= cy && x < cx + sw && y < cy + sh).then(|| ((y - cy) * sw + (x - cx)) as usize) };
+        let mut at = tile(from);
+        let mut best = None;
+        for _ in 0..16 {
+            let here = ix(at.0, at.1).map_or(u32::MAX, |k| field[k]);
+            let next = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().map(|(dx, dy)| (at.0 + dx, at.1 + dy)).filter_map(|p| ix(p.0, p.1).map(|k| (field[k], p))).min();
+            match next {
+                Some((v, p)) if v < here => {
+                    at = p;
+                    let c = V2::new((p.0 << FX_SHIFT) + ONE / 2, (p.1 << FX_SHIFT) + ONE / 2);
+                    if w.terrain.line_open(from, c, CHAR_RADIUS, true) {
+                        best = Some(c);
+                    } else if best.is_some() {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+        }
+        best.or_else(|| {
+            let mut nav = lw_kernel::nav::Nav::default();
+            nav.route(&w.terrain, from, to, CHAR_RADIUS)
+        }).or(Some(to))
+    }
+
+    /// A point on the way the party came, at least `back` behind `from` (the start when the
+    /// trail is shorter).
+    fn behind(&self, from: V2, back: Fx) -> V2 {
+        self.trail.iter().rev().find(|p| p.dist2(from) >= sq(back)).copied().unwrap_or(self.trail[0])
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn tick(&mut self, w: &mut World, ids: &[usize], slot: usize, first: usize, boss: usize, sk: &Skill, t: u32) {
+        let content = w.content.clone();
+        let alive: Vec<u32> = ids.iter().copied().filter(|&i| {
+            let c = &w.chars[i];
+            c.online && c.alive() && w.terrain.pocket_at(c.pos) == Some(slot)
+        }).map(|i| i as u32).collect();
+        if alive.is_empty() {
+            return;
+        }
+        let pos = |w: &World, i: u32| w.chars[i as usize].pos;
+        let (sx, sy) = alive.iter().fold((0i64, 0i64), |a, &i| (a.0 + pos(w, i).x as i64, a.1 + pos(w, i).y as i64));
+        let centre = V2::new((sx / alive.len() as i64) as Fx, (sy / alive.len() as i64) as Fx);
+        let spread = alive.iter().map(|&i| pos(w, i).dist2(centre)).max().unwrap_or(0);
+        let tr = tracks(w, centre, (spread as f64).sqrt() as Fx + tiles(12), sk);
+        let lives = |w: &World, m: usize| w.monsters[m].respawn_at == 0 && w.monsters[m].hp > 0;
+        let engaged: Vec<usize> = (first..=boss).filter(|&m| lives(w, m) && alive.contains(&w.monsters[m].target)).collect();
+        // The sturdiest member leads.
+        let leader = *alive.iter().max_by_key(|&&i| (w.chars[i as usize].max_hp(), std::cmp::Reverse(i))).unwrap();
+        let others = |i: u32| -> Vec<u32> { alive.iter().copied().filter(|&o| o != i).collect() };
+        let in_boss_hall = in_hall(w, slot, centre) || in_hall(w, slot, pos(w, leader));
+        if t % 15 == 0 && self.trail.last().is_none_or(|p| p.dist2(centre) >= sq(ONE)) {
+            self.trail.push(centre);
+        }
+        // A sealed boss with nothing else on the party: its controls come first (below).
+        let sealed = engaged.iter().all(|&m| m == boss) && w.senses().objective(slot, centre).is_some();
+        if (!engaged.is_empty() || in_boss_hall) && !sealed {
+            let boss_fight = in_boss_hall || engaged.contains(&boss);
+            if self.pull_at.is_none() {
+                self.pull_at = Some(t);
+                self.fallback = self.behind(centre, tiles(6));
+                self.retreat_until = t + secs(4);
+            }
+            let trash_on: usize = engaged.iter().filter(|&&m| m != boss).count();
+            if !boss_fight && trash_on >= 3 && self.retreat_until + secs(3) < t {
+                self.fallback = self.behind(centre, tiles(6));
+                self.retreat_until = t + secs(4);
+            }
+            // In the hall: at the boss, round any pillar; while it cannot be hurt, the skilled
+            // controller's own choice (what can be hurt, or keep away).
+            let focus = if boss_fight {
+                if lives(w, boss) && w.monsters[boss].state(&content, w.tick) != 2 {
+                    Some(boss)
+                } else {
+                    // The boss's guarded adds (anchors) first, else anything left that can be hurt.
+                    let hurtable = |m: &usize| lives(w, *m) && w.monsters[*m].state(&content, w.tick) != 2;
+                    let near = |m: &usize| (w.monsters[*m].master != boss as u32, w.monsters[*m].pos.dist2(centre));
+                    (0..w.monsters.len()).filter(|m| hurtable(m) && w.monsters[*m].pos.dist2(centre) < sq(tiles(40)) && (w.monsters[*m].master == boss as u32 || (first..boss).contains(m))).min_by_key(near)
+                }
+            } else {
+                engaged.iter().copied().filter(|&m| m != boss).min_by_key(|&m| (w.monsters[m].hp as i64 * 1000 / w.monsters[m].max_hp(&content).max(1) as i64 / 100, w.monsters[m].pos.dist2(centre), m))
+            };
+            if t % 300 == 0 && std::env::var("LOTL_ROUTE_TRACE").is_ok() {
+                let b = &w.monsters[boss];
+                eprintln!("t {} FIGHT engaged {:?} boss_fight {} hall {} centre ({},{}) boss ({},{}) hp {} state {} target {}", t / TICK_HZ, engaged.iter().map(|&m| content.monster(w.monsters[m].kind).id.clone()).collect::<Vec<_>>(), boss_fight, in_boss_hall, centre.x >> FX_SHIFT, centre.y >> FX_SHIFT, b.pos.x >> FX_SHIFT, b.pos.y >> FX_SHIFT, b.hp, b.state(&content, w.tick), b.target);
+            }
+            let retreat = !boss_fight && t < self.retreat_until && centre.dist2(self.fallback) > sq(tiles(2));
+            for &i in &alive {
+                if retreat {
+                    self.walk(w, slot, i, self.fallback, focus, sk, &tr);
+                } else {
+                    skilled_focus(w, i, &others(i), sk, &tr, t, focus);
+                }
+            }
+            self.leg = Leg::Regroup;
+            self.since = t;
+            return;
+        }
+        self.pull_at = None;
+        // Between fights.
+        let lp = pos(w, leader);
+        if self.leg == Leg::Regroup {
+            let hurt = alive.iter().any(|&i| {
+                let c = &w.chars[i as usize];
+                c.hp * 100 < c.max_hp() * 85
+            });
+            let apart = alive.iter().any(|&i| pos(w, i).dist2(lp) > sq(tiles(4)));
+            if (hurt || apart) && t < self.since + secs(15) {
+                for &i in &alive {
+                    let to = if i == leader { pos(w, i) } else { lp };
+                    self.walk(w, slot, i, to, None, sk, &tr);
+                    if i != leader && pos(w, i).dist2(lp) < sq(tiles(2)) {
+                        w.chars[i as usize].input.mv = None;
+                    }
+                }
+                return;
+            }
+            self.leg = Leg::Travel;
+            self.target = None;
+        }
+        // The next enemy: near, and alone rather than in a pack.
+        if self.target.is_some_and(|m| !lives(w, m)) || (self.target.is_some() && t > self.target_since + secs(60)) {
+            if let Some(m) = self.target.filter(|&m| lives(w, m)) {
+                self.skipped.push(m);
+            }
+            self.target = None;
+        }
+        if self.target.is_none() {
+            let trash: Vec<usize> = (first..boss).filter(|&m| lives(w, m) && !self.skipped.contains(&m)).collect();
+            self.target = trash.iter().copied().min_by_key(|&m| {
+                let mp = w.monsters[m].pos;
+                let pack = trash.iter().filter(|&&o| o != m && w.monsters[o].pos.dist2(mp) <= sq(content.monster(w.monsters[o].kind).aggro() + tiles(3))).count() as i64;
+                ((mp.dist2(centre) as f64).sqrt() as i64 + pack * tiles(10) as i64, m)
+            }).or(Some(boss));
+            self.target_since = t;
+        }
+        let m = self.target.unwrap();
+        // A sealed boss (Crownless Keep's): with the trash down, set its controls right first,
+        // as players do (stand by one and hold the interact key).
+        if m == boss {
+            if let Some((_, at)) = w.senses().objective(slot, centre) {
+                for &i in &alive {
+                    let c = w.chars[i as usize];
+                    let here = c.pos.dist2(at) <= sq(lw_kernel::gather::REACH - ONE / 4);
+                    let to = if i == leader { at } else { lp };
+                    self.walk(w, slot, i, to, None, sk, &tr);
+                    if here || (i != leader && c.pos.dist2(lp) < sq(tiles(2))) {
+                        w.chars[i as usize].input.mv = None;
+                    }
+                    if here && t % 15 == 0 {
+                        w.command(i, Command::Gather);
+                    }
+                }
+                return;
+            }
+        }
+        let mp = w.monsters[m].pos;
+        if t % 300 == 0 && std::env::var("LOTL_ROUTE_TRACE").is_ok() {
+            let mm = &w.monsters[m];
+            eprintln!("t {} target {} {} hp {} at ({},{}) centre ({},{}) leader ({},{}) alive {} state {} boss_hall {}", t / TICK_HZ, m, content.monster(mm.kind).id, mm.hp, mp.x >> FX_SHIFT, mp.y >> FX_SHIFT, centre.x >> FX_SHIFT, centre.y >> FX_SHIFT, lp.x >> FX_SHIFT, lp.y >> FX_SHIFT, alive.len(), mm.state(&content, w.tick), in_boss_hall);
+        }
+        for &i in &alive {
+            let c = w.chars[i as usize];
+            let reach = item::weapon_reach(&content, c.class, c.equip[0]);
+            let sees = c.pos.dist2(mp) <= sq(reach) && w.terrain.line_open(c.pos, mp, 0, false);
+            // The leader walks at the enemy; the rest follow 2-3 tiles behind; anyone who can
+            // shoot it stops and does (the pull).
+            let to = if i == leader || m == boss { mp } else { lp };
+            if sees && m != boss {
+                self.walk(w, slot, i, c.pos, Some(m), sk, &tr);
+            } else {
+                self.walk(w, slot, i, to, None, sk, &tr);
+                if i != leader && m != boss && c.pos.dist2(lp) < sq(tiles(2)) {
+                    w.chars[i as usize].input.mv = None;
+                }
+            }
+        }
+    }
+
+    /// Walk toward `to` (round walls), shooting `shoot` when it is in reach and in sight, with
+    /// the dodge laid over the walk; a potion at half health.
+    #[allow(clippy::too_many_arguments)]
+    fn walk(&mut self, w: &mut World, slot: usize, i: u32, to: V2, shoot: Option<usize>, sk: &Skill, tr: &[Track]) {
+        let content = w.content.clone();
+        let c = w.chars[i as usize];
+        let mut input = c.input;
+        (input.fire, input.ability) = (false, false);
+        input.mv = self.way(w, slot, c.pos, to).map(|p| c.pos.angle_to(p));
+        if let Some(m) = shoot.filter(|&m| w.monsters[m].respawn_at == 0 && w.monsters[m].hp > 0) {
+            let at = w.monsters[m].pos;
+            let reach = item::weapon_reach(&content, c.class, c.equip[0]);
+            if c.pos.dist2(at) <= sq(reach) && w.terrain.line_open(c.pos, at, 0, false) {
+                input.aim = c.pos.angle_to(at);
+                input.fire = true;
+                input.reach = (((c.pos.dist2(at) as f64).sqrt() as Fx) / (ONE / 4)).clamp(0, 255) as u8;
+            }
+        }
+        w.chars[i as usize].input = input;
+        dodge(w, i, sk, tr);
+        if c.hp * 100 < c.max_hp() * 50 && c.potion_cd == 0 && c.inv[POTION] > 0 {
+            w.command(i, Command::UsePotion);
+        }
+    }
+}
+
+/// One route-controller run, printed (a harness check): `LOTL_ROUTE_DUNGEON` (convergence),
+/// `LOTL_ROUTE_PARTY` (index into `standard_parties`, 2), `LOTL_ROUTE_SALT` (0).
+#[test]
+#[ignore]
+fn dr12_route_probe() {
+    let content = Arc::new(Content::shipped());
+    let d = std::env::var("LOTL_ROUTE_DUNGEON").unwrap_or("convergence".into());
+    let p: usize = std::env::var("LOTL_ROUTE_PARTY").ok().and_then(|x| x.parse().ok()).unwrap_or(2);
+    let salt: u64 = std::env::var("LOTL_ROUTE_SALT").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
+    let (level, gear) = if d == "demon-pit" { (12, 5) } else { (MAX_LEVEL, item::MAX_TIER) };
+    for (name, route) in [("brain + human-like", false), ("route + human-like", true)] {
+        let r = enc_run_ctl(&content, &d, standard_parties()[p].1, level, gear, salt, Some(HUMANLIKE), None, 900, route);
+        println!("{name}: cleared {} secs {} deaths {} (hall {}) boss left {}% trash {}/{} first death {:?} kills {}", r.cleared, r.secs, r.deaths, r.deaths_in_hall, r.boss_left_pct, r.trash_killed, r.trash, r.first_death_s, top(&r.kill_attack, 5));
+    }
+}
+
+/// DR-12 / DUNG-002 (CD-06): Convergence played by the route controller (`Route`) against the
+/// resident brain, the six standard parties of the encounter benchmark, 5 worlds each, 900 s,
+/// level 20 T10 endgame kit (as `encounters_s53`). Convergence with the brain and the
+/// human-like dodge, and the route controller with the average, human-like and perfect dodge;
+/// the three other danger 16-19 end dungeons with the brain and the route controller
+/// (human-like) as a check that the controller is not just good at Convergence. Writes
+/// `dr12_route.csv`.
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_route -- --ignored --nocapture --exact`
+#[test]
+#[ignore]
+fn dr12_route() {
+    let t0 = std::time::Instant::now();
+    let content = Arc::new(Content::shipped());
+    let parties = standard_parties();
+    let ctls: [(&str, Skill, bool); 4] = [("brain + human-like dodge", HUMANLIKE, false), ("route + average", AVERAGE, true), ("route + human-like", HUMANLIKE, true), ("route + perfect dodge", PERFECT, true)];
+    let mut dungeons = vec!["convergence"];
+    dungeons.extend(END_DUNGEONS);
+    let mut jobs = Vec::new();
+    for (di, _) in dungeons.iter().enumerate() {
+        for (ci, _) in ctls.iter().enumerate() {
+            if di > 0 && (ci == 1 || ci == 3) {
+                continue;
+            }
+            for pi in 0..parties.len() {
+                for salt in 0..5u64 {
+                    jobs.push((di, ci, pi, salt));
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (di, ci, pi, salt) = jobs[j];
+        enc_run_ctl(&content, dungeons[di], parties[pi].1, MAX_LEVEL, item::MAX_TIER, salt, Some(ctls[ci].1), None, 900, ctls[ci].2)
+    });
+    let mut rows = Vec::new();
+    for (&(di, ci, pi, salt), r) in jobs.iter().zip(&res) {
+        rows.push(format!("{},{},{},{salt},{},{},{},{},{},{},{},{},{},{},{}", dungeons[di], q(ctls[ci].0), q(parties[pi].0), r.cleared as u8, r.secs, r.deaths, r.deaths_in_hall, r.boss_engaged as u8, r.boss_left_pct, r.trash_killed, r.trash, r.first_death_s.map_or("never".into(), |x| x.to_string()), r.potions, q(&top(&r.kill_attack, 99))));
+    }
+    write_csv("dr12_route.csv", "dungeon,controller,party,salt,cleared,secs,deaths,deaths_in_boss_hall,boss_engaged,boss_left_pct,trash_killed,trash,first_death_s,potions_used,killing_blows_by_attack", &rows);
+    println!("\n| Dungeon | Controller | Cleared /30 | Median clear s | Deaths per run | Deaths before boss hall | Trash killed (mean %) | Boss health left (mean %) | Potions per run | Clears by party (solo / K+P / mixed 4 / ranged 4 / melee 4 / mixed 8) |\n|---|---|---|---|---|---|---|---|---|---|");
+    for (di, d) in dungeons.iter().enumerate() {
+        for (ci, c) in ctls.iter().enumerate() {
+            let rs: Vec<(&(usize, usize, usize, u64), &EncRun)> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == di && j.1 == ci).collect();
+            if rs.is_empty() {
+                continue;
+            }
+            let n = rs.len() as f64;
+            let mut cs: Vec<u32> = rs.iter().filter(|x| x.1.cleared).map(|x| x.1.secs).collect();
+            cs.sort();
+            let med = cs.get(cs.len() / 2).map_or("-".to_string(), |x| x.to_string());
+            let deaths: u32 = rs.iter().map(|x| x.1.deaths).sum();
+            let hall: u32 = rs.iter().map(|x| x.1.deaths_in_hall).sum();
+            let by_party = (0..parties.len()).map(|p| format!("{}/5", rs.iter().filter(|x| x.0 .2 == p && x.1.cleared).count())).collect::<Vec<_>>().join(" ");
+            println!("| {d} | {} | {} | {med} | {:.2} | {} of {} | {:.0} | {:.0} | {:.1} | {} |", c.0, cs.len(), deaths as f64 / n, deaths - hall, deaths, mean(&rs.iter().map(|x| 100.0 * x.1.trash_killed as f64 / x.1.trash.max(1) as f64).collect::<Vec<_>>()), mean(&rs.iter().map(|x| x.1.boss_left_pct as f64).collect::<Vec<_>>()), rs.iter().map(|x| x.1.potions).sum::<u32>() as f64 / n, by_party);
+        }
+        for (ci, c) in ctls.iter().enumerate() {
+            let mut ka = BTreeMap::new();
+            for (_, r) in jobs.iter().zip(&res).filter(|(j, _)| j.0 == di && j.1 == ci) {
+                for (k, x) in &r.kill_attack {
+                    *ka.entry(k.clone()).or_default() += *x;
+                }
+            }
+            if !ka.is_empty() {
+                println!("{d}, {}: killing blows by attack: {}", c.0, top(&ka, 6));
+            }
+        }
+    }
+    println!("{} runs in {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
 }

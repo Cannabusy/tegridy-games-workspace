@@ -5480,3 +5480,18 @@ Not done: Convergence route-planning controller (DUNG-002); editor overlay step 
 spans shared + client + server, better as its own batch); Bear form close-range control (needs
 a form on-hit status rule); a designed third build per class. Rollback: revert the commit; the
 knobs are 0 by default and tuning.cfg ignores unknown keys.
+
+## 2026-12-16: Convergence route-planning controller (DUNG-002, CD-06)
+
+- **What**: a party controller in `crates/kernel/tests/combat_investigation.rs` (`Route`,
+  `enc_run_ctl(.., route: true)`, tests `dr12_route` and `dr12_route_probe`) that plays a dungeon
+  as an organised group: regroup and heal, pick a lone near enemy, walk to it round walls
+  (whole-dungeon distance field), pull from range, fall back along the cleared path, focus the
+  weakest engaged enemy, set sealed-boss controls right, fight the boss and its guarded adds.
+  `skilled` became `skilled_focus` (focus target + routing round walls); with no focus it is
+  unchanged (fast tests pass).
+- **Result**: Convergence 26-28 of 30 (brain 2/30); the three other end dungeons 27/27/30
+  (brain 26/30/26). Convergence trash is not too hard for an organised party; no trash
+  candidate needed; nothing in the game changed. Report: docs/dungeon-progression-dr12-2026-12-16.md §1b.
+- **Open**: final Convergence difficulty is Austin's; no human playtest. Test code only: no
+  protocol, save or config change.
