@@ -926,7 +926,7 @@ fn main() {
                     let mut dummy_ctl = None;
                     let (mv, act) = if want == "wayfinder" {
                         let mv = missions::visit(g);
-                        if mv.is_none() && !journeys.missions {
+                        if mv.is_none() && !journeys.hub {
                             journeys.space();
                         }
                         (mv, None)
@@ -1139,10 +1139,10 @@ fn main() {
             }
             hud.busy |= over_insure;
             missions::banner(&mut canvas, &art, g, view_w, now);
-            if page == ui::Page::Closed && missions::pass_button(&mut canvas, &art, g, &ev) {
-                journeys.open_pass(false);
+            if page == ui::Page::Closed && missions::star_button(&mut canvas, &art, g, &ev) {
+                journeys.toggle();
             }
-            hud.busy |= page == ui::Page::Closed && ui::inside(&ev, 8, 26, 64, 20);
+            hud.busy |= page == ui::Page::Closed && ui::inside(&ev, 8, 26, 24, 24);
             let (asks, over_journey) = journeys.frame(&mut canvas, &art, g, &ev, view_w, now);
             for (op, a, b) in asks {
                 g.action(link, ACT_JOURNEY + op, a, b);
@@ -1158,6 +1158,12 @@ fn main() {
             stations.pack_hover = hud.hover.filter(|&at| (lw_shared::item::AT_PACK..lw_shared::item::AT_BAG).contains(&at)).map(|at| at - lw_shared::item::AT_PACK);
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
                 g.trade_req(link, &req);
+            }
+            // The hub's Shop tab: the gold packs, drawn in the hub's content area.
+            if let Some(rect) = journeys.shop_rect {
+                for req in stations.gold_panel(&mut canvas, &art, &ev, rect) {
+                    g.trade_req(link, &req);
+                }
             }
             hud.drop_zone = stations.bank_rect;
             hud.market_open = stations.market_open();
@@ -1226,7 +1232,7 @@ fn main() {
             hud.carrying = stations.carry.is_some();
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
-                stations.open_gold();
+                journeys.open(missions::TAB_SHOP);
             }
             if page == ui::Page::Record {
                 journeys.open_record();

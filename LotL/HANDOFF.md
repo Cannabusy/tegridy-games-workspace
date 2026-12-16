@@ -4387,3 +4387,15 @@ hover; Space prompts in the middle move up above the row (`chat::set_buff_row`).
 have no icon art yet (UX-104, asked of the sprite thread): colour + two letters meanwhile.
 Headless UI fixtures: `--fixture-status a,b,c` (display only, `Game::fixture_status`, never
 sent) and `--mouse X,Y`. Not deployed.
+
+## 2026-12-16: UX-017 Rewards hub and star button; status icons in the buff row
+
+- One "Rewards" window (`missions::Windows`, `hub`/`tab`) with tabs Missions, Battle Pass,
+  Calendar, Shop, opened by a 24 px star button under the gold counter (`missions::star_button`,
+  dot when a pass reward waits, "Rewards" on hover). Space at the Wayfinder opens it on
+  Missions; Claim/Turn in/Swap stay enabled only at the Wayfinder (the server's rule) with a
+  one-line note elsewhere. The Shop tab draws the gold packs (`trade::gold_panel`) in the hub;
+  `Window::Gold`/`open_gold` removed. Esc menu: Resume, Settings, Record, Switch character,
+  Log out, Quit. Headless `--menu pass|calendar|shop` open the matching tab.
+- Buff row uses the sprite thread's status icons (`Art::status_icons`, `sprites/ui/status.png`).
+- Not deployed.

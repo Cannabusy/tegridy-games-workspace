@@ -38,6 +38,8 @@ pub struct Art {
     icon_raw: std::collections::BTreeMap<String, Sprite>,
     /// The side panel's tab icons, in the order of `ui::Tab`, at 2x.
     pub tab_icons: Vec<Sprite>,
+    /// Status effect icons by status id (`sprites/ui/status.png`, 32 px cells in id order).
+    pub status_icons: Vec<Sprite>,
     /// The main menu's turning portal behind the title (`tools/make_title_portal.py`).
     /// Its picture, square RGBA bytes and side; drawn turned (`Canvas::blit_turned`).
     pub title_portal: Option<(Vec<u8>, usize)>,
@@ -466,6 +468,7 @@ impl Art {
             icon_art: Default::default(),
             icon_raw: Default::default(),
             tab_icons: read_strip(&dir.join("sprites").join("ui").join("tabs.png"), 28, 1.0),
+            status_icons: read_strip(&dir.join("sprites").join("ui").join("status.png"), 32, 1.0),
             title_portal: lw_shared::pak::read(&dir.join("sprites").join("ui").join("title-portal.png")).ok().and_then(|b| lw_draw::png::decode(&b).ok()).filter(|i| i.w == i.h).map(|i| (i.rgba, i.w)),
             texels: Vec::new(),
             warp: Vec::new(),

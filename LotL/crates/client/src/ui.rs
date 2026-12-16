@@ -125,6 +125,14 @@ pub fn title_note(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, text: &str,
     c.text(&art.small, x + w - 44 - art.small.width(text), y + 14, text, color);
 }
 
+/// A one-line tooltip box at (x, y), kept inside the canvas.
+pub fn text_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, text: &str) {
+    let tw = art.small.width(text) + 16;
+    let x = x.min(c.w as i32 - tw - 4);
+    skin::boxed(c, x, y, tw, art.small.line + 8);
+    c.text(&art.small, x + 8, y + 4, text, FROST);
+}
+
 /// The "Space   Do this" prompt at a station or NPC, bottom middle. True when clicked.
 pub fn space_prompt(c: &mut Canvas, art: &Art, ev: &Events, view_w: i32, text: &str) -> bool {
     let tw = art.body.width(text) + 28;
@@ -1750,32 +1758,34 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         // does and the time left show on hover. Good ones first, debuffs red-edged.
         // Each: (icon item or none, name, detail, colour, debuff).
         let m = g.smask();
-        let mut on: Vec<(Option<Gear>, String, String, u32, bool)> = (0..lw_shared::status::COUNT as u8)
+        // The status id rides along for its icon (`Art::status_icons`).
+        let mut on: Vec<(Option<Gear>, Option<u8>, String, String, u32, bool)> = (0..lw_shared::status::COUNT as u8)
             .filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE)
             .map(|s| {
                 let bad = !lw_shared::status::positive(s);
-                (None, lw_shared::status::NAMES[s as usize].to_string(), if bad { "Harmful".to_string() } else { "Helpful".to_string() }, lw_shared::status::COLORS[s as usize], bad)
+                (None, Some(s), lw_shared::status::NAMES[s as usize].to_string(), if bad { "Harmful".to_string() } else { "Helpful".to_string() }, lw_shared::status::COLORS[s as usize], bad)
             })
             .collect();
         let luck = g.luck_left(now);
         if luck > 0 {
-            on.insert(0, (Some(item::FORTUNE_ELIXIR as Gear), "Elixir of Fortune".to_string(), format!("{} min left", luck.div_ceil(60)), 0x22C08A, false));
+            on.insert(0, (Some(item::FORTUNE_ELIXIR as Gear), None, "Elixir of Fortune".to_string(), format!("{} min left", luck.div_ceil(60)), 0x22C08A, false));
         }
         if let Some((f, left)) = g.fed(now) {
             let what: Vec<String> = f.stats.iter().filter(|s| s.1 != 0).map(|&(st, v)| format!("+{v} {}", lw_shared::class::STAT_NAMES[st])).collect();
             let code = item::FOODS.iter().position(|x| std::ptr::eq(x, f)).map(|k| item::food(k as u8, 1));
-            on.insert(0, (code, f.name.to_string(), format!("{}, {} min left", what.join(" "), left.div_ceil(60)), 0xE0A050, false));
+            on.insert(0, (code, None, f.name.to_string(), format!("{}, {} min left", what.join(" "), left.div_ceil(60)), 0xE0A050, false));
         }
         let (cell, gap) = (28, 4);
         let total = on.len() as i32 * (cell + gap) - gap;
         let (mut sx, sy) = ((vw - total) / 2, vh - crate::chat::MARGIN - cell);
         crate::chat::set_buff_row(if on.is_empty() { 0 } else { cell + gap });
         let mut tip = None;
-        for (icon, name, detail, col, bad) in &on {
+        for (icon, sid, name, detail, col, bad) in &on {
             c.shade(sx, sy, cell, cell, 0x0A0E14, 200);
             c.outline(sx, sy, cell, cell, if *bad { 0xC83A2E } else { 0x3A6A4A });
-            match icon.and_then(|g| art.icon(g)) {
-                Some(sp) => c.blit_scaled(sp, sx + cell / 2, sy + cell / 2, (cell - 6) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+            let sprite = icon.and_then(|g| art.icon(g)).or_else(|| sid.and_then(|s| art.status_icons.get(s as usize)).filter(|sp| sp.bounds().is_some()));
+            match sprite {
+                Some(sp) => c.blit_scaled(sp, sx + cell / 2, sy + cell / 2, (cell - 4) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
                 None => {
                     // No status art yet (UX-104): the status colour and its first two letters.
                     c.fill(sx + 3, sy + 3, cell - 6, cell - 6, lw_draw::paint::darken(*col, 120));
@@ -2345,7 +2355,8 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
     let mut act = None;
     match *page {
         Page::Main => {
-            let items = ["Resume", "Settings", "Shop", "Battle pass", "Login calendar", "Record", "Switch character", "Log out", "Quit game"];
+            // Shop, Battle Pass and Calendar live in the Rewards hub (star button, UX-017).
+            let items = ["Resume", "Settings", "Record", "Switch character", "Log out", "Quit game"];
             let ph = 50 + items.len() as i32 * 38;
             let y = (h - ph) / 2;
             skin::panel(c, x, y, w, ph);
@@ -2355,12 +2366,9 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                     match i {
                         0 => *page = Page::Closed,
                         1 => *page = Page::Settings,
-                        2 => *page = Page::Shop,
-                        3 => *page = Page::Pass,
-                        4 => *page = Page::Calendar,
-                        5 => *page = Page::Record,
-                        6 => act = Some(MenuAct::SwitchCharacter),
-                        7 => act = Some(MenuAct::Logout),
+                        2 => *page = Page::Record,
+                        3 => act = Some(MenuAct::SwitchCharacter),
+                        4 => act = Some(MenuAct::Logout),
                         _ => act = Some(MenuAct::Quit),
                     }
                 }

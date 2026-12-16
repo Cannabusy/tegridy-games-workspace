@@ -11,7 +11,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, clip_text, inside, ACCENT, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, clip_text, inside, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
@@ -149,66 +149,84 @@ pub fn frame(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: 
     crate::ui::window(c, art, ev, x, y, w, h, title, accent)
 }
 
-/// The windows: the Wayfinder's missions, and the pass with its calendar.
+/// The hub (UX-017, Austin 2026-12-16 07:09 UTC): one tabbed window for daily Missions, the
+/// Battle Pass, the Login Calendar and the Shop, opened by the star button under the gold
+/// counter (or Space at the Wayfinder, on Missions). The Record stays its own window.
+pub const TAB_MISSIONS: u8 = 0;
+pub const TAB_PASS: u8 = 1;
+pub const TAB_CALENDAR: u8 = 2;
+pub const TAB_SHOP: u8 = 3;
+const TABS: [&str; 4] = ["Missions", "Battle Pass", "Calendar", "Shop"];
+
 #[derive(Default)]
 pub struct Windows {
-    pub missions: bool,
-    pub pass: bool,
-    /// The pass window's tab: false the pass, true the calendar; and its page of ten tiers.
-    calendar: bool,
+    /// The hub is open, on `tab`.
+    pub hub: bool,
+    pub tab: u8,
+    /// The pass's page of ten tiers.
     page: usize,
+    /// The Shop tab's content area this frame: the gold packs are drawn there by `trade`.
+    pub shop_rect: Option<(i32, i32, i32, i32)>,
     /// The account's record (Esc menu).
     pub record: crate::record::Window,
 }
 
 impl Windows {
     pub fn any(&self) -> bool {
-        self.missions || self.pass || self.record.open
+        self.hub || self.record.open
     }
 
+    /// Space at the Wayfinder: the hub on Missions, or closed again.
     pub fn space(&mut self) {
-        self.missions = !self.missions;
+        if self.hub && self.tab == TAB_MISSIONS {
+            self.hub = false;
+        } else {
+            self.open(TAB_MISSIONS);
+        }
+    }
+
+    pub fn open(&mut self, tab: u8) {
+        (self.hub, self.tab) = (true, tab.min(TAB_SHOP));
         self.record.open = false;
+    }
+
+    /// The star button: open the hub on the pass, or close it.
+    pub fn toggle(&mut self) {
+        if self.hub {
+            self.hub = false;
+        } else {
+            self.open(TAB_PASS);
+        }
     }
 
     pub fn open_pass(&mut self, calendar: bool) {
-        self.pass = true;
-        self.calendar = calendar;
-        self.missions = false;
-        self.record.open = false;
+        self.open(if calendar { TAB_CALENDAR } else { TAB_PASS });
     }
 
     pub fn open_record(&mut self) {
-        (self.missions, self.pass) = (false, false);
+        self.hub = false;
         self.record.open = true;
     }
 
     /// Esc closes a window. True if it did.
     pub fn esc(&mut self) -> bool {
         let was = self.any();
-        self.missions = false;
-        self.pass = false;
+        self.hub = false;
         self.record.open = false;
         was
     }
 
-    /// The Wayfinder's prompt and windows. Returns actions to send (`ACT_JOURNEY + op`, a, b)
+    /// The Wayfinder's prompt and the hub. Returns actions to send (`ACT_JOURNEY + op`, a, b)
     /// and whether the mouse is over a window.
     pub fn frame(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, now: f64) -> (Vec<(u8, u8, u8)>, bool) {
         let mut out = Vec::new();
         let mut over = false;
-        let _vh = c.h as i32;
-        if !near(g) {
-            self.missions = false;
-        } else if !self.any() {
-            let p = "Space   Speak to the Wayfinder";
-            crate::ui::space_prompt(c, art, ev, view_w, p);
+        self.shop_rect = None;
+        if near(g) && !self.any() {
+            crate::ui::space_prompt(c, art, ev, view_w, "Space   Speak to the Wayfinder");
         }
-        if self.missions {
-            over |= self.missions_window(c, art, g, ev, view_w, &mut out);
-        }
-        if self.pass {
-            over |= self.pass_window(c, art, g, ev, view_w, now, &mut out);
+        if self.hub {
+            over |= self.hub_window(c, art, g, ev, view_w, now, &mut out);
         }
         if self.record.open {
             over |= self.record.frame(c, art, g, ev, view_w, now);
@@ -216,42 +234,72 @@ impl Windows {
         (out, over)
     }
 
-    fn missions_window(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, out: &mut Vec<(u8, u8, u8)>) -> bool {
+    #[allow(clippy::too_many_arguments)]
+    fn hub_window(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, now: f64, out: &mut Vec<(u8, u8, u8)>) -> bool {
+        let small = &art.small;
+        let j = &g.journal.state;
+        let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 680, 540);
+        if crate::ui::window(c, art, ev, x, y, w, h, "Rewards", GOLD) {
+            self.hub = false;
+        }
+        let note = match self.tab {
+            TAB_MISSIONS => format!("New missions in {}", until_midnight()),
+            TAB_SHOP => format!("{} gold", item::short_gold(g.me.gold as i64)),
+            _ => (if j.season != 0 { jn::month_name(j.season) } else { jn::month_name(jn::month_index(today())) }).to_string(),
+        };
+        crate::ui::title_note(c, art, x, y, w, &note, if self.tab == TAB_SHOP { RESIN } else { MUTE });
+        // Tabs, equal widths across the window.
+        let ty = y + crate::ui::TITLE_H;
+        let tw = (w - 28 - 6 * (TABS.len() as i32 - 1)) / TABS.len() as i32;
+        for (k, name) in TABS.iter().enumerate() {
+            let label = if k as u8 == TAB_PASS && pass_waiting(g) { format!("{name} !") } else { name.to_string() };
+            if crate::ui::toggle(c, small, ev, x + 14 + k as i32 * (tw + 6), ty, tw, crate::ui::ROW_H, &label, self.tab == k as u8, true) {
+                self.tab = k as u8;
+            }
+        }
+        let top = ty + crate::ui::ROW_H + 12;
+        let body = (x, top, w, y + h - top);
+        match self.tab {
+            TAB_MISSIONS => self.missions_tab(c, art, g, ev, body, out),
+            TAB_CALENDAR => self.calendar_tab(c, art, g, body),
+            TAB_SHOP => self.shop_rect = Some((x + 14, top, w - 28, y + h - top - 14)),
+            _ => self.pass_tab(c, art, g, ev, body, out),
+        }
+        let _ = now;
+        inside(ev, x, y, w, h)
+    }
+
+    fn missions_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, top, w, h): (i32, i32, i32, i32), out: &mut Vec<(u8, u8, u8)>) {
+        use crate::ui::{ACTION_H, ACTION_W};
         let (small, body) = (&art.small, &art.body);
         let j = &g.journal.state;
-        let (w, h) = (560, 392);
-        let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 30);
-        if frame(c, art, ev, x, y, w, h, "Daily Missions", ACCENT) {
-            self.missions = false;
-        }
-        let reset = format!("New missions in {}", until_midnight());
-        c.text(small, x + w - 48 - small.width(&reset), y + 16, &reset, MUTE);
-        let mut ly = y + 44;
+        // Claiming, turning in and swapping happen at the Wayfinder (the server checks).
+        let here = near(g);
+        let bx = x + w - 26 - ACTION_W;
+        let mut ly = top;
         for (k, m) in j.missions.iter().enumerate() {
             let rh = 74;
-            c.fill(x + 12, ly, w - 24, rh, PANEL_2);
-            c.outline(x + 12, ly, w - 24, rh, if m.ready() { GOLD } else { LINE });
+            c.fill(x + 14, ly, w - 28, rh, PANEL_2);
+            c.outline(x + 14, ly, w - 28, rh, if m.ready() { GOLD } else { LINE });
             let done_color = if m.claimed { MUTE } else { FROST };
-            c.text(body, x + 24, ly + 6, &clip_text(body, &mission_text(m, &g.content), w - 190), done_color);
+            c.text(body, x + 26, ly + 6, &clip_text(body, &mission_text(m, &g.content), bx - x - 40), done_color);
             let prog = format!("{} / {}", m.have.min(m.need), m.need);
-            bar(c, x + 24, ly + 32, w - 290, 12, m.have as u32, m.need as u32, if m.claimed { 0x3A5566 } else { HAZE });
-            c.text(small, x + w - 258, ly + 29, &prog, SOFT);
+            bar(c, x + 26, ly + 32, bx - x - 110, 12, m.have as u32, m.need as u32, if m.claimed { 0x3A5566 } else { HAZE });
+            c.text(small, bx - 76, ly + 29, &prog, SOFT);
             let reward = format!("Reward: {}", jn::describe(&jn::mission_reward(m, j.band)));
-            c.text(small, x + 24, ly + 50, &clip_text(small, &reward, w - 190), RESIN);
-            // Buttons on the right.
-            let bx = x + w - 150;
+            c.text(small, x + 26, ly + 50, &clip_text(small, &reward, bx - x - 40), RESIN);
             if m.claimed {
-                c.text(small, bx + 30, ly + 28, "Done", HAZE);
+                c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 28, "Done", HAZE);
             } else if m.ready() {
-                if button(c, small, ev, bx, ly + 22, 124, 28, "Claim", true) {
+                if button(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", here) {
                     out.push((jn::OP_CLAIM, k as u8, 0));
                 }
             } else {
-                if m.handed_in() && button(c, small, ev, bx, ly + 8, 124, 26, "Turn in", true) {
+                if m.handed_in() && button(c, small, ev, bx, ly + 6, ACTION_W, ACTION_H, "Turn in", here) {
                     out.push((jn::OP_TURN_IN, k as u8, 255));
                 }
-                let can_swap = j.rerolls < jn::REROLLS && m.have == 0;
-                if button(c, small, ev, bx, ly + 40, 124, 26, "Swap mission", can_swap) {
+                let can_swap = here && j.rerolls < jn::REROLLS && m.have == 0;
+                if button(c, small, ev, bx, ly + 40, ACTION_W, ACTION_H, "Swap mission", can_swap) {
                     out.push((jn::OP_REROLL, k as u8, 0));
                 }
             }
@@ -259,81 +307,59 @@ impl Windows {
         }
         // The bonus for all three.
         let ready = j.bonus_ready();
-        c.fill(x + 12, ly, w - 24, 44, PANEL_2);
-        c.outline(x + 12, ly, w - 24, 44, if ready { GOLD } else { LINE });
+        c.fill(x + 14, ly, w - 28, 48, PANEL_2);
+        c.outline(x + 14, ly, w - 28, 48, if ready { GOLD } else { LINE });
         let line = format!("All three: {}", jn::describe(&jn::BONUS));
-        c.text(small, x + 24, ly + 6, &clip_text(small, &line, w - 190), if j.bonus { MUTE } else { RESIN });
+        c.text(small, x + 26, ly + 7, &clip_text(small, &line, bx - x - 40), if j.bonus { MUTE } else { RESIN });
         let swaps = format!("Swaps left today: {}", jn::REROLLS.saturating_sub(j.rerolls));
-        c.text(small, x + 24, ly + 24, &swaps, MUTE);
+        c.text(small, x + 26, ly + 25, &swaps, MUTE);
         if j.bonus {
-            c.text(small, x + w - 120, ly + 14, "Done", HAZE);
-        } else if button(c, small, ev, x + w - 150, ly + 8, 124, 28, "Claim bonus", ready) {
+            c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 16, "Done", HAZE);
+        } else if button(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", ready && here) {
             out.push((jn::OP_BONUS, 0, 0));
         }
-        // To the pass.
-        let tier = jn::pass_tier(j.points);
-        let pass = format!("Battle pass: tier {tier} / {}", jn::PASS_TIERS);
-        c.text(small, x + 14, y + h - 32, &pass, SOFT);
-        if button(c, small, ev, x + w - 160, y + h - 38, 146, 28, "Open battle pass", true) {
-            self.open_pass(false);
+        if !here {
+            let t = "Claim, turn in and swap at the Wayfinder in Pocket Dim";
+            c.text(small, x + 14, top + h - 30, &clip_text(small, t, w - 28), MUTE);
         }
-        inside(ev, x, y, w, h)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn pass_window(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, now: f64, out: &mut Vec<(u8, u8, u8)>) -> bool {
+    fn calendar_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, (x, top, w, _h): (i32, i32, i32, i32)) {
+        let small = &art.small;
+        let j = &g.journal.state;
+        let days = if j.cal_month == jn::month_index(today()) { j.cal_days as usize } else { 0 };
+        let note = format!("{days} / {} taken", jn::CALENDAR_DAYS);
+        c.text(small, x + 14, top, &clip_text(small, &note, w - 28), SOFT);
+        let (cols, cw, ch) = (7, (w - 28 - 6 * 6) / 7, 88);
+        for d in 1..=jn::CALENDAR_DAYS {
+            let k = d as i32 - 1;
+            let (cx, cy) = (x + 14 + (k % cols) * (cw + 6), top + 24 + (k / cols) * (ch + 6));
+            let taken = d <= days;
+            let next = d == days + 1;
+            c.fill(cx, cy, cw, ch, if taken { 0x14261A } else { PANEL_2 });
+            c.outline(cx, cy, cw, ch, if next { GOLD } else if taken { 0x3E7A4A } else { LINE });
+            c.text(small, cx + 6, cy + 4, &format!("Day {d}"), if taken { HAZE } else { FROST });
+            let r = jn::calendar_reward(d);
+            let mut ly = cy + 22;
+            c.text(small, cx + 6, ly, &format!("{} gold", item::short_gold(r.gold)), RESIN);
+            ly += 16;
+            if r.item != 0 || r.mats.iter().any(|&n| n > 0) {
+                let extra = jn::describe(&jn::Reward { gold: 0, points: 0, ..r });
+                for part in wrap(small, &extra.replace(", ", " "), cw - 10).iter().take(3) {
+                    c.text(small, cx + 6, ly, part, SOFT);
+                    ly += 16;
+                }
+            }
+            if taken {
+                crate::ui::need_mark(c, cx + cw - 14, cy + 6, true);
+            }
+        }
+    }
+
+    fn pass_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, top, w, h): (i32, i32, i32, i32), out: &mut Vec<(u8, u8, u8)>) {
+        use crate::ui::{ROW_H, ROW_W};
         let (small, body) = (&art.small, &art.body);
         let j = &g.journal.state;
-        let (w, h) = (640, 476);
-        let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 10);
-        let month = if j.season != 0 { jn::month_name(j.season) } else { jn::month_name(jn::month_index(today())) };
-        if frame(c, art, ev, x, y, w, h, &format!("{month}"), GOLD) {
-            self.pass = false;
-        }
-        // Tabs.
-        let tw = 140;
-        for (k, name) in ["Battle Pass", "Login Calendar"].iter().enumerate() {
-            let tx = x + w - 60 - (2 - k as i32) * (tw + 6);
-            let on = self.calendar == (k == 1);
-            c.fill(tx, y + 10, tw, 24, if on { 0x1A2A38 } else { PANEL_2 });
-            c.outline(tx, y + 10, tw, 24, if on { GOLD } else { LINE });
-            c.text(small, tx + (tw - small.width(name)) / 2, y + 14, name, if on { FROST } else { MUTE });
-            if ev.click && inside(ev, tx, y + 10, tw, 24) {
-                self.calendar = k == 1;
-            }
-        }
-        let top = y + 46;
-        if self.calendar {
-            let days = if j.cal_month == jn::month_index(today()) { j.cal_days as usize } else { 0 };
-            let note = format!("{days} / {} taken", jn::CALENDAR_DAYS);
-            c.text(small, x + 14, top, &clip_text(small, &note, w - 28), SOFT);
-            let (cols, cw, ch) = (7, (w - 28 - 6 * 6) / 7, 88);
-            for d in 1..=jn::CALENDAR_DAYS {
-                let k = d as i32 - 1;
-                let (cx, cy) = (x + 14 + (k % cols) * (cw + 6), top + 24 + (k / cols) * (ch + 6));
-                let taken = d <= days;
-                let next = d == days + 1;
-                c.fill(cx, cy, cw, ch, if taken { 0x14261A } else { PANEL_2 });
-                c.outline(cx, cy, cw, ch, if next { GOLD } else if taken { 0x3E7A4A } else { LINE });
-                c.text(small, cx + 6, cy + 4, &format!("Day {d}"), if taken { HAZE } else { FROST });
-                let r = jn::calendar_reward(d);
-                let mut ly = cy + 22;
-                c.text(small, cx + 6, ly, &format!("{} gold", item::short_gold(r.gold)), RESIN);
-                ly += 16;
-                if r.item != 0 || r.mats.iter().any(|&n| n > 0) {
-                    let extra = jn::describe(&jn::Reward { gold: 0, points: 0, ..r });
-                    for part in wrap(small, &extra.replace(", ", " "), cw - 10).iter().take(3) {
-                        c.text(small, cx + 6, ly, part, SOFT);
-                        ly += 16;
-                    }
-                }
-                if taken {
-                    c.text(small, cx + cw - 16, cy + 4, "v", HAZE);
-                }
-            }
-            return inside(ev, x, y, w, h);
-        }
-        // The pass: progress, premium, then ten tiers a page.
         let tier = jn::pass_tier(j.points);
         let into = if tier >= jn::PASS_TIERS { jn::PASS_STEP } else { j.points % jn::PASS_STEP };
         c.text(body, x + 14, top, &format!("Tier {tier} / {}", jn::PASS_TIERS), FROST);
@@ -342,16 +368,16 @@ impl Windows {
         let ends = jn::days_left_in_month(today());
         c.text(small, x + 14, top + 26, &format!("Ends in {ends} day{}", if ends == 1 { "" } else { "s" }), MUTE);
         if j.premium {
-            c.text(small, x + w - 170, top + 3, "Premium pass active", PREMIUM);
+            c.text(small, x + w - 14 - small.width("Premium pass active"), top + 3, "Premium pass active", PREMIUM);
         } else {
-            let label = format!("Premium: {} gold", item::short_gold(jn::PASS_PRICE));
-            if button(c, small, ev, x + w - 190, top - 2, 176, 28, &label, g.me.gold as i64 >= jn::PASS_PRICE && j.season != 0) {
+            let label = format!("Premium {}", item::short_gold(jn::PASS_PRICE));
+            if button(c, small, ev, x + w - 14 - crate::ui::ACTION_W, top - 2, crate::ui::ACTION_W, crate::ui::ACTION_H, &label, g.me.gold as i64 >= jn::PASS_PRICE && j.season != 0) {
                 out.push((jn::OP_PASS_BUY, 0, 0));
             }
         }
-        let ly0 = top + 50;
-        let (col_free, col_prem) = (x + 70, x + 70 + (w - 84) / 2);
-        let colw = (w - 84) / 2 - 8;
+        let ly0 = top + 48;
+        let (col_free, col_prem) = (x + 50, x + 50 + (w - 64) / 2);
+        let colw = (w - 64) / 2 - 8;
         c.text(small, col_free, ly0, "Free", SOFT);
         c.text(small, col_prem, ly0, "Premium", PREMIUM);
         let per = 10;
@@ -362,35 +388,39 @@ impl Windows {
             if t > jn::PASS_TIERS {
                 break;
             }
-            let ry = ly0 + 20 + row as i32 * 28;
+            let ry = ly0 + 20 + row as i32 * 30;
             let reached = tier >= t;
-            c.text(small, x + 16, ry + 5, &format!("{t:>2}"), if reached { GOLD } else { MUTE });
+            c.text(small, x + 16, ry + 6, &format!("{t:>2}"), if reached { GOLD } else { MUTE });
             for (premium, cx, bits) in [(false, col_free, j.free), (true, col_prem, j.prem)] {
                 let taken = bits & (1 << (t - 1)) != 0;
                 let r = jn::pass_reward(t, premium);
-                c.fill(cx, ry, colw, 24, if taken { 0x14261A } else { PANEL_2 });
-                c.outline(cx, ry, colw, 24, LINE);
+                c.fill(cx, ry, colw, 28, if taken { 0x14261A } else { PANEL_2 });
+                c.outline(cx, ry, colw, 28, LINE);
                 let text = jn::describe(&jn::Reward { points: 0, ..r });
-                c.text(small, cx + 6, ry + 4, &clip_text(small, &text, colw - 84), if premium && !j.premium { MUTE } else { SOFT });
+                c.text(small, cx + 8, ry + 6, &clip_text(small, &text, colw - ROW_W - 20), if premium && !j.premium { MUTE } else { SOFT });
                 if taken {
-                    c.text(small, cx + colw - 52, ry + 4, "Taken", HAZE);
-                } else if button(c, small, ev, cx + colw - 72, ry + 2, 68, 20, "Claim", reached && (!premium || j.premium)) {
+                    crate::ui::need_mark(c, cx + colw - ROW_W / 2 - 8, ry + 10, true);
+                } else if button(c, small, ev, cx + colw - ROW_W - 2, ry + 2, ROW_W, ROW_H, "Claim", reached && (!premium || j.premium)) {
                     out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                 }
             }
         }
-        let fy = y + h - 36;
-        if button(c, small, ev, x + 14, fy, 90, 26, "< Tiers", self.page > 0) {
+        let fy = top + h - 40;
+        if button(c, small, ev, x + 14, fy, 90, ROW_H + 2, "< Tiers", self.page > 0) {
             self.page -= 1;
         }
         let label = format!("Tiers {}-{}", self.page * per + 1, ((self.page + 1) * per).min(jn::PASS_TIERS));
         c.text(small, x + (w - small.width(&label)) / 2, fy + 5, &label, SOFT);
-        if button(c, small, ev, x + w - 104, fy, 90, 26, "Tiers >", self.page + 1 < pages) {
+        if button(c, small, ev, x + w - 104, fy, 90, ROW_H + 2, "Tiers >", self.page + 1 < pages) {
             self.page += 1;
         }
-        let _ = now;
-        inside(ev, x, y, w, h)
     }
+}
+
+/// A pass reward is waiting to be claimed.
+pub fn pass_waiting(g: &Game) -> bool {
+    let j = &g.journal.state;
+    (1..=jn::pass_tier(j.points)).any(|t| j.free & (1 << (t - 1)) == 0 || j.premium && j.prem & (1 << (t - 1)) == 0)
 }
 
 /// The world event's banner at the top of the view: only in the boss's own realm, and only
@@ -431,10 +461,28 @@ pub fn event_clock(g: &Game, now: f64) -> String {
     clock(g.journal.event_left(now))
 }
 
-/// The small Pass button under the gold counter. True when clicked.
-pub fn pass_button(c: &mut Canvas, art: &Art, g: &Game, ev: &Events) -> bool {
-    let j = &g.journal.state;
-    let waiting = (1..=jn::pass_tier(j.points)).any(|t| j.free & (1 << (t - 1)) == 0 || j.premium && j.prem & (1 << (t - 1)) == 0);
-    let label = if waiting { "Pass !" } else { "Pass" };
-    button(c, &art.small, ev, 8, 26, 64, 20, label, g.journal.have)
+/// The star button under the gold counter that opens the hub (UX-017). A dot when a pass
+/// reward waits; the name on hover. True when clicked.
+pub fn star_button(c: &mut Canvas, art: &Art, g: &Game, ev: &Events) -> bool {
+    const STAR: [&str; 9] = ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##.", ".#.....#."];
+    let (x, y, s) = (8, 26, 24);
+    let on = g.journal.have;
+    let hot = on && inside(ev, x, y, s, s);
+    crate::skin::get().frame(c, if hot { crate::skin::Frame::ButtonHot } else { crate::skin::Frame::Button }, x, y, s, s);
+    let col = if !on { 0x3D4E5E } else if hot { 0xFFE89A } else { GOLD };
+    for (r, row) in STAR.iter().enumerate() {
+        for (k, ch) in row.bytes().enumerate() {
+            if ch == b'#' {
+                c.fill(x + 3 + k as i32 * 2, y + 3 + r as i32 * 2, 2, 2, col);
+            }
+        }
+    }
+    if on && pass_waiting(g) {
+        c.fill(x + s - 7, y + 2, 5, 5, 0xFF5A2A);
+    }
+    if hot {
+        let t = "Rewards";
+        crate::ui::text_tip(c, art, x + s + 6, y + 3, t);
+    }
+    hot && ev.click
 }
