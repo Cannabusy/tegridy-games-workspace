@@ -39,12 +39,12 @@ Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 60 | 9 | 0 | 0 | 0 | 0 | 69 |
+| P0 | 61 | 8 | 0 | 0 | 0 | 0 | 69 |
 | P1 | 55 | 7 | 4 | 3 | 0 | 0 | 69 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 24 | 14 | 10 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **155** | **42** | **37** | **5** | **2** | **1** | **242** |
+| **All** | **156** | **41** | **37** | **5** | **2** | **1** | **242** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -136,7 +136,7 @@ Notes:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | STAB-001 | Server pauses of 0.65-1.1 s in status+friends: root cause, fix; friends/whispers/clans disk work off the game thread | T-1215-1333CT (P0); HP S49 | P0 | Done | crates/server/src/sidedisk.rs | 44f1e41 | No slow ticks from that phase | VPS slow.log; report | docs/server-pause-investigation.md; HP: slow.log after release held only pre-S49 entries | - | - | active |
 | STAB-002 | No blocking disk operations on the simulation thread during normal gameplay | P121 §2; §44 A | P0 | Done | crates/server/src/claims.rs, game.rs | 8bf5ec9 | Claims, take-overs, wants listing, roster reads, restart/update/tuning files off the tick | Tests and PAS | PAS part 2; S57 | Start-up recovery still runs before the first tick by design (PAS) | - | active |
-| STAB-003 | World transition responsiveness: hand-over without polling waits | P121 §2, §44 A; HP row 2 | P0 | Partial | crates/server/src/game.rs (wants block ~1142) | 8bf5ec9 | A hand-over completes without the 0.5 s list/re-ask wait on either side | Timing test of hand-over latency | game.rs unchanged since 8bf5ec9 (git log); HP | Holder lists wants and asker re-asks every 0.5 s (up to ~0.5 s each side) | - | active |
+| STAB-003 | World transition responsiveness: hand-over without polling waits | P121 §2, §44 A; HP row 2 | P0 | Done | crates/server/src/claims.rs `HANDOVER_EVERY`, game.rs hand-over block, store.rs `want` | stream A batch 3 | A hand-over completes without the 0.5 s list/re-ask wait on either side | Timing test of hand-over latency | `claims::tests::a_handover_between_running_worlds_takes_a_few_ticks`: at 30 Hz, request seen at tick 3, account at the asker at tick 5 (about 166 ms) in 5 of 5 rounds; before, each side waited up to 15 ticks. Listing and re-asks stay on the claims thread (one in flight each); `want` no longer rewrites and flushes an unchanged request | Still file-based between worlds (no push notification); the holder's save flush adds its own time. Not measured on the VPS yet | - | active |
 | STAB-004 | Small remaining disk reads on the game thread (wants folder 0.5 s, restart/update files, tuning date) | UD 29 | P0 | Done | crates/server/src/claims.rs | 8bf5ec9 | Not read on the tick thread | Read PAS | S57: wants listing and restart/update/tuning files moved to claims thread | - | - | active |
 | STAB-005 | Recall rules: no recall into expired, completed, full or inaccessible instance; no bypass of restrictions/objectives/combat; no extra boss roll; retry limit | CR D, #8 | P0 | Partial | crates/kernel/src/world.rs `can_recall`, `place_tag`; crates/kernel/tests/recall_rules.rs | stream A batch 1 | Each rule has a test | Tests | recall_rules.rs (4): full dungeon and full realm refused until room; closed instance and a reused pocket refused; unusable inside an instance (only from Pocket Dim, so never out of a fight); every refused try changes nothing and keeps the potion, so retries are harmless (no limit needed). workshop.rs covers expiry and death | A cleared dungeon stays open for `CLEARED_SECS` and can be recalled into in that window: boss does not respawn (instance monsters), but no test drives a real clear and re-entry yet (second roll, objectives) | - | active |
 | STAB-006 | Death validation: server stopped mid-death; Market trades across modes; save and reload of converted character | CR #3; D1339 §5 | P0 | Done | crates/kernel/tests/cross_mode.rs; crates/server/src/game.rs handover_tests | stream A batch 2 | All three scenarios tested | Tests | Cross-mode trading (S47, cross_mode.rs); converted character save and reload (`a_conversion_history_is_saved_and_old_saves_load_without_one`, S47); server stopped in the death tick (`a_crash_at_any_tick_restores_a_whole_economy`: the snapshot of the death tick, restored, has the pack lost and the worn gear kept, money and gear equal to live) | Permadeath stop mid-death relies on the same immediate save (`save_soon`); not separately driven through the store | - | active |

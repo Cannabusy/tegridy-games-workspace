@@ -5050,3 +5050,15 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
 - **STAB-006**: the crash test now also stops the server in the tick of a softcore death and
   checks what loads: the lost pack stays lost and the worn gear stays.
 - Register: STAB-006 and STAB-012 are Done; PERSIST-009 evidence updated.
+
+## 2026-12-16: Stream A batch 3 (STAB-003 hand-over latency)
+
+- Hand-overs between running worlds no longer wait on half-second polls. The holder lists
+  `characters/wants` and the asker asks again every tick (`claims::HANDOVER_EVERY` = 1)
+  instead of twice a second. All of it is still on the claims thread, with one listing and one
+  claim per account in flight, so the tick never waits.
+- `Store::want` no longer rewrites and flushes a request that already names this world, so
+  asking every tick costs a small read, not a flush.
+- Measured by `a_handover_between_running_worlds_takes_a_few_ticks` at 30 Hz: the request is
+  seen at tick 3 and the account arrives at tick 5, about 166 ms, in 5 of 5 rounds. Before,
+  each side could wait up to 15 ticks.

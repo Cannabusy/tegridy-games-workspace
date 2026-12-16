@@ -177,7 +177,13 @@ impl Store {
     /// Ask the account's holder to hand it to this world.
     pub fn want(&self, account: &str) {
         if file_safe(account) {
-            let _ = write_whole(&self.dir.join("wants").join(account), &self.me);
+            let path = self.dir.join("wants").join(account);
+            // Asked every tick while waiting (STAB-003): write (and flush) only when the
+            // request does not already name this world.
+            if std::fs::read_to_string(&path).is_ok_and(|w| w.trim() == self.me) {
+                return;
+            }
+            let _ = write_whole(&path, &self.me);
         }
     }
 

@@ -1162,9 +1162,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let _ = items_log.send(text);
         }
 
-        // Twice a second: hand over accounts other worlds ask for (once nobody plays them
-        // here), and see whether the ones this world waits for have come.
-        if h.world.tick % (TICK_HZ / 2) == 0 {
+        // Every `HANDOVER_EVERY` ticks: hand over accounts other worlds ask for (once nobody
+        // plays them here), and see whether the ones this world waits for have come. The disk
+        // work is on the claims thread, one listing and one claim per account in flight, so a
+        // tick never waits on it (STAB-003: this was twice a second, up to 0.5 s each side).
+        if h.world.tick % crate::claims::HANDOVER_EVERY == 0 {
             claims.list_wants();
             let mut i = 0;
             while i < waiting.len() {
