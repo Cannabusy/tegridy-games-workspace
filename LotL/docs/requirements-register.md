@@ -33,7 +33,7 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-Counts at this commit (243 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (244 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
@@ -41,10 +41,10 @@ Recount with the script in note 2 of DOC when rows change.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 65 | 3 | 0 | 0 | 1 | 0 | 69 |
 | P1 | 60 | 6 | 3 | 1 | 0 | 0 | 70 |
-| P2 | 15 | 8 | 12 | 2 | 0 | 0 | 37 |
+| P2 | 16 | 8 | 12 | 2 | 0 | 0 | 38 |
 | P3 | 24 | 14 | 10 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **168** | **37** | **29** | **5** | **3** | **1** | **243** |
+| **All** | **169** | **37** | **29** | **5** | **3** | **1** | **244** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -458,6 +458,7 @@ Notes:
 | EDIT-003 | Step 2: offline editor support in `lotl-editor` (open, edit overlay, preview) | DES A step 2 | P2 | Done | crates/editor/src/layouts.rs, panels.rs, main.rs; shared layout.rs (`Overlay::lay`, `Anchor::nearest`, `Edit::footprint`); content.rs save | (EDIT-003 commit, see HANDOFF) | Works offline | Run | Headless editor: map with markers, a wall accepted, a wall on the entrance refused, 64-seed check (a lava overlay 33/64), Save writes layouts/wolf-den.json; server reads it (pack hash changes); real client entering Wolf Den against that server draws the rubble, concrete and bone props at the entrance. Screenshots in project files edit-003/. `layout::tests` 7 pass; full `cargo test --release --no-fail-fast` 632 passed, 0 failed, 85 ignored | Props drawn as markers in the editor (sprites in game); no rectangle drag tool (brush 1/3/5); no Abyss | EDIT-002 | active |
 | EDIT-004 | Step 3: live admin mode (protocol bump, server validation, live apply, save, revert, logged by admin, size limits) | DES A step 3 | P2 | Done | protocol 129 (`S_LAYOUT`, `AD_LAYOUT_*` 27-30); kernel world.rs `relay_layout`, `slot_layout`, `open_pocket`; server layouts.rs + game.rs; client layout_edit.rs, admin.rs (Server > Edit layout), game.rs, main.rs | (EDIT-004 commit, see HANDOFF) | Tests | Tests + client | Kernel `a_live_layout_relays_an_open_instance_or_changes_nothing` (refused with someone standing there, refused when broken, applied with minion homes moved, saved layout used at next opening); server `layouts::tests` (backups, revert); tools/persist-suite.sh PASSED (deterministic scenes + real sockets: tick p99 7.25 ms, 0 dropped, 0 ids claimed twice); full `cargo test --release --no-fail-fast` 636 passed, 0 failed, 86 ignored. Real server + 2 accounts: admin edits accepted/refused with notes, Save wrote the live file, restart loaded it, a non-admin entering Wolf Den drew it, Revert/Undo/Save logged in admin.log. Project files edit-004/ | Live layouts outside the content hash (copy into content/layouts to ship); up to 0.5 s of plain map on entry before S_LAYOUT; edit limit `MAX_EDITS` 4096; no Abyss, no `grow`, props never block | EDIT-003 | active |
 | EDIT-005 | Dev client live server control (knobs, boosts, edits, tuning.cfg) | LMEM dev-client.md; H 2021 | P2 | Partial | dev client | - | - | - | Built; per-class knobs and follow-bots not done (H 2021) | - | - | active |
+| EDIT-006 | Austin 2026-12-16 22:40 UTC: "i was able to place 2 walls before it broke i couldnt delete any walls or change the layout of the dungeon etc i should be able to delete/add walls (and objects) that is the primary thing"; spawns and boss fights may come later or through the dev client | T-1216-2240 (coordinator relay) | P2 | Done | shared layout.rs (`check` without the corridor, `lay` homes step aside, `Overlay::push`, `nearest_open`); kernel world.rs `relay_layout` (people step out); protocol admin.rs `LAYOUT_GROUND`/`LAYOUT_PROPS`; server layouts.rs (undo history, filters, notes); client layout_edit.rs (Walls/Props/Ground/Spawn, left adds, right deletes, answer on palette), main.rs headless `--rclicks`/`--clicks-from-edit` | (EDIT-006 commit, see HANDOFF) | Admin adds and deletes walls and objects, the dungeon's own included, on a real server | Test + client | Shared `homes_step_aside_and_repainting_keeps_one_edit`; kernel `a_live_layout_relays_an_open_instance_or_changes_nothing`; real server with real mouse clicks: 6 walls built, 2 removed, 2 generated rock tiles knocked down, prop placed and deleted, saved, next opening shows them, entrance wall refused with reason on the palette (project files edit-004/fix-*); tools/persist-suite.sh PASSED on the second run (the first had 4 bot logins refused as "busy (server load)" with the machine loaded; nothing in this change touches sign-in); full `cargo test --release --no-fail-fast` 637 passed, 0 failed, 86 ignored | Rock ring and 40x40 slot stay (no `grow`); props never block; spawns/boss editing as before | EDIT-004 | active |
 
 ## CONTENT: content rules and identity
 

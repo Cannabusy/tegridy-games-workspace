@@ -122,6 +122,11 @@ struct Args {
     mouse_at: Option<(i32, i32)>,
     /// Headless UI fixture: clicks at canvas points on given frames (`--clicks x,y@f;...`).
     clicks: Vec<(i32, i32, u64)>,
+    /// Headless right-button presses (`--rclicks x,y@frame;...`), held for that frame.
+    rclicks: Vec<(i32, i32, u64)>,
+    /// `--clicks-from-edit`: click frames count from when the layout editor came on.
+    clicks_from_edit: bool,
+    edit_frame: Option<u64>,
     /// Headless UI fixture: key presses on given frames (`--keys tab@f;shift+tab@f;space@f`).
     keys: Vec<(u8, bool, u64)>,
     /// Headless UI fixture: start with auto-fire on (`--autofire`).
@@ -152,7 +157,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, frame_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, shot_on_mark: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, frame_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), rclicks: Vec::new(), clicks_from_edit: false, edit_frame: None, keys: Vec::new(), autofire: false, shot_on_mark: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -191,12 +196,15 @@ fn args() -> Args {
                 a.shot_on_mark = true;
                 render::MARKS_WANTED.store(it.next().and_then(|v| v.parse().ok()).unwrap_or(1), std::sync::atomic::Ordering::Relaxed);
             }
-            "--clicks" => {
-                a.clicks = it.next().unwrap_or_default().split(';').filter_map(|c| {
+            "--clicks-from-edit" => a.clicks_from_edit = true,
+            "--clicks" | "--rclicks" => {
+                let right = flag == "--rclicks";
+                let list: Vec<(i32, i32, u64)> = it.next().unwrap_or_default().split(';').filter_map(|c| {
                     let (p, f) = c.split_once('@')?;
                     let (x, y) = p.split_once(',')?;
                     Some((x.parse().ok()?, y.parse().ok()?, f.parse().ok()?))
-                }).collect()
+                }).collect();
+                if right { a.rclicks = list } else { a.clicks = list }
             }
             "--keys" => {
                 a.keys = it.next().unwrap_or_default().split(';').filter_map(|c| {
@@ -728,9 +736,20 @@ fn main() {
             if let Some(m) = args.mouse_at {
                 ev.mouse = m;
             }
+            // Click frames count from the start, or from the layout editor's start.
+            let from = if args.clicks_from_edit { args.edit_frame.unwrap_or(u64::MAX / 2) } else { 0 };
             for &(x, y, f) in &args.clicks {
-                if frames == f {
+                if frames == f + from {
                     (ev.mouse, ev.click) = ((x, y), true);
+                }
+            }
+            // A scripted right press lasts its one frame.
+            if !args.rclicks.is_empty() {
+                ev.rmb = false;
+            }
+            for &(x, y, f) in &args.rclicks {
+                if frames == f + from {
+                    (ev.mouse, ev.rmb) = ((x, y), true);
                 }
             }
             ev.keys[0x10] = false;
@@ -853,6 +872,7 @@ fn main() {
                         args.admin_do = args.admin_do.take().map(|l| l["dungeon;".len()..].to_string());
                         layout_ed.on = true;
                         (admin.open, args.admin_tab) = (false, None);
+                        args.edit_frame = Some(frames);
                     }
                     if let Some(list) = args.admin_do.take_if(|l| !l.starts_with("realm;") && !l.starts_with("dungeon;")) {
                         let (first, rest) = list.split_once(';').map_or((list.as_str(), None), |(a, b)| (a, Some(b.to_string())));
@@ -1118,6 +1138,9 @@ fn main() {
                         g.trade_req(link, &r);
                     }
                     Controls { mv, ..Controls::default() }
+                } else if args.headless && layout_ed.on {
+                    // An admin editing a layout stands still (the `--clicks` land where meant).
+                    Controls::default()
                 } else if args.headless {
                     let (c, act) = autopilot(g, now, args.dungeon, keyed);
                     if let (Some((kind, a)), true) = (act, now - last_act > 0.5) {
@@ -1246,7 +1269,7 @@ fn main() {
             if std::mem::take(&mut admin.layout_start) {
                 layout_ed.on = true;
             }
-            let (reqs, over_layout) = layout_ed.frame(&mut canvas, &art, g, &ev, &view, view_w, hud.busy);
+            let (reqs, over_layout) = layout_ed.frame(&mut canvas, &art, g, &ev, &view, view_w, hud.busy, now);
             for req in reqs {
                 link.send(&req.encode());
             }

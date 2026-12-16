@@ -84,10 +84,13 @@ pub const AD_GIVE: u8 = 26;
 /// in. Add the edit in `text` (`layout::Edit::to_line`) to its layout, laid at once for everyone
 /// inside.
 pub const AD_LAYOUT_EDIT: u8 = 27;
-/// Take back the last edit (`arg` `LAYOUT_LAST`), or remove the edits covering the dungeon's
-/// local tile `arg & 0xFF`, `(arg >> 8) & 0xFF`.
+/// Take back the last change (`arg` `LAYOUT_LAST`), or remove the edits covering the dungeon's
+/// local tile `arg & 0xFF`, `(arg >> 8) & 0xFF`: all of them, or only ground edits with
+/// `LAYOUT_GROUND`, only prop edits (placed or cleared) with `LAYOUT_PROPS`.
 pub const AD_LAYOUT_UNDO: u8 = 28;
 pub const LAYOUT_LAST: u32 = u32::MAX;
+pub const LAYOUT_GROUND: u32 = 1 << 16;
+pub const LAYOUT_PROPS: u32 = 1 << 17;
 /// Save the instance's layout as the dungeon's live layout (the server's data folder, with a
 /// dated backup of the one before): every later opening is laid with it.
 pub const AD_LAYOUT_SAVE: u8 = 29;

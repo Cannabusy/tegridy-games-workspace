@@ -5626,3 +5626,39 @@ part of the content hash; to ship one in the game, copy `<accounts>/layouts/<id>
 `content/layouts/`. A player entering an edited instance may see the plain map for up to
 half a second before `S_LAYOUT` arrives. Rollback: revert the commit; a saved live layout
 file is simply ignored by an older server.
+
+## 2026-12-16: Live dungeon editor fixes after Austin's test (EDIT-006)
+
+Austin tested EDIT-004 on the test server: two walls went down, then nothing; he could not
+delete walls or change the layout. Causes found (reproduced with a kernel probe over every
+open tile of three dungeons and on a real server): walls across the generator's corridor
+(`Base::path`, about 1 tile in 10, far more with a 3x3 brush), on a spawn point, or under
+anyone standing (wolves crowd the admin) were refused, and the reason only went to chat;
+the right button only removed the admin's own edits, never the dungeon's own walls; Undo
+removed the last list entry. Changes:
+
+- `layout::check` no longer requires the old corridor clear (nothing in the game walks it:
+  monsters and residents use `nav.rs`; only the headless autopilot follows it). Entrance and
+  boss open and the boss reachable are still required.
+- `Overlay::lay`: a home under a wall steps to the nearest open tile (`nearest_open`).
+- `World::relay_layout`: characters and monsters a new wall covers step out to the nearest
+  open tile instead of refusing.
+- `Overlay::push`: an edit drops earlier edits it wholly covers from the same anchor
+  (seed-safe), so dragging over the same tiles keeps one edit.
+- Server: Undo is a real history (last 200 layouts per open instance, in memory);
+  `AD_LAYOUT_UNDO` tile removal takes `LAYOUT_GROUND`/`LAYOUT_PROPS` filters; every note
+  starts with "Layout".
+- Client palette: Walls / Props / Ground / Spawn, left adds and right deletes (a built wall's
+  edit goes, the dungeon's own rock becomes its commonest floor; a placed prop's edit goes,
+  the dungeon's own scenery is cleared), drag works for both buttons, the server's answer
+  is shown on the palette. Headless `--rclicks`, `--clicks-from-edit`.
+
+Verification: shared `homes_step_aside_and_repainting_keeps_one_edit`, kernel
+`a_live_layout_relays_an_open_instance_or_changes_nothing` (now: the character steps out);
+real server, admin clicking with the mouse: 6 walls built in a row, 2 taken out with the
+right button, 2 of the dungeon's own rock tiles knocked down, a prop placed and deleted,
+Save (6 edits); a new opening showed them all; a wall on the entrance refused with the
+reason on the palette. Images and log: project files `edit-004/fix-*`. tools/persist-suite.sh
+PASSED (second run; the first had 4 bot logins refused as server busy under machine load);
+full suite 637 passed, 0 failed, 86 ignored. Protocol stays 129 (the undo filter bits are new arg values of an
+admin op that only this build's clients send).

@@ -201,6 +201,9 @@ release that changes persistence, save fields or the protocol (REV-053).
   `--admin-do "dungeon;..."` waits until the character is inside a dungeon, turns on the live
   layout editor (EDIT-004) and then sends the rest (for example
   `27:0:tile snow entrance 1 -3 3 3;29:0:` paints and saves). Needs `--say /admin` first.
+  While the editor is on, the headless character stands still; `--rclicks x,y@f;...` presses
+  the right button for one frame and `--clicks-from-edit` counts `--clicks`/`--rclicks`
+  frames from when the editor came on (real-mouse editing tests).
 - Headless `--shot-on-mark` ends the run 6 frames after a status mark is first drawn on an
   enemy inside the play area, and prints where and which statuses. For example:
   `--class 5 --autofire --keys "space@900;space@920;..." --shot-on-mark`.

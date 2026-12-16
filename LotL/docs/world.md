@@ -212,14 +212,24 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   plain map in game). Save / Ctrl+S writes `content/layouts/<id>.json` with the pack; a
   server reads it at start. Headless: `--tab dungeons --select N --click X,Y`.
 - **Live editing** (EDIT-004, 2026-12-16, protocol 129): an admin standing in a dungeon
-  presses Admin > Server > Edit layout. A palette at the top of the view has the same tools
-  (Ground with brush 1/3/5, Prop, Clear, Spawn) plus Undo, Save, Revert and Exit; while it is
-  on, the left button paints instead of shooting and the right button removes the edits on a
-  tile (Esc leaves). Each action is an admin request: the server checks it
-  (`World::relay_layout`: an ordinary open instance, `layout::check`, and nobody alive
-  standing on a tile it would block), lays it on that instance at once and sends `S_LAYOUT`
-  to everyone inside, so all clients redraw the same map. Unsaved edits stay with that
-  opening only. Save writes `<accounts>/layouts/<id>.json` (beside `users.tsv`, so a release
+  presses Admin > Server > Edit layout. A palette at the top of the view: **Walls** (left
+  builds wall, right knocks a wall down: a built wall's edit is taken out, the dungeon's own
+  rock becomes its commonest floor; brush 1/3/5), **Props** (left places the chosen prop,
+  right deletes the props on a tile: a placed one's edit is taken out, the dungeon's own
+  scenery is cleared), **Ground** (left paints the chosen ground, right puts the generated
+  ground back), **Spawn**, plus Undo, Save, Revert and Exit. While it is on the mouse
+  buttons edit instead of shooting (Esc leaves). The server's answer (a refusal says why) is
+  shown on the palette. Each action is an admin request: the server checks it
+  (`World::relay_layout`: an ordinary open instance and `layout::check`: entrance and boss
+  open, boss reachable), lays it on that instance at once and sends `S_LAYOUT` to everyone
+  inside, so all clients redraw the same map. Anyone standing where a wall goes up steps to
+  the nearest open tile, and so does a spawn point (`Overlay::lay`). Repainting the same
+  tiles keeps one edit (`Overlay::push`); Undo walks back through the instance's last 200
+  changes (server memory). Unsaved edits stay with that opening only. (Austin 2026-12-16
+  tested the first version: walls across the generated corridor, on spawn points or under
+  anyone standing were refused with the reason only in chat, and the right button could
+  not remove the dungeon's own walls. Fixed as above; the generated corridor check is gone,
+  monsters and residents path round walls with `nav.rs`.) Save writes `<accounts>/layouts/<id>.json` (beside `users.tsv`, so a release
   never replaces it), first copying the old file to `layouts/backup/<id>.<unix secs>.json`;
   every later opening of that dungeon uses it, before the content pack's. Revert drops
   unsaved edits; Revert (arg 1) puts the previous save back (the replaced one is kept as

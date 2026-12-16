@@ -220,7 +220,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone());
     live.install(&mut h.world);
     // Live dungeon layouts saved by admins in game (EDIT-004), kept beside tuning.cfg.
-    let layout_store = crate::layouts::Store::open(&cfg.accounts_dir);
+    let mut layout_store = crate::layouts::Store::open(&cfg.accounts_dir);
     let (layouts, skipped) = layout_store.load(&cfg.content);
     if !layouts.is_empty() || !skipped.is_empty() {
         println!("  live dungeon layouts: {} ({})", layouts.len(), layouts.iter().map(|o| o.dungeon.as_str()).collect::<Vec<_>>().join(", "));
@@ -763,7 +763,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                             dev_request(&mut h, &mut live, &me.account, &dev, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared)
                         }
                         // The live dungeon editor (EDIT-004): the instance the admin stands in.
-                        AD_LAYOUT_EDIT | AD_LAYOUT_UNDO | AD_LAYOUT_SAVE | AD_LAYOUT_REVERT => crate::layouts::request(&mut h.world, &layout_store, ch, req.op, req.arg, &req.text),
+                        AD_LAYOUT_EDIT | AD_LAYOUT_UNDO | AD_LAYOUT_SAVE | AD_LAYOUT_REVERT => crate::layouts::request(&mut h.world, &mut layout_store, ch, req.op, req.arg, &req.text),
                         _ => admin_request(&mut h, me, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared),
                     };
                     if req.op != AD_REFRESH {

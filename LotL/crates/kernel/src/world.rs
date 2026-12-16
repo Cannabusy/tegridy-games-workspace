@@ -4962,10 +4962,10 @@ impl World {
     }
 
     /// The live editor (EDIT-004): lay `overlay` on open instance `slot` now, for everyone
-    /// inside. Refused, and nothing changes, when the slot is not an open ordinary dungeon,
-    /// the map would stop working (`layout::check`), or a living character or monster would
-    /// end up inside a wall or lava. Minions take their new homes (they walk there when they
-    /// next go home); nobody is moved.
+    /// inside. Refused, and nothing changes, when the slot is not an open ordinary dungeon or
+    /// the map would stop working (`layout::check`). Anyone a new wall covers steps to the
+    /// nearest open tile; minions take their new homes (they walk there when they next go
+    /// home).
     pub fn relay_layout(&mut self, slot: usize, overlay: lw_shared::layout::Overlay) -> Result<(), String> {
         let inst = *self.instances.get(slot).filter(|i| i.open && slot >= REALMS).ok_or("you are not in an ordinary dungeon")?;
         let d = self.content.dungeon(inst.dungeon);
@@ -4976,15 +4976,30 @@ impl World {
             return Err(format!("a layout holds at most {} edits", lw_shared::layout::MAX_EDITS));
         }
         let style = d.style;
-        let (tiles, pocket) = (self.terrain.pocket_grids[slot].tiles.clone(), self.terrain.pockets[slot].clone());
         self.terrain.relay(slot, inst.seed as u64, style, &overlay)?;
         let (first, count) = (inst.first as usize, inst.count as usize);
-        let walled = |p: V2| terrain::blocked(self.terrain.at(p));
-        let someone = self.chars.iter().any(|c| c.alive() && self.terrain.pocket_at(c.pos) == Some(slot) && walled(c.pos)) || self.monsters[first..first + count].iter().any(|m| m.hp > 0 && walled(m.pos));
-        if someone {
-            self.terrain.pocket_grids[slot].tiles = tiles;
-            self.terrain.pockets[slot] = pocket;
-            return Err("someone stands there".into());
+        // Anyone the new walls cover steps out to the nearest open tile (Austin 2026-12-16:
+        // walls must go down wherever he draws them, monsters or not).
+        let corner = self.terrain.pockets[slot].corner;
+        let tiles = self.terrain.layout_base(slot).map(|b| b.tiles).unwrap_or_default();
+        let step_out = |p: V2| -> Option<V2> {
+            let (x, y) = ((p.x >> FX_SHIFT) - corner.0, (p.y >> FX_SHIFT) - corner.1);
+            let at = |x: i32, y: i32| tiles.get((y * dungeon::POCKET + x) as usize).copied().filter(|_| x >= 0 && y >= 0 && x < dungeon::POCKET && y < dungeon::POCKET).unwrap_or(terrain::WALL);
+            if !terrain::blocked(at(x, y)) {
+                return None;
+            }
+            let (qx, qy) = lw_shared::layout::nearest_open(&tiles, (x, y))?;
+            Some(V2::new(((qx + corner.0) << FX_SHIFT) + ONE / 2, ((qy + corner.1) << FX_SHIFT) + ONE / 2))
+        };
+        for c in self.chars.iter_mut().filter(|c| self.terrain.pocket_at(c.pos) == Some(slot)) {
+            if let Some(q) = step_out(c.pos) {
+                c.pos = q;
+            }
+        }
+        for m in &mut self.monsters[first..first + count] {
+            if let Some(q) = step_out(m.pos) {
+                m.pos = q;
+            }
         }
         let homes = self.terrain.pockets[slot].homes.clone();
         for (j, m) in self.monsters[first..first + count].iter_mut().enumerate() {
