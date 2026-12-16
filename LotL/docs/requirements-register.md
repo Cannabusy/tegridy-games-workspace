@@ -33,18 +33,18 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-Counts at this commit (227 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (228 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 54 | 10 | 2 | 0 | 0 | 0 | 66 |
+| P0 | 55 | 10 | 2 | 0 | 0 | 0 | 67 |
 | P1 | 15 | 11 | 31 | 1 | 0 | 0 | 58 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 10 | 14 | 24 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 3 | 0 | 1 | 0 | 14 |
-| **All** | **95** | **47** | **79** | **3** | **2** | **1** | **227** |
+| **All** | **96** | **47** | **79** | **3** | **2** | **1** | **228** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -125,6 +125,7 @@ Notes:
 | PROC-010 | Distinguish modeled results from measured live data; scripted controllers are not human play | P121 §4, §38; UD limits | P0 | Done | docs | - | Reports label measured vs projected | Read reports | equipment-measurements.md keeps them apart (S39) | Ongoing | - | active |
 | PROC-011 | A standing reviewer checks finished work for Austin against a written charter, approves or returns it, may switch on candidates meeting his targets and release privately; only real forks, money, wipes and public releases reach him | Austin 2026-12-16 06:07 UTC (cmsg_01K7Wr6VohgkS7Jbx2dnC6rQ6YDRKV3CrEXkEWcwMcdxS5) | P0 | Done | docs/REVIEW-CHARTER.md | this commit | Charter in repo; every verdict logged in REV | Read charter and REV | REVIEW-CHARTER.md; REV section below | Ongoing | - | active |
 | PROC-012 | A dev team of role agents, each tuned for its role | Austin 2026-12-16 06:08 UTC (cmsg_01K7Wr6VohgkS7Jbx2dnC6rQUj5VdMmW7uQcc3tUjp5Lw6) | P0 | Done | .claude/agents/lotl-*.md, docs/TEAM.md | this commit | Nine roles with scope, binding rules, handoffs | ls .claude/agents | 9 agents; TEAM.md roster | Austin's Claude-Code-Game-Studios / awesome-gamedev-agent-skills repos not reachable from this project | - | active |
+| PROC-013 | The reviewer releases reviewer-approved builds to the private VPS without asking each time (tests on, no wipe; never payments or public/Steam) | Austin 2026-12-16 06:36 UTC, decision card "Release now, and future ones too" in the reviewer thread | P0 | Done | .github/workflows/lotl-release.yml | this commit | Each release follows a REV verdict | REV rows vs release runs | REV-002 released by run 49736316012 | Ongoing | PROC-011 | active |
 
 ## STAB: server stability and gameplay correctness
 

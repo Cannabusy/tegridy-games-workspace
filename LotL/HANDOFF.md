@@ -4215,3 +4215,8 @@ Austin asked for an agent that reviews work for him and for a role-tuned dev tea
 - New `deploy/server.args` (versioned list of live candidate switches), read by the server at
   start (`args_file_flags` in `crates/server/src/main.rs`, test `only_candidate_flags_are_taken`),
   copied by the release workflow and kept in each rollback point. See docs/operations.md.
+
+## 2026-12-16: standing release approval for the reviewer (PROC-013)
+
+Austin chose "Release now, and future ones too": the reviewer may release reviewer-approved builds
+to the private VPS without asking (tests on, no wipe). REV-002 released by run 49736316012 (0a60184).
