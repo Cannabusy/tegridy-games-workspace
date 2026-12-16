@@ -4327,3 +4327,9 @@ inputs, kill-dropped ore counted) added. Release 49736316012 (0a60184, REV-002) 
 
 Approved with follow-ups (frame-time line, in-combat readability of grenade smoke and pillars,
 distinct Weak/Cursed marks). Not released: main carries UI work awaiting Austin's OK.
+
+## 2026-12-16: charter 3.2b, UI to MMO release quality (PROC-014)
+
+Austin's UI direction (fixed button sizes, scalable requirement lists, one hub window for
+pass/calendar/missions/shop behind an icon button, professional Settings, every window up to the
+right-side HUD) is now charter 3.2b and register PROC-014; passed to the UI thread.

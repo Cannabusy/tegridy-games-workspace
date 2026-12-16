@@ -73,6 +73,19 @@ players as finished. "Better than before" or "meets the measured line" is not en
   plus a headless screenshot sheet of the new art in `/mnt/project-files/previews/`.
 - Effects work is not Done while any applicable stage is PLACEHOLDER or PROCEDURAL.
 
+### 3.2b User interface (Austin, 2026-12-16 07:04 and 07:09 UTC)
+"We cant make a prototype and call it done, we are making an mmo that will be played by thousands
+of people on release." UI work passes only as a whole-client design system, not one window at a time.
+- Buttons in a row or list share one fixed size. They never stretch with the text or the
+  requirements beside them.
+- Requirement lists scale cleanly to 5-6+ entries (future UT recipes) without changing button or
+  window sizes.
+- Battle Pass, Login Calendar, Missions and Shop live in one tabbed hub window, opened by a small
+  icon button (e.g. a star). The Esc menu does not carry a button for each.
+- The Settings window meets a professional standard: categories, consistent controls, alignment.
+- The right-side HUD (inventory, gear, etc.) is the quality reference. Every window must reach it.
+- Evidence: 2560x1369 screenshots of every window a batch touches. Release only with Austin's OK.
+
 ### 3.3 Game rules
 - **PvP and the Wilderness are removed** for good. Nothing may bring them back (a future arena
   event would be Austin's call).
