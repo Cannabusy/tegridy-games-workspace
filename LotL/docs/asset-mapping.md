@@ -338,6 +338,9 @@ status/poisoned, status/frozen-chill, arcane/time-stop, status/petrified, status
 holy/divine-beam (was the older Holy Nova / Dark Spell / Heaven's Fury sheets). Bolt Case
 icons 0-6 = craftpix-net-912769 arrow-and-bolt icons Icon26, 28, 30, 35, 37, 39, 42.
 
+REV-005 (2026-12-16): `sf-cursed` = shadow/hex-sigil (was shadow/doom-mark), `sf-weak` =
+ui/debuff-arrow tinted amber #F0A030, `fx-dust` = smoke/dust-puff (Invisible trail), all PVFX CC0.
+
 S58 (2026-12-16): physical objects, see [fx-coverage-matrix.md](fx-coverage-matrix.md). Austin
 asked for the decoy as a small training dummy and a real turret: decoy = `props/dummies/
 mannequin1-idle.png` (ours); turret = SmallScaleInt "2D Fantasy Dungeon" `Animations/Traps/

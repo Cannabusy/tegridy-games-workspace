@@ -400,6 +400,16 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     order.sort_by(|a, b| (!matches!(a.3, Draw::Pet(_))).cmp(&!matches!(b.3, Draw::Pet(_))).then(a.2.total_cmp(&b.2)));
 
     let local = g.ticks as f64 + alpha;
+    // The big bursts go under the bullets and characters (REV-005): a nova, a pillar or the
+    // grenade's smoke never hides a shot.
+    let now_me = g.me_at(1.0);
+    for fx in g.vfx.iter().filter(|fx| matches!(fx.kind, crate::vfx::VfxKind::Burst(k) if crate::props::big_burst(k))) {
+        let (x, y) = if fx.on_me { now_me } else { (fx.x, fx.y) };
+        if v.sees(x, y) {
+            let (sx, sy) = v.at(x, y);
+            combat_flash(c, art, v, fx, fx.t(now), sx, sy);
+        }
+    }
     for (fx, fy, _, what) in &order {
         let (sx, sy) = (fx.round() as i32, fy.round() as i32);
         if let Draw::Bullet(k, i) = what {
@@ -482,17 +492,15 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 if has(lw_shared::status::SPEEDY) {
                     art.props.status_fx(c, crate::props::SF_HASTE, sx, sy + mid + (0.35 * v.tile) as i32, v.tile, now, 170);
                 }
-                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, ..Look::PLAIN });
-                // Warded: a see-through shield bubble round you; Invisible: a shimmer over you
-                // (only you see it: to everyone else you are gone).
+                // Invisible: you are drawn at a fifth (Austin 2026-12-16; to everyone else you are gone).
+                let ghost = if has(lw_shared::status::INVISIBLE) { 51 } else { 256 };
+                let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, alpha: ghost, edge: ghost, ..Look::PLAIN });
+                // Warded: a see-through shield bubble round you.
                 if has(lw_shared::status::ARMORED) {
                     art.props.status_fx(c, crate::props::SF_ARMOR, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, 100);
                 }
                 if has(lw_shared::status::WARDED) {
                     art.props.status_fx(c, crate::props::SF_WARD, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, 120);
-                }
-                if has(lw_shared::status::INVISIBLE) {
-                    art.props.status_fx(c, crate::props::SF_CLOAK, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, 190);
                 }
                 // Your own health over your head while you are hurt.
                 if g.alive() && g.me.hp < g.me.max_hp {
@@ -882,7 +890,7 @@ fn bullet(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, pr
 fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
     // Combat flashes over the bullets: muzzle flashes, casts, bullets striking.
     let me = g.me_at(1.0);
-    for fx in g.vfx.iter().filter(|fx| fx.overlay()) {
+    for fx in g.vfx.iter().filter(|fx| fx.overlay() && !matches!(fx.kind, crate::vfx::VfxKind::Burst(k) if crate::props::big_burst(k))) {
         let (x, y) = if fx.on_me { me } else { (fx.x, fx.y) };
         if !v.sees(x, y) {
             continue;
@@ -1138,7 +1146,7 @@ mod device_art_tests {
         for (i, (n, _)) in STATUS_FX.iter().enumerate() {
             rows.push((format!("{n} (on you)"), 1, i, matches!(i, crate::props::SF_HASTE | crate::props::SF_POWER | crate::props::SF_BERSERK | crate::props::SF_REGEN)));
         }
-        for (i, (n, _)) in MARK_FX.iter().enumerate() {
+        for (i, (n, _, _)) in MARK_FX.iter().enumerate() {
             rows.push((format!("{n} (mark on others)"), 2, i, false));
         }
         rows.push(("fx-muzzle (facing right)".into(), 3, 0, false));
@@ -1190,5 +1198,93 @@ mod device_art_tests {
             std::fs::write(Path::new(&dir).join("fx.png"), lw_draw::png::encode_rgb(c.w, c.h, &c.px)).unwrap();
             std::fs::write(Path::new(&dir).join("fx.txt"), rows.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join("\n")).unwrap();
         }
+    }
+
+    /// REV-005: the big bursts (novas, pillars, the grenade's smoke) must not hide enemy
+    /// bullets. A 2560 x 1369 combat scene at 48 px a tile: four rings of enemy shots crossing
+    /// you while the seven big bursts go off round you, drawn at five moments of their lives,
+    /// with and without the bullets. A bullet counts as seen when the picture with it differs
+    /// from the one without it on at least a third of the pixels it covers with nothing else on
+    /// screen. LOTL_FX_SHOTS=dir saves combat-N.png.
+    #[test]
+    fn big_bursts_leave_bullets_visible() {
+        use crate::game::{Game, Vol};
+        use crate::vfx::{Vfx, VfxKind};
+        use lw_shared::fx::{V2, ONE};
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        let mut g = Game::for_test(2);
+        let mut art = crate::assets::Art::load(&dir, g.content.clone());
+        const TILE: f32 = 48.0;
+        art.rescale(TILE as i32);
+        let (w, h) = (2560usize, 1369usize);
+        let me = g.me_at(1.0);
+        let present = g.present_tick(1.0);
+        let view = View::new(me.0, me.1, TILE, w as f32, h as f32, 0);
+        let rings = |age: f32| -> Vec<Vol> {
+            [(-6.0f32, -4.0f32, 19u16), (6.0, -4.0, 21), (-6.0, 4.0, 21), (6.0, 4.0, 19)]
+                .iter()
+                .enumerate()
+                .map(|(k, &(dx, dy, shot))| Vol {
+                    origin: V2 { x: ((me.0 + dx) * ONE as f32) as i32, y: ((me.1 + dy) * ONE as f32) as i32 },
+                    start: present - age as f64 - k as f64 * 3.0,
+                    base: (k as u16).wrapping_mul(1500),
+                    spread: (65536 / 16) as u16,
+                    count: 16,
+                    shot,
+                    flags: lw_protocol::VF_HOSTILE,
+                    live: u64::MAX,
+                    delayed: false,
+                    mine: false,
+                    other: false,
+                    flashed: true,
+                    struck: 0,
+                })
+                .collect()
+        };
+        let draw = |g: &Game, now: f64| {
+            let mut c = Canvas::new(w, h);
+            world(&mut c, &art, g, &view, now, 1.0, 256, false, 256, 256, BARS_FRIENDS);
+            c.px
+        };
+        let out = std::env::var("LOTL_FX_SHOTS").ok();
+        let mut worst = 1.0f32;
+        for (n, t) in [0.1f64, 0.3, 0.5, 0.7, 0.9].iter().enumerate() {
+            // Bullets alone, then bursts alone, then both.
+            g.vols = rings(12.0);
+            g.vfx.clear();
+            let bare = { let v = std::mem::take(&mut g.vols); let px = draw(&g, 100.0); g.vols = v; px };
+            let shots = draw(&g, 100.0);
+            g.vfx = (0..=crate::props::GRENADE_BLAST)
+                .map(|k| {
+                    let a = k as f32 * 0.9;
+                    let mut f = Vfx::new(VfxKind::Burst(k), me.0 + a.cos() * 2.5, me.1 + a.sin() * 2.0, 0.0);
+                    f.at = 100.0 - t * f.secs();
+                    f
+                })
+                .collect();
+            let fx = { let v = std::mem::take(&mut g.vols); let px = draw(&g, 100.0); g.vols = v; px };
+            let both = draw(&g, 100.0);
+            // Bullet pixels: where the bullets changed the bare scene; seen where they still change the burst scene.
+            let mut covered = 0usize;
+            let mut hidden = 0usize;
+            for i in 0..bare.len() {
+                if bare[i] != shots[i] {
+                    let d = |a: u32, b: u32| (0..3).map(|s| ((a >> (8 * s)) as i32 & 255).abs_diff((b >> (8 * s)) as i32 & 255)).sum::<u32>();
+                    if fx[i] != bare[i] {
+                        covered += 1;
+                        if d(both[i], fx[i]) < 30 {
+                            hidden += 1;
+                        }
+                    }
+                }
+            }
+            let seen = 1.0 - hidden as f32 / covered.max(1) as f32;
+            println!("t {t:.1}: bullet pixels under bursts {covered}, still visible {:.0}%", seen * 100.0);
+            worst = worst.min(seen);
+            if let Some(d) = &out {
+                std::fs::write(Path::new(d).join(format!("combat-{n}.png")), lw_draw::png::encode_rgb(w, h, &both)).unwrap();
+            }
+        }
+        assert!(worst >= 0.6, "big bursts hide bullets: only {:.0}% of bullet pixels under them still show", worst * 100.0);
     }
 }
