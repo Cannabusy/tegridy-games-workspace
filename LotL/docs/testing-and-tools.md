@@ -197,3 +197,6 @@ release that changes persistence, save fields or the protocol (REV-053).
 - Headless `--shot-on-mark` ends the run 6 frames after a status mark is first drawn on an
   enemy inside the play area, and prints where and which statuses. For example:
   `--class 5 --autofire --keys "space@900;space@920;..." --shot-on-mark`.
+- `--shot-on-marks N` waits for an enemy showing at least N statuses at once. `--fixture
+  marks+9,16,18` adds those status ids to any enemy that already shows a live mark (drawn only,
+  never sent), to check the enemy status icon row with several statuses.

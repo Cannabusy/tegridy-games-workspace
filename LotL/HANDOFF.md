@@ -5380,3 +5380,10 @@ owners. Nothing activated. Live: 5d91bc5 (Market rarity and Table B coins on).
   run once an enemy's status mark is drawn in the play area and logs it. A Death Knight casting
   Soul Reap in the realm under the deployed flags caught "Cursed" on an Ashpelt Wolf (shots in
   project files previews/s7/ux102-*). UX-102 is closed.
+
+## 2026-12-16: enemy status icons (REV-055, stream C)
+
+- render.rs `status_row`: up to three 14 px status icons (buff icon art, red edge for harmful
+  ones, then "+N") beside an enemy's health bar, or over its head when no bar shows. The feet
+  sigil stays. Headless aids: `--shot-on-marks N`, `--fixture marks+S,S`; the shot is now taken
+  on the next frame after the mark. Live shots are in project files previews/s7/ux102-icons-*.

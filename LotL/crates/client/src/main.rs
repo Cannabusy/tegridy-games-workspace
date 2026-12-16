@@ -170,10 +170,22 @@ fn args() -> Args {
             "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
             "--send-trade" => a.send_trade = it.next().unwrap_or_default(),
-            "--fixture" => a.fixture = it.next().unwrap_or_default(),
+            "--fixture" => {
+                a.fixture = it.next().unwrap_or_default();
+                // `marks+12,5`: status ids added to enemies that already show a live mark.
+                if let Some(list) = a.fixture.split(',').find_map(|f| f.strip_prefix("marks+")).map(|_| a.fixture.split_once("marks+").map_or("", |x| x.1).to_string()) {
+                    let bits = list.split(['+', ',']).filter_map(|v| v.trim().parse::<u8>().ok()).fold(0u32, |m, s| m | lw_shared::status::shown_bits(1 << s));
+                    render::EXTRA_MARKS.store(bits, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
             "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
             "--autofire" => a.autofire = true,
             "--shot-on-mark" => a.shot_on_mark = true,
+            // `--shot-on-marks N`: wait for an enemy showing at least N statuses at once.
+            "--shot-on-marks" => {
+                a.shot_on_mark = true;
+                render::MARKS_WANTED.store(it.next().and_then(|v| v.parse().ok()).unwrap_or(1), std::sync::atomic::Ordering::Relaxed);
+            }
             "--clicks" => {
                 a.clicks = it.next().unwrap_or_default().split(';').filter_map(|c| {
                     let (p, f) = c.split_once('@')?;
@@ -1514,8 +1526,8 @@ fn main() {
         // `--shot-on-mark`: end a few frames after an enemy first shows a status mark, so the
         // shot catches it (UX-102: statuses on live enemies).
         if args.headless && args.shot_on_mark {
-            if render::ENEMY_MARK_DRAWN.load(std::sync::atomic::Ordering::Relaxed) && frames + 6 < args.frames {
-                args.frames = frames + 6;
+            if render::ENEMY_MARK_DRAWN.load(std::sync::atomic::Ordering::Relaxed) && frames + 1 < args.frames {
+                args.frames = frames + 1;
                 args.shot_on_mark = false;
                 let at = render::ENEMY_MARK_AT.load(std::sync::atomic::Ordering::Relaxed);
                 let names: Vec<&str> = lw_shared::status::shown_list(at as u32).map(|s| lw_shared::status::NAMES[s as usize]).collect();
