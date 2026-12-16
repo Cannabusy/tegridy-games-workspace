@@ -187,6 +187,8 @@ const SLOW_TICK_MS: f64 = 100.0;
 const SLOW_GAP_MS: f64 = 250.0;
 /// At most this many slow-tick lines a run, so a server that is just overloaded does not fill the disk.
 const SLOW_LOG_MAX: u32 = 500;
+/// `currency.tsv`'s "active" human gold: held by characters online within this long (7 days).
+const CURRENCY_ACTIVE_SECS: u64 = 7 * 86_400;
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
@@ -341,6 +343,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // The residents' economy (`lw_kernel::world::watch`, S48): one line every ten minutes, apart
     // from the players' modes; and the abuse signals, each as it is raised. Logging only.
     let res_log = persist::rotating(cfg.data.join("economy-residents.tsv"), &format!("unix_time\tworld_secs\t{}", lw_kernel::world::watch::RESIDENT_COLUMNS.join("\t")), 2 * MB, 2);
+    // Currency accounting (ECON-011, P121 §36): every mint and burn by why, from the world's
+    // start, then where the gold is now (human carried/bank/escrow/active, residents', testers',
+    // on the ground), the supply, and what does not reconcile (0 unless a bug).
+    let currency_log = persist::rotating(cfg.data.join("currency.tsv"), &format!("unix_time\tworld_secs\t{}\t{}", lw_kernel::world::econ::FLOWS.join("\t"), lw_kernel::world::econ::HOLDINGS.join("\t")), 4 * MB, 2);
     let abuse_log = persist::rotating(cfg.data.join("abuse.tsv"), &format!("unix_time\tworld_secs\t{}", lw_kernel::world::watch::FLAG_COLUMNS.join("\t")), 4 * MB, 2);
     // The Market's history (`market_log`): every trade, each hour's prices, the 5-minute, hourly
     // and daily statistics (MKT-005/006), and the starts (build and economy flags) to read them
@@ -1138,6 +1144,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
         if h.world.tick % (TICK_HZ * 600) == 0 && h.world.tick > 0 {
             let _ = econ_log.send(h.world.economy_lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ)));
+            let _ = currency_log.send(h.world.currency_line(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ), CURRENCY_ACTIVE_SECS));
             let _ = res_log.send(h.world.watch_report(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ)));
         }
         if h.world.tick % TICK_HZ == 0 && !h.world.watch.flags.is_empty() {

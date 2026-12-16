@@ -585,6 +585,8 @@ fn the_economy_is_counted_by_mode_and_testers_are_left_out() {
     for _ in 0..TICK_HZ * 2 {
         w.step();
     }
-    assert_eq!(w.econ, before, "a tester's play is not in the statistics");
+    // The statistics leave a tester out; the currency flows (ECON-011) count every gold minted,
+    // testers' too, so the books stay whole.
+    assert_eq!((w.econ.by, w.econ.admin_gold, w.econ.admin_items), (before.by, before.admin_gold, before.admin_items), "a tester's play is not in the statistics");
     assert!(w.legacy(id).is_plain(), "nor on the account's record");
 }

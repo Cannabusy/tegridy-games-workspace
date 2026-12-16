@@ -4808,3 +4808,26 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
 - Register: ECON-016 is Done and ECON-004 is Partial (upgrade costs and loot are still only in
   drop-calc).
 
+## 2026-12-16: S69 ECON-011 currency accounting, RES-004 resident balances by origin
+
+- kernel econ.rs adds `FLOWS` (13 mints, 13 burns), `Econ.flow`, and `World::mint_gold` /
+  `burn_gold`. Every old `ledger.gold_minted +=` / `gold_burned +=` site now names its flow.
+  The exceptions are the restore delta (written to both fields because of a borrow) and
+  `admin_gold`.
+  - Reward gold takes its flow from `World.reward_flow`, which the calendar, missions and pass
+    claim set before calling `give_reward`.
+  - Tests that add gold to the ledger by hand must also add it to a flow (asset_paths.rs adds
+    `F_ADMIN`).
+- `World::currency_line` and server `currency.tsv` (4 MB, keep 2) record the flows plus the
+  holdings: human carried, bank, escrow and active (online within 7 days), resident, tester, on
+  the ground, supply, and unreconciled.
+- `Market::escrow_gold_of(who)` is new.
+- watch.rs `ResidentMarket` gains listed_units, sold_human_units, sold_human_gold, loot_gold and
+  granted_gold. RESIDENT_COLUMNS is now 32. The header changed, so the rotating log rotates the
+  old file at start.
+- Tests:
+  - New kernel/tests/currency_accounting.rs (2 tests).
+  - asset_paths.rs checks after every step that the flows sum to the ledger.
+- Register: ECON-011 and RES-004 are Done. Docs: economy-config.md "Currency accounting" and the
+  resident columns; operations.md log table.
+

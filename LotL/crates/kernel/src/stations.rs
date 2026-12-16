@@ -195,7 +195,7 @@ impl World {
                     if !ch.pay(fee) {
                         return;
                     }
-                    self.ledger.gold_burned += fee;
+                    self.burn_gold(crate::world::econ::B_STATIONS, fee);
                 } else {
                     let essence = ws::enchant_essence(it.tier, it.mods.rarity);
                     if c.inv[ESSENCE] < essence {

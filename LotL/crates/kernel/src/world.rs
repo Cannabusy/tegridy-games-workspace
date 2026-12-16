@@ -1357,6 +1357,8 @@ pub struct World {
     pub lost_to_death: u64,
     /// What players made, spent and lost, by character mode (`econ.rs`).
     pub econ: econ::Econ,
+    /// Which currency flow a reward's gold counts toward (`econ::FLOWS`), set by its caller.
+    pub(crate) reward_flow: usize,
     /// Eggs and pets made, moved and lost, by who (`pet_econ.rs`, S46).
     pub pet_econ: pet_econ::PetEcon,
     /// The residents' economy and the abuse signals (`watch.rs`).
@@ -1791,6 +1793,7 @@ impl World {
             stats: TickStats::default(),
             lost_to_death: 0,
             econ: econ::Econ::default(),
+            reward_flow: econ::F_MISSIONS,
             pet_econ: pet_econ::PetEcon::default(),
             watch: watch::Watch::default(),
             spawned: Vec::new(),
@@ -1842,7 +1845,10 @@ impl World {
         // Players start with none (`START_GOLD`, Austin 2026-12-13); residents with none either
         // (`RESIDENT_GOLD`, P121 §14).
         let start_gold = if kind == Kind::Resident { RESIDENT_GOLD } else { self.start_gold() };
-        self.ledger.gold_minted += start_gold;
+        self.mint_gold(econ::F_START, start_gold);
+        if kind == Kind::Resident {
+            self.watch.resident_market.granted_gold += start_gold;
+        }
         self.ledger.minted[POTION] += START_POTIONS as u64;
         self.chars.push(Character {
             id,
@@ -1950,7 +1956,10 @@ impl World {
         let c = &mut self.chars[id as usize];
         c.bank += start_gold;
         let n = if c.kind == Kind::Visitor { c.quick_give(0, 5) } else { c.inv[POTION] += 5; 5 };
-        self.ledger.gold_minted += start_gold;
+        self.mint_gold(econ::F_START, start_gold);
+        if self.chars[id as usize].kind == Kind::Resident {
+            self.watch.resident_market.granted_gold += start_gold;
+        }
         self.ledger.minted[POTION] += n as u64;
     }
 
@@ -1991,8 +2000,10 @@ impl World {
         let delta = (bank + new_coins) - (c.bank + c.pack_coins());
         if delta >= 0 {
             self.ledger.gold_minted += delta;
+            self.econ.flow[econ::F_RESTORED] += delta;
         } else {
             self.ledger.gold_burned -= delta;
+            self.econ.flow[econ::B_RESTORED] -= delta;
         }
         for item in 0..ITEM_COUNT {
             if inv[item] >= c.inv[item] {
@@ -2069,7 +2080,7 @@ impl World {
         self.prune_insured(id);
         let refund: i64 = std::mem::take(&mut self.insured[id as usize]).iter().filter_map(|&g| town::insurance_cost(g, &self.content.dungeons)).sum();
         self.chars[id as usize].bank += refund;
-        self.ledger.gold_minted += refund;
+        self.mint_gold(econ::F_INSURANCE, refund);
         self.insurance_refunded += refund;
         let c = &mut self.chars[id as usize];
         c.luck = secs(luck_secs.min(item::LOOT_BOOST_SECS));
@@ -2211,7 +2222,7 @@ impl World {
         let potions = std::mem::take(&mut c.inv[POTION]);
         c.inv_rev += 1;
         self.ledger.burned[POTION] += potions as u64;
-        self.ledger.gold_burned += coins;
+        self.burn_gold(econ::B_DEATH, coins);
         self.sync_stock(id);
         self.lost_to_death += lost as u64;
         if let Some(e) = self.econ_of(id) {
@@ -2237,7 +2248,7 @@ impl World {
         self.fallen.push(Fallen { id, class: c.class, level: c.level, prestige: c.prestige, elixirs: c.elixirs, kills: c.kills, by, pos: c.pos, tick: self.tick, items: lost as u32, kept: 0 });
         // Health potions in the quick slots are a ledgered good, and so are carried coins.
         self.ledger.burned[POTION] += c.inv[POTION] as u64;
-        self.ledger.gold_burned += coins;
+        self.burn_gold(econ::B_DEATH, coins);
         self.lost_to_death += lost;
         if let Some(e) = self.econ_of(id) {
             e.lost_to_death += lost;
@@ -2302,7 +2313,7 @@ impl World {
         if on {
             let taxed = self.exchange.taxed;
             self.exchange.set_paused(id, false);
-            self.ledger.gold_burned += self.exchange.taxed - taxed;
+            self.burn_gold(econ::B_TAX, self.exchange.taxed - taxed);
         }
         let c = &mut self.chars[id as usize];
         c.online = on;
@@ -2352,7 +2363,7 @@ impl World {
             }
             let free = |w: &World, s: usize| s < OFFER_SLOTS && w.exchange.offers[id as usize][s].code == 0;
             let at = if free(self, slot) { Some(slot) } else { (0..OFFER_SLOTS).find(|&s| free(self, s)) };
-            self.ledger.gold_minted += o.held_gold();
+            self.mint_gold(econ::F_ESCROW_RESTORED, o.held_gold());
             if let Some(r) = pet_econ::egg_item_rarity(o.code) {
                 let mut n = [0; crate::pet::RARITIES];
                 n[r as usize] = o.held_items() as u64;
@@ -2427,7 +2438,7 @@ impl World {
         }
         for slot in 0..OFFER_SLOTS {
             let o = self.exchange.withdraw(id, slot);
-            self.ledger.gold_burned += o.held_gold();
+            self.burn_gold(econ::B_ESCROW_EVICTED, o.held_gold());
             if let Some(r) = pet_econ::egg_item_rarity(o.code) {
                 let mut n = [0; crate::pet::RARITIES];
                 n[r as usize] = o.held_items() as u64;
@@ -2487,7 +2498,7 @@ impl World {
                 break;
             }
         }
-        self.ledger.gold_burned += self.exchange.taxed - taxed;
+        self.burn_gold(econ::B_TAX, self.exchange.taxed - taxed);
         // Buy limits are the account's too, so a fresh character cannot buy past them
         // (Austin, 2026-12-13: make one, buy to the limit, bank it, delete it, repeat).
         self.exchange.move_limits(from, to, self.tick as i64, self.buy_window());
@@ -2510,7 +2521,7 @@ impl World {
         let daily = self.tune.get(tn::DAILY_GOLD) as i64 * self.tune.boost(tn::B_GOLD) as i64 / 100;
         let daily = daily * self.tune.mode_pct(c.soft, tn::M_GOLD) as i64 / 100;
         c.bank += daily;
-        self.ledger.gold_minted += daily;
+        self.mint_gold(econ::F_DAILY, daily);
         if let Some(e) = self.econ_of(id) {
             e.gold_made += daily;
         }
@@ -2524,7 +2535,7 @@ impl World {
         let c = &mut self.chars[id as usize];
         let back = start.min(c.bank);
         c.bank -= back;
-        self.ledger.gold_burned += back;
+        self.burn_gold(econ::B_START_BACK, back);
     }
 
     /// Players a dungeon of this kind takes, from the live caps (`tune::DUNGEON_CAP`, `ABYSS_CAP`;
@@ -2613,6 +2624,9 @@ impl World {
                 e.market_units += traded.0;
                 e.market_gold += traded.1;
                 e.used_in_crafting += used;
+            }
+            if made > 0 && self.chars.get(id as usize).is_some_and(|c| c.kind == Kind::Resident) {
+                self.watch.resident_market.loot_gold += made;
             }
             self.watch_command(id, made);
         }
@@ -3673,7 +3687,7 @@ impl World {
                         None => self.public_rev += 1,
                     }
                     // Coins left on the ground (a permadeath's) go with the bag.
-                    self.ledger.gold_burned += bag_coins(&self.bags[i]);
+                    self.burn_gold(econ::B_BAGS, bag_coins(&self.bags[i]));
                     self.bag_gear_destroyed(i);
                     let (owner, eggs) = (self.bags[i].owner, pet_econ::eggs_in(self.bags[i].items.iter()));
                     self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
@@ -4784,7 +4798,7 @@ impl World {
                 }
                 // A dungeon clear's coin stack (ECON-010): new gold, in the ledger as it lands.
                 if let Some(n) = item::coins_of(id) {
-                    self.ledger.gold_minted += n;
+                    self.mint_gold(econ::F_DUNGEON_COINS, n);
                 }
                 self.drop_item(who, at, id);
             } else if let Some(found) = item::item(id) {
@@ -5517,7 +5531,7 @@ impl World {
         }
         if self.bags.iter().filter(|b| b.owner == owner).count() >= BAGS_PER_OWNER {
             if let Some(oldest) = (0..self.bags.len()).filter(|&i| self.bags[i].owner == owner).min_by_key(|&i| self.bags[i].expires) {
-                self.ledger.gold_burned += bag_coins(&self.bags[oldest]);
+                self.burn_gold(econ::B_BAGS, bag_coins(&self.bags[oldest]));
                 self.bag_gear_destroyed(oldest);
                 let eggs = pet_econ::eggs_in(self.bags[oldest].items.iter());
                 self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
@@ -5921,7 +5935,7 @@ impl World {
                     c.inv_rev += 1;
                     let left = c.carry_coins(gold);
                     c.bank += left;
-                    self.ledger.gold_minted += gold;
+                    self.mint_gold(econ::F_POUCH, gold);
                     self.exchange.rev[id as usize] += 1;
                     return;
                 }
@@ -5996,7 +6010,7 @@ impl World {
                     return;
                 }
                 self.chars[id as usize].bank += p.gold;
-                self.ledger.gold_minted += p.gold;
+                self.mint_gold(econ::F_GOLD_PACKS, p.gold);
                 self.exchange.rev[id as usize] += 1;
                 self.watch_payment(id, pack as u8, p.gold);
                 return;
@@ -6122,7 +6136,7 @@ impl World {
                     c.recompute();
                     self.ledger.burned[ORE] += ore as u64;
                     self.ledger.burned[ESSENCE] += essence as u64;
-                    self.ledger.gold_burned += fee;
+                    self.burn_gold(econ::B_UPGRADE, fee);
                     if !self.weapon_seen[weapon as usize] {
                         self.weapon_seen[weapon as usize] = true;
                         self.chronicle.push(ChronicleEntry { tick, who: id, what: Milestone::Weapon(weapon) });
@@ -6348,7 +6362,7 @@ impl World {
                 if !self.chars[i].pay(town::VAULT_UPGRADE_PRICE) {
                     return self.refuse(i, town::REFUSE_NO_GOLD);
                 }
-                self.ledger.gold_burned += town::VAULT_UPGRADE_PRICE;
+                self.burn_gold(econ::B_BANK, town::VAULT_UPGRADE_PRICE);
                 let n = self.vaults[i].len() + VAULT_STEP;
                 self.vaults[i].resize(n, 0);
                 self.exchange.rev[i] += 1;
@@ -6398,7 +6412,7 @@ impl World {
                     }
                 }
                 c.pay(cost);
-                self.ledger.gold_burned += cost;
+                self.burn_gold(econ::B_SHOP, cost);
                 self.exchange.rev[i] += 1;
             }
             Command::Offer { slot, code, buy, qty, price } => {
@@ -6441,7 +6455,7 @@ impl World {
                     self.seed_guide(code);
                     let taxed = self.exchange.taxed;
                     let _ = self.exchange.place(id, slot, code, buy, qty, price);
-                    self.ledger.gold_burned += self.exchange.taxed - taxed;
+                    self.burn_gold(econ::B_TAX, self.exchange.taxed - taxed);
                     self.watching[i] = code;
                     return;
                 }
@@ -6492,8 +6506,11 @@ impl World {
                 }
                 self.seed_guide(code);
                 let taxed = self.exchange.taxed;
-                let _ = self.exchange.place(id, slot, code, buy, qty, price);
-                self.ledger.gold_burned += self.exchange.taxed - taxed;
+                let placed = self.exchange.place(id, slot, code, buy, qty, price).is_ok();
+                self.burn_gold(econ::B_TAX, self.exchange.taxed - taxed);
+                if placed && !buy && self.chars[i].kind == Kind::Resident {
+                    self.watch.resident_market.listed_units += qty as u64;
+                }
                 self.watching[i] = code;
             }
             Command::AbortOffer { slot } => self.exchange.abort(id, slot as usize),

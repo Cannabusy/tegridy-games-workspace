@@ -147,6 +147,11 @@ impl Market {
         self.books.iter().flat_map(|b| b.bids.iter()).map(|o| o.price * o.qty as i64).sum()
     }
 
+    /// Gold locked in one character's resting bids (ECON-011).
+    pub fn escrow_gold_of(&self, who: u32) -> i64 {
+        self.books.iter().flat_map(|b| b.bids.iter()).filter(|o| o.who == who).map(|o| o.price * o.qty as i64).sum()
+    }
+
     /// Items locked in resting asks.
     pub fn escrow_items(&self, item: usize) -> u64 {
         self.books[item].asks.iter().map(|o| o.qty as u64).sum()

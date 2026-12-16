@@ -53,13 +53,66 @@ pub struct Counts {
     pub normalized: u64,
 }
 
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Econ {
     pub by: [Counts; 2],
     /// Gold and items made by the admin tools (stability pass, 2026-12-14): in the ledger, never
     /// in a mode's counters. The receiver is a tester from then on.
     pub admin_gold: i64,
     pub admin_items: u64,
+    /// Currency accounting (P121 §36, ECON-011): every gold the ledger mints or burns, by why,
+    /// all characters (residents and testers too), from the world's start. The mint flows sum to
+    /// `ledger.gold_minted` and the burn flows to `ledger.gold_burned` (tested), so nothing is
+    /// left uncounted.
+    pub flow: [i64; FLOWS.len()],
+}
+
+/// The currency flows (`Econ::flow`), minted first (`MINTS` of them), then burned.
+pub const FLOWS: [&str; 26] = [
+    // Minted: new gold.
+    "mint_start_gold", "mint_restored", "mint_escrow_restored", "mint_insurance_refund", "mint_daily_login", "mint_calendar", "mint_missions",
+    "mint_pass_free", "mint_pass_premium", "mint_pouch", "mint_dungeon_coins", "mint_gold_packs", "mint_admin",
+    // Burned: gold out of the game (or out of this world: evict and restore move it to another).
+    "burn_restored", "burn_escrow_evicted", "burn_start_gold_back", "burn_death_coins", "burn_bag_coins", "burn_market_tax", "burn_shop",
+    "burn_upgrade", "burn_bank_expansion", "burn_pass_purchase", "burn_pet_fees", "burn_station_fees", "burn_other",
+];
+pub const MINTS: usize = 13;
+pub const F_START: usize = 0;
+pub const F_RESTORED: usize = 1;
+pub const F_ESCROW_RESTORED: usize = 2;
+pub const F_INSURANCE: usize = 3;
+pub const F_DAILY: usize = 4;
+pub const F_CALENDAR: usize = 5;
+pub const F_MISSIONS: usize = 6;
+pub const F_PASS_FREE: usize = 7;
+pub const F_PASS_PREMIUM: usize = 8;
+pub const F_POUCH: usize = 9;
+pub const F_DUNGEON_COINS: usize = 10;
+pub const F_GOLD_PACKS: usize = 11;
+pub const F_ADMIN: usize = 12;
+pub const B_RESTORED: usize = 13;
+pub const B_ESCROW_EVICTED: usize = 14;
+pub const B_START_BACK: usize = 15;
+pub const B_DEATH: usize = 16;
+pub const B_BAGS: usize = 17;
+pub const B_TAX: usize = 18;
+pub const B_SHOP: usize = 19;
+pub const B_UPGRADE: usize = 20;
+pub const B_BANK: usize = 21;
+pub const B_PASS: usize = 22;
+pub const B_PETS: usize = 23;
+pub const B_STATIONS: usize = 24;
+pub const B_OTHER: usize = 25;
+
+/// Where the gold is now (ECON-011, P121 §36), after the flows on a `currency.tsv` line.
+pub const HOLDINGS: [&str; 11] = [
+    "human_carried", "human_bank", "human_escrow", "human_active", "resident_carried", "resident_bank", "resident_escrow", "tester_held", "on_ground", "supply", "unreconciled",
+];
+
+impl Default for Econ {
+    fn default() -> Econ {
+        Econ { by: [Counts::default(); 2], admin_gold: 0, admin_items: 0, flow: [0; FLOWS.len()] }
+    }
 }
 
 pub const COLUMNS: [&str; 24] = [
@@ -110,8 +163,61 @@ impl World {
         c.bank += n;
         c.tester = true;
         self.ledger.gold_minted += n;
+        self.econ.flow[F_ADMIN] += n;
         self.econ.admin_gold += n;
         self.exchange.rev[id as usize] += 1;
+    }
+
+    /// New gold for `who`, minted for reason `f` (`FLOWS`).
+    pub(super) fn mint_gold(&mut self, f: usize, n: i64) {
+        self.ledger.gold_minted += n;
+        self.econ.flow[f] += n;
+    }
+
+    /// Gold out of the game, burned for reason `f` (`FLOWS`).
+    pub(super) fn burn_gold(&mut self, f: usize, n: i64) {
+        self.ledger.gold_burned += n;
+        self.econ.flow[f] += n;
+    }
+
+    /// One `currency.tsv` line (ECON-011, P121 §36): `lead`, the flows from the world's start
+    /// (`FLOWS`), then where the gold is now (`HOLDINGS`). Humans are players' characters that
+    /// are not testers; `human_active` is the part of theirs held by characters online now or
+    /// within `active_secs`; residents' gold is sequestered (they never buy); `supply` is
+    /// minted minus burned and `unreconciled` is supply minus everything held (0 unless a bug).
+    pub fn currency_line(&self, lead: &str, active_secs: u64) -> String {
+        let mut h = [0i64; HOLDINGS.len()];
+        let active_ticks = active_secs as i64 * TICK_HZ as i64;
+        for c in &self.chars {
+            let escrow = self.exchange.offers.get(c.id as usize).map_or(0, |s| s.iter().fold(0i64, |a, o| a.saturating_add(o.held_gold()))) + self.market.escrow_gold_of(c.id);
+            let (carried, bank) = (c.pack_coins(), c.bank);
+            let k = match (c.kind, c.tester) {
+                (Kind::Resident, _) => 4,
+                (_, true) => {
+                    h[7] += carried + bank + escrow;
+                    continue;
+                }
+                _ => 0,
+            };
+            h[k] += carried;
+            h[k + 1] += bank;
+            h[k + 2] += escrow;
+            let away = self.away_since.get(c.id as usize).copied().unwrap_or(0);
+            if k == 0 && (c.online || (self.tick as i64 - away) <= active_ticks) {
+                h[3] += carried + bank + escrow;
+            }
+        }
+        h[8] = self.bags.iter().map(bag_coins).sum();
+        h[9] = self.money_supply();
+        let held = h[0] + h[1] + h[2] + h[4] + h[5] + h[6] + h[7] + h[8];
+        h[10] = h[9] - held;
+        let mut out = lead.to_string();
+        for v in self.econ.flow.iter().chain(h.iter()) {
+            out += &format!("{v}\t");
+        }
+        out.pop();
+        out.push('\n');
+        out
     }
 
     /// Mark `id` as a tester: nothing it does counts in the economy's statistics again.

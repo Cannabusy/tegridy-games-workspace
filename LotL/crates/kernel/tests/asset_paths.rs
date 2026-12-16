@@ -200,6 +200,8 @@ fn run(seed: u64, steps: u32, players: usize) {
         c.level = 20;
         c.bank += 5_000_000;
         w.ledger.gold_minted += 5_000_000;
+        // Counted as admin gold, so the currency flows (ECON-011) sum to the ledger.
+        w.econ.flow[lw_kernel::world::econ::F_ADMIN] += 5_000_000;
         for k in 0..6 {
             let _ = w.admin_give(
                 id,
@@ -269,6 +271,10 @@ fn run(seed: u64, steps: u32, players: usize) {
         if let Err(e) = w.audit() {
             panic!("seed {seed}, step {step}: books do not balance: {e}");
         }
+        // ECON-011: every mint and burn went through a named currency flow.
+        let (mints, burns) = w.econ.flow.split_at(lw_kernel::world::econ::MINTS);
+        assert_eq!(mints.iter().sum::<i64>(), w.ledger.gold_minted, "seed {seed}, step {step}: a mint outside the flows {:?}", w.econ.flow);
+        assert_eq!(burns.iter().sum::<i64>(), w.ledger.gold_burned, "seed {seed}, step {step}: a burn outside the flows {:?}", w.econ.flow);
         if let Err(e) = w.check_instances() {
             panic!("seed {seed}, step {step}: a duplicated item: {e}");
         }

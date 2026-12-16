@@ -144,12 +144,13 @@ reads them like the live file).
 | `items.log` (item instance events) | 8 MB | 2 | 24 MB |
 | `economy.tsv` (ECON-012 telemetry, every 10 min) | 4 MB | 2 | 12 MB |
 | `abuse.tsv` (watch flags) | 4 MB | 2 | 12 MB |
+| `currency.tsv` (ECON-011 flows and holdings) | 4 MB | 2 | 12 MB |
 | `economy-residents.tsv` | 2 MB | 2 | 6 MB |
 | `market-events.tsv` (thin data, restarts) | 1 MB | 1 | 2 MB |
 | `slow.log` (also 500 lines a run) | 1 MB | 1 | 2 MB |
 | `reports.log`, `admin.log` (accounts folder) | 512 KB | 1 (`.old.log`) | 1 MB |
 
-All together at most about 227 MB per world. Saves and backups are not logs and are not
+All together at most about 239 MB per world. Saves and backups are not logs and are not
 rotated (2 local daily backups, see above).
 
 ## Known operational gaps

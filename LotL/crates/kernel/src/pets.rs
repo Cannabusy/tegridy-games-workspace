@@ -117,7 +117,7 @@ impl World {
         if price <= 0 || !c.pay(price) {
             return price <= 0;
         }
-        self.ledger.gold_burned += price;
+        self.burn_gold(crate::world::econ::B_PETS, price);
         true
     }
 

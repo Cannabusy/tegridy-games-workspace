@@ -184,12 +184,48 @@ clear_secs, market_units, market_gold, gathered`, then stock and Market columns:
 | offers_live | Residents' open Market offers now |
 | sold_units, sold_gold, sold_tax | Residents' units sold on the Market, gold received, tax paid |
 | bought_units | Units residents bought (the kernel refuses resident buys: always 0) |
+| gold_from_loot | RES-004: gold residents' own commands created (Gold Pouches opened; they get no grants) |
+| gold_from_sales | RES-004: Market takings after tax (`sold_gold - sold_tax`) |
+| gold_granted | RES-004: start gold minted for residents (`RESIDENT_GOLD`, 0 since S60; residents are not saved, so no earlier grant survives a restart) |
+| listed_units | RES-004: units residents put up for sale |
+| sold_to_humans_units, sold_to_humans_gold | RES-004: completed human-to-resident purchases (a player bought from a resident) |
+| unsold_units | RES-004: units still waiting in residents' live sell offers |
+| sequestered_gold | RES-004: the same as `gold_held`, reported as sequestered: residents never buy, so it is out of circulation but not destroyed |
 
 Running totals since the server started, like `economy.tsv`. Kill loot dropped for residents
 is now counted in `gear_dropped` (it bypassed the drop path before). Since S60 (P121 §14)
 residents get no issued gold: `RESIDENT_GOLD` is 0, no daily gold, no journey gold, and they
 never buy (Market buy offers and Shop purchases are refused); their gold comes only from loot
 and sales. Measurements: [gold-generation-model.md](gold-generation-model.md).
+
+## Currency accounting (`kernel/src/econ.rs`, `currency.tsv`, ECON-011, since S69)
+
+Every gold the ledger mints or burns goes through `World::mint_gold`/`burn_gold` with a named
+flow (`econ::FLOWS`). The mint flows sum to `ledger.gold_minted` and the burn flows to
+`ledger.gold_burned`; `asset_paths.rs` checks that after every step of its random abuse, so a
+new gold path that skips the flows fails the tests. Every ten minutes the server appends one
+line to `currency.tsv`: `unix_time, world_secs`, the flows (running totals from the world's
+start, all characters: players, residents and testers), then where the gold is now:
+
+| Column | Meaning |
+|---|---|
+| mint_start_gold, mint_daily_login, mint_calendar, mint_missions, mint_pass_free, mint_pass_premium, mint_pouch, mint_dungeon_coins, mint_gold_packs, mint_admin | New gold by source (missions include the daily bonus; there are no weekly missions or membership yet) |
+| mint_restored, mint_escrow_restored, burn_restored, burn_escrow_evicted | Gold coming into or leaving this world with a character (restore from a save, a hand-over to another world): transfers between worlds, not creation |
+| mint_insurance_refund | Old insurance repaid when a save is restored (insurance was removed 2026-12-14) |
+| burn_market_tax, burn_shop, burn_upgrade, burn_bank_expansion, burn_pass_purchase, burn_pet_fees, burn_station_fees | Sinks: Market tax, NPC purchases, anvil upgrades, bank chests, the premium pass, the Pet Sitter, station fees (enchanting) |
+| burn_death_coins, burn_bag_coins, burn_start_gold_back | Coins lost to a death, coins in a loot bag that expired or was pushed out, start gold handed back by a second character |
+| burn_other | Reserved (0) |
+| human_carried, human_bank, human_escrow | Players' (not testers') gold in packs, banks, and held by the Market for their offers |
+| human_active | The part of that held by characters online now or within 7 days (actively circulating) |
+| resident_carried, resident_bank, resident_escrow | Residents' gold (sequestered: they never buy) |
+| tester_held | Gold held by testers (admin gold, god mode, free shop): apart from statistics |
+| on_ground | Coins in loot bags on the ground |
+| supply | Minted minus burned |
+| unreconciled | Supply minus everything held above: 0 unless a bug (the same check as `World::audit`) |
+
+Not separate yet because they do not exist in the game: weekly missions, membership rewards,
+direct paid currency other than the gold packs (`--free-gold` only), refunds. Each gets its own
+flow when it is built.
 
 ## Abuse telemetry (`kernel/src/watch.rs`, `abuse.tsv`, since S48)
 

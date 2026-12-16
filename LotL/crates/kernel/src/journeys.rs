@@ -266,6 +266,7 @@ impl World {
         let reward = if day <= jn::CALENDAR_DAYS { jn::cap_egg(jn::calendar_reward(day), self.egg_cfg.guaranteed_top) } else { Reward { points: jn::PASS_LOGIN, ..Reward::default() } };
         // A full pack only keeps the extra back: the gold and points always come.
         let minted = self.ledger.gold_minted;
+        self.reward_flow = crate::world::econ::F_CALENDAR;
         if !self.give_reward(id, &reward, tn::M_SEASON) {
             self.give_reward(id, &Reward { gold: reward.gold, points: reward.points, ..Reward::default() }, tn::M_SEASON);
         }
@@ -353,7 +354,8 @@ impl World {
         c.inv_rev += 1;
         if r.gold > 0 {
             c.bank += r.gold;
-            self.ledger.gold_minted += r.gold;
+            let f = self.reward_flow;
+            self.mint_gold(f, r.gold);
             self.exchange.rev[i] += 1;
         }
         if r.xp_pct > 0 {
@@ -386,6 +388,7 @@ impl World {
         match op {
             jn::OP_CLAIM if at_npc => {
                 let Some(m) = j.missions.get(slot).filter(|m| m.ready()) else { return };
+                self.reward_flow = crate::world::econ::F_MISSIONS;
                 if self.give_reward(id, &jn::mission_reward(m, j.band), tn::M_QUEST) {
                     self.journey_mut(id).missions[slot].claimed = true;
                 }
@@ -422,6 +425,7 @@ impl World {
                 jm.rerolls += 1;
             }
             jn::OP_BONUS if at_npc => {
+                self.reward_flow = crate::world::econ::F_MISSIONS;
                 if j.bonus_ready() && self.give_reward(id, &jn::BONUS, tn::M_QUEST) {
                     self.journey_mut(id).bonus = true;
                 }
@@ -435,6 +439,7 @@ impl World {
                 if (if premium { j.prem } else { j.free }) & bit != 0 {
                     return;
                 }
+                self.reward_flow = if premium { crate::world::econ::F_PASS_PREMIUM } else { crate::world::econ::F_PASS_FREE };
                 if self.give_reward(id, &jn::cap_egg(jn::pass_reward(tier, premium), self.egg_cfg.guaranteed_top), tn::M_SEASON) {
                     let jm = self.journey_mut(id);
                     if premium {
@@ -450,7 +455,7 @@ impl World {
                 if j.premium || j.season == 0 || !ch.pay(price) {
                     return;
                 }
-                self.ledger.gold_burned += price;
+                self.burn_gold(crate::world::econ::B_PASS, price);
                 self.exchange.rev[i] += 1;
                 self.journey_mut(id).premium = true;
             }

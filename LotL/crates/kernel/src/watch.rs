@@ -139,6 +139,16 @@ pub struct ResidentMarket {
     pub tax: i64,
     pub bought_units: u64,
     pub bought_gold: i64,
+    /// RES-004 (P121 §14): units residents put up for sale, units and gold human players paid
+    /// them (human-to-resident purchases), and gold their own commands created (Gold Pouches:
+    /// residents get no grants since S60, so all of it is loot gold).
+    pub listed_units: u64,
+    pub sold_human_units: u64,
+    pub sold_human_gold: i64,
+    pub loot_gold: i64,
+    /// Start gold minted for residents (`RESIDENT_GOLD`, 0 since S60; residents are not saved,
+    /// so no gold granted by an earlier build survives a restart).
+    pub granted_gold: i64,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -160,9 +170,14 @@ pub struct Watch {
 
 /// The resident line's columns: the mode columns of `econ::COLUMNS` the counters fill, then
 /// the residents' own.
-pub const RESIDENT_COLUMNS: [&str; 24] = [
+pub const RESIDENT_COLUMNS: [&str; 32] = [
     "who", "played_secs", "levels", "kills", "gold_made", "gold_removed", "gear_dropped", "rare_dropped", "lost_to_death", "used_in_crafting", "deaths", "clears", "clear_secs", "market_units", "market_gold", "gathered",
     "online", "gold_held", "gear_held", "offers_live", "sold_units", "sold_gold", "sold_tax", "bought_units",
+    // RES-004 (appended): gold by origin (loot, Market sales after tax, granted at spawn),
+    // listings, human-to-resident purchases, unsold units waiting in sell offers, and gold held
+    // as sequestered (= gold_held: residents never buy, so it is out of circulation but not
+    // destroyed).
+    "gold_from_loot", "gold_from_sales", "gold_granted", "listed_units", "sold_to_humans_units", "sold_to_humans_gold", "unsold_units", "sequestered_gold",
 ];
 
 /// The abuse log's columns (`abuse.tsv`), after `unix_time` and `world_secs`.
@@ -300,6 +315,9 @@ impl World {
                 m.tax = m.tax.saturating_add(t.tax);
                 if res_b {
                     m.sold_to_residents += t.qty as u64;
+                } else {
+                    m.sold_human_units += t.qty as u64;
+                    m.sold_human_gold = m.sold_human_gold.saturating_add(total);
                 }
             }
             if res_b {
@@ -393,7 +411,7 @@ impl World {
         }
         self.watch.one_sided.clear();
         // The residents' stock now.
-        let (mut online, mut gold, mut gear, mut offers) = (0u64, 0i64, 0u64, 0u64);
+        let (mut online, mut gold, mut gear, mut offers, mut unsold) = (0u64, 0i64, 0u64, 0u64, 0u64);
         let is_gear = |g: &Gear| item::item(*g).is_some_and(|it| it.slot <= item::RING);
         for c in self.chars.iter().filter(|c| c.kind == Kind::Resident) {
             online += c.online as u64;
@@ -401,12 +419,14 @@ impl World {
             gold = gold.saturating_add(c.purse()).saturating_add(slots.map_or(0, |s| s.iter().fold(0i64, |a, o| a.saturating_add(o.held_gold()))));
             gear += (c.equip.iter().filter(|g| is_gear(g)).count() + c.pack.iter().filter(|g| is_gear(g)).count() + self.vaults.get(c.id as usize).map_or(0, |v| v.iter().filter(|g| is_gear(g)).count())) as u64;
             offers += slots.map_or(0, |s| s.iter().filter(|o| o.live()).count()) as u64;
+            unsold += slots.map_or(0, |s| s.iter().filter(|o| !o.buy && o.live()).map(|o| (o.qty - o.done) as u64).sum());
         }
         let r = &self.watch.residents;
         let m = &self.watch.resident_market;
         format!(
-            "{lead}residents\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{online}\t{gold}\t{gear}\t{offers}\t{}\t{}\t{}\t{}\n",
-            r.played_secs, r.levels, r.kills, r.gold_made, r.gold_removed, r.gear_dropped, r.rare_dropped, r.lost_to_death, r.used_in_crafting, r.deaths, r.clears, r.clear_secs, r.market_units, r.market_gold, r.gathered, m.sold_units, m.sold_gold, m.tax, m.bought_units
+            "{lead}residents\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{online}\t{gold}\t{gear}\t{offers}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{unsold}\t{gold}\n",
+            r.played_secs, r.levels, r.kills, r.gold_made, r.gold_removed, r.gear_dropped, r.rare_dropped, r.lost_to_death, r.used_in_crafting, r.deaths, r.clears, r.clear_secs, r.market_units, r.market_gold, r.gathered, m.sold_units, m.sold_gold, m.tax, m.bought_units,
+            m.loot_gold, m.sold_gold - m.tax, m.granted_gold, m.listed_units, m.sold_human_units, m.sold_human_gold
         )
     }
 

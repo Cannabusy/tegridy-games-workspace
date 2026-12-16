@@ -99,6 +99,11 @@ tools/econ-sim models populations from 10 to 10,000 players over 30 days to 10 y
 The §19 monthly-vs-seasonal budget decision stays Austin's. The research references (ECON-018) are
 in [research-references-econ018-2026-12-16.md](research-references-econ018-2026-12-16.md).
 
+**Currency accounting (S69, 2026-12-16, ECON-011 / RES-004):** every gold the ledger mints
+or burns is counted under a named flow, and `currency.tsv` shows where the gold is (human,
+active, resident, tester, ground) with a reconciliation column. economy-residents.tsv now has
+the residents' gold by origin, listings, sales to humans and unsold units.
+
 **Offline economy dashboard (S69, 2026-12-16, ECON-016, ECON-004 partial):** tools/econ-dashboard
 writes one offline HTML file (also in the audit package): item registry with editable proposed
 guides, profitability calculators, dungeon coins, and the currency/membership/pass/resident
