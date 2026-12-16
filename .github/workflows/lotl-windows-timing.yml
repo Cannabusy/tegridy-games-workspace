@@ -1,0 +1,107 @@
+# CLIENT-007: Windows start-up and world-transition timings, measured on a GitHub Windows runner.
+#
+# Builds the server and the client from this commit (hand builds: no LOTL_SERVER, no LOTL_BUILD,
+# so no version check), starts a 20-resident world on the runner itself and runs the headless
+# client against it a few times, keeping each run's startup.log and peak memory. Touches no VPS,
+# uses no secrets, publishes nothing: the logs are this run's artifact and step summary.
+#
+# A runner is a cloud VM with no GPU (the client draws in software anyway), so these numbers
+# are a Windows reference, not a player's PC: a player's own startup.log stays the real word.
+name: LotL Windows timing
+
+on:
+  workflow_dispatch:
+    inputs:
+      session_frames:
+        description: Frames of the long session run (60 a second)
+        type: number
+        default: 7200
+
+permissions:
+  contents: read
+
+jobs:
+  timing:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            LotL/target
+          key: lotl-windows-timing-${{ hashFiles('LotL/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lotl-windows-timing-${{ hashFiles('LotL/Cargo.lock') }}-
+
+      - name: Build the server and the client
+        working-directory: LotL
+        shell: bash
+        run: |
+          cargo build --release --bin server --bin lotl
+          mkdir -p run logs
+          cp target/release/lotl.exe run/LotL.exe
+
+      - name: Run the client
+        working-directory: LotL
+        shell: pwsh
+        run: |
+          # A local world in the same step (a process started here outlives nothing it shouldn't).
+          # LOTL_KEY puts a Wolf Den key in the pack on login, for the first-dungeon-entry run.
+          $env:LOTL_KEY = 'wolf-den'
+          $server = Start-Process -FilePath target\release\server.exe -PassThru -NoNewWindow `
+            -ArgumentList '--child --seats 20 --port 7777 --data run\data --worlds worlds.cfg --users run\users.tsv' `
+            -RedirectStandardOutput logs\server.out -RedirectStandardError logs\server.err
+          $up = $false
+          foreach ($i in 1..60) {
+            try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:7777/status -TimeoutSec 2 | Out-Null; $up = $true; break } catch { Start-Sleep 1 }
+          }
+          if (-not $up) { Get-Content logs\server.out, logs\server.err; throw 'the server did not come up' }
+          $content = (Resolve-Path content).Path
+          $runs = @(
+            @{ name = '1-first-launch-relog'; args = '--relog --frames 3000' },
+            @{ name = '2-second-launch-relog'; args = '--relog --frames 3000' },
+            @{ name = '3-dungeon-entry'; args = '--dungeon --frames 1800' },
+            @{ name = '4-long-session'; args = "--frames ${{ inputs.session_frames }}" }
+          )
+          $summary = @('| Run | Wall time | Peak memory | Exit |', '|---|---|---|---|')
+          foreach ($r in $runs) {
+            Remove-Item run\startup.log -ErrorAction SilentlyContinue
+            $all = "--headless --server 127.0.0.1:7777 --content `"$content`" --user Timer --pass timer123 $($r.args)"
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath run\LotL.exe -ArgumentList $all -PassThru -NoNewWindow `
+              -RedirectStandardOutput "logs\$($r.name).out" -RedirectStandardError "logs\$($r.name).err"
+            $peak = 0
+            while (-not $p.HasExited) {
+              try { $p.Refresh(); $peak = [Math]::Max($peak, $p.PeakWorkingSet64) } catch {}
+              if ($watch.Elapsed.TotalMinutes -gt 10) { Stop-Process -Id $p.Id -Force; break }
+              Start-Sleep -Milliseconds 250
+            }
+            $p.WaitForExit()
+            $secs = [Math]::Round($watch.Elapsed.TotalSeconds, 1)
+            $mb = [Math]::Round($peak / 1MB)
+            if (Test-Path run\startup.log) { Copy-Item run\startup.log "logs\$($r.name).startup.log" }
+            $summary += "| $($r.name) | $secs s | $mb MB | $($p.ExitCode) |"
+          }
+          $sys = Get-CimInstance Win32_Processor | Select-Object -First 1
+          $ram = [Math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
+          $summary += ''
+          $summary += "Runner: $($sys.Name), $($sys.NumberOfLogicalProcessors) threads, $ram GB, commit ${{ github.sha }}"
+          Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+          $summary | Out-File -FilePath logs\summary.md -Encoding utf8
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          foreach ($f in Get-ChildItem logs\*.startup.log) {
+            "`n### $($f.BaseName)`n``````" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            Get-Content $f | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-timing
+          retention-days: 14
+          path: LotL/logs/

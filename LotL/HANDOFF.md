@@ -5073,3 +5073,27 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
 - PERSIST-008: the crash-at-any-tick test now also covers a station upgrade paid with
   materials, a login-calendar reward and a mode conversion at the Fatekeeper. Each tick's
   snapshot restores to the live money supply and gear count.
+
+## 2026-12-16: Stream A batch 4 (after REV-039)
+
+- **STAB-005 (Done)**: two new tests in `crates/kernel/tests/recall_rules.rs`.
+  - `a_cleared_dungeon_can_be_recalled_into_but_pays_nothing_twice` clears a Wolf Den, goes home
+    and recalls back while it is still open. The boss stays dead, further killing blows add no
+    loot bag and no second clear on the record, coming back does not extend `close_at`, the
+    10 s teleport wait still applies, and once it closes (instances are tended once a second)
+    the way back is refused and the potion kept.
+  - `leaving_and_recalling_back_does_not_reset_or_skip_an_objective` (Quarantine Sector): the
+    objective controls still stand after the round trip and the sealed boss takes no killing
+    blow.
+  - No code change was needed: the rules already held.
+- **PERSIST-009**: the crash-at-any-tick test now swaps equipment (picked-up weapon on, the
+  same swap twice in one tick, back off, traded armour on) and restores the snapshot after
+  each tick. The suite is still not one file, and the real-socket run is still manual.
+- **CLIENT-007**: new workflow `.github/workflows/lotl-windows-timing.yml` (dispatch only; no
+  VPS, no secrets, publishes nothing). On a GitHub Windows runner it builds the server and
+  client at the commit, starts a local 20-resident world, and runs the headless client four
+  times: first launch with relog, second launch with relog, first dungeon entry and a long
+  session. Each run's startup.log, wall time and peak working set go to the run summary and
+  artifact. A runner is a reference, not a player's PC, so the row stays Partial.
+- Register: STAB-005 Done; P1 and All summary rows recounted (they had drifted by other
+  threads' rows).
