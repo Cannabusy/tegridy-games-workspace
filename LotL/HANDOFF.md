@@ -4153,6 +4153,15 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   the tier icons stay as katanas in scabbards.
 - Megarares: none exist yet (content freeze), so they need no art.
 - Evidence: `previews/fx-006/fx014-new-item-icons.png` and `fx014-rot-crawler.png`.
+- Austin, 17:24 UTC: the picks must be the right kind of item, not just unused. The armour
+  was redone:
+  - Robe, Leather and Plate now use only chest pieces of the right kind: the cuirass pack's
+    long robes, leather cuirasses and plate cuirasses, plus plate from armor pack 6, the
+    rpg-armor pack and knight-armor.
+  - Robes and leathers past the unused stock are hue-turned recolours (Austin allows them),
+    written `<file>@hue<deg>` in `picked.json`.
+  - Quivers are real quivers from the Mystic RPG icon pack (store licence).
+  - Helms are real helms, and a helmet that had been taken as a skull was swapped.
 - REV-051 swaps (`--repick`, cells reused): Badge of the Marshal and Hand of Fate now use
   rounds from the free-guns pack, because the pirate shot piles read as gold coins. Wand of
   the Last Word is now a twisted wand; the old one read as a bow

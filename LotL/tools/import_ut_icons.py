@@ -54,6 +54,9 @@ PACK = {
     "539335": "craftpix-net-539335-ring-earring-and-amulet-pixel-art-icons",
     "675655": "craftpix-net-675655-scroll-pixel-art-icons",
     "198003": "craftpix-net-198003-magic-books-pixel-art-icons-pack",
+    "901759": "craftpix-net-901759-pixel-art-knight-armor-32x32-icons",
+    "316145": "craftpix-net-316145-cuirass-rpg-pixel-art-icons",
+    "mystic": "mystic",
     # Already the source of the tier gun icons; no licence file in the zip (Austin's collection).
     "guns": "free-guns-pixel-art",
     "128598": "craftpix-net-128598-free-magic-potions-pixel-art-icons",
@@ -61,9 +64,14 @@ PACK = {
 R = lambda a, b: list(range(a, b + 1))
 # Family -> [(pack, [index in the pack's sorted file list])], chosen by eye from contact sheets.
 FAMILY = {
-    "Leather": [("339915", [10, 12, 13, 11, 17, 19, 40, 41, 42, 43, 44, 45, 47, 48, 70, 71, 72, 73, 74, 77, 78, 79]), ("566763", [19, 40, 45, 47, 46, 48, 16, 10, 11])],
-    "Robe": [("566763", [62, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 12, 15, 18]), ("339915", R(80, 89) + [30, 31, 32, 33])],
-    "Plate": [("856004", [18, 19, 60, 61, 63, 64, 65, 66, 67, 68, 69, 13, 17]), ("553509", R(10, 19) + R(50, 59) + R(90, 99))],
+    # Body armour: chest pieces only, of the right kind (Austin 2026-12-16: a skirt is not a
+    # robe). Robes are the cuirass pack's long robes, then the same robes recoloured ((index,
+    # hue turn in degrees)); Austin allows recolours.
+    "Leather": [("316145", [1, 6, 15, 16, 24, 26, 27, 40, 47, 46]), ("553509", [50, 51, 52, 53, 10]), ("339915", [17, 19, 42, 43, 72, 73, 12, 13]),
+                ("316145", [(i, h) for h in (30, 330, 60) for i in (1, 6, 15, 16, 24, 26, 27, 40, 47, 46)])],
+    "Robe": [("316145", [0, 4, 8, 9, 10, 11, 18, 19, 28, 39, 38]
+                        + [(i, h) for h in (120, 240, 60, 180, 300) for i in (8, 9, 10, 11, 18, 19, 28, 39, 0, 4)])],
+    "Plate": [("316145", [2, 3, 12, 13, 14, 21, 25, 29, 30, 31, 33, 34, 36, 37, 44, 45, 41]), ("553509", R(11, 19) + R(54, 59)), ("856004", [18, 19, 60, 61, 63, 64, 65, 66, 67, 68, 69]), ("901759", R(30, 39))],
     "Wand": [("872304", [14, 17, 21, 26, 31, 36, 38, 4, 14, 22, 24, 34] + R(0, 49))],
     "Staff": [("666382", R(0, 155))],
     "Scepter": [("572657", [29, 31, 32, 30, 36]), ("666382", R(100, 155))],
@@ -72,7 +80,7 @@ FAMILY = {
     "Dagger": [("409789", R(0, 95))],
     "Bow": [("996288", R(0, 39))],
     "Crossbow": [("996288", R(40, 77))],
-    "Skull": [("637065", [1, 2, 3, 5, 6, 7, 8, 10, 11, 25, 26, 27, 31, 33])],
+    "Skull": [("637065", [1, 2, 5, 6, 7, 8, 10, 11, 25, 26, 27, 31, 33])],
     "Katana": [("523267", R(50, 56))],
     "Sheath": [("523267", [57, 58, 55])],
     "Rifle": [("159039", [44, 36])],
@@ -80,7 +88,8 @@ FAMILY = {
     "Relic": [("572657", [33, 40, 15, 18, 45, 14, 35])],
     "Shield": [("528631", R(0, 99))],
     "Grenade": [("159039", [40, 29])],
-    "Quiver": [("912769", [8, 24, 57, 36, 74, 11, 2, 51])],
+    # Real quivers (Mystic RPG icon pack, store licence), then arrows.
+    "Quiver": [("mystic", ["Quiver_0.png", "Quiver_1.png", "Quiver_2.png", "Quiver_3.png", "Quiver_4.png", "Quiver_5.png"]), ("912769", [8, 24, 57, 36, 74, 11, 2, 51])],
     # Rounds, not shot piles: the pirate pack's balls read as gold coins (REV-051).
     "Speedloader": [("guns", ["AmoB1.png", "AmoB2.png", "Amo7.png", "Amo8.png", "Amo4.png"])],
     "Spellbook": [("872304", [50, 51, 52, 53, 55, 57, 58, 59] + R(50, 79)), ("198003", R(0, 95))],
@@ -88,7 +97,7 @@ FAMILY = {
     "Shuriken": [("979843", [8, 16, 2, 26])],
     "Lute": [("177937", [11, 12, 13, 14, 15, 56, 57, 58, 59, 60])],
     "Cloak": [("441387", R(50, 99))],
-    "Helm": [("361566", R(0, 95))],
+    "Helm": [("361566", [46, 15, 35, 23, 14, 39, 40, 45])],
     "Poison": [("652520", R(0, 95))],
     "Orb": [("572657", [0, 1, 5, 9, 11, 4, 6, 10])],
     "Prism": [("754441", R(0, 95))],
@@ -103,6 +112,18 @@ def files(folder):
     fs = [p for p in Path(folder).rglob("*.png") if not ({"Background", "PSD", "__MACOSX"} & set(p.parts)) and "COUPON" not in p.name]
     key = lambda p: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", p.name)]
     return sorted(fs, key=key)
+
+
+def load(path, hue=0):
+    """A picture, its colours turned round the hue wheel by `hue` degrees (0: as drawn)."""
+    img = Image.open(path).convert("RGBA")
+    if hue:
+        a = img.getchannel("A")
+        h, sat, v = img.convert("RGB").convert("HSV").split()
+        h = h.point(lambda x: (x + hue * 256 // 360) % 256)
+        img = Image.merge("HSV", (h, sat, v)).convert("RGB")
+        img.putalpha(a)
+    return img
 
 
 def cellpic(img, cell):
@@ -156,22 +177,28 @@ def main():
                 fs = lists.setdefault(pack, files(base / PACK[pack]))
                 hit = None
                 for i in idxs:
+                    hue = 0
+                    if isinstance(i, tuple):
+                        i, hue = i
                     if isinstance(i, str):
                         i = next((n for n, f in enumerate(fs) if f.name == i), len(fs))
                     if i >= len(fs):
                         continue
                     rel = f"{PACK[pack]}/{fs[i].relative_to(base / PACK[pack]).as_posix()}"
+                    if hue:
+                        rel = f"{rel}@hue{hue}"
                     if rel in taken:
                         continue
-                    pic = cellpic(Image.open(fs[i]), cell)
+                    pic = cellpic(load(fs[i], hue), cell)
                     if any(same(pic, h) for h in have):
                         continue
                     hit = (rel, fs[i], pic)
                     break
                 if hit:
                     rel, path, pic = hit
-                    (SRC / rel).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(path, SRC / rel)
+                    plain = rel.split("@")[0]
+                    (SRC / plain).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(path, SRC / plain)
                     picked[key] = rel
                     taken.add(rel)
                     have.append(pic)
@@ -192,7 +219,8 @@ def main():
         atlas = grown
     for key, rel in picked.items():
         i = icons[key]
-        atlas.paste(cellpic(Image.open(SRC / rel), cell), ((i % cols) * cell, (i // cols) * cell))
+        plain, _, hue = rel.partition("@hue")
+        atlas.paste(cellpic(load(SRC / plain, int(hue or 0)), cell), ((i % cols) * cell, (i // cols) * cell))
     atlas.save(ITEMS / "icons.png")
     json.dump(index, open(ITEMS / "index.json", "w"), indent=1)
     print(f"{len(picked)} pictures, atlas {atlas.width}x{atlas.height}")

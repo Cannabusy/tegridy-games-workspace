@@ -343,7 +343,8 @@ used yet", he swaps later): `tools/import_ut_icons.py --icons DIR` (DIR = the cr
 from 2d-art, unpacked). FAMILY lists candidate icons per family by pack and index (chosen by
 eye); each item gets the first one not already in the atlas. The pick per `def/<key>` is
 in `art-src/icons/ut/picked.json`, with sources copied beside it. The plan is a craftpix
-scroll and the recall is a craftpix magic potion; run this tool after `make_plan.py`. Guns
+scroll and the recall is a craftpix magic potion. Every pick must be the item's own kind
+(Austin): armour is chest pieces only, and a `(index, hue)` candidate is a recoloured copy; run this tool after `make_plan.py`. Guns
 use the free-guns pack, already the tier gun source. Rot Spider -> Rot Crawler:
 `import_art.py` rot-spider = 2D Zombie pack 2 Decay 03, crawl clips (`--skin rot-spider`
 with a folder holding `2D Zombie pack 2/Zombie Decay 03` from the v1.1 zip).
