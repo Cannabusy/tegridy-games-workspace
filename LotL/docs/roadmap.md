@@ -108,6 +108,11 @@ in-game window.
 verified in kernel/tests/egg_hatch_off.rs; the reviewer switches it on). Every egg route and the
 wait for a specific pet are in [egg-sources-dr01-2026-12-16.md](egg-sources-dr01-2026-12-16.md).
 
+**Item valuation candidate (S70, DR-03):** tools/valuation gives every item and rarity a
+candidate value in Austin's appraisal bands (docs/valuation-dr03-2026-12-16.md). It is a
+registry only and nothing live changes. The D2 unit-price fix and the uncapped-guide flag go
+with protocol 127.
+
 **Economic audit rebuilt (S69, 2026-12-16, ECON-015 partial):** the audit package was rebuilt at
 0c114af (validation 21/21, 574 tests passed). It now has a §40 index (`economic_audit_index.md`),
 approved vs experimental candidates, the dashboard and the S69 reports. Guide prices and the

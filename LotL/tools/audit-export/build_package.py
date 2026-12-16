@@ -661,6 +661,24 @@ def main():
     }
     dump(pkg / "build_info.json", build_info)
 
+    # DR-03: the candidate valuation registry (tools/valuation), from the game's own drop shares
+    # and craft hours (kernel/tests/valuation.rs, ignored). A candidate: nothing reads it in play.
+    print("4b. valuation candidate", flush=True)
+    vt = subprocess.run(["cargo", "test", "--release", "-p", "lw-kernel", "--test", "valuation", "--", "--ignored", "--nocapture", "--test-threads", "1"], cwd=LOTL, capture_output=True, text=True)
+    if vt.returncode != 0:
+        print(vt.stderr[-2000:])
+        sys.exit("valuation inputs failed")
+    scratch = pkg.parent / "valuation_inputs"
+    scratch.mkdir(exist_ok=True)
+    # The test harness may print "test <name> ... " in front of a test's first line.
+    lines = [l.split(" ... ")[-1] for l in vt.stdout.splitlines()]
+    (scratch / "shares.csv").write_text("\n".join(l for l in lines if l.split(",")[0] in ("kind", "ordinary", "boss")) + "\n")
+    (scratch / "craft.csv").write_text("\n".join(l for l in lines if l.startswith("craft,")) + "\n")
+    r = subprocess.run([sys.executable, str(LOTL / "tools" / "valuation" / "valuation.py"), "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg)], cwd=LOTL, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout, r.stderr)
+        sys.exit("valuation candidate failed")
+
     # ECON-016: the offline economy dashboard, built from this package's own files.
     r = subprocess.run([sys.executable, str(LOTL / "tools" / "econ-dashboard" / "build.py"), "--package", str(pkg), "--out", str(pkg / "econ-dashboard.html")], cwd=LOTL)
     if r.returncode != 0:
@@ -835,7 +853,7 @@ def main():
         ("Approved versus experimental changes", ["build_info.json", "deployed_server_args.txt", "loot_candidate_comparison.md", "loot_live_vs_candidate_exact.json"], "build_info.json `candidates`: approved = switched on by a reviewer verdict (REV) in server.args; experimental = built, off"),
         ("Remaining correctness findings", ["validation_report.md", "integrity_test_results.md"], ""),
         ("Complete obtainable item registry", ["items.json", "item_availability.json", "econ-dashboard.html"], ""),
-        ("Individual proposed guide prices", ["items.json", "econ-dashboard.html", "reports/guides-econ002-2026-12-16.md"], W + " (ECON-006): items.json carries the live reference prices; the dashboard takes proposed prices and exports them, but Austin sets them"),
+        ("Individual proposed guide prices", ["items.json", "valuation_candidate.csv", "econ-dashboard.html", "reports/guides-econ002-2026-12-16.md"], W + " (ECON-006): items.json carries the live reference prices; the dashboard takes proposed prices and exports them, but Austin sets them"),
         ("Acquisition probabilities", ["loot_tables.json", "untiered_source_register.csv", "named_item_acquisition_paths.csv", "drop-calc.html"], ""),
         ("Acquisition-time distributions", ["econ-dashboard.html", "drop-calc.html"], "Dashboard: median, 90% and 99% waits for every item with an exact chance; drop calculator Economy panel: mean and median waits by rarity and danger"),
         ("Equipment utility measurements", ["item_utility_benchmarks.csv", "reports/equipment-measurements.md", "reports/unique-utility.md"], ""),

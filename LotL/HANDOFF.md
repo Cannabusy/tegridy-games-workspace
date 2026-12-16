@@ -4878,3 +4878,25 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   (Divine-only: Dire Wolf, White Tiger, Mammoth, Elephant, T-Rex, Armored T-Rex, Armored
   Triceratops, Sphynx Cat) and specific-pet mean/median/p90/p99.
 - Not activated: the reviewer swaps `--egg-hatch-up=no-divine` for `off` in deploy/server.args.
+
+## 2026-12-16: S70 DR-03, candidate valuation of every item
+
+- Austin's decision 3: tools/valuation/valuation.py writes a candidate value and one of his
+  appraisal bands for each of the 741 items and each rarity a piece can have. That is 2,835 rows.
+  A value is the cheapest route to the item, in hours times an hour value at the danger played:
+  - drop at the best danger;
+  - forge (bench plus upgrade steps plus catalysts);
+  - gathering;
+  - for Untiered items, home dungeon clears or the event pool.
+- Inputs come from kernel/tests/valuation.rs, two ignored tests:
+  - `design_shares` gives each item's share of drops by danger (`LOTL_SHARE_N` sets draws);
+  - `craft_hours` gives bench and step hours by tier.
+- The audit package builds it (build_package step 4b). The dashboard Items tab has new Candidate
+  and Band columns.
+- Nothing live changes. Findings are in docs/valuation-dr03-2026-12-16.md:
+  - D2: material rows 215-217 are priced 800 per unit instead of the stack price;
+  - 184 rows are above the Mythical band;
+  - 49 Untiered items come only from the event pool;
+  - Divine T0-T5 is catalyst-bound.
+- The D2 code fix and the uncapped-guide flag ship in the protocol 127 batch, together with
+  Market rarity.
