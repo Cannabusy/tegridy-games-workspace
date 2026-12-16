@@ -100,6 +100,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--device-shots DIR` | While a device (grenade, trap, turret) is in sight, save every 4th frame as device-NNN.png (at most 60): a thrown object's whole life (BUG-005) |
 | `--fx-storm` | Twelve bursts every half second round you (one big one beside you) and a status mark on everyone in sight, drawn only: the effect frame-time line (FX-006) |
 | `--keys 2@200;f@300` | Besides tab/space/enter/esc, any letter or digit key: a digit uses or equips that pack slot, `f` acts on the slot under `--mouse` (CD-07 equipped-gear shots) |
+| `--frame-shots DIR` | Inside a dungeon, save every 6th frame as frame-NNN.png (at most 80): projectiles such as the Ninja's star (REV-056). The self-playing bot now holds a charged ability about a second and lets go, so it throws |
 | `--content DIR` | Content folder |
 
 ## Environment variables

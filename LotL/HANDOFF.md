@@ -5399,3 +5399,8 @@ owners. Nothing activated. Live: 5d91bc5 (Market rarity and Table B coins on).
   run once an enemy's status mark is drawn in the play area and logs it. A Death Knight casting
   Soul Reap in the realm under the deployed flags caught "Cursed" on an Ashpelt Wolf (shots in
   project files previews/s7/ux102-*). UX-102 is closed.
+- REV-056 follow-up: 8 more icons re-chosen (Command Insignia, Ring of Faith, Last Breath are
+  now plain finger rings; Falling Star is the pack's throwing star in gold (`TINT` recolours in
+  import_ut_icons.py); Shepherd's Bell a flanged mace; Ancient Root a wooden branch wand; Wild
+  Hunt Plate a steel breastplate; Disc of Ra a full-size sun shield). Ninja star in flight
+  captured with the new `--frame-shots DIR`; sheet `previews/cd-07/rev056-fixes.png`.

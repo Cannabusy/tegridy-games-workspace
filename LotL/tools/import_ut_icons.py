@@ -80,7 +80,7 @@ FAMILY = {
     "Plate": [("316145", [2, 3, 12, 13, 14, 21, 29, 30, 31, 33, 34, 37, 44, 45]), ("553509", R(11, 19)),
               ("856004", [(i, "steel") for i in (18, 19, 60, 61, 63, 64, 65, 66, 67, 68, 69)]),
               ("316145", [(i, h) for h in (60, 180, 300) for i in (14, 33, 37, 44, 45, 3, 21)]), ("856004", [(i, h) for h in (60, 180, 300) for i in (64, 69, 61, 68)])],
-    "Wand": [("872304", [14, 17, 21, 26, 31, 36, 38, 4, 14, 22, 24, 34] + R(0, 49))],
+    "Wand": [("872304", [12, 0, 32, 33, 14, 17, 21, 26, 31, 36, 38, 4, 22, 24, 34] + R(0, 49))],
     "Staff": [("666382", R(0, 155))],
     "Scepter": [("572657", [29, 31, 32, 30, 36]), ("666382", R(100, 155))],
     "Sword": [("463078", R(0, 155))],
@@ -94,10 +94,14 @@ FAMILY = {
     "Sheath": [("derived", ["sheath-0.png", "sheath-1.png", "sheath-2.png"])],
     # Long guns that stand out on a dark slot (wood or olive, not the black ones).
     "Rifle": [("guns", ["Sniper-rifle-1.png", "Sniper-rifle-3.png", "Assaut-rifle-2.png", "Assaut-rifle-1.png", "Sniper-rifle-1-scoped.png", "Sniper-rifle-3-scoped.png"])],
-    "Ring": [("539335", R(0, 39))],
+    # Plain finger rings only (REV-056: not the zigzag band, the loaf-shaped bands or skull rings).
+    # Plain finger rings only (REV-056: no zigzag, open coil, loaf-shaped or skull bands), then
+    # gem rings recoloured.
+    "Ring": [("539335", [0, 5, 9, 12, 15, 16, 20, 22, 24, 25, 26, 27, 29, 30, 33, 34, 35, 37]
+                        + [(i, h) for h in (120, 240) for i in (20, 24, 25, 26, 27, 30, 33, 34, 22, 12, 16)])],
     "Pistol": [("159039", [33, 36, 44]), ("guns", ["Pistol-3.png", "Pistol-4.png"])],
     "Relic": [("572657", [33, 40, 15, 18, 45, 14, 35])],
-    "Shield": [("528631", R(0, 99))],
+    "Shield": [("528631", [27, 29, 24, 19] + R(0, 99))],
     "Grenade": [("159039", [40, 29])],
     # Real quivers (Mystic RPG icon pack, store licence), then arrows.
     "Quiver": [("mystic", ["Quiver_0.png", "Quiver_1.png", "Quiver_2.png", "Quiver_3.png", "Quiver_4.png", "Quiver_5.png"]), ("912769", [8, 24, 57, 36, 74, 11, 2, 51])],
@@ -105,14 +109,15 @@ FAMILY = {
     "Speedloader": [("guns", ["AmoB1.png", "AmoB2.png", "Amo7.png", "Amo8.png", "Amo4.png"])],
     "Spellbook": [("872304", [50, 51, 52, 53, 55, 57, 58, 59] + R(50, 79)), ("198003", R(0, 95))],
     "Tome": [("872304", [65, 66, 67, 68, 69, 70, 71, 74, 75, 76])],
-    "Shuriken": [("979843", [8, 16, 2, 26])],
+    # Throwing stars: the pack has one, so the rest are it recoloured (REV-056: not the thorns).
+    "Shuriken": [("979843", [8, (8, "gold"), (8, "violet")])],
     "Lute": [("177937", [11, 12, 13, 14, 15, 56, 57, 58, 59, 60])],
     "Cloak": [("441387", R(50, 99))],
     "Helm": [("361566", [46, 15, 35, 23, 14, 39, 40, 45])],
     "Poison": [("652520", R(0, 95))],
     "Orb": [("572657", [0, 1, 5, 9, 11, 4, 6, 10])],
     "Prism": [("754441", [26, 25, 24, 1, 7, 32, 12, 18, 36, 42])],
-    "Mace": [("368239", R(0, 157))],
+    "Mace": [("368239", [52, 13, 36, 55, 22, 57])],
     "Charm": [("539335", R(40, 99))],
 }
 # Not Untiered items: the forge plan and the Potion of Recall were drawn in code (make_plan.py).
@@ -125,14 +130,18 @@ def files(folder):
     return sorted(fs, key=key)
 
 
+# Named recolours: each channel as a percentage of the pixel's brightness.
+TINT = {"steel": (78, 86, 102), "gold": (110, 88, 40), "violet": (80, 55, 115)}
+
+
 def load(path, hue=0):
     """A picture, its colours turned round the hue wheel by `hue` degrees (0: as drawn), or with
     hue "steel" made cool grey metal (the RPG armour pack draws its plate in beige)."""
     img = Image.open(path).convert("RGBA")
-    if hue == "steel":
+    if hue in TINT:
         a = img.getchannel("A")
         v = img.convert("RGB").convert("HSV").getchannel("V")
-        img = Image.merge("RGB", (v.point(lambda x: x * 78 // 100), v.point(lambda x: x * 86 // 100), v.point(lambda x: min(255, x * 102 // 100))))
+        img = Image.merge("RGB", tuple(v.point(lambda x, m=m: min(255, x * m // 100)) for m in TINT[hue]))
         img.putalpha(a)
     elif hue:
         a = img.getchannel("A")
@@ -237,7 +246,7 @@ def main():
     for key, rel in picked.items():
         i = icons[key]
         plain, _, hue = rel.partition("@hue")
-        atlas.paste(cellpic(load(SRC / plain, hue if hue == "steel" else int(hue or 0)), cell), ((i % cols) * cell, (i // cols) * cell))
+        atlas.paste(cellpic(load(SRC / plain, hue if hue in TINT else int(hue or 0)), cell), ((i % cols) * cell, (i // cols) * cell))
     atlas.save(ITEMS / "icons.png")
     json.dump(index, open(ITEMS / "index.json", "w"), indent=1)
     print(f"{len(picked)} pictures, atlas {atlas.width}x{atlas.height}")
