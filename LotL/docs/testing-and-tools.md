@@ -90,6 +90,8 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--tip key[,key...]` | Draw the tooltips of those items (`items.json` keys) side by side, as the mouse would show them |
 | `--dungeon` | Enter a dungeon (with server `LOTL_KEY`) |
 | `--say "a\|\|b"`, `--chat-open` | Say lines in chat, a second apart; leave the chat line open |
+| `--fixture dead,fallen,bag,event,reconnect` | Fakes a death screen, a loot bag underfoot (use `--idle`), the world event banner, or a dropped connection 3 frames before the shot |
+| `--tip key@R,...` | Item tooltips; `@R` sets the rarity (0-4) |
 | `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |
 | `--report "text"`, `--report-send` | Bug report window |
 | `--admin-tab players\|bots\|tuning[:page]\|reports\|mutes\|server`, `--admin-do "op:arg:text[:target];..."` | Admin panel (target defaults to the first other player) |

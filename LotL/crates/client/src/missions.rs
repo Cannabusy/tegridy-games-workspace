@@ -506,14 +506,19 @@ pub fn banner(c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64) {
     }
     let e = &g.journal.event;
     let name = &g.content.monster(e.boss).name;
-    let line = format!("{name}   {}%   {}", e.hp_pct, clock(g.journal.event_left(now)));
+    // A compact plate at the top: the boss's name and time left, its health as a bar in the
+    // season's colour.
     let color = jn::SEASON_COLORS[e.season as usize % jn::SEASON_COLORS.len()];
-    let tw = art.small.width(&line) + 24;
-    let x = (view_w - tw) / 2;
-    let y = 30;
-    c.shade(x, y, tw, 22, 0x000000, 140);
-    c.fill(x, y, tw, 2, color);
-    c.text(&art.small, x + 12, y + 3, &line, color);
+    let left = clock(g.journal.event_left(now));
+    let small = &art.small;
+    let tw = (small.width(name) + small.width(&left) + 40).max(240);
+    let (x, y, h) = ((view_w - tw) / 2, 30, 34);
+    crate::skin::boxed(c, x, y, tw, h);
+    c.text(small, x + 10, y + 4, name, FROST);
+    c.text(small, x + tw - 10 - small.width(&left), y + 4, &left, MUTE);
+    let (bx, by, bw) = (x + 10, y + h - 10, tw - 20);
+    c.fill(bx, by, bw, 4, 0x1A222C);
+    c.fill(bx, by, bw * e.hp_pct.min(100) as i32 / 100, 4, color);
 }
 
 /// True when the world event's banner would show (see `banner`).

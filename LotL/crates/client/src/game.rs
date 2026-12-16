@@ -30,7 +30,7 @@ use std::sync::Arc;
 pub const TICK_SECS: f64 = 1.0 / TICK_HZ as f64;
 /// How far behind the server other entities are drawn, in ticks.
 const DELAY: f64 = 3.5;
-const UNITS: f32 = ONE as f32;
+pub const UNITS: f32 = ONE as f32;
 
 #[derive(Clone, Copy, Default)]
 pub struct Controls {

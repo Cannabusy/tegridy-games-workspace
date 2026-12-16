@@ -4557,3 +4557,18 @@ one (`EconConfig::forge_catalysts`); craft byte bit 3 tells the client (protocol
   Wear buttons. Admin gold buttons read +1K/+10K/+100K. Admin shots need a staff account in
   `data/admins.txt` and `--say /admin --admin-tab T`.
 - No gameplay, price or drop values changed. Not deployed.
+
+## 2026-12-16: UI batch 5 (REV-015)
+
+- Item tooltips (UX-021): an icon cell, the name in its rarity colour, "Rare Sword, Tier 2"
+  under it, then sections split by thin rules (attack, stats/set/effect, enchantments with
+  empty slots counted, classes, price, then a comparison with what is worn in that slot:
+  damage/power % and stat differences, green better and red worse; "Nothing worn there").
+  `ui::Tip` has `icon` and `sub`; a line equal to `ui::TIP_RULE` draws a rule.
+- Characters/worlds (UX-022): Delete and Refresh are as tall as Play, in the same font,
+  48 px (`front::SIDE_GAP`) away from it.
+- Death screen: two short lines. Reconnect card: `ui::window` with a fixed Cancel. World
+  event banner: a plate with the boss name, time left and a health bar in the season colour.
+- Headless `--fixture dead|fallen|bag|event|reconnect` and `--tip key@rarity` for shots.
+- Refused-spend reasons need a server error reply (protocol bump); not done, owned with the
+  economy thread if wanted. No gameplay, price or drop values changed. Not deployed.
