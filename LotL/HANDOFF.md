@@ -4244,3 +4244,10 @@ to the private VPS without asking (tests on, no wipe). REV-002 released by run 4
 - Tests: `cargo test --release -p lw-client` 33 passed (new `layout_tests`:
   `class_screen_fits_every_supported_width`, `requirement_rows`). Renders in
   `/mnt/project-files/previews/ui-overhaul/`. No protocol, save or gameplay change; not deployed.
+
+## 2026-12-16: UX-009, Purchase Gold badges removed (Austin's choice)
+
+Austin picked "Remove both badges" on the card: `town::GOLD_PACKS` "Most popular" and "Best
+value" are now empty, so no pack carries a claim with no data behind it. Small change in a file
+the economy owns (`shared/src/town.rs`, badge text only; amounts and prices untouched). Rendered
+(`--menu shop`). lw-shared tests 99 passed. Not deployed.
