@@ -4078,8 +4078,9 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   `game::step_reach`, `step_fx`); Speedy, Invisible, Damaging, Berserk taking hold on you and a
   form change each play a burst; stunned enemies show the stun-stars art; you show haste at your
   feet while Speedy, a shield bubble while Warded, a shimmer while Invisible.
-- Druid forms wear skins: Wolf `grey-wolf`, Bear `beast-brown-bear`, Hawk `sky-predator`
-  (`world.json` forms). Only you see your form: other players' forms are not on the wire.
+- Druid forms: Wolf and Bear keep the tinted `form-wolf` and `form-bear` skins from the entry
+  above; Hawk now wears `sky-predator` (the black grouse; its flight cycle plays as every role,
+  as it does for the Grove's Sky Predator), better than the Druid unchanged. Only you see your form: other players' forms are not on the wire.
 - Matrix now: 40 PLACEHOLDER (was 86). Left: enemy statuses other than Stunned, and other
   players' statuses (protocol 121 does not send them; needs a protocol change), and 4 abilities
   with no item icon (Bolt Case and others: waiting on Austin's art).
@@ -4101,3 +4102,10 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
 - Docs only; no code or content changed. FX and economy work on `p121a/fx` and `p121a/econ`
   is recorded as Open (in progress) until merged with evidence.
 - Every session: update the register in the same commit as the work; nothing Done without evidence.
+- Druid forms: Wolf and Bear now wear a form skin (they drew the Druid unchanged). New skins
+  appended to `content/skins.json` (no index renumbered): `form-wolf` (the grey wolf sheet tinted
+  tawny gold) and `form-bear` (the brown bear sheet, near black, lifted to a warm brown), so a
+  Druid in form reads as an animal yet not as the realm's grey wolves or black bears, and stands
+  out on grass (a green tint was tried and vanished into it). Presentation only: the kernel never
+  reads a form's skin. Hawk has no fitting bird sheet yet (`sky-predator` lacks its Flight clip)
+  and stays a PLACEHOLDER.

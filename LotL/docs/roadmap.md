@@ -88,7 +88,7 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
-**Ability physical objects (S58, 2026-12-16, branch `p121a/fx`, protocol 121 unchanged):**
+**Ability physical objects (S58, 2026-12-16, on main, protocol 121 unchanged):**
 thrown grenades, bombs, decoys, summoned spirits and boss eyes drawn as the things themselves
 (upright art over their ground ring); a grenade on its fuse shows its blast reach filling.
 Part 3: the decoy is a small training dummy, the Sentry a ballista turret that turns to its

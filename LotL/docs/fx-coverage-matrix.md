@@ -510,10 +510,10 @@ Totals: 88 abilities, 40 PLACEHOLDER stage entries, 90 PROCEDURAL.
 |---|---|---|---|
 | Wolf Form (base) | Charm | icon | Charm item icons |
 |  |  | cast | fx-shift (nature/nature-cast) |
-|  |  | form | form wolf (skin 4) |
+|  |  | form | form wolf (skin 201) |
 | Bear Form (the Bear) | Charm | icon | Charm item icons |
 |  |  | cast | fx-shift (nature/nature-cast) |
-|  |  | form | form bear (skin 46) |
+|  |  | form | form bear (skin 202) |
 | Hawk Form (the Hawk) | Charm | icon | Charm item icons |
 |  |  | cast | fx-shift (nature/nature-cast) |
 |  |  | form | form hawk (skin 125) |
