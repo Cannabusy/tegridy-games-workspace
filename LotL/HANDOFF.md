@@ -4862,3 +4862,19 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   writes sample logs; `econ_report.py --test`.
 - Register: ECON-014 is Done.
 
+
+## 2026-12-16: S70 DR-01, hatching up off verified, every egg source audited
+
+- Austin's decision 1 (docs/decision-response-2026-12-16.md): egg rarity decides pet rarity.
+  The switch `--egg-hatch-up=off` already existed. The new kernel/tests/egg_hatch_off.rs (4 tests)
+  checks it under the deployed egg configuration:
+  - every egg rarity through the incubator gives a pet of exactly that rarity, with no hatch-up
+    counted;
+  - a bought Rare egg hatches Rare;
+  - pets that hatched up before the switch keep species, rarity, level and abilities, and save
+    the same.
+- The ignored `per_pet_acquisition` prints species pools and the wait for one specific pet.
+- docs/egg-sources-dr01-2026-12-16.md lists every egg and pet route, the five species pools
+  (Divine-only: Dire Wolf, White Tiger, Mammoth, Elephant, T-Rex, Armored T-Rex, Armored
+  Triceratops, Sphynx Cat) and specific-pet mean/median/p90/p99.
+- Not activated: the reviewer swaps `--egg-hatch-up=no-divine` for `off` in deploy/server.args.
