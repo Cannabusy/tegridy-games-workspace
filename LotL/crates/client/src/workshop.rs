@@ -231,7 +231,30 @@ fn footer_action(c: &mut Canvas, art: &Art, ev: &Events, x: i32, fy: i32, w: i32
 /// "Requires" and the requirement grid across the content width. Returns the height.
 fn requires(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, needs: &[Need]) -> i32 {
     c.text(&art.small, x, y, "Requires", MUTE);
+    // Headless `--fixture needsN` (e.g. needs6, needs10): pad the list to N entries (display only) to check how a long
+    // requirement list wraps and stays inside the window. No recipe has that many yet.
+    let padded;
+    let needs = match FIXTURE_NEEDS.with(|n| n.get()) {
+        n if n > needs.len() && !needs.is_empty() => {
+            const MORE: [&str; 6] = ["Silver Ingot", "Gold Ingot", "Cobalt Ingot", "Essence", "Crimsonite Ingot", "Riftsteel Ingot"];
+            let mut v = needs.to_vec();
+            let pictured: Vec<&Need> = needs.iter().filter(|n| n.icon.is_some()).collect();
+            for k in 0..n - needs.len() {
+                let name = MORE[k % MORE.len()];
+                let base = pictured.get(k % pictured.len().max(1)).copied().unwrap_or(&needs[0]);
+                v.push(Need { name: name.to_string(), have: (k as u64 * 7) % 11, need: 10 + 5 * k as u64, ..base.clone() });
+            }
+            padded = v;
+            &padded[..]
+        }
+        _ => needs,
+    };
     18 + crate::ui::need_grid(c, art, ev, x, y + 18, w, needs)
+}
+
+thread_local! {
+    /// Headless fixture: show requirement lists padded to this many entries.
+    pub static FIXTURE_NEEDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn affords(have: [u32; 3], cost: ws::Cost) -> bool {
@@ -767,7 +790,6 @@ fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
             out = Some((ws::OP_TOOL, kind, t));
         }
     }
-    hint(c, small, x + crate::ui::PAD, y + 40 + 2 * 62 + 4, w - 2 * crate::ui::PAD, "Keep a tool in your pack and press F by a vein or a fishing spot.", MUTE);
     out
 }
 

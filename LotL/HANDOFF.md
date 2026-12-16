@@ -4862,3 +4862,19 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   writes sample logs; `econ_report.py --test`.
 - Register: ECON-014 is Done.
 
+
+## 2026-12-16: gallery defects fixed (Austin's decision response §11, DR-11)
+
+- Workbench > Tools: the "press F by a vein" footer hint is gone (Austin: no on-screen control
+  hints); the tool's tooltip still says it.
+- Reward icon cells (missions, pass, calendar) fit the picture itself, not the 41 px icon box,
+  so the thin Tincture of Warding bottle no longer shrinks to a sliver.
+- Battle Pass "< Tiers" / "Tiers >" are `ACTION_W x ACTION_H`.
+- Characters screen: Play/Delete sit `SP_L` under the card grid; cards give up height (234 to
+  at least 200) on short windows instead of running into them.
+- Gold-pack cards show coin-stack pictures that grow with the pack (`item::coins` looks).
+- Ground textures (draw/src/ground.rs): slab joints (marble, concrete, floor, rubble) and wall
+  mortar are 3 texels wide. At the farthest zoom a pixel spans about 2.3 texels, so 1-texel
+  joints were hit on some rows only and showed as stray dark lines (Pocket Dim floor).
+- Headless `--fixture needsN` pads every station requirement list to N entries (display only)
+  to check wrapping: 6, 10 and 14 stay inside the window at 1024x768 and 2560x1369.

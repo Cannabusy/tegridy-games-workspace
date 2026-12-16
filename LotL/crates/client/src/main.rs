@@ -898,6 +898,9 @@ fn main() {
                     g.bags.push(game::Bag { x, y, items });
                     args.fixture = args.fixture.replace("bag", "");
                 }
+                if let Some(n) = fixture.split(',').find_map(|f| f.strip_prefix("needs")?.parse::<usize>().ok()) {
+                    workshop::FIXTURE_NEEDS.with(|k| k.set(n));
+                }
                 if fx("ask") && g.barter_asks.is_empty() {
                     // A trade request from a made-up player, for shots of the request card.
                     g.barter_asks.push((u16::MAX, "Kestrel".into(), now));

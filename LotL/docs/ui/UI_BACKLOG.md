@@ -50,3 +50,4 @@ are in the project files folder.
 ## Closed
 
 (none yet; a row moves here only with its commit and screenshot)
+| UX-023 | S3 | Gallery 3588ee7 (DR-11) | Six presentation defects: Tools control hint, sliver reward icon, 90 px pass arrows, Play/Delete 4 px under the grid, one coin icon on every gold pack, stray Pocket Dim floor lines | - | See HANDOFF "gallery defects fixed" | Fixed | decision-package gallery |
