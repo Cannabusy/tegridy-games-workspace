@@ -92,6 +92,8 @@ pub struct Trade {
     /// went, and what the trade state, gold and pack were then. Any change answers it; none
     /// within `PENDING_SECS` means the server refused it, and the player is told.
     pending: Option<(f64, Option<TradeState>, u64, Vec<item::Gear>)>,
+    /// The server's refusal count last seen (`TradeState::refused`); None until the first state.
+    refused_seen: Option<u8>,
     /// The bank: the first row showing, the slot being dragged, the mouse last frame, the
     /// last click (slot, when) for double-clicks, and where the window was drawn.
     bank_top: usize,
@@ -506,11 +508,6 @@ impl Trade {
             coin(c, art, cx - art.body.width(&label) / 2 - 12, y + 10);
             c.label(&art.body, cx - art.body.width(&label) / 2, y, &label, RESIN);
         }
-        if let Some((msg, at)) = &self.note {
-            if now - at < 3.0 {
-                c.label(&art.body, (view_w - art.body.width(msg)) / 2, c.h as i32 / 2 - 140, msg, EMBER);
-            }
-        }
 
         // The prompt at a station with nothing open.
         if self.open.is_none() {
@@ -545,22 +542,37 @@ impl Trade {
     /// while it waits, a second spend is held back (no double buys) and "Sending..." shows;
     /// past `PENDING_SECS` the player is told it did not go through.
     fn settle(&mut self, c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64, out: &mut Vec<TradeReq>) {
+        // The server says why it refused something (REV-016): that is the answer.
+        if let Some(t) = &g.trade {
+            let (why, seq) = t.refused;
+            if self.refused_seen.is_some_and(|s| s != seq) && why != 0 {
+                self.note = Some((town::refusal_text(why).to_string(), now));
+                self.pending = None;
+            }
+            self.refused_seen = Some(seq);
+        }
         if let Some((at, trade, gold, pack)) = &self.pending {
             if *trade != g.trade || *gold != g.me.gold || pack[..] != g.pack[..] {
                 self.pending = None;
             } else if now - at > PENDING_SECS || self.open.is_none() {
                 if self.open.is_some() {
-                    self.note = Some(("That did not go through. Check the price, gold and pack space.".into(), now));
+                    self.note = Some(("No answer from the server. Try again.".into(), now));
                 }
                 self.pending = None;
             }
         }
         if self.pending.is_some() {
             out.retain(|r| !commits(r.op));
-            let msg = "Sending...";
-            c.label(&art.body, (view_w - art.body.width(msg)) / 2, c.h as i32 / 2 - 140, msg, SOFT);
         } else if out.iter().any(|r| commits(r.op)) {
             self.pending = Some((now, g.trade.clone(), g.me.gold, g.pack.to_vec()));
+        }
+        // The answer, over every window: "Sending..." while waiting, then why it was refused.
+        let shown = if self.pending.is_some() { Some(("Sending...".to_string(), SOFT)) } else { self.note.as_ref().filter(|(_, at)| now - at < 3.0).map(|(m, _)| (m.clone(), EMBER)) };
+        if let Some((msg, col)) = shown {
+            let tw = art.body.width(&msg) + 32;
+            let (x, y) = ((view_w - tw) / 2, 54);
+            crate::skin::boxed(c, x, y, tw, 34);
+            c.text(&art.body, x + 16, y + 5, &msg, col);
         }
     }
 

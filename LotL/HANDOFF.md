@@ -4572,3 +4572,19 @@ one (`EconConfig::forge_catalysts`); craft byte bit 3 tells the client (protocol
 - Headless `--fixture dead|fallen|bag|event|reconnect` and `--tip key@rarity` for shots.
 - Refused-spend reasons need a server error reply (protocol bump); not done, owned with the
   economy thread if wanted. No gameplay, price or drop values changed. Not deployed.
+
+## 2026-12-16: refusal reasons for bank, shop and Market (protocol 125, REV-016)
+
+- Every early return in `World::trade` now records why (`World::trade_refused[i]` = (reason,
+  count); `town::REFUSE_*`, words in `town::refusal_text`). Residents are not recorded. No rule,
+  cost or value changed: the same conditions refuse as before.
+- `TradeState` ends with `refused: (u8, u8)` (PROTOCOL 125); the server folds the count into the
+  trade state's revision so each refusal is sent. Collect-all now sends only slots with offers
+  (none: one "Nothing to collect").
+- Client: a changed count shows the reason in a toast over every window ("Not enough gold",
+  "Your pack is full", "Not sold here", ...); "Sending..." shows there while a spend waits; no
+  answer in 3 s says "No answer from the server. Try again."
+- Disabled and placeholder text use the new `ui::DIM` (0x617385, at least 3:1 on every panel).
+- Headless `--send-trade op:a:b:code:qty:price;...` sends raw trade requests near the end of a
+  run (refusal shots). Kernel test `hideout_bank_shop_and_exchange` checks the reasons.
+- Economy thread confirmed no clash. Not deployed.

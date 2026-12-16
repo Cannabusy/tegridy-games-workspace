@@ -28,6 +28,8 @@ pub const EMBER: u32 = 0xFF5A2A;
 pub const FROST: u32 = 0xE8F4FC;
 pub const MUTE: u32 = 0x7F97AA;
 pub const SOFT: u32 = 0xB6CAD8;
+/// Disabled and placeholder text: dim, but at least 3:1 on every panel (checklist 5.1).
+pub const DIM: u32 = 0x617385;
 
 /// Width of the sidebar. The world is drawn in what is left of the window.
 pub const SIDEBAR: i32 = 290;
@@ -70,7 +72,7 @@ pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
 pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
     let hot = enabled && inside(ev, x, y, w, h);
     skin::get().frame(c, if !enabled { Frame::ButtonOff } else if hot { Frame::ButtonHot } else { Frame::Button }, x, y, w, h);
-    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2, label, if !enabled { 0x3D4E5E } else if hot { FROST } else { SOFT });
+    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2, label, if !enabled { DIM } else if hot { FROST } else { SOFT });
     if hot && ev.click {
         crate::audio::ui("click");
     }
@@ -87,7 +89,7 @@ pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
     if on {
         c.fill(x + 4, y + h - 4, w - 8, 2, ACCENT);
     }
-    let col = if !enabled { 0x3D4E5E } else if on || hot { FROST } else { MUTE };
+    let col = if !enabled { DIM } else if on || hot { FROST } else { MUTE };
     c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 - 1, label, col);
     if hot && ev.click {
         crate::audio::ui("click");

@@ -907,6 +907,7 @@ fn hideout_bank_shop_and_exchange() {
     assert_ne!(weapon, 0);
     run(&mut w, a, Command::VaultWear { slot: 3, worn: 0 });
     assert_eq!(w.chars[a as usize].equip[0], weapon, "a key is not a weapon");
+    assert_eq!(w.trade_refused[a as usize].0, town::REFUSE_NO_FIT, "and the player is told why");
     run(&mut w, a, Command::VaultWear { slot: 5, worn: 0 });
     assert_eq!((w.chars[a as usize].equip[0], w.vaults[a as usize][5]), (0, weapon));
     run(&mut w, a, Command::VaultWear { slot: 5, worn: 0 });
@@ -915,6 +916,7 @@ fn hideout_bank_shop_and_exchange() {
     let bank = w.chars[a as usize].bank;
     run(&mut w, a, Command::VaultUpgrade);
     assert_eq!(w.vaults[a as usize].len(), town::VAULT_START, "the starting gold is not enough");
+    assert_eq!(w.trade_refused[a as usize].0, town::REFUSE_NO_GOLD);
     w.chars[a as usize].bank += town::VAULT_UPGRADE_PRICE;
     w.ledger.gold_minted += town::VAULT_UPGRADE_PRICE;
     run(&mut w, a, Command::VaultUpgrade);
@@ -943,8 +945,11 @@ fn hideout_bank_shop_and_exchange() {
     assert_eq!(w.chars[a as usize].bank, bank - 4 * town::SHOP_POTION_PRICE - each);
     run(&mut w, a, Command::ShopBuy { code: item::weapon(KNIGHT, 6), qty: 1 });
     assert_eq!(w.chars[a as usize].bank, bank - 4 * town::SHOP_POTION_PRICE - each, "too dear: nothing happens");
+    let seq = w.trade_refused[a as usize];
+    assert_ne!(seq.0, 0, "but a reason is recorded");
     run(&mut w, a, Command::ShopBuy { code: item::GOLD_POUCH as u64, qty: 1 });
     assert_eq!(w.chars[a as usize].bank, bank - 4 * town::SHOP_POTION_PRICE - each, "the pouch is not for sale");
+    assert_eq!(w.trade_refused[a as usize], (town::REFUSE_NOT_SOLD, seq.1.wrapping_add(1)), "each refusal counts");
     run(&mut w, a, Command::ShopBuy { code: sword, qty: 1 });
     assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].pack[1]), (bank - 4 * town::SHOP_POTION_PRICE - 2 * each, sword));
 

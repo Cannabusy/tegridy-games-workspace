@@ -1309,6 +1309,9 @@ pub struct World {
     pub away_since: Vec<i64>,
     /// What each character last looked up on the exchange.
     pub watching: Vec<u64>,
+    /// The last bank/shop/Market refusal per character: why (`town::REFUSE_*`) and a count
+    /// that changes with each, so the same reason twice still reaches the client (REV-016).
+    pub trade_refused: Vec<(u8, u8)>,
     pub ledger: Ledger,
     pub chronicle: Vec<ChronicleEntry>,
     /// Each character's eggs and pets, by character id (shorter when the last have none).
@@ -1760,6 +1763,7 @@ impl World {
             mode_history: Vec::new(),
             away_since: Vec::new(),
             watching: Vec::new(),
+            trade_refused: Vec::new(),
             ledger: Ledger::default(),
             chronicle: Vec::new(),
             pets: Vec::new(),
@@ -1917,6 +1921,7 @@ impl World {
         self.insured.push(Vec::new());
         self.away_since.push(self.tick as i64);
         self.watching.push(0);
+        self.trade_refused.push((0, 0));
         if kind == Kind::Visitor {
             // A player starts with health and mana potions in the first two quick slots.
             let c = &mut self.chars[id as usize];
@@ -6137,7 +6142,7 @@ impl World {
             Command::Vault { slot, pack, into_bank } => {
                 // 255 for either side means "the first free one there".
                 if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
-                    return;
+                    return self.refuse(i, town::REFUSE_NOT_HERE);
                 }
                 let from = if into_bank { (pack != 255).then(|| self.chars[i].pack.get(pack as usize).copied()).flatten() } else { (slot != 255).then(|| self.vaults[i].get(slot as usize).copied()).flatten() };
                 // Coins go onto the bank's coin stack, which takes no slot.
@@ -6204,7 +6209,7 @@ impl World {
                 let slot = if slot == 255 { self.vaults[i].iter().position(|&v| v == 0).unwrap_or(usize::MAX) } else { slot as usize };
                 let pack = if pack == 255 { free_pack(&self.chars[i]).unwrap_or(usize::MAX) } else { pack as usize };
                 if slot >= self.vaults[i].len() || pack >= PACK_SLOTS {
-                    return;
+                    return self.refuse(i, if into_bank { town::REFUSE_BANK_FULL } else { town::REFUSE_PACK_FULL });
                 }
                 let c = &mut self.chars[i];
                 let banked = self.vaults[i][slot];
@@ -6215,7 +6220,7 @@ impl World {
             }
             Command::BankCoins { amount } => {
                 if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
-                    return;
+                    return self.refuse(i, town::REFUSE_NOT_HERE);
                 }
                 let c = &mut self.chars[i];
                 let want = if amount <= 0 { c.bank } else { amount.min(c.bank) };
@@ -6242,12 +6247,12 @@ impl World {
             Command::VaultWear { slot, worn } => {
                 let (k, w) = (slot as usize, worn as usize);
                 if k >= self.vaults[i].len() || w >= AT_PACK as usize || !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
-                    return;
+                    return self.refuse(i, town::REFUSE_NOT_HERE);
                 }
                 let (banked, wearing) = (self.vaults[i][k], self.chars[i].equip[w]);
                 let class = self.chars[i].class;
                 if banked == 0 && wearing == 0 || banked != 0 && !item::item(banked).is_some_and(|it| it.fits(class, worn)) {
-                    return;
+                    return self.refuse(i, town::REFUSE_NO_FIT);
                 }
                 self.vaults[i][k] = wearing;
                 let c = &mut self.chars[i];
@@ -6258,7 +6263,7 @@ impl World {
             }
             Command::VaultSort => {
                 if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
-                    return;
+                    return self.refuse(i, town::REFUSE_NOT_HERE);
                 }
                 let v = &mut self.vaults[i];
                 // Materials, then consumables, merged into full stacks; then the rest.
@@ -6285,9 +6290,11 @@ impl World {
                 self.exchange.rev[i] += 1;
             }
             Command::VaultUpgrade => {
-                let c = &mut self.chars[i];
-                if self.vaults[i].len() + VAULT_STEP > VAULT_MAX || !c.pay(town::VAULT_UPGRADE_PRICE) {
-                    return;
+                if self.vaults[i].len() + VAULT_STEP > VAULT_MAX {
+                    return self.refuse(i, town::REFUSE_BANK_MAX);
+                }
+                if !self.chars[i].pay(town::VAULT_UPGRADE_PRICE) {
+                    return self.refuse(i, town::REFUSE_NO_GOLD);
                 }
                 self.ledger.gold_burned += town::VAULT_UPGRADE_PRICE;
                 let n = self.vaults[i].len() + VAULT_STEP;
@@ -6298,9 +6305,9 @@ impl World {
                 // Anything from `town::shop_catalogue`, at `town::shop_cost`. Consumables come
                 // by the handful (into the quick slots, then the pack); the rest one at a time.
                 if !town::shop_catalogue(&self.content.dungeons).contains(&code) {
-                    return;
+                    return self.refuse(i, town::REFUSE_NOT_SOLD);
                 }
-                let Some(each) = town::shop_cost(code, &self.content.dungeons) else { return };
+                let Some(each) = town::shop_cost(code, &self.content.dungeons) else { return self.refuse(i, town::REFUSE_NOT_SOLD) };
                 let consumable = if code == town::stackable(POTION) { Some(0) } else { item::consumable_of(code) };
                 let c = &mut self.chars[i];
                 let room = match consumable {
@@ -6310,8 +6317,11 @@ impl World {
                 };
                 let qty = if consumable.is_some() { qty.clamp(1, 100) } else { 1 }.min(room);
                 let cost = each * qty as i64;
-                if qty == 0 || c.purse() < cost {
-                    return;
+                if qty == 0 {
+                    return self.refuse(i, town::REFUSE_PACK_FULL);
+                }
+                if c.purse() < cost {
+                    return self.refuse(i, town::REFUSE_NO_GOLD);
                 }
                 match consumable {
                     Some(0) => {
@@ -6330,7 +6340,7 @@ impl World {
                         c.inv_rev += 1;
                     }
                     None => {
-                        let Some(free) = free_pack(c) else { return };
+                        let Some(free) = free_pack(c) else { return self.refuse(i, town::REFUSE_PACK_FULL) };
                         c.pack[free] = code;
                         c.inv_rev += 1;
                     }
@@ -6352,15 +6362,21 @@ impl World {
                 let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, self.buy_window(), { let l = town::buy_limit(code); if l == u32::MAX { l } else { (l as u64 * self.tune.get(tn::BUY_LIMITS) as u64 / 100).clamp(1, u32::MAX as u64) as u32 } })) } else { qty };
                 // 255: the first free slot.
                 let slot = if slot == 255 { self.exchange.offers[i].iter().position(|o| o.code == 0).unwrap_or(OFFER_SLOTS) } else { slot as usize };
-                if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 || !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {
-                    return;
+                if slot >= OFFER_SLOTS || self.exchange.offers[i][slot].code != 0 {
+                    return self.refuse(i, town::REFUSE_NO_SLOT);
+                }
+                if buy && qty == 0 {
+                    return self.refuse(i, town::REFUSE_BUY_LIMIT);
+                }
+                if !town::tradeable(code) || qty == 0 || qty > town::MAX_QTY || price <= 0 || price > town::MAX_PRICE {
+                    return self.refuse(i, town::REFUSE_BAD_OFFER);
                 }
                 // Escrow first, so an offer never promises what its owner does not have.
                 // Eggs leave the seller's basket.
                 if let (false, Some(r)) = (buy, town::egg_of(code)) {
                     let have = self.pet_book(id).map_or(0, |b| b.eggs.iter().filter(|e| e.rarity == r).count());
                     if (have as u32) < qty {
-                        return;
+                        return self.refuse(i, town::REFUSE_TOO_FEW);
                     }
                     let b = self.book_mut(id);
                     for _ in 0..qty {
@@ -6381,13 +6397,13 @@ impl World {
                 let stack = (code & town::STACKABLE != 0).then(|| (code & !town::STACKABLE) as usize);
                 if buy {
                     // Checked: a price near the technical limit times a quantity must never wrap.
-                    let Some(cost) = price.checked_mul(qty as i64) else { return };
+                    let Some(cost) = price.checked_mul(qty as i64) else { return self.refuse(i, town::REFUSE_BAD_OFFER) };
                     if !c.pay(cost) {
-                        return;
+                        return self.refuse(i, town::REFUSE_NO_GOLD);
                     }
                 } else if let Some(k) = stack {
                     if c.inv[k] < qty {
-                        return;
+                        return self.refuse(i, town::REFUSE_TOO_FEW);
                     }
                     if k == POTION && c.kind == Kind::Visitor {
                         c.quick_take(0, qty);
@@ -6399,7 +6415,7 @@ impl World {
                 } else if let Some(rid) = item::resource_of(code).map(|_| item::base(code)) {
                     // Ores, ingots, coal and fish: so many out of the pack's stacks.
                     if item::id_total(&c.pack, rid) < qty {
-                        return;
+                        return self.refuse(i, town::REFUSE_TOO_FEW);
                     }
                     item::id_out(&mut c.pack, rid, qty);
                     c.inv_rev += 1;
@@ -6408,7 +6424,7 @@ impl World {
                     // the plainest.
                     let mut mine: Vec<usize> = (0..c.pack.len()).filter(|&k| c.pack[k] != 0 && town::plain(c.pack[k]) == code).collect();
                     if (mine.len() as u32) < qty {
-                        return;
+                        return self.refuse(i, town::REFUSE_TOO_FEW);
                     }
                     mine.sort_by_key(|&k| (c.pack[k] != picked, item::item(c.pack[k]).map_or(0, |it| it.mods.rarity), k));
                     for &k in mine.iter().take(qty as usize) {
@@ -6430,7 +6446,7 @@ impl World {
             }
             Command::AbortOffer { slot } => self.exchange.abort(id, slot as usize),
             Command::Collect { slot } => {
-                let Some(o) = self.exchange.offers[i].get(slot as usize).copied() else { return };
+                let Some(o) = self.exchange.offers[i].get(slot as usize).copied().filter(|o| o.code != 0) else { return self.refuse(i, town::REFUSE_NOTHING) };
                 // Eggs go to the basket, as many as it has room for.
                 if let Some(r) = town::egg_of(o.code) {
                     let room = crate::pet::MAX_EGGS.saturating_sub(self.pet_book(id).map_or(0, |b| b.eggs.len())) as u32;
@@ -6483,6 +6499,14 @@ impl World {
     }
 
     /// Give a thing its initial guide price (`pricing::initial_guide`) the first time it is offered.
+
+    /// Records why a player's bank/shop/Market request was refused (residents are not told).
+    fn refuse(&mut self, i: usize, why: u8) {
+        if self.chars[i].kind == Kind::Visitor {
+            let r = &mut self.trade_refused[i];
+            *r = (why, r.1.wrapping_add(1));
+        }
+    }
     fn seed_guide(&mut self, code: u64) {
         if !self.exchange.guides.contains_key(&code) {
             let d = crate::pricing::initial_guide(code, &self.content.dungeons);

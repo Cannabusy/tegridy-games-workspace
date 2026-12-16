@@ -1037,7 +1037,7 @@ impl Front {
                     c.shade(x, y, cw, ch, 0x05090E, 200);
                     c.outline(x, y, cw, ch, 0x111C27);
                     let t = "Empty slot";
-                    c.text(&art.small, x + (cw - art.small.width(t)) / 2, y + ch / 2 - 8, t, 0x3D4E5E);
+                    c.text(&art.small, x + (cw - art.small.width(t)) / 2, y + ch / 2 - 8, t, crate::ui::DIM);
                 }
             }
         }

@@ -78,6 +78,40 @@ pub const VAULT_START: usize = 8;
 pub const VAULT_MAX: usize = 160;
 pub const VAULT_UPGRADE_PRICE: i64 = 500 * GOLD_SCALE;
 
+/// Why the bank, the shop or the Market refused a request (the server sends it with the trade
+/// state, so every click gets an answer; REV-016). 0: nothing refused.
+pub const REFUSE_NOT_HERE: u8 = 1;
+pub const REFUSE_NO_GOLD: u8 = 2;
+pub const REFUSE_PACK_FULL: u8 = 3;
+pub const REFUSE_BANK_MAX: u8 = 4;
+pub const REFUSE_NOT_SOLD: u8 = 5;
+pub const REFUSE_NO_SLOT: u8 = 6;
+pub const REFUSE_BAD_OFFER: u8 = 7;
+pub const REFUSE_BUY_LIMIT: u8 = 8;
+pub const REFUSE_TOO_FEW: u8 = 9;
+pub const REFUSE_NOTHING: u8 = 10;
+pub const REFUSE_NO_FIT: u8 = 11;
+pub const REFUSE_BANK_FULL: u8 = 12;
+
+/// The words a refusal shows in the window.
+pub fn refusal_text(why: u8) -> &'static str {
+    match why {
+        REFUSE_NOT_HERE => "Stand at the station to do that",
+        REFUSE_NO_GOLD => "Not enough gold",
+        REFUSE_PACK_FULL => "Your pack is full",
+        REFUSE_BANK_MAX => "The bank is as big as it gets",
+        REFUSE_NOT_SOLD => "Not sold here",
+        REFUSE_NO_SLOT => "All your offer slots are in use",
+        REFUSE_BAD_OFFER => "That quantity or price is not allowed",
+        REFUSE_BUY_LIMIT => "Buy limit reached for now",
+        REFUSE_TOO_FEW => "You don't have that many",
+        REFUSE_NOTHING => "Nothing to collect",
+        REFUSE_NO_FIT => "Your class can't wear that there",
+        REFUSE_BANK_FULL => "The bank is full",
+        _ => "That did not go through",
+    }
+}
+
 /// The hideout room inside its pocket, in tiles from the pocket's corner: x0, y0, x1, y1
 /// (inclusive floor).
 pub const ROOM: (i32, i32, i32, i32) = (9, 11, 31, 33);

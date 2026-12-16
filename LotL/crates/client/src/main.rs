@@ -109,6 +109,8 @@ struct Args {
     fixture_status: u64,
     /// Headless: states to fake for screenshots (`dead`, `fallen`, `bag`, `event`, `reconnect`).
     fixture: String,
+    /// Headless: raw trade requests `op:a:b:code:qty:price;...`, one a second (refusal tests).
+    send_trade: String,
     mouse_at: Option<(i32, i32)>,
     /// Headless UI fixture: clicks at canvas points on given frames (`--clicks x,y@f;...`).
     clicks: Vec<(i32, i32, u64)>,
@@ -138,7 +140,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), mouse_at: None, clicks: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -158,6 +160,7 @@ fn args() -> Args {
             "--station" => a.station = it.next(),
             "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
+            "--send-trade" => a.send_trade = it.next().unwrap_or_default(),
             "--fixture" => a.fixture = it.next().unwrap_or_default(),
             "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
             "--autofire" => a.autofire = true,
@@ -840,6 +843,15 @@ fn main() {
                     last_said = now;
                 }
                 g.fixture_status = args.fixture_status;
+                if !args.send_trade.is_empty() && now - last_said > 1.0 && g.trade.is_some() && frames + 40 >= args.frames {
+                    let list = std::mem::take(&mut args.send_trade);
+                    let (first, rest) = list.split_once(';').map_or((list.as_str(), ""), |(a, b)| (a, b));
+                    let f: Vec<u64> = first.split(':').map(|v| v.parse().unwrap_or(0)).collect();
+                    let n = |k: usize| f.get(k).copied().unwrap_or(0);
+                    g.trade_req(link, &lw_protocol::TradeReq { op: n(0) as u8, a: n(1) as u8, b: n(2) as u8, code: n(3), qty: n(4) as u32, price: n(5) });
+                    args.send_trade = rest.to_string();
+                    last_said = now;
+                }
                 let fixture = args.fixture.clone();
                 let fx = |n: &str| fixture.split(',').any(|f| f == n);
                 if fx("dead") || fx("fallen") {
