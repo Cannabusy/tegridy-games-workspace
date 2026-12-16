@@ -147,6 +147,7 @@ def build(a, alerts):
             h = g["played_secs"] / 3600
             ph = (lambda v: short(v / h)) if h > 0 else (lambda v: "-")
             out.append(f"| {mode} | {h:.1f} | {ph(g['gold_made'])} | {ph(g['kills'])} | {short(g['market_units'])} | {short(g['market_gold'])} | {short(g['gear_dropped'])} | {short(g['rare_dropped'])} | {short(g['lost_to_death'])} | {short(g.get('destroyed', 0))} | {short(g.get('consumed', 0))} | {short(g['used_in_crafting'])} | {short(g.get('normalized', 0))} | {short(f(rs[-1]['gear_held']))} |")
+        out += ["", "Normalized: gear listed with something wiped. Under `--market-rarity` (DR-02, protocol 127) only enchantments are wiped; a listed piece and the gear held in Market escrow keep their rarity, each in its own rarity's book."]
         out += ["", "Recipe and farming profitability at prices: the offline dashboard (tools/econ-dashboard), and spreads below when market-stats.tsv is given.", ""]
     # 5. Residents.
     if res:

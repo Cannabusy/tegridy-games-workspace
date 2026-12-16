@@ -56,6 +56,16 @@ struct Ex {
     priced: u64,
     /// The pack item clicked to sell, sent so the server takes that one first.
     picked: u64,
+    /// DR-02: the player has seen "Enchantments will be removed" for this offer and clicked
+    /// Place offer again to confirm.
+    confirm: bool,
+}
+
+/// The Market book a pack item or code belongs to: plain, or with the world's
+/// `--market-rarity` switch (DR-02, sent on joining with the crafting switches) with its rarity
+/// kept. The server decides; this only groups what the player sees the same way.
+fn mkey(g: &Game, code: u64) -> u64 {
+    if g.workshop.econ.market_rarity { town::listing(code) } else { town::plain(code) }
 }
 
 /// How many of a Market thing the player has to sell: pack items that list as it (any
@@ -70,7 +80,7 @@ fn held_of(g: &Game, code: u64) -> u32 {
     } else if item::resource_of(code).is_some() {
         item::id_total(&g.pack, item::base(code))
     } else {
-        g.pack.iter().filter(|&&i| i != 0 && town::plain(i) == code).count() as u32
+        g.pack.iter().filter(|&&i| i != 0 && mkey(g, i) == code).count() as u32
     }
 }
 
@@ -179,6 +189,8 @@ pub fn code_name(g: &Game, code: u64) -> String {
     }
     match item::item(code) {
         Some(it) if it.slot == item::KEY => format!("{} Key", g.content.dungeon(it.kind).name),
+        // DR-02: a listing that keeps its rarity says which book it is.
+        Some(it) if g.workshop.econ.market_rarity && it.slot <= item::RING && it.mods.rarity > 0 && code == town::listing(code) => format!("{} ({})", it.name(), item::RARITY_NAMES[it.mods.rarity.min(4) as usize]),
         Some(it) => it.name(),
         None => "?".into(),
     }
@@ -302,6 +314,17 @@ impl Trade {
     pub fn visit(&mut self, g: &Game, want: &str) -> (Option<u16>, Option<u8>) {
         // `shop:look` etc.: walk up and stand there without opening it (to see the prompt).
         let (want, look) = want.split_once(':').map_or((want, false), |(w, l)| (w, l == "look"));
+        // DR-02 `market@buy=R`: once the Market is open, the buy screen for the first weapon in
+        // the catalogue at rarity R (the rarity chips show under `--market-rarity`).
+        let (want, buy_at) = want.split_once("@buy=").map_or((want, None), |(w, r)| (w, r.parse::<u8>().ok()));
+        if let (Some(r), true) = (buy_at, self.market_open() && g.trade.is_some()) {
+            if self.ex.mode == Mode::Slots {
+                let code = town::catalogue().into_iter().find(|&c| c & STACKABLE == 0 && item::item(c).is_some_and(|it| it.slot == item::WEAPON)).unwrap_or(0);
+                let code = town::listing(code | item::Mods { rarity: r.min(4), ..item::Mods::default() }.pack());
+                self.ex = Ex { mode: Mode::Setup { buy: true }, slot: 0, code, qty: 1, ..Ex::default() };
+            }
+            return (None, None);
+        }
         let l = g.map.lobby();
         let target = match want {
             "bank" if g.map.in_hideout(g.pos) => g.map.chest(0),
@@ -431,7 +454,7 @@ impl Trade {
     /// like it), in the first free offer slot.
     pub fn sell_from_pack(&mut self, g: &Game, pack: u8) -> Option<TradeReq> {
         let it = *g.pack.get(pack as usize).filter(|&&v| v != 0)?;
-        let code = town::plain(it);
+        let code = mkey(g, it);
         let free = g.trade.as_ref().and_then(|t| t.offers.iter().position(|o| o.code == 0)).unwrap_or(OFFER_SLOTS);
         if free >= OFFER_SLOTS {
             self.note = Some(("All your offer slots are in use.".into(), self.now));
@@ -1184,7 +1207,7 @@ impl Trade {
                 // Gear lists plain: every one of a kind together, enchanted or not.
                 let (id, n) = match item::material_of(id) {
                     Some(k) => (town::stackable(k as usize), item::stack_count(id)),
-                    None => (town::plain(id), 1),
+                    None => (mkey(g, id), 1),
                 };
                 match choices.iter_mut().find(|(c, _)| *c == id) {
                     Some(e) => e.1 += n,
@@ -1261,6 +1284,34 @@ impl Trade {
         }
         c.text(&art.body, x + 86, top + 6, &crate::ui::clip_text(&art.body, &code_name(g, code), w - 102), FROST);
         c.text(small, x + 86, top + 34, if buy { "Buy offer" } else { "Sell offer" }, if buy { ACCENT } else { RESIN });
+        // DR-02: with rarity kept on listings, each rarity of a piece of gear is its own book.
+        // Selling lists the rarity of the pieces held; buying picks the rarity to buy.
+        let gear = code & STACKABLE == 0 && item::resource_of(code).is_none() && item::item(code).is_some_and(|it| it.slot <= item::RING);
+        if g.workshop.econ.market_rarity && gear {
+            let r = town::listing_rarity(code);
+            if buy {
+                for k in 0..5u8 {
+                    let cx = x + w - PAD - (5 - k as i32) * 82;
+                    let label = item::RARITY_NAMES[k as usize];
+                    let col = item::RARITY_COLORS[k as usize];
+                    if k == r {
+                        c.fill(cx, top + 28, 78, 24, 0x0B141D);
+                        c.outline(cx, top + 28, 78, 24, col);
+                        c.text(small, cx + (78 - small.width(label)) / 2, top + 28 + (24 - small.line) / 2, label, col);
+                    } else if button(c, small, ev, cx, top + 28, 78, 24, label, true) {
+                        let next = town::plain(code) | item::Mods { rarity: k, ..item::Mods::default() }.pack() & town::RARITY_BITS;
+                        self.ex.code = next;
+                        self.ex.price = 0;
+                        self.ex.priced = 0;
+                        out.push(TradeReq { op: TR_QUOTE, code: next, ..TradeReq::default() });
+                        return;
+                    }
+                }
+            } else {
+                let label = item::RARITY_NAMES[r as usize];
+                c.text(small, x + w - PAD - small.width(label), top + 34, label, item::RARITY_COLORS[r as usize]);
+            }
+        }
         // Market facts: label column and value column.
         let mut ly = top + 70;
         let line = |c: &mut Canvas, ly: &mut i32, label: &str, v: String, col: u32| {
@@ -1358,8 +1409,14 @@ impl Trade {
             Some(("Set a quantity", MUTE))
         } else if self.ex.price == 0 {
             Some(("Set a price", MUTE))
-        } else if !buy && code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && town::plain(i) == code && i != code) {
-            Some(("Enchantments are wiped when listed", EMBER))
+        } else if !buy && code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && mkey(g, i) == code && i != code) {
+            if !g.workshop.econ.market_rarity {
+                Some(("Enchantments are wiped when listed", EMBER))
+            } else if self.ex.confirm {
+                Some(("Click again: enchantments go, rarity stays", EMBER))
+            } else {
+                Some(("Enchantments will be removed. Rarity is kept.", EMBER))
+            }
         } else {
             None
         };
@@ -1368,7 +1425,13 @@ impl Trade {
             c.text(small, x + w - PAD - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, col);
         }
         if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Place offer", (!ok).then(|| why.map_or("Not ready", |w| w.0))) || (ok && ev.hit(KEY_ENTER)) {
-            let code = if !buy && self.ex.picked != 0 && town::plain(self.ex.picked) == code { self.ex.picked } else { code };
+            // DR-02: listing an enchanted piece asks once more first.
+            let wipes = !buy && code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && mkey(g, i) == code && i != code);
+            if g.workshop.econ.market_rarity && wipes && !self.ex.confirm {
+                self.ex.confirm = true;
+                return;
+            }
+            let code = if !buy && self.ex.picked != 0 && mkey(g, self.ex.picked) == code { self.ex.picked } else { code };
             out.push(TradeReq { op: TR_OFFER, a: self.ex.slot, b: buy as u8, code, qty: self.ex.qty, price: self.ex.price });
             self.ex = Ex::default();
             return;

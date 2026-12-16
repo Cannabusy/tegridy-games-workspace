@@ -2,7 +2,7 @@
 
 Austin's decision response, decision 2, approves an individual valuation revision. **This is a
 candidate. No live price changes, and nothing in the game reads it.**
-- The registry is `valuation_candidate.csv` in the audit package: 2,835 rows, one per item and per
+- The registry is `valuation_candidate.csv` in the audit package: 2,841 rows, one per item and per
   obtainable rarity of each equipment piece.
 - The dashboard's Items tab shows the candidate and its band beside the live guide, for the
   rarity chosen in the filter.
@@ -53,20 +53,20 @@ labeled with Austin's provisional band.
 | Legendary / Divine egg | 500K / 500K | 14M / 94M | Scarce / Exceptional | found eggs, Formula D |
 | Iron Ore / Riftstone Ore / Riftsteel Ingot | 800 (row) or 196 (stack) / 12K / 30K | 670 / 9.8K / 25K | Below abundant / Abundant | mining |
 
-Rows by band, across 2,835 rows:
+Rows by band, across 2,841 rows (after the retired-design fix below):
 
 | Band | Rows | Mostly |
 |---|---:|---|
-| Abundant ordinary, 1K-100K | 270 | T0-T5 Commons and Uncommons, gathered units |
-| Useful progression, 100K-1M | 1,234 | T0-T5 Rare and Legendary; T6-T10 Commons and Rares |
-| Desirable endgame, 1M-10M | 491 | low-tier Divines, T6-T10 Legendaries |
-| Scarce specialist, 10M-40M | 233 | T6-T10 Divines, T10 Legendaries |
+| Abundant ordinary, 1K-100K | 309 | T0-T5 Commons and Uncommons, gathered units |
+| Useful progression, 100K-1M | 1,189 | T0-T5 Rare and Legendary; T6-T10 Commons and Rares |
+| Desirable endgame, 1M-10M | 496 | low-tier Divines, T6-T10 Legendaries |
+| Scarce specialist, 10M-40M | 224 | T6-T10 Divines, T10 Legendaries |
 | Exceptional, 40M-150M | 89 | T10 Divines, early Untiered pieces |
-| Rare best-in-slot, 150M-500M | 91 | mid-danger Untiered pieces |
+| Rare best-in-slot, 150M-500M | 97 | mid-danger Untiered pieces |
 | Mega-rare, 500M-1.5B | 101 | late Untiered pieces, Divine Untiered from early dungeons |
 | Mythical jackpot, 1.5B-20B | 128 | late Untiered Legendary and Divine |
 | Beyond 20B (review) | 184 | the 49 general-pool-only Untiered pieces, and late Untiered Divines |
-| Below 1K | 14 | single ore units, herbs, low fish |
+| Below 1K | 24 | single ore units, herbs, low fish |
 
 ## What it says (for Austin)
 
@@ -98,3 +98,9 @@ Rows by band, across 2,835 rows:
 
 Nothing here changes live prices. Austin picks individual values, or the knobs, and the
 reviewer applies the agreed rows as `items.json` `value` overrides.
+
+**Correction (S70, after REV-037).** The 24 designs of the retired families (Baton, Bolt Pouch
+and Riot Shield) are now "kept (retired: nothing makes it)" at their old reference price. The
+first build valued the tiered ones as if the workbench could make them, and it cannot. The new
+kernel/tests/retired_never_drop.rs checks that no drop pool, dungeon row or blueprint can make a
+retired design. The band counts above are after this fix.

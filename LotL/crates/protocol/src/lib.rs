@@ -21,7 +21,9 @@ pub use trade::*;
 
 /// Protocol 124 (REV-010): the Divine Catalyst resource and craft bit 3 (`--divine-catalyst`).
 /// Protocol 126 (REV-019): craft byte bit 4, `--ut-rare` (blueprints take a Divine Catalyst).
-pub const PROTOCOL: u8 = 126;
+/// Protocol 127 (DR-02): craft byte bit 5, `--market-rarity` (the Market keeps rarity on listings;
+/// `town::listing` reads saved offers with their rarity whatever the switch says).
+pub const PROTOCOL: u8 = 127;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

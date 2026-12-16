@@ -159,7 +159,9 @@ Nothing is activated by the release itself.
 
 **Rollback and recovery.**
 1. The first rollback is to turn the flag off, not to swap the binary. Open rarity offers stay in
-   their books and still fill and collect. No new ones are made.
+   their books with their rarity. Their sellers can abort and collect them (a Rare piece comes
+   back). No new rarity offers or rarity bids are made, so they fill again only once the flag is
+   back on. This is tested in `a_rare_offer_reads_back_rare_with_the_switch_off`.
 2. Rolling the binary back to 126 is safe only while the flag has never been on: until then no
    rarity code exists. After the flag has been on, a 126 build would read a Rare offer as Common.
    So the release workflow's rollback step runs `server --rollback-check` with the 127 binary
@@ -189,3 +191,37 @@ Nothing is activated by the release itself.
 
 **Activation.** Turning `--market-rarity` on is an economic activation, so it waits for Austin.
 The reviewer verifies; Austin approves.
+
+### Built (S70, protocol 127, flag off)
+
+- `town::listing` and `town::listing_rarity`, and `World::market_key` (the flag picks `listing` or
+  `plain`).
+- The Offer handler keys every offer, bid and ask by `market_key`. With the flag on, a sale takes
+  only pieces whose listing code is the code asked, so the listed rarity is that of the escrowed
+  pieces. Asking for any other rarity is refused (`REFUSE_TOO_FEW`) and the piece stays.
+- These paths use `listing` unconditionally:
+  - `Exchange::restore`;
+  - `pay_out_offer`;
+  - `restore_guides`;
+  - collect, which hands out the offer's own code.
+- Logs: `market-trades.tsv` and `market-stats.tsv` end in a `rarity` column (blank for non-gear).
+  The header change rotates the old files. tools/market-report labels non-Common books
+  "Item (Rare)", and a row without the column reads as Common.
+- The client learns the flag from craft byte bit 5. Under the flag:
+  - sell lists group by rarity;
+  - the buy screen has five rarity chips;
+  - names show the book's rarity;
+  - listing an enchanted piece needs a second click under "Enchantments will be removed. Rarity is
+    kept."
+
+  With the flag off, the client is unchanged.
+- Tests:
+  - kernel/tests/market_rarity.rs (8 tests): flag, listing, off equals live, one book per
+    rarity, forgery refused, rollback read-back and pay-out, instance ids (escrow, full pack,
+    double collect, reconnect), residents;
+  - server `a_rare_offer_survives_a_restart_and_a_handover_there_and_back`;
+  - the persist audit lists rarity codes;
+  - market_log tests check the column.
+- Riding along:
+  - the D2 material unit-price fix (`code_price` for MATERIAL rows; live guides untouched);
+  - `--uncapped-values` (off: `town::value_cap`, process-wide). Test: kernel/tests/value_cap.rs.

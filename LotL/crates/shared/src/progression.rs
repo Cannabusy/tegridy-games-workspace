@@ -394,6 +394,11 @@ pub struct EconConfig {
     /// physical coin stack (`DUNGEON_COINS` by the dungeon's danger), independent of every luck
     /// bonus. Pouches already owned still open as before.
     pub dungeon_coins: bool,
+    /// DR-02 (`--market-rarity`, off): a listed piece of equipment keeps its rarity, so each
+    /// rarity of a design has its own Market book (`town::listing`); enchantments are still
+    /// wiped. Off, the Market lists plain as before. Either way, offers saved with a rarity read
+    /// back with it.
+    pub market_rarity: bool,
 }
 
 /// ECON-010 (`--dungeon-coins`): P121 §16's table by dungeon danger 1-20: (chance in percent,
@@ -476,10 +481,10 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -504,6 +509,7 @@ impl EconConfig {
             ut_exclusive: on("--ut-exclusive"),
             ut_rare: on("--ut-rare"),
             dungeon_coins: on("--dungeon-coins"),
+            market_rarity: on("--market-rarity"),
         }
     }
 
@@ -545,6 +551,9 @@ impl EconConfig {
         if self.dungeon_coins {
             v.push("dungeon clear coin stacks instead of kill gold pouches".to_string());
         }
+        if self.market_rarity {
+            v.push("Market keeps rarity on listings".to_string());
+        }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
 
@@ -554,13 +563,13 @@ impl EconConfig {
     /// stations; an old server sends none and the client reads it as live): bit 0 forge in
     /// bars, bit 1 recipes by tier, bit 2 scrap from the recipe, bit 3 the Divine catalyst.
     pub fn craft_bits(&self) -> u8 {
-        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4
+        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4 | (self.market_rarity as u8) << 5
     }
 
     /// The other side of `craft_bits`: a configuration with only those switches (the client
     /// shows costs; it never rolls loot or gathers).
     pub fn from_craft_bits(b: u8) -> EconConfig {
-        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ut_rare: b & 16 != 0, ..EconConfig::LIVE }
+        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ut_rare: b & 16 != 0, market_rarity: b & 32 != 0, ..EconConfig::LIVE }
     }
 
     /// The forge's next rarity for `g` with a forge of `tier`: the rarity it goes to, kill
@@ -688,7 +697,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 12] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins"];
+    pub const FLAGS: [&'static str; 13] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity"];
 }
 
 #[cfg(test)]

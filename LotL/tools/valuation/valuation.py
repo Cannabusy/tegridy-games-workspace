@@ -177,6 +177,11 @@ def build(pkg, shares_csv, craft_csv, out, c=CONFIG):
         if x["acquisition_status"] == "unused_id":
             continue
         slot, tl = x["slot"], x["tier_label"]
+        if x["acquisition_status"] == "retired" or x.get("retired"):
+            # A retired family's design: old pieces load, nothing makes it (item::retired_defs).
+            for r in (range(5) if slot in ("weapon", "armor", "ability", "ring") else [None]):
+                add(x, RARITY[r] if r is not None else "", x["reference_price"], "kept (retired: nothing makes it)", None, None)
+            continue
         key = (x.get("key") or "")
         if slot in ("weapon", "armor", "ability", "ring") and not x.get("untiered") and tl != "UT":
             t = x["tier"]

@@ -428,7 +428,9 @@ impl Exchange {
     /// Put back an offer saved by an earlier run, as it was, without matching: what rested
     /// together before rests together again.
     pub fn restore(&mut self, who: u32, slot: usize, o: Offer) {
-        let o = Offer { code: plain(o.code), ..o };
+        // DR-02: read through `listing`, whatever `--market-rarity` says, so an offer listed
+        // with its rarity is never read back as Common.
+        let o = Offer { code: listing(o.code), ..o };
         if slot >= OFFER_SLOTS || o.code == 0 || !tradeable(o.code) {
             return;
         }
