@@ -22,6 +22,11 @@ reviewer's reading and says so; Austin's later word replaces it.
   `run_tests=true` and `wipe_saves=false`. The workflow keeps the rollback build and the
   pre-release save backup; check both steps succeeded.
 
+**Austin's delegation (2026-12-16 07:20 UTC):** "you have my authority to control and approve/deny
+whatever needs to be while im gone. nothing should need my attention." While he is away the reviewer
+also gives the UI OK for batches that pass 3.2b and the UI checklist. The items below that remain
+are his standing rules (no wipes, payments, real-money prices, public/Steam release), not questions.
+
 ## 2. What goes to Austin (only these, batched in one short message)
 
 1. A choice his goals and rulings do not settle (two readings that change the game differently).

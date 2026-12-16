@@ -33,13 +33,13 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-Counts at this commit (229 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (230 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 55 | 10 | 2 | 0 | 0 | 0 | 67 |
+| P0 | 56 | 10 | 2 | 0 | 0 | 0 | 68 |
 | P1 | 16 | 11 | 30 | 1 | 0 | 0 | 58 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 10 | 14 | 24 | 2 | 1 | 1 | 52 |
@@ -127,6 +127,7 @@ Notes:
 | PROC-012 | A dev team of role agents, each tuned for its role | Austin 2026-12-16 06:08 UTC (cmsg_01K7Wr6VohgkS7Jbx2dnC6rQUj5VdMmW7uQcc3tUjp5Lw6) | P0 | Done | .claude/agents/lotl-*.md, docs/TEAM.md | this commit | Nine roles with scope, binding rules, handoffs | ls .claude/agents | 9 agents; TEAM.md roster | Austin's Claude-Code-Game-Studios / awesome-gamedev-agent-skills repos not reachable from this project | - | active |
 | PROC-013 | The reviewer releases reviewer-approved builds to the private VPS without asking each time (tests on, no wipe; never payments or public/Steam) | Austin 2026-12-16 06:36 UTC, decision card "Release now, and future ones too" in the reviewer thread | P0 | Done | .github/workflows/lotl-release.yml | this commit | Each release follows a REV verdict | REV rows vs release runs | REV-002 released by run 49736316012 | Ongoing | PROC-011 | active |
 | PROC-014 | UI is reviewed as one whole-client design system to MMO release quality: fixed-size buttons, requirement lists that scale to 5-6+ entries, one hub window for pass/calendar/missions/shop behind an icon button, a professional Settings window, every window up to the right-side HUD's standard | Austin 2026-12-16 07:04 and 07:09 UTC (cmsg_01BssPmY4QZfWAregew4C54XBsUD8RkDcVYm4vckzBm2eP, cmsg_01BssPmY4QZfWAregew4C54XJi51RKaKU1khAXSpHQsQ2m) | P1 | Open | docs/REVIEW-CHARTER.md 3.2b, docs/ui/ | - | All windows pass charter 3.2b on screenshots | Reviewer reads every window screenshot | Sent to the "Overhaul the game client UI" thread | Whole client | UI-005 | active |
+| PROC-015 | While Austin is away the reviewer holds his authority to approve or deny all work, including UI batches that pass charter 3.2b and the UI checklist; nothing should wait on him. Wipes, payments, real-money prices and public/Steam release stay out (standing rules A §10) | Austin 2026-12-16 07:20 UTC (cmsg_01BssPmY4QZfWAregew4C54XAmTamE4QybRop2HULa5Tgr) | P0 | Done | docs/REVIEW-CHARTER.md | this commit | Every verdict in REV with reasons | REV rows | REV section | Until Austin says otherwise | PROC-011 | active |
 
 ## STAB: server stability and gameplay correctness
 
