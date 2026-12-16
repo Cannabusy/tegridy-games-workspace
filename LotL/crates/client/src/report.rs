@@ -3,7 +3,7 @@
 //! often anyone may send one (see `lw_protocol::admin`). Its answer arrives as a chat notice.
 
 use crate::assets::Art;
-use crate::ui::{button, inside, ACCENT, FROST, LINE, MUTE, PANEL, SOFT};
+use crate::ui::{inside, ACCENT, FROST, LINE, MUTE, PANEL, SOFT};
 use lw_draw::gfx::Canvas;
 use lw_draw::platform::{Events, KEY_BACK, KEY_ENTER, KEY_ESC};
 use lw_protocol::admin::{Report, REPORT_GAP_SECS, REPORT_MAX};
@@ -88,10 +88,10 @@ impl Reporter {
             self.open = false;
             return (None, over);
         }
-        c.text(small, x + 14, y + 42, "What went wrong, and what did you expect?", SOFT);
-        c.text(small, x + 14, y + 60, "Where you are and your frame rate are added for you.", MUTE);
+        c.text(small, x + crate::ui::PAD, y + 42, "What went wrong, and what did you expect?", SOFT);
+        c.text(small, x + crate::ui::PAD, y + 60, "Where you are and your frame rate are added for you.", MUTE);
         // The box: the description, wrapped, with a caret.
-        let (tx, ty, tw, th) = (x + 14, y + 84, w - 28, 80);
+        let (tx, ty, tw, th) = (x + crate::ui::PAD, y + 84, w - 2 * crate::ui::PAD, 80);
         crate::skin::slot(c, tx, ty, tw, th, true);
         let mut lines = crate::ui::wrap(small, &self.text, tw - 20);
         if (now * 2.0) as i64 % 2 == 0 {
@@ -104,12 +104,12 @@ impl Reporter {
         let fy = y + h - 14 - ACTION_H;
         c.fill(x + 10, fy - 10, w - 20, 1, crate::ui::LINE);
         let count = format!("{}/{REPORT_MAX}", self.text.len());
-        c.text(small, x + 14, fy + (ACTION_H - small.line) / 2, &count, MUTE);
+        c.text(small, x + crate::ui::PAD, fy + (ACTION_H - small.line) / 2, &count, MUTE);
         let wait = self.wait(now);
         let ready = wait == 0 && !lw_protocol::chat::clean(&self.text).is_empty();
         let label = if wait > 0 { format!("Wait {wait} s") } else { "Send".to_string() };
         let mut out = None;
-        if button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, &label, ready) || (enter && ready) {
+        if crate::ui::button_why(c, small, ev, x + w - crate::ui::PAD - ACTION_W, fy, ACTION_W, ACTION_H, &label, (!ready).then_some(if wait > 0 { "Wait a moment before the next report" } else { "Write what went wrong first" })) || (enter && ready) {
             out = Some(Report { fps: stats.0.round().clamp(0.0, 255.0) as u8, frame_ms: stats.1.round().clamp(0.0, 255.0) as u8, kbps: stats.2.round().clamp(0.0, 65535.0) as u16, text: std::mem::take(&mut self.text) });
             self.sent_at = Some(now);
             self.open = false;

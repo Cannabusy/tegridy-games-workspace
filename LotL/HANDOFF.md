@@ -4656,3 +4656,21 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   state; Controls says when a rebind swapped two keys or hit a fixed key.
 - Open (listed in the pass): spacing sweep, station identity colours, keyboard focus ring, trade
   request card button size, UX-008.
+
+## 2026-12-16: last checklist partials closed (REV-020 batch)
+
+- Keyboard focus: `ui::focus_begin` (called once a frame in main.rs) lets Tab / Shift+Tab walk
+  the open window's enabled buttons and toggles; Enter or Space presses, Esc or a click drops
+  it; a 2 px accent ring marks it. Off unless a window is open and no text field, chat, bug
+  report or admin field has the keyboard, so Tab/Enter/Space keep their game meaning.
+  Headless: `--keys tab@f;shift+tab@f;space@f;enter@f;esc@f`.
+- Disabled reasons on hover: `ui::button_why(.., why: Option<&str>)` (None = enabled), drawn
+  last by `ui::draw_why`. Used in every station footer, bank, shop, Market, missions, pass,
+  pets, prestige, trade, report.
+- Tokens: station accents (`ui::FORGE/BENCH/ENCHANT/ALCHEMY/PETS`, `STATION_ACCENTS`),
+  `REWARD`, `PREMIUM`; spacing steps `SP_XS/SP_S/SP_M/PAD/SP_L/SP_XL`. Bank, Shop and Market
+  moved from a 16 px margin to `PAD` (14) like every other window. Colours unchanged.
+- Trade request card: Decline / Trade at `ACTION_W x ACTION_H`. Create screen: long class names
+  shrink to the tag font or two lines at 1024 (UX-008 fixed).
+- Client test `voice_lines_duck_the_music_and_can_be_cut_off` waits for the mixer thread to
+  pick up the deck instead of sleeping a fixed time (it flaked under load).

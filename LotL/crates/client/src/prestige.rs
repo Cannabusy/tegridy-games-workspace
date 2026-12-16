@@ -5,7 +5,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, clip_text, ACCENT, FROST, HAZE, LINE, MUTE, RESIN, SOFT};
+use crate::ui::{clip_text, ACCENT, FROST, HAZE, LINE, MUTE, RESIN, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
@@ -17,7 +17,7 @@ use lw_shared::town;
 /// The skin she wears.
 const SKIN: &str = "seraph-knight";
 const NAME: &str = "The Ascendant";
-const GOLD: u32 = 0xFFD36A;
+const GOLD: u32 = crate::ui::REWARD;
 const FULL: [&str; STAT_COUNT] = ["Health", "Magic", "Attack", "Defense", "Speed", "Dexterity", "Vitality", "Wisdom"];
 
 #[derive(Default)]
@@ -95,13 +95,13 @@ impl Prestige {
         }
         // What it does, short (Austin: no long text in the UI).
         let ly = y + TITLE_H + 6;
-        c.text(small, x + 14, ly, &clip_text(small, &format!("Restart at level 1 and raise one stat for good (from level {MAX_LEVEL})."), w - 28), SOFT);
-        c.text(small, x + 14, ly + 18, &clip_text(small, "Lost if this character dies in permadeath.", w - 28), MUTE);
+        c.text(small, x + crate::ui::PAD, ly, &clip_text(small, &format!("Restart at level 1 and raise one stat for good (from level {MAX_LEVEL})."), w - 2 * crate::ui::PAD), SOFT);
+        c.text(small, x + crate::ui::PAD, ly + 18, &clip_text(small, "Lost if this character dies in permadeath.", w - 2 * crate::ui::PAD), MUTE);
         // The eight stats, two columns: what a pick adds and what is already added.
         let bonus = prestige_bonus(&g.prestige);
         let top = ly + 46;
         for k in 0..STAT_COUNT {
-            let (bx, by) = (x + 14 + (k as i32 % 2) * (bw + 10), top + (k as i32 / 2) * (bh + 8));
+            let (bx, by) = (x + crate::ui::PAD + (k as i32 % 2) * (bw + 10), top + (k as i32 / 2) * (bh + 8));
             let picked = self.pick == Some(k);
             let hot = ready && ev.mouse.0 >= bx && ev.mouse.0 < bx + bw && ev.mouse.1 >= by && ev.mouse.1 < by + bh;
             c.fill(bx, by, bw, bh, if picked { 0x2A2410 } else if hot { 0x14222E } else { 0x0C1620 });
@@ -131,9 +131,9 @@ impl Prestige {
         } else {
             "Pick the stat to raise.".to_string()
         };
-        c.text(small, x + 14, fy + (ACTION_H - small.line) / 2, &clip_text(small, &note, w - 28 - ACTION_W - 12), if ready && self.pick.is_some() { RESIN } else { MUTE });
+        c.text(small, x + crate::ui::PAD, fy + (ACTION_H - small.line) / 2, &clip_text(small, &note, w - 2 * crate::ui::PAD - ACTION_W - 12), if ready && self.pick.is_some() { RESIN } else { MUTE });
         let mut req = None;
-        if button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, "Prestige", ready && self.pick.is_some()) {
+        if crate::ui::button_why(c, small, ev, x + w - crate::ui::PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Prestige", (!(ready && self.pick.is_some())).then_some(note.as_str())) {
             req = self.pick.take().map(|k| k as u8);
             self.open = false;
         }

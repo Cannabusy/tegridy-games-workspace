@@ -10,7 +10,7 @@ use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
 use crate::skin::slot as skin_slot;
-use crate::ui::{button, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, ACCENT, PAD, EMBER, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
 use lw_draw::gfx::{Canvas, Look, Sprite};
 use lw_draw::atlas::At;
 use lw_shared::content::IDLE;
@@ -363,6 +363,11 @@ impl Trade {
         }
     }
 
+    /// The bank's search box has the keyboard.
+    pub fn typing(&self) -> bool {
+        self.bank_typing
+    }
+
     /// While the bank's search box has the keyboard, typing goes there and the game sees no
     /// keys (no walking, no hotkeys), as with chat. Enter or Esc lets go.
     pub fn keys(&mut self, ev: &mut Events) {
@@ -572,7 +577,7 @@ impl Trade {
             let tw = art.body.width(&msg) + 32;
             let (x, y) = ((view_w - tw) / 2, 54);
             crate::skin::boxed(c, x, y, tw, 34);
-            c.text(&art.body, x + 16, y + 5, &msg, col);
+            c.text(&art.body, x + PAD, y + 5, &msg, col);
         }
     }
 
@@ -605,7 +610,7 @@ impl Trade {
         const BAR: i32 = 76;
         // No gold line (Austin: gold shows top left already): the search row sits under the title.
         const COIN_ROW: i32 = 62;
-        let (w, h) = (COLS as i32 * pitch + 46, 44 + BAR + shown as i32 * pitch + 4 + COIN_ROW + 8 + crate::ui::ACTION_H + 14);
+        let (w, h) = (COLS as i32 * pitch + 2 * PAD + 14, 44 + BAR + shown as i32 * pitch + 4 + COIN_ROW + 8 + crate::ui::ACTION_H + 14);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Bank");
         self.bank_rect = Some((x, y, w, h));
         if close {
@@ -613,7 +618,7 @@ impl Trade {
             return;
         }
         let Some(st) = &g.trade else {
-            c.text(&art.small, x + 16, y + 52, "Opening...", MUTE);
+            c.text(&art.small, x + PAD, y + 52, "Opening...", MUTE);
             return;
         };
         let size = st.vault.len();
@@ -621,8 +626,8 @@ impl Trade {
         let t = format!("{used} / {size}");
 
         // Search, how full it is, sort, and the category filters.
-        let (tx, ty) = (x + 16, y + 40);
-        c.text(&art.small, x + w - 16 - crate::ui::ROW_W - 12 - art.small.width(&t), ty + (28 - art.small.line) / 2, &t, if used == size { EMBER } else { SOFT });
+        let (tx, ty) = (x + PAD, y + 40);
+        c.text(&art.small, x + w - PAD - crate::ui::ROW_W - 12 - art.small.width(&t), ty + (28 - art.small.line) / 2, &t, if used == size { EMBER } else { SOFT });
         let sw = 230;
         skin_slot(c, tx, ty, sw, 28, self.bank_typing);
         let shown_text = if self.bank_search.is_empty() && !self.bank_typing { "Search..." } else { self.bank_search.as_str() };
@@ -637,12 +642,12 @@ impl Trade {
             self.bank_search.clear();
             self.bank_typing = false;
         }
-        if button(c, &art.small, ev, x + w - 16 - crate::ui::ROW_W, ty, crate::ui::ROW_W, 28, "Sort", st.vault.iter().any(|&v| v != 0)) {
+        if crate::ui::button_why(c, &art.small, ev, x + w - PAD - crate::ui::ROW_W, ty, crate::ui::ROW_W, 28, "Sort", (!st.vault.iter().any(|&v| v != 0)).then_some("The bank is empty")) {
             out.push(TradeReq { op: TR_VAULT_SORT, ..TradeReq::default() });
         }
         // Category tabs: equal widths across the window.
         let n = BANK_TABS.len() as i32;
-        let tbw = (w - 32 - (n - 1) * 6) / n;
+        let tbw = (w - 2 * PAD - (n - 1) * 6) / n;
         for (i, name) in BANK_TABS.iter().enumerate() {
             let on = self.bank_tab == i as u8;
             if crate::ui::toggle(c, &art.small, ev, tx + i as i32 * (tbw + 6), ty + 38, tbw, 28, name, on, true) && !on {
@@ -666,7 +671,7 @@ impl Trade {
         let rows = if filtered { slots.len().div_ceil(COLS).max(1) } else { size.div_ceil(COLS) + (size < town::VAULT_MAX) as usize };
         let top_max = rows.saturating_sub(ROWS);
         self.bank_top = self.bank_top.min(top_max);
-        let (gx, gy) = (x + 16, y + 44 + BAR);
+        let (gx, gy) = (x + PAD, y + 44 + BAR);
         let mut hover = None;
         if filtered && slots.is_empty() {
             let t = "Nothing in your bank matches.";
@@ -766,10 +771,10 @@ impl Trade {
         c.text(&art.small, gx + s + 12, cy + 30, "Take out", MUTE);
         // Take-out chips: one fixed size, right-aligned.
         const CHIP: i32 = 52;
-        let mut bx = x + w - 16;
+        let mut bx = x + w - PAD;
         for (label, amount) in [("All", 0u64), ("1M", 1_000_000), ("100K", 100_000), ("10K", 10_000), ("1K", 1_000)].iter() {
             bx -= CHIP;
-            if button(c, &art.small, ev, bx, cy + 14, CHIP, crate::ui::ROW_H, label, st.bank > 0) {
+            if crate::ui::button_why(c, &art.small, ev, bx, cy + 14, CHIP, crate::ui::ROW_H, label, (st.bank == 0).then_some("No coins in the bank")) {
                 out.push(TradeReq { op: TR_COINS, code: *amount, ..TradeReq::default() });
             }
             bx -= 6;
@@ -807,16 +812,16 @@ impl Trade {
         if size < town::VAULT_MAX {
             let afford = g.me.gold as i64 >= town::VAULT_UPGRADE_PRICE;
             let what = format!("+{} slots for {} gold", town::VAULT_STEP, gold_text(town::VAULT_UPGRADE_PRICE as u64));
-            c.text(&art.small, x + 16, mid, &what, SOFT);
+            c.text(&art.small, x + PAD, mid, &what, SOFT);
             if !afford {
                 let t = "Not enough gold";
-                c.text(&art.small, x + w - 16 - aw - 12 - art.small.width(t), mid, t, EMBER);
+                c.text(&art.small, x + w - PAD - aw - 12 - art.small.width(t), mid, t, EMBER);
             }
-            if button(c, &art.small, ev, x + w - 16 - aw, fy, aw, ah, "Upgrade bank", afford) {
+            if crate::ui::button_why(c, &art.small, ev, x + w - PAD - aw, fy, aw, ah, "Upgrade bank", (!afford).then_some("Not enough gold")) {
                 out.push(TradeReq { op: TR_VAULT_UPGRADE, ..TradeReq::default() });
             }
         } else {
-            c.text(&art.small, x + 16, mid, "Your bank is as big as it gets.", SOFT);
+            c.text(&art.small, x + PAD, mid, "Your bank is as big as it gets.", SOFT);
         }
         if let Some(code) = hover.map(|k| st.vault[k]).filter(|&v| v != 0 && self.bank_drag.is_none()) {
             self.tip = crate::ui::item_tip(g, code);
@@ -858,7 +863,7 @@ impl Trade {
         const COLS: usize = 6;
         const ROWS: usize = 3;
         const CARD: (i32, i32) = (64, 80);
-        const GAP: i32 = 6;
+        const GAP: i32 = crate::ui::SP_S;
         const SIDE: i32 = 220;
         let small = &art.small;
         let (w, h) = (700, 456);
@@ -885,9 +890,9 @@ impl Trade {
             }
         };
         let ty = y + TITLE_H + 8;
-        let tw = (w - 32 - 6 * GAP) / 7;
+        let tw = (w - 2 * PAD - 6 * GAP) / 7;
         for (i, t) in TABS.iter().enumerate() {
-            if toggle(c, small, ev, x + 16 + i as i32 * (tw + GAP), ty, tw, 28, t, self.shop_tab == i as u8, true) && self.shop_tab != i as u8 {
+            if toggle(c, small, ev, x + PAD + i as i32 * (tw + GAP), ty, tw, 28, t, self.shop_tab == i as u8, true) && self.shop_tab != i as u8 {
                 self.shop_tab = i as u8;
                 self.shop_top = 0;
             }
@@ -899,7 +904,7 @@ impl Trade {
             .filter(|&code| !gear_tab || self.shop_all || item::item(code).is_some_and(|it| it.fits(g.class, it.slot)))
             .collect();
         // The list's header row: how many, and the class filter on gear tabs.
-        let (gx, gw) = (x + 16, COLS as i32 * (CARD.0 + GAP) - GAP);
+        let (gx, gw) = (x + PAD, COLS as i32 * (CARD.0 + GAP) - GAP);
         let hy = ty + 38;
         c.text(small, gx, hy + (24 - small.line) / 2, &format!("{} item{}", list.len(), if list.len() == 1 { "" } else { "s" }), MUTE);
         if gear_tab && toggle(c, small, ev, gx + gw - 110, hy, 110, 24, "All classes", self.shop_all, true) {
@@ -944,7 +949,7 @@ impl Trade {
             c.fill(bx, by + (bh - thumb) * self.shop_top as i32 / top_max as i32, 4, thumb, 0x6A7A8E);
         }
         // The chosen item.
-        let (sx, sy, sh) = (x + w - 16 - SIDE, hy, y + h - 60 - hy);
+        let (sx, sy, sh) = (x + w - PAD - SIDE, hy, y + h - 60 - hy);
         c.fill(sx, sy, SIDE, sh, 0x0C151F);
         c.outline(sx, sy, SIDE, sh, LINE);
         match town::shop_cost(self.shop_pick, &g.content.dungeons).filter(|_| list.contains(&self.shop_pick)) {
@@ -966,12 +971,12 @@ impl Trade {
                 let bx = sx + (SIDE - ACTION_W) / 2;
                 let mut by = sy + sh - 12 - ACTION_H;
                 if consumable {
-                    if button(c, small, ev, bx, by, ACTION_W, ACTION_H, &format!("Buy 10 ({})", gold_text(each as u64 * 10)), bank >= each * 10) {
+                    if crate::ui::button_why(c, small, ev, bx, by, ACTION_W, ACTION_H, &format!("Buy 10 ({})", gold_text(each as u64 * 10)), (bank < each * 10).then_some("Not enough gold")) {
                         out.push(TradeReq { op: TR_SHOP_BUY, code, qty: 10, ..TradeReq::default() });
                     }
                     by -= ACTION_H + 8;
                 }
-                if button(c, small, ev, bx, by, ACTION_W, ACTION_H, "Buy", bank >= each) {
+                if crate::ui::button_why(c, small, ev, bx, by, ACTION_W, ACTION_H, "Buy", (bank < each).then_some("Not enough gold")) {
                     out.push(TradeReq { op: TR_SHOP_BUY, code, qty: 1, ..TradeReq::default() });
                 }
                 if bank < each {
@@ -985,7 +990,7 @@ impl Trade {
             }
         }
         c.fill(x + 10, y + h - 52, w - 20, 1, LINE);
-        c.text(small, x + 16, y + h - 42 + (ACTION_H - small.line) / 2, "The shop doesn't buy. Sell to other players at the Market.", MUTE);
+        c.text(small, x + PAD, y + h - 42 + (ACTION_H - small.line) / 2, "The shop doesn't buy. Sell to other players at the Market.", MUTE);
         if let Some(code) = hover {
             self.tip = crate::ui::item_tip(g, code);
         }
@@ -1005,7 +1010,7 @@ impl Trade {
         coin(c, art, x + w - 44 - art.small.width(&gold) - 14, y + 14 + art.small.line / 2);
         crate::ui::title_note(c, art, x, y, w, &gold, RESIN);
         let Some(st) = g.trade.clone() else {
-            c.text(&art.small, x + 16, y + crate::ui::TITLE_H + 12, "Opening...", MUTE);
+            c.text(&art.small, x + PAD, y + crate::ui::TITLE_H + 12, "Opening...", MUTE);
             return;
         };
         match self.ex.mode {
@@ -1027,10 +1032,10 @@ impl Trade {
     fn ex_slots(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32, st: &TradeState, out: &mut Vec<TradeReq>) {
         use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
         let small = &art.small;
-        let (bw, bh) = ((w - 32 - 3 * 10) / 4, 112);
+        let (bw, bh) = ((w - 2 * PAD - 3 * 10) / 4, 112);
         let mut tip = None;
         for slot in 0..OFFER_SLOTS {
-            let (bx, by) = (x + 16 + (slot as i32 % 4) * (bw + 10), y + TITLE_H + 8 + (slot as i32 / 4) * (bh + 8));
+            let (bx, by) = (x + PAD + (slot as i32 % 4) * (bw + 10), y + TITLE_H + 8 + (slot as i32 / 4) * (bh + 8));
             let o = st.offers.get(slot).copied().unwrap_or_default();
             let hot = inside(ev, bx, by, bw, bh);
             c.fill(bx, by, bw, bh, if hot { PANEL_2 } else { 0x0C151F });
@@ -1090,10 +1095,10 @@ impl Trade {
         }
         let fy = Self::ex_footer(c, x, y, w, h);
         let waiting = st.offers.iter().any(|o| o.gold > 0 || o.items > 0);
-        if button(c, small, ev, x + w - 16 - ACTION_W, fy, ACTION_W, ACTION_H, "Collect all", waiting) {
+        if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Collect all", (!waiting).then_some("Nothing to collect")) {
             out.push(TradeReq { op: TR_COLLECT, a: 255, ..TradeReq::default() });
         }
-        c.text(small, x + 16, fy + (ACTION_H - small.line) / 2, &format!("Click an item in your pack to sell it. {}% tax on sales.", g.tune.get(lw_shared::tune::TAX)), MUTE);
+        c.text(small, x + PAD, fy + (ACTION_H - small.line) / 2, &format!("Click an item in your pack to sell it. {}% tax on sales.", g.tune.get(lw_shared::tune::TAX)), MUTE);
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);
         }
@@ -1104,7 +1109,7 @@ impl Trade {
     fn ex_kind(&mut self, c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32) {
         use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
         let small = &art.small;
-        c.text(small, x + 16, y + TITLE_H + 8, &format!("Slot {}  -  new offer", self.ex.slot + 1), SOFT);
+        c.text(small, x + PAD, y + TITLE_H + 8, &format!("Slot {}  -  new offer", self.ex.slot + 1), SOFT);
         let (cw, ch) = (240, 150);
         let cy = y + TITLE_H + 40 + (h - TITLE_H - 40 - 60 - ch) / 2;
         for (i, (title, line, buy, col)) in [("Buy", "Offer gold for an item", true, ACCENT), ("Sell", "List an item from your pack", false, RESIN)].into_iter().enumerate() {
@@ -1121,7 +1126,7 @@ impl Trade {
             }
         }
         let fy = Self::ex_footer(c, x, y, w, h);
-        if button(c, small, ev, x + 16, fy, ACTION_W, ACTION_H, "Back", true) {
+        if button(c, small, ev, x + PAD, fy, ACTION_W, ACTION_H, "Back", true) {
             self.ex.mode = Mode::Slots;
         }
     }
@@ -1130,14 +1135,14 @@ impl Trade {
     fn ex_pick(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32, buy: bool, out: &mut Vec<TradeReq>) {
         use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
         let small = &art.small;
-        c.text(small, x + 16, y + TITLE_H + 8, &format!("Slot {}  -  {}", self.ex.slot + 1, if buy { "choose what to buy" } else { "choose what to sell" }), SOFT);
+        c.text(small, x + PAD, y + TITLE_H + 8, &format!("Slot {}  -  {}", self.ex.slot + 1, if buy { "choose what to buy" } else { "choose what to sell" }), SOFT);
         let mut choices: Vec<(u64, u32)> = Vec::new();
         let mut top = y + TITLE_H + 32;
         if buy {
             const TABS: [&str; 7] = ["Goods", "Weapons", "Abilities", "Armour", "Rings", "Keys", "Eggs"];
-            let tw = (w - 32 - 6 * 6) / 7;
+            let tw = (w - 2 * PAD - 6 * 6) / 7;
             for (i, t) in TABS.iter().enumerate() {
-                if crate::ui::toggle(c, small, ev, x + 16 + i as i32 * (tw + 6), top, tw, 28, t, self.ex.tab == i as u8, true) {
+                if crate::ui::toggle(c, small, ev, x + PAD + i as i32 * (tw + 6), top, tw, 28, t, self.ex.tab == i as u8, true) {
                     self.ex.tab = i as u8;
                 }
             }
@@ -1180,7 +1185,7 @@ impl Trade {
             c.text(small, x + (w - small.width(b)) / 2, my + 26, b, MUTE);
         }
         let (s, pitch) = (48, 54);
-        let per = ((w - 32 + 6) / pitch) as usize;
+        let per = ((w - 2 * PAD + 6) / pitch) as usize;
         let left = x + (w - (per as i32 * pitch - 6)) / 2;
         let mut tip = None;
         for (i, &(code, n)) in choices.iter().enumerate() {
@@ -1198,7 +1203,7 @@ impl Trade {
             }
         }
         let fy = Self::ex_footer(c, x, y, w, h);
-        if button(c, small, ev, x + 16, fy, ACTION_W, ACTION_H, "Back", true) {
+        if button(c, small, ev, x + PAD, fy, ACTION_W, ACTION_H, "Back", true) {
             self.ex.mode = Mode::Kind;
         }
         if let Some(t) = tip {
@@ -1226,7 +1231,7 @@ impl Trade {
         let held = if buy { q.map_or(town::buy_limit(code), |q| q.limit) } else { held_of(g, code) };
         // Header: the item and what kind of offer.
         let top = y + TITLE_H + 10;
-        skin_slot(c, x + 16, top, 56, 56, false);
+        skin_slot(c, x + PAD, top, 56, 56, false);
         if let Some(sprite) = code_icon(art, code) {
             c.blit_scaled(sprite, x + 44, top + 28, fit_k(48), &Look::PLAIN);
         }
@@ -1235,7 +1240,7 @@ impl Trade {
         // Market facts: label column and value column.
         let mut ly = top + 70;
         let line = |c: &mut Canvas, ly: &mut i32, label: &str, v: String, col: u32| {
-            c.text(small, x + 16, *ly, label, MUTE);
+            c.text(small, x + PAD, *ly, label, MUTE);
             c.text(small, x + 180, *ly, &v, col);
             *ly += 20;
         };
@@ -1262,7 +1267,7 @@ impl Trade {
             ev.click && hot
         };
         let fy = top + 160;
-        let (qx, px) = (x + 16, x + w / 2 + 8);
+        let (qx, px) = (x + PAD, x + w / 2 + 8);
         if field(c, qx, fy, "Quantity", self.ex.qty as u64, self.ex.focus == 1) {
             self.ex.focus = 1;
         }
@@ -1309,7 +1314,7 @@ impl Trade {
         // The sum: label column and value column, like the facts above.
         let total = self.ex.qty as i64 * self.ex.price as i64;
         let mut ty = fy + 92;
-        c.fill(x + 16, ty - 8, w - 32, 1, LINE);
+        c.fill(x + PAD, ty - 8, w - 2 * PAD, 1, LINE);
         if buy {
             line(c, &mut ty, "Total", format!("{} gold, held until it trades", gold_text(total as u64)), RESIN);
             let note = if held == u32::MAX { "none".to_string() } else { format!("{held} more in the next {} hours", g.tune.get(lw_shared::tune::BUY_HOURS)) };
@@ -1336,15 +1341,15 @@ impl Trade {
         };
         let fy = Self::ex_footer(c, x, y, w, h);
         if let Some((t, col)) = why {
-            c.text(small, x + w - 16 - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, col);
+            c.text(small, x + w - PAD - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, col);
         }
-        if button(c, small, ev, x + w - 16 - ACTION_W, fy, ACTION_W, ACTION_H, "Place offer", ok) || (ok && ev.hit(KEY_ENTER)) {
+        if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Place offer", (!ok).then(|| why.map_or("Not ready", |w| w.0))) || (ok && ev.hit(KEY_ENTER)) {
             let code = if !buy && self.ex.picked != 0 && town::plain(self.ex.picked) == code { self.ex.picked } else { code };
             out.push(TradeReq { op: TR_OFFER, a: self.ex.slot, b: buy as u8, code, qty: self.ex.qty, price: self.ex.price });
             self.ex = Ex::default();
             return;
         }
-        if button(c, small, ev, x + 16, fy, ACTION_W, ACTION_H, "Back", true) {
+        if button(c, small, ev, x + PAD, fy, ACTION_W, ACTION_H, "Back", true) {
             self.ex.mode = Mode::Pick { buy };
         }
     }
@@ -1359,7 +1364,7 @@ impl Trade {
             return;
         }
         let top = y + TITLE_H + 10;
-        skin_slot(c, x + 16, top, 56, 56, false);
+        skin_slot(c, x + PAD, top, 56, 56, false);
         if let Some(sprite) = code_icon(art, o.code) {
             c.blit_scaled(sprite, x + 44, top + 28, fit_k(48), &Look::PLAIN);
         }
@@ -1375,11 +1380,11 @@ impl Trade {
         };
         c.text(small, x + 86, top + 34, &format!("{state}  -  slot {}", self.ex.slot + 1), col);
         let by = top + 72;
-        c.fill(x + 16, by, w - 32, 10, 0x060B11);
-        c.fill(x + 16, by, ((w - 32) as u64 * o.done as u64 / o.qty.max(1) as u64) as i32, 10, if o.aborted { 0x8A2A1C } else { 0x3E8A2E });
+        c.fill(x + PAD, by, w - 2 * PAD, 10, 0x060B11);
+        c.fill(x + PAD, by, ((w - 2 * PAD) as u64 * o.done as u64 / o.qty.max(1) as u64) as i32, 10, if o.aborted { 0x8A2A1C } else { 0x3E8A2E });
         let mut ly = by + 24;
         let mut row = |label: &str, t: String, col: u32| {
-            c.text(small, x + 16, ly, label, MUTE);
+            c.text(small, x + PAD, ly, label, MUTE);
             c.text(small, x + 180, ly, &t, col);
             ly += 22;
         };
@@ -1394,15 +1399,15 @@ impl Trade {
         let fy = Self::ex_footer(c, x, y, w, h);
         if full {
             let t = "Pack full: make room to collect";
-            c.text(small, x + w - 16 - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, EMBER);
+            c.text(small, x + w - PAD - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, EMBER);
         }
-        if button(c, small, ev, x + w - 16 - ACTION_W, fy, ACTION_W, ACTION_H, "Collect", o.gold > 0 || o.items > 0) {
+        if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Collect", (o.gold == 0 && o.items == 0).then_some("Nothing to collect yet")) {
             out.push(TradeReq { op: TR_COLLECT, a: self.ex.slot, ..TradeReq::default() });
         }
-        if button(c, small, ev, x + 16 + ACTION_W + 8, fy, ACTION_W, ACTION_H, "Abort offer", live) {
+        if crate::ui::button_why(c, small, ev, x + PAD + ACTION_W + crate::ui::SP_M, fy, ACTION_W, ACTION_H, "Abort offer", (!live).then_some("This offer is finished")) {
             out.push(TradeReq { op: TR_ABORT, a: self.ex.slot, ..TradeReq::default() });
         }
-        if button(c, small, ev, x + 16, fy, ACTION_W, ACTION_H, "Back", true) {
+        if button(c, small, ev, x + PAD, fy, ACTION_W, ACTION_H, "Back", true) {
             self.ex.mode = Mode::Slots;
         }
     }

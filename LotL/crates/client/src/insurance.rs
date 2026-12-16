@@ -84,20 +84,20 @@ impl Insurance {
             return over;
         }
         let note = if g.soft { "Softcore keeps worn gear through death." } else { "Permadeath loses worn and carried gear on death." };
-        c.text(small, x + 14, y + 50, &clip_text(small, note, w - 28), SOFT);
+        c.text(small, x + crate::ui::PAD, y + 50, &clip_text(small, note, w - 2 * crate::ui::PAD), SOFT);
         // A permadeath character may convert to softcore, once, for good (asked twice: it
         // cannot be undone). There is no way back.
         let fy = y + h - 42;
         c.fill(x + 10, fy - 10, w - 20, 1, LINE);
         let mode = if g.mode_swapped { "Softcore (converted)" } else if g.soft { "Softcore" } else { "Permadeath" };
-        c.text(small, x + 14, fy + (ACTION_H - small.line) / 2, mode, FROST);
+        c.text(small, x + crate::ui::PAD, fy + (ACTION_H - small.line) / 2, mode, FROST);
         if self.confirm {
             let t = "No way back";
-            c.text(small, x + w - 14 - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, crate::ui::EMBER);
+            c.text(small, x + w - crate::ui::PAD - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, crate::ui::EMBER);
         }
         if !g.soft {
             let label = if self.confirm { "Confirm" } else { "Convert to Softcore" };
-            if button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, label, true) {
+            if button(c, small, ev, x + w - crate::ui::PAD - ACTION_W, fy, ACTION_W, ACTION_H, label, true) {
                 if self.confirm {
                     self.switch = true;
                 }

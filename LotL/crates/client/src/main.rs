@@ -114,6 +114,8 @@ struct Args {
     mouse_at: Option<(i32, i32)>,
     /// Headless UI fixture: clicks at canvas points on given frames (`--clicks x,y@f;...`).
     clicks: Vec<(i32, i32, u64)>,
+    /// Headless UI fixture: key presses on given frames (`--keys tab@f;shift+tab@f;space@f`).
+    keys: Vec<(u8, bool, u64)>,
     /// Headless UI fixture: start with auto-fire on (`--autofire`).
     autofire: bool,
     /// Headless: say this in chat once in the world.
@@ -140,7 +142,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -169,6 +171,20 @@ fn args() -> Args {
                     let (p, f) = c.split_once('@')?;
                     let (x, y) = p.split_once(',')?;
                     Some((x.parse().ok()?, y.parse().ok()?, f.parse().ok()?))
+                }).collect()
+            }
+            "--keys" => {
+                a.keys = it.next().unwrap_or_default().split(';').filter_map(|c| {
+                    let (k, f) = c.split_once('@')?;
+                    let (shift, k) = k.strip_prefix("shift+").map_or((false, k), |k| (true, k));
+                    let code = match k {
+                        "tab" => lw_draw::platform::KEY_TAB,
+                        "space" => lw_draw::platform::KEY_SPACE,
+                        "enter" => lw_draw::platform::KEY_ENTER,
+                        "esc" => lw_draw::platform::KEY_ESC,
+                        _ => return None,
+                    };
+                    Some((code, shift, f.parse().ok()?))
                 }).collect()
             }
             "--mouse" => a.mouse_at = it.next().and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))),
@@ -685,6 +701,13 @@ fn main() {
                     (ev.mouse, ev.click) = ((x, y), true);
                 }
             }
+            ev.keys[0x10] = false;
+            for &(k, shift, f) in &args.keys {
+                if frames == f {
+                    ev.pressed.push(k);
+                    ev.keys[0x10] = shift;
+                }
+            }
         }
         let view_w = canvas.w as i32 - ui::SIDEBAR;
         textbox::frame(&mut ev);
@@ -709,6 +732,12 @@ fn main() {
             settings.zoom = tiles_across as u32;
         }
         tiles_across = settings.zoom as f32;
+        // Keyboard focus (Tab through a window's buttons): only while a window is open and no
+        // text field has the keyboard, so Tab, Enter and Space keep their game meaning otherwise.
+        let window_open = session.as_ref().is_some_and(|(g, _)| {
+            page != ui::Page::Closed || stations.open.is_some() || g.workshop.open.is_some() || ascend.open || insure.open || journeys.any() || g.pets.open || admin.open
+        });
+        ui::focus_begin(&mut ev, window_open && !talk.typing && !reporter.open && !stations.typing() && !admin.typing());
         let before = settings;
         if args.zoom_sweep && session.is_some() {
             tiles_across = 26.0 + 10.0 * (sweep_frame as f32 * 0.37).sin();
@@ -868,6 +897,10 @@ fn main() {
                     let (x, y) = (g.pos.x as f32 / game::UNITS, g.pos.y as f32 / game::UNITS);
                     g.bags.push(game::Bag { x, y, items });
                     args.fixture = args.fixture.replace("bag", "");
+                }
+                if fx("ask") && g.barter_asks.is_empty() {
+                    // A trade request from a made-up player, for shots of the request card.
+                    g.barter_asks.push((u16::MAX, "Kestrel".into(), now));
                 }
                 if fx("event") && !g.journal.event.active {
                     let boss = g.content.regions.iter().find_map(|r| r.boss).unwrap_or(0);
@@ -1276,6 +1309,7 @@ fn main() {
             }
             // The item being carried, over every window.
             ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), hud.item_tip.as_ref()]);
+            ui::draw_why(&mut canvas, &art);
             if let (true, Some(keys)) = (args.headless, &args.tip) {
                 let across = keys.split(',').count().max(1) as i32;
                 for (n, key) in keys.split(',').enumerate() {

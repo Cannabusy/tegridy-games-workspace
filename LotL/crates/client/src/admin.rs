@@ -144,6 +144,11 @@ impl Admin {
     }
 
     /// While a text box has the keyboard, typing goes there. Returns a request if Enter sent one.
+    /// A text field of the panel has the keyboard.
+    pub fn typing(&self) -> bool {
+        self.open && self.focus.is_some()
+    }
+
     pub fn keys(&mut self, ev: &mut Events, g: &Game) -> Option<AdminReq> {
         if !self.open {
             self.focus = None;
@@ -452,19 +457,19 @@ impl Admin {
                 match (hover, to) {
                     (Some(it), Some(p)) => {
                         let t = if it.count > 1 { format!("{} x{} to {}", it.name, it.count, p.name) } else { format!("{} to {}", it.name, p.name) };
-                        c.text(small, x + 14, fy, &clip_text(small, &t, w - 150), RESIN);
+                        c.text(small, x + crate::ui::PAD, fy, &clip_text(small, &t, w - 150), RESIN);
                     }
                     (None, Some(p)) => {
-                        c.text(small, x + 14, fy, &clip_text(small, &format!("Click an item to give it to {}", p.name), w - 150), MUTE);
+                        c.text(small, x + crate::ui::PAD, fy, &clip_text(small, &format!("Click an item to give it to {}", p.name), w - 150), MUTE);
                     }
                     _ => {}
                 }
                 let pages = shown.len().div_ceil(cols).saturating_sub(rows) + 1;
                 let t = format!("{} items  {} / {pages}", shown.len(), self.scroll + 1);
-                c.text(small, x + w - 14 - small.width(&t), fy, &t, SOFT);
+                c.text(small, x + w - crate::ui::PAD - small.width(&t), fy, &t, SOFT);
             }
             Tab::Bots => {
-                let (sx, sw) = (x + 14, w - 28);
+                let (sx, sw) = (x + crate::ui::PAD, w - 2 * crate::ui::PAD);
                 let mut sy = top;
                 let can = panel.here_cap > 0;
                 c.text(body, sx, sy - 2, &clip_text(body, &panel.here, sw - 160), FROST);
@@ -579,10 +584,10 @@ impl Admin {
             }
             Tab::Reports => {
                 if panel.reports.is_empty() {
-                    c.text(small, x + 14, top, "No bug reports yet.", MUTE);
+                    c.text(small, x + crate::ui::PAD, top, "No bug reports yet.", MUTE);
                     return (out, over);
                 }
-                c.text(small, x + 14, top, "Newest first. Every report is also in reports.log on the server.", MUTE);
+                c.text(small, x + crate::ui::PAD, top, "Newest first. Every report is also in reports.log on the server.", MUTE);
                 let mut lines: Vec<(String, bool)> = Vec::new();
                 for r in &panel.reports {
                     for (i, l) in wrap(small, r, w - 40).into_iter().enumerate() {
@@ -593,11 +598,11 @@ impl Admin {
                 let rows = ((h - 80) / 17) as usize;
                 self.scroll = self.scroll.min(lines.len().saturating_sub(rows));
                 for (i, (l, first)) in lines.iter().skip(self.scroll).take(rows).enumerate() {
-                    c.text(small, x + 14 + if *first { 0 } else { 12 }, top + 22 + i as i32 * 17, l, if *first { FROST } else { SOFT });
+                    c.text(small, x + crate::ui::PAD + if *first { 0 } else { 12 }, top + 22 + i as i32 * 17, l, if *first { FROST } else { SOFT });
                 }
             }
             Tab::Mutes => {
-                let (sx, sw) = (x + 14, w - 28);
+                let (sx, sw) = (x + crate::ui::PAD, w - 2 * crate::ui::PAD);
                 let mut sy = top;
                 c.text(small, sx, sy, "Mute an account by name (offline too): no chat, whispers or clan chat.", MUTE);
                 sy += 20;
@@ -631,7 +636,7 @@ impl Admin {
                 }
             }
             Tab::Server => {
-                let (sx, sw) = (x + 14, w - 28);
+                let (sx, sw) = (x + crate::ui::PAD, w - 2 * crate::ui::PAD);
                 let mut sy = top;
                 c.text(small, sx, sy, "Announce to everyone on this world", MUTE);
                 sy += 20;

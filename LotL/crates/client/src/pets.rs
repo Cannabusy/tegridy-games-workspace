@@ -19,6 +19,9 @@ use lw_shared::pet::{self, Book, Egg, Look as PetLook};
 use std::collections::HashMap;
 use std::path::Path;
 
+/// Why a pet button is off away from the incubator.
+const AT_INCUBATOR: &str = "Do this at the incubator in your hideout";
+
 // The kernel's pet requests (`lw_kernel::world::pets::PET_*`).
 pub const PET_BUY: u8 = 1;
 pub const PET_INCUBATE: u8 = 2;
@@ -708,7 +711,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     // As tall as its content: pets, incubator and eggs, the egg shop, a line for notes.
     let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 680, 566);
     let hover = inside(ev, x, y, w, h);
-    let closed = crate::ui::window(c, art, ev, x, y, w, h, "Pets", 0xFF8FC8);
+    let closed = crate::ui::window(c, art, ev, x, y, w, h, "Pets", crate::ui::PETS);
     let where_ = if at_sitter { "At the incubator" } else { "Visit the incubator in your hideout to buy, hatch and train" };
     c.text(small, x + 70, y + 16, where_, if at_sitter { HAZE } else { MUTE });
     crate::ui::title_note(c, art, x, y, w, &format!("{} gold", lw_shared::item::short_gold(gold as i64)), RESIN);
@@ -718,7 +721,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     }
 
     // Your pets: thirty places, six by five.
-    let (gx, gy, cell, cols) = (x + 14, y + 46, 48, 6);
+    let (gx, gy, cell, cols) = (x + crate::ui::PAD, y + 46, 48, 6);
     c.text(small, gx, gy, &format!("Your pets  {}/{}", st.book.pets.len(), pet::MAX_PETS), MUTE);
     for i in 0..pet::MAX_PETS {
         let (cx, cy) = (gx + (i as i32 % cols) * (cell + 4), gy + 20 + (i as i32 / cols) * (cell + 4));
@@ -771,14 +774,16 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         }
         let up = pet::upgrade_price(p.rarity, p.level);
         let up_label = if p.level >= pet::MAX_LEVEL { "Max level".to_string() } else { format!("Level up  {}", lw_shared::item::short_gold(up as i64)) };
-        if button(c, small, ev, dx + 20 + bw, by, bw, 24, &up_label, at_sitter && p.level < pet::MAX_LEVEL && gold >= up) {
+        let why = if p.level >= pet::MAX_LEVEL { Some("Already at the top level") } else if !at_sitter { Some(AT_INCUBATOR) } else if gold < up { Some("Not enough gold") } else { None };
+        if crate::ui::button_why(c, small, ev, dx + 20 + bw, by, bw, 24, &up_label, why) {
             act = Some((PET_UPGRADE, i));
         }
         let rr = pet::reroll_price(p.rarity);
-        if button(c, small, ev, dx + 10, by + 30, bw, 24, &format!("Reroll  {}", lw_shared::item::short_gold(rr as i64)), at_sitter && gold >= rr) {
+        let why = if !at_sitter { Some(AT_INCUBATOR) } else if gold < rr { Some("Not enough gold") } else { None };
+        if crate::ui::button_why(c, small, ev, dx + 10, by + 30, bw, 24, &format!("Reroll  {}", lw_shared::item::short_gold(rr as i64)), why) {
             act = Some((PET_REROLL, i));
         }
-        if button(c, small, ev, dx + 20 + bw, by + 30, bw, 24, "Release", at_sitter) {
+        if crate::ui::button_why(c, small, ev, dx + 20 + bw, by + 30, bw, 24, "Release", (!at_sitter).then_some(AT_INCUBATOR)) {
             act = Some((PET_RELEASE, i));
         }
     } else {
@@ -846,14 +851,15 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     // The Pet Sitter's eggs for sale.
     let sy = iy + 20 + 3 * (eh + 3) + 10;
     c.text(small, gx, sy, "Buy an egg", MUTE);
-    let bw = (w - 28 - 4 * 8) / 5;
+    let bw = (w - 2 * crate::ui::PAD - 4 * 8) / 5;
     // Only what this world's Pet Sitter sells (REV-011: rarer eggs are found, never bought).
     for r in (0..pet::RARITIES).filter(|&r| g.workshop.eggs.sells(r as u8)) {
         let price = pet::EGG_PRICE[r];
         let bx = gx + r as i32 * (bw + 8);
         let ok = at_sitter && gold >= price && st.book.eggs.len() < pet::MAX_EGGS;
         c.fill(bx, sy + 20, bw, 4, pet::RARITY_COLOR[r]);
-        if button(c, small, ev, bx, sy + 24, bw, 40, "", ok) {
+        let why = if !at_sitter { Some(AT_INCUBATOR) } else if gold < price { Some("Not enough gold") } else if st.book.eggs.len() >= pet::MAX_EGGS { Some("Your egg basket is full") } else { None };
+        if crate::ui::button_why(c, small, ev, bx, sy + 24, bw, 40, "", why.filter(|_| !ok)) {
             act = Some((PET_BUY, r as u8));
         }
         egg_icon(c, art, Egg { rarity: r as u8, look: pet::EGG_LOOKS[r][0] }, bx + 18, sy + 58, 2.0, 0);

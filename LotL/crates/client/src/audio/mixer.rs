@@ -394,16 +394,24 @@ mod tests {
 
     #[test]
     fn voice_lines_duck_the_music_and_can_be_cut_off() {
+        // Deterministic (REV-020): the music file is read on another thread, so wait until its
+        // deck is playing at full level before measuring, and measure the duck gain itself
+        // rather than the loudness of whichever passage of the track happens to be playing.
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
         let mut m = mixer();
         m.sounds.insert("voice/hello".into(), Arc::from(vec![0.0f32; RATE as usize * 3]));
         m.music(Some(Track { path: dir.join("Lobby1.mp3"), gain: 1.0 }), 0.1);
-        run(&mut m, 4.0);
-        let before = rms(&run(&mut m, 1.0));
+        let start = std::time::Instant::now();
+        while !m.decks.iter().any(|d| d.level >= 1.0) {
+            assert!(start.elapsed().as_secs() < 30, "the track never started: {:?}", m.notes);
+            run(&mut m, 0.1);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!((m.duck - 1.0).abs() < 1e-6, "no duck before a voice");
         m.play("voice/hello", "", Channel::Voice, 1.0, false);
         run(&mut m, 0.5);
-        let ducked = rms(&run(&mut m, 1.0));
-        assert!(ducked < before * 0.6, "music dips under a voice: {before} -> {ducked}");
+        assert!((m.duck - DUCK).abs() < 1e-6, "music dips under a voice: duck {}", m.duck);
+        assert!(DUCK < 0.6);
         m.stop("voice/hello");
         assert_eq!(m.playing(), 0);
         run(&mut m, 1.0);

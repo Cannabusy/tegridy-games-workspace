@@ -30,6 +30,26 @@ pub const MUTE: u32 = 0x7F97AA;
 pub const SOFT: u32 = 0xB6CAD8;
 /// Disabled and placeholder text: dim, but at least 3:1 on every panel (checklist 5.1).
 pub const DIM: u32 = 0x617385;
+/// Spacing steps (UI_DESIGN_SYSTEM.md): new layout uses these names, not bare numbers.
+pub const SP_XS: i32 = 4;
+pub const SP_S: i32 = 6;
+pub const SP_M: i32 = 8;
+/// A window's inner side margin, and the gap between a label and its control.
+pub const PAD: i32 = 14;
+pub const SP_L: i32 = 24;
+pub const SP_XL: i32 = 48;
+/// Reward and highlight gold (prestige, pass tiers). Never used as a ring round windows.
+pub const REWARD: u32 = 0xFFD36A;
+/// Premium pass marks.
+pub const PREMIUM: u32 = 0xFFB347;
+/// Station window accents (title bar strip only), one per hideout station.
+pub const FORGE: u32 = 0xFF9A3A;
+pub const BENCH: u32 = 0xD8A060;
+pub const ENCHANT: u32 = 0xB57CFF;
+pub const ALCHEMY: u32 = 0x6FE0C0;
+pub const PETS: u32 = 0xFF8FC8;
+/// Station accents by workshop station index.
+pub const STATION_ACCENTS: [u32; 4] = [FORGE, BENCH, ENCHANT, ALCHEMY];
 
 /// Width of the sidebar. The world is drawn in what is left of the window.
 pub const SIDEBAR: i32 = 290;
@@ -68,9 +88,77 @@ pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
     ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
 }
 
-/// A button. Returns true on the frame it is clicked.
+// ---- Keyboard focus (checklist 4.3) ---------------------------------------------------------
+// Tab / Shift+Tab walk the buttons and toggles drawn this frame, in drawing order; Enter or
+// Space presses the focused one; Esc or any mouse click drops focus. While nothing has focus,
+// Enter and Space keep their game meaning (chat, interact).
+
+thread_local! {
+    /// The focused control's index in drawing order, if any.
+    static FOCUS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    /// Controls drawn so far this frame, and in the last frame.
+    static DRAWN: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+    /// Enter or Space went down this frame with something focused.
+    static PRESS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Starts a frame's keyboard focus. Call once per frame before any window is drawn.
+/// `allowed`: off while a text field or the chat has the keyboard.
+pub fn focus_begin(ev: &mut Events, allowed: bool) {
+    let (now, last) = DRAWN.with(|d| d.get());
+    // A different set of controls (a window opened or closed): focus starts over.
+    if now != last {
+        FOCUS.with(|f| f.set(None));
+    }
+    DRAWN.with(|d| d.set((0, now)));
+    PRESS.with(|p| p.set(false));
+    if !allowed || ev.click || ev.hit(lw_draw::platform::KEY_ESC) {
+        FOCUS.with(|f| f.set(None));
+        return;
+    }
+    if ev.hit(lw_draw::platform::KEY_TAB) && now > 0 {
+        let back = ev.down(0x10);
+        FOCUS.with(|f| {
+            f.set(Some(match (f.get(), back) {
+                (None, false) => 0,
+                (None, true) => now - 1,
+                (Some(i), false) => (i + 1) % now,
+                (Some(i), true) => (i + now - 1) % now,
+            }))
+        });
+        ev.pressed.retain(|&k| k != lw_draw::platform::KEY_TAB);
+    }
+    if FOCUS.with(|f| f.get()).is_some() && (ev.hit(lw_draw::platform::KEY_ENTER) || ev.hit(lw_draw::platform::KEY_SPACE)) {
+        PRESS.with(|p| p.set(true));
+        ev.pressed.retain(|&k| k != lw_draw::platform::KEY_ENTER && k != lw_draw::platform::KEY_SPACE);
+        ev.text.retain(|&ch| ch != ' ');
+    }
+}
+
+/// Counts one focusable (enabled) control; true if it has the focus.
+fn focus_take(enabled: bool) -> bool {
+    // Disabled controls are skipped: Tab never lands on something that cannot be pressed.
+    if !enabled {
+        return false;
+    }
+    let i = DRAWN.with(|d| {
+        let (n, l) = d.get();
+        d.set((n + 1, l));
+        n
+    });
+    FOCUS.with(|f| f.get()) == Some(i)
+}
+
+/// The focus ring: a 2 px accent outline just outside the control.
+fn focus_ring(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
+    c.outline(x - 2, y - 2, w + 4, h + 4, ACCENT);
+    c.outline(x - 3, y - 3, w + 6, h + 6, ACCENT);
+}
+
+/// A button. Returns true on the frame it is clicked (or pressed from the keyboard).
 pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
-    let hot = enabled && inside(ev, x, y, w, h);
+    let focused = focus_take(enabled);
+    let hot = enabled && (inside(ev, x, y, w, h) || focused);
     skin::get().frame(c, if !enabled { Frame::ButtonOff } else if hot { Frame::ButtonHot } else { Frame::Button }, x, y, w, h);
     // Pressed (held down on it): a darker face and the label a pixel lower (checklist 4.1).
     let down = hot && ev.lmb;
@@ -78,17 +166,45 @@ pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
         c.shade(x + 1, y + 1, w - 2, h - 2, 0x000000, 70);
     }
     c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 + down as i32, label, if !enabled { DIM } else if hot { FROST } else { SOFT });
-    if hot && ev.click {
+    if focused {
+        focus_ring(c, x, y, w, h);
+    }
+    let hit = (hot && ev.click) || (focused && PRESS.with(|p| p.get()));
+    if hit {
         crate::audio::ui("click");
     }
-    hot && ev.click
+    hit
+}
+
+/// A button that may be off for a reason: `why` None is on; Some(reason) is off, and the
+/// reason shows on hover (checklist 4.1), drawn last in the frame by `draw_why`.
+#[allow(clippy::too_many_arguments)]
+pub fn button_why(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, why: Option<&str>) -> bool {
+    if let Some(r) = why.filter(|r| !r.is_empty() && inside(ev, x, y, w, h)) {
+        HOVER_WHY.with(|t| *t.borrow_mut() = Some((ev.mouse.0 + 14, ev.mouse.1 + 16, r.to_string())));
+    }
+    button(c, font, ev, x, y, w, h, label, why.is_none())
+}
+
+thread_local! {
+    /// The reason of the disabled button under the mouse, this frame.
+    static HOVER_WHY: std::cell::RefCell<Option<(i32, i32, String)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Draws the hovered disabled button's reason over everything, and clears it for the next frame.
+pub fn draw_why(c: &mut Canvas, art: &Art) {
+    if let Some((x, y, t)) = HOVER_WHY.with(|t| t.borrow_mut().take()) {
+        let y = y.min(c.h as i32 - art.small.line - 12);
+        text_tip(c, art, x, y, &t);
+    }
 }
 
 /// One of a set of choices (a segmented button): the chosen one is lit with an accent bar
 /// along its foot, so the state reads without brackets or colour alone. Returns true on click.
 #[allow(clippy::too_many_arguments)]
 pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, on: bool, enabled: bool) -> bool {
-    let hot = enabled && inside(ev, x, y, w, h);
+    let focused = focus_take(enabled);
+    let hot = enabled && (inside(ev, x, y, w, h) || focused);
     let f = if !enabled { Frame::ButtonOff } else if on || hot { Frame::ButtonHot } else { Frame::Button };
     skin::get().frame(c, f, x, y, w, h);
     if on {
@@ -100,10 +216,14 @@ pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
     }
     let col = if !enabled { DIM } else if on || hot { FROST } else { MUTE };
     c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 - 1 + down as i32, label, col);
-    if hot && ev.click {
+    if focused {
+        focus_ring(c, x, y, w, h);
+    }
+    let hit = (hot && ev.click) || (focused && PRESS.with(|p| p.get()));
+    if hit {
         crate::audio::ui("click");
     }
-    hot && ev.click
+    hit
 }
 
 // ---- Windows (UX-006) -------------------------------------------------------------------------
@@ -144,10 +264,10 @@ pub fn close_button(c: &mut Canvas, ev: &Events, x: i32, y: i32) -> bool {
 /// `x + w - 44`.
 #[allow(clippy::too_many_arguments)]
 pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
-    c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
+    c.shade(x - SP_XS, y - SP_XS, w + 2 * SP_XS, h + 2 * SP_XS, 0x000000, 120);
     skin::panel(c, x, y, w, h);
     c.fill(x + 1, y + 1, w - 2, 2, accent);
-    c.text(&art.body, x + 14, y + 10, &clip_text(&art.body, title, w - 120), FROST);
+    c.text(&art.body, x + PAD, y + 10, &clip_text(&art.body, title, w - 120), FROST);
     c.fill(x + 10, y + TITLE_H - 4, w - 20, 1, LINE);
     close_button(c, ev, x + w - 34, y + 9)
 }
@@ -159,19 +279,19 @@ pub fn title_note(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, text: &str,
 
 /// A one-line tooltip box at (x, y), kept inside the canvas.
 pub fn text_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, text: &str) {
-    let tw = art.small.width(text) + 16;
-    let x = x.min(c.w as i32 - tw - 4);
-    skin::boxed(c, x, y, tw, art.small.line + 8);
-    c.text(&art.small, x + 8, y + 4, text, FROST);
+    let tw = art.small.width(text) + 2 * SP_M;
+    let x = x.min(c.w as i32 - tw - SP_XS);
+    skin::boxed(c, x, y, tw, art.small.line + SP_M);
+    c.text(&art.small, x + SP_M, y + SP_XS, text, FROST);
 }
 
 /// The "Space   Do this" prompt at a station or NPC, bottom middle. True when clicked.
 pub fn space_prompt(c: &mut Canvas, art: &Art, ev: &Events, view_w: i32, text: &str) -> bool {
-    let tw = art.body.width(text) + 28;
+    let tw = art.body.width(text) + 2 * PAD;
     let (x, y) = crate::chat::prompt_at(view_w, c.h as i32, tw, 36);
     let hot = inside(ev, x, y, tw, 36);
     c.panel(x, y, tw, 36, if hot { PANEL_2 } else { PANEL }, ACCENT);
-    c.text(&art.body, x + 14, y + 6, text, FROST);
+    c.text(&art.body, x + PAD, y + SP_S, text, FROST);
     hot && ev.click
 }
 
@@ -267,7 +387,7 @@ pub const ROW_H: i32 = 24;
 
 /// Size of one requirement cell and the gap between cells.
 pub const NEED_CELL: i32 = 40;
-pub const NEED_GAP: i32 = 6;
+pub const NEED_GAP: i32 = SP_S;
 
 /// Height a requirement grid of `n` entries takes in `w` pixels (cells wrap to new rows).
 pub fn need_grid_h(n: usize, w: i32) -> i32 {
@@ -412,8 +532,17 @@ pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8
         }
         shadow(c, art, x + cw / 2, y + ch - 50);
         art.atlas.draw(c, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, 16384, At::Time(now + card as f64 * 0.3), x + cw / 2, y + ch - 52, &Look::PLAIN);
-        let name = clip_text(&art.small, def.name, cw - 6);
-        c.label(&art.small, x + (cw - art.small.width(&name)) / 2, y + ch - 26, &name, if chosen { CLASS_COLOR[i] } else { SOFT });
+        // The whole name, never cut (UX-008): the small font, else the tag font, else two lines.
+        let col = if chosen { CLASS_COLOR[i] } else { SOFT };
+        if art.small.width(def.name) <= cw - 6 {
+            c.label(&art.small, x + (cw - art.small.width(def.name)) / 2, y + ch - 26, def.name, col);
+        } else if art.tag.width(def.name) <= cw - 6 || !def.name.contains(' ') {
+            c.label(&art.tag, x + (cw - art.tag.width(def.name)) / 2, y + ch - 24, def.name, col);
+        } else {
+            let (a, b) = def.name.split_once(' ').unwrap_or((def.name, ""));
+            c.label(&art.tag, x + (cw - art.tag.width(a)) / 2, y + ch - 30, a, col);
+            c.label(&art.tag, x + (cw - art.tag.width(b)) / 2, y + ch - 30 + art.tag.line, b, col);
+        }
         if hot && ev.click {
             *chosen_class = i as u8;
         }
@@ -949,10 +1078,10 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         for st in 0..ws::STATIONS as u8 {
             let v = ws::spot(&g.map, st);
             let (pat, col, what): (&[&str], u32, &str) = match st {
-                ws::FORGE => (&MINI_ANVIL, 0xFF9A3A, "Raise an item's rarity with ore"),
-                ws::BENCH => (&MINI_BENCH, 0xD8A060, "Make gear from materials"),
-                ws::ENCHANT => (&MINI_STAR, 0xB57CFF, "Reroll enchantments"),
-                _ => (&MINI_FLASK, 0x6FE0C0, "Brew potions from herbs"),
+                ws::FORGE => (&MINI_ANVIL, FORGE, "Raise an item's rarity with ore"),
+                ws::BENCH => (&MINI_BENCH, BENCH, "Make gear from materials"),
+                ws::ENCHANT => (&MINI_STAR, ENCHANT, "Reroll enchantments"),
+                _ => (&MINI_FLASK, ALCHEMY, "Brew potions from herbs"),
             };
             marks.push((v.x as f32 / ONE as f32, v.y as f32 / ONE as f32, pat, col, ws::NAMES[st as usize].to_string(), what));
         }
@@ -2184,7 +2313,7 @@ pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     let lead = if icon.is_some() { CELL + 10 } else { 0 };
     let head_h = if icon.is_some() { CELL + 10 } else if t.sub.is_empty() { 28 } else { 46 };
     let line_h = |l: &str| if l == TIP_RULE { 11 } else { 18 };
-    let tw = t.lines.iter().filter(|(l, _)| l != TIP_RULE).map(|(l, _)| small.width(l)).max().unwrap_or(0).max(lead + body.width(&t.name)).max(lead + small.width(&t.sub)) + 24;
+    let tw = t.lines.iter().filter(|(l, _)| l != TIP_RULE).map(|(l, _)| small.width(l)).max().unwrap_or(0).max(lead + body.width(&t.name)).max(lead + small.width(&t.sub)) + SP_L;
     let th = 6 + head_h + t.lines.iter().map(|(l, _)| line_h(l)).sum::<i32>() + 6;
     let h = c.h as i32;
     // Left of the mouse when there is room (the sidebar is on the right), else right of it.

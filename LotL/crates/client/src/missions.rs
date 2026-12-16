@@ -23,8 +23,10 @@ use lw_shared::town;
 
 const SKIN: &str = "sand-nomad";
 pub const NAME: &str = "The Wayfinder";
-const GOLD: u32 = 0xFFD36A;
-const PREMIUM: u32 = 0xFFB347;
+const GOLD: u32 = crate::ui::REWARD;
+const PREMIUM: u32 = crate::ui::PREMIUM;
+/// Why a mission button is off away from the Wayfinder.
+const AT_WAYFINDER: &str = "Do this at the Wayfinder in Pocket Dim";
 
 /// What the client knows: the account's journey and the world event, and when it arrived.
 #[derive(Default)]
@@ -300,10 +302,10 @@ impl Windows {
         crate::ui::title_note(c, art, x, y, w, &note, if self.tab == TAB_SHOP { RESIN } else { MUTE });
         // Tabs, equal widths across the window.
         let ty = y + crate::ui::TITLE_H;
-        let tw = (w - 28 - 6 * (TABS.len() as i32 - 1)) / TABS.len() as i32;
+        let tw = (w - 2 * crate::ui::PAD - 6 * (TABS.len() as i32 - 1)) / TABS.len() as i32;
         for (k, name) in TABS.iter().enumerate() {
             let label = if k as u8 == TAB_PASS && pass_waiting(g) { format!("{name} !") } else { name.to_string() };
-            if crate::ui::toggle(c, small, ev, x + 14 + k as i32 * (tw + 6), ty, tw, crate::ui::ROW_H, &label, self.tab == k as u8, true) {
+            if crate::ui::toggle(c, small, ev, x + crate::ui::PAD + k as i32 * (tw + 6), ty, tw, crate::ui::ROW_H, &label, self.tab == k as u8, true) {
                 self.tab = k as u8;
             }
         }
@@ -312,7 +314,7 @@ impl Windows {
         match self.tab {
             TAB_MISSIONS => self.missions_tab(c, art, g, ev, body, out),
             TAB_CALENDAR => self.calendar_tab(c, art, g, ev, body),
-            TAB_SHOP => self.shop_rect = Some((x + 14, top, w - 28, y + h - top - 14)),
+            TAB_SHOP => self.shop_rect = Some((x + crate::ui::PAD, top, w - 2 * crate::ui::PAD, y + h - top - 14)),
             _ => self.pass_tab(c, art, g, ev, body, out),
         }
         let _ = now;
@@ -342,8 +344,8 @@ impl Windows {
         };
         for (k, m) in j.missions.iter().enumerate() {
             let rh = 80;
-            c.fill(x + 14, ly, w - 28, rh, PANEL_2);
-            c.outline(x + 14, ly, w - 28, rh, if m.ready() { crate::ui::ACCENT } else { LINE });
+            c.fill(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, rh, PANEL_2);
+            c.outline(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, rh, if m.ready() { crate::ui::ACCENT } else { LINE });
             let done_color = if m.claimed { MUTE } else { FROST };
             c.text(body, x + 26, ly + 6, &clip_text(body, &mission_text(m, &g.content), bx - x - 40), done_color);
             let prog = format!("{} / {}", m.have.min(m.need), m.need);
@@ -353,15 +355,16 @@ impl Windows {
             if m.claimed {
                 c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 28, "Done", HAZE);
             } else if m.ready() {
-                if button(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", here) {
+                if crate::ui::button_why(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", (!here).then_some(AT_WAYFINDER)) {
                     out.push((jn::OP_CLAIM, k as u8, 0));
                 }
             } else {
-                if m.handed_in() && button(c, small, ev, bx, ly + 6, ACTION_W, ACTION_H, "Turn in", here) {
+                if m.handed_in() && crate::ui::button_why(c, small, ev, bx, ly + 6, ACTION_W, ACTION_H, "Turn in", (!here).then_some(AT_WAYFINDER)) {
                     out.push((jn::OP_TURN_IN, k as u8, 255));
                 }
                 let can_swap = here && j.rerolls < jn::REROLLS && m.have == 0;
-                if button(c, small, ev, bx, ly + 40, ACTION_W, ACTION_H, "Swap mission", can_swap) {
+                let why = if !here { Some(AT_WAYFINDER) } else if j.rerolls >= jn::REROLLS { Some("No swaps left today") } else if m.have > 0 { Some("Already started") } else { None };
+                if crate::ui::button_why(c, small, ev, bx, ly + 40, ACTION_W, ACTION_H, "Swap mission", why.filter(|_| !can_swap)) {
                     out.push((jn::OP_REROLL, k as u8, 0));
                 }
             }
@@ -369,20 +372,20 @@ impl Windows {
         }
         // The bonus for all three.
         let ready = j.bonus_ready();
-        c.fill(x + 14, ly, w - 28, 48, PANEL_2);
-        c.outline(x + 14, ly, w - 28, 48, if ready { crate::ui::ACCENT } else { LINE });
+        c.fill(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, 48, PANEL_2);
+        c.outline(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, 48, if ready { crate::ui::ACCENT } else { LINE });
         c.text(small, x + 26, ly + 6, "All three", if j.bonus { MUTE } else { FROST });
         let swaps = format!("Swaps left today: {}", jn::REROLLS.saturating_sub(j.rerolls));
         c.text(small, x + 26, ly + 26, &swaps, MUTE);
         rewards(c, &jn::BONUS, x + 26 + small.width(&swaps).max(small.width("All three")) + 18, ly + 11, j.bonus);
         if j.bonus {
             c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 16, "Done", HAZE);
-        } else if button(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", ready && here) {
+        } else if crate::ui::button_why(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else { None }) {
             out.push((jn::OP_BONUS, 0, 0));
         }
         if !here {
             let t = "Claim, turn in and swap at the Wayfinder in Pocket Dim";
-            c.text(small, x + 14, top + h - 30, &clip_text(small, t, w - 28), MUTE);
+            c.text(small, x + crate::ui::PAD, top + h - 30, &clip_text(small, t, w - 2 * crate::ui::PAD), MUTE);
         }
         if let Some(t) = tip {
             crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
@@ -394,12 +397,12 @@ impl Windows {
         let j = &g.journal.state;
         let days = if j.cal_month == jn::month_index(today()) { j.cal_days as usize } else { 0 };
         let note = format!("{days} / {} taken", jn::CALENDAR_DAYS);
-        c.text(small, x + 14, top, &clip_text(small, &note, w - 28), SOFT);
-        let (cols, cw, ch) = (7, (w - 28 - 6 * 6) / 7, 88);
+        c.text(small, x + crate::ui::PAD, top, &clip_text(small, &note, w - 2 * crate::ui::PAD), SOFT);
+        let (cols, cw, ch) = (7, (w - 2 * crate::ui::PAD - 6 * 6) / 7, 88);
         let mut tip = None;
         for d in 1..=jn::CALENDAR_DAYS {
             let k = d as i32 - 1;
-            let (cx, cy) = (x + 14 + (k % cols) * (cw + 6), top + 24 + (k / cols) * (ch + 6));
+            let (cx, cy) = (x + crate::ui::PAD + (k % cols) * (cw + 6), top + 24 + (k / cols) * (ch + 6));
             let taken = d <= days;
             let next = d == days + 1;
             c.fill(cx, cy, cw, ch, if taken { 0x14261A } else { PANEL_2 });
@@ -430,16 +433,16 @@ impl Windows {
         let j = &g.journal.state;
         let tier = jn::pass_tier(j.points);
         let into = if tier >= jn::PASS_TIERS { jn::PASS_STEP } else { j.points % jn::PASS_STEP };
-        c.text(body, x + 14, top, &format!("Tier {tier} / {}", jn::PASS_TIERS), FROST);
+        c.text(body, x + crate::ui::PAD, top, &format!("Tier {tier} / {}", jn::PASS_TIERS), FROST);
         bar(c, x + 140, top + 6, 220, 12, into, jn::PASS_STEP, GOLD);
         c.text(small, x + 368, top + 3, &format!("{} / {} pts", into, jn::PASS_STEP), SOFT);
         let ends = jn::days_left_in_month(today());
-        c.text(small, x + 14, top + 26, &format!("Ends in {ends} day{}", if ends == 1 { "" } else { "s" }), MUTE);
+        c.text(small, x + crate::ui::PAD, top + 26, &format!("Ends in {ends} day{}", if ends == 1 { "" } else { "s" }), MUTE);
         if j.premium {
-            c.text(small, x + w - 14 - small.width("Premium pass active"), top + 3, "Premium pass active", PREMIUM);
+            c.text(small, x + w - crate::ui::PAD - small.width("Premium pass active"), top + 3, "Premium pass active", PREMIUM);
         } else {
             let label = format!("Premium {}", item::short_gold(jn::PASS_PRICE));
-            if button(c, small, ev, x + w - 14 - crate::ui::ACTION_W, top - 2, crate::ui::ACTION_W, crate::ui::ACTION_H, &label, g.me.gold as i64 >= jn::PASS_PRICE && j.season != 0) {
+            if crate::ui::button_why(c, small, ev, x + w - crate::ui::PAD - crate::ui::ACTION_W, top - 2, crate::ui::ACTION_W, crate::ui::ACTION_H, &label, if j.season == 0 { Some("No pass this month yet") } else if (g.me.gold as i64) < jn::PASS_PRICE { Some("Not enough gold") } else { None }) {
                 out.push((jn::OP_PASS_BUY, 0, 0));
             }
         }
@@ -493,7 +496,7 @@ impl Windows {
             crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
         }
         let fy = top + h - 40;
-        if button(c, small, ev, x + 14, fy, 90, ROW_H + 2, "< Tiers", self.page > 0) {
+        if button(c, small, ev, x + crate::ui::PAD, fy, 90, ROW_H + 2, "< Tiers", self.page > 0) {
             self.page -= 1;
         }
         let label = format!("Tiers {}-{}", self.page * per + 1, ((self.page + 1) * per).min(jn::PASS_TIERS));

@@ -25,6 +25,8 @@ short labels. Check at `--size 2560x1369` (canvas 1280x684).
 | `RESIN` | 0xFFE066 | gold amounts |
 | `EMBER` | 0xFF5A2A | danger |
 | `MET` / `MISSING` | 0x7EE08A / 0xFF6A5A | requirement met / missing (always with a tick or cross) |
+| `REWARD` / `PREMIUM` | 0xFFD36A / 0xFFB347 | reward highlights (prestige, pass tiers) / premium pass marks; never a ring round a window |
+| `FORGE` `BENCH` `ENCHANT` `ALCHEMY` `PETS` | 0xFF9A3A / 0xD8A060 / 0xB57CFF / 0x6FE0C0 / 0xFF8FC8 | a station's identity: its window's top strip and its minimap mark only (`STATION_ACCENTS` by workshop index) |
 | Rarity | `Item::rarity_color()` | rarity only |
 | Class | `assets::CLASS_COLOR` | class names and bars |
 
@@ -33,7 +35,7 @@ Frames come from `skin.rs` (nine-slice art in `content/sprites/ui`): `Panel`, `B
 
 ## Spacing and sizes
 
-Spacing scale (use these steps): 4 / 6 / 8 / 14 / 24 / 48 px. Window padding 14 px; gaps 4/6/8 px; button heights 22-24 (rows, tabs), 28 (actions), 38-46
+Spacing scale (use these steps, by name): `SP_XS` 4 / `SP_S` 6 / `SP_M` 8 / `PAD` 14 / `SP_L` 24 / `SP_XL` 48 px. Window padding `PAD` (every window, Bank/Shop/Market included); gaps 4/6/8 px; button heights 22-24 (rows, tabs), 28 (actions), 38-46
 (screen-level); requirement rows 18 px; text lines: small 16-17, body 22. Item icons 41 px in
 slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas is halved above
 2048 px wide).
@@ -42,8 +44,9 @@ slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas i
 
 | Component | Function | State coverage | Notes |
 |---|---|---|---|
-| Button | `ui::button` | normal, hover, pressed (darker face, label 1 px down), disabled (`DIM`), click sound | label centred |
-| Toggle / tab | `ui::toggle` (2026-12-16) | normal, hover, selected (lit + accent foot bar), disabled | replaces "[Label]" brackets |
+| Button | `ui::button`, `ui::button_why` | normal, hover, pressed (darker face, label 1 px down), keyboard focus (2 px accent ring), disabled (`DIM`; `button_why` shows the reason on hover, drawn last by `ui::draw_why`), click sound | label centred |
+| Keyboard focus | `ui::focus_begin` (once a frame, main loop) | Tab / Shift+Tab walk enabled buttons and toggles in drawing order; Enter/Space press; Esc or a click drops focus | only while a window is open and no text field or chat has the keyboard |
+| Toggle / tab | `ui::toggle` (2026-12-16) | normal, hover, selected (lit + accent foot bar), keyboard focus, disabled | replaces "[Label]" brackets |
 | Slider | `ui::slider` | drag, hover | 0-100 |
 | Switch | `ui::switch` (Settings) | off, on (knob side + On/Off word), hover | on/off settings |
 | Stepper | `ui::stepper` (Settings) | < value > in a fixed `CTRL_W` 200 | choices and steps |

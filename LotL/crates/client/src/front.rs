@@ -1178,7 +1178,7 @@ const NAV_H: i32 = 34;
 const CTA_W: i32 = 260;
 const CTA_H: i32 = 46;
 /// The space between the primary action and a secondary one beside it.
-const SIDE_GAP: i32 = 48;
+const SIDE_GAP: i32 = crate::ui::SP_XL;
 
 /// Ask a world's `/status` how many players it has, and time the answer.
 pub fn probe(addr: &str) -> Status {

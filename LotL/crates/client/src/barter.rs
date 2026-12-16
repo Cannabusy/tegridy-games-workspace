@@ -173,7 +173,9 @@ impl Barter {
             if let Some((id, name, at)) = ask.cloned() {
                 let (small, body) = (&art.small, &art.body);
                 let text = format!("{name} wants to trade");
-                let w = (body.width(&text) + 28).max(250);
+                use crate::ui::{ACTION_H, ACTION_W};
+                // Fixed-size actions (checklist 1.5): Decline left, Trade (primary) right.
+                let w = (body.width(&text) + 2 * crate::ui::PAD).max(2 * crate::ui::PAD + 2 * ACTION_W + crate::ui::SP_M);
                 let (x, y) = (10, c.h as i32 - 34 - small.line - 6 - 84);
                 c.shade(x - 2, y - 2, w + 4, 78 + 4, 0x000000, 90);
                 c.panel(x, y, w, 78, PANEL, crate::chat::TRADE_ASK);
@@ -181,11 +183,11 @@ impl Barter {
                 let left = (ASK_SECS - (now - at)).ceil() as i32;
                 let secs = format!("{left}s");
                 c.text(small, x + w - small.width(&secs) - 12, y + 12, &secs, MUTE);
-                if button(c, small, ev, x + 14, y + 40, 100, 28, "Trade", true) {
+                if button(c, small, ev, x + w - 14 - ACTION_W, y + 40, ACTION_W, ACTION_H, "Trade", true) {
                     out.push(req(TR_P_ASK, 0, id as u64, 0, 0));
                     self.dismissed.push((id, now));
                 }
-                if button(c, small, ev, x + 122, y + 40, 100, 28, "Decline", true) {
+                if button(c, small, ev, x + w - 14 - 2 * ACTION_W - 8, y + 40, ACTION_W, ACTION_H, "Decline", true) {
                     self.dismissed.push((id, now));
                 }
                 self.busy |= inside(ev, x, y, w, 78);
@@ -297,7 +299,7 @@ impl Barter {
         c.text(small, x + (w - small.width(&line)) / 2, sy + 2, &line, col);
         let ready = wait <= 0.0 && !st.mine.accepted;
         let label = if wait > 0.0 && !st.mine.accepted { format!("Accept ({:.0})", wait.ceil()) } else { "Accept".to_string() };
-        if button(c, small, ev, x + w - 16 - ACTION_W, by, ACTION_W, ACTION_H, &label, ready) {
+        if crate::ui::button_why(c, small, ev, x + w - 16 - ACTION_W, by, ACTION_W, ACTION_H, &label, (!ready).then_some(if st.mine.accepted { "You have accepted" } else { "Wait a moment: the offer just changed" })) {
             out.push(req(TR_P_ACCEPT, 0, 0, st.offer_rev, 0));
         }
         if button(c, small, ev, x + w - 16 - 2 * ACTION_W - 8, by, ACTION_W, ACTION_H, "Decline", true) {
