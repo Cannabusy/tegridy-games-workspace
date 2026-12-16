@@ -220,10 +220,7 @@ impl Barter {
         let rows = (BARTER_SLOTS as i32 + COLS - 1) / COLS;
         let (w, h) = (16 + grid_w + 28 + grid_w + 16, 44 + 22 + rows * PITCH + 8 + 26 + 40);
         let (x, y) = ((view_w - w) / 2, ((c.h as i32 - h) / 2 - 30).max(40));
-        c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 90);
-        c.panel(x, y, w, h, PANEL, ACCENT);
-        c.text(body, x + 16, y + 10, &format!("Trading with {them}"), FROST);
-        if button(c, body, ev, x + w - 40, y + 8, 30, 28, "x", true) {
+        if crate::ui::window(c, art, ev, x, y, w, h, &format!("Trading with {them}"), ACCENT) {
             out.push(req(TR_P_CANCEL, 0, 0, 0, 0));
         }
         self.busy |= inside(ev, x, y, w, h);

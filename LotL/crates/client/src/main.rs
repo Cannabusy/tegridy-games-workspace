@@ -14,6 +14,7 @@
 //!     ... --dungeon                    the automatic player uses its key and goes in
 //!     ... --angle 40                   turn the camera this many degrees
 //!     ... --idle                       stand still;  --busiest  keep the busiest frame
+//!     ... --fx-storm                   keep the screen full of bursts and status marks (FX-006)
 //!     ... --relog                      once in: switch character, come back in, quit (timed in startup.log)
 //!     ... --say TEXT                   say it in chat;  --tab inventory|equipment|stats|social
 //!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
@@ -83,6 +84,8 @@ struct Args {
     /// Headless: the minimap's zoom step (-2..=2).
     map_zoom: i8,
     busiest: bool,
+    /// Headless only (FX-006 perf and readability): keep the screen full of effects.
+    fx_storm: bool,
     /// Headless: once in, switch character, come back in, then quit (times each step).
     relog: bool,
     dungeon: bool,
@@ -101,6 +104,10 @@ struct Args {
     tip: Option<String>,
     /// Headless: keep the chat line open (to see the open box).
     chat_open: bool,
+    /// UI fixtures for screenshots: statuses shown as if on (`--fixture-status 1,5,12`) and a
+    /// fixed mouse position in canvas pixels (`--mouse 640,650`). Display only.
+    fixture_status: u64,
+    mouse_at: Option<(i32, i32)>,
     /// Headless: say this in chat once in the world.
     say: Option<String>,
     /// Headless: open this side-panel tab (inventory, equipment, stats, social).
@@ -125,7 +132,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, mouse_at: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -136,6 +143,7 @@ fn args() -> Args {
             "--offset-cam" => a.offset_cam = true,
             "--map-zoom" => a.map_zoom = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
             "--busiest" => a.busiest = true,
+            "--fx-storm" => a.fx_storm = true,
             "--relog" => a.relog = true,
             "--zoom-sweep" => a.zoom_sweep = true,
             "--dungeon" => a.dungeon = true,
@@ -144,6 +152,8 @@ fn args() -> Args {
             "--station" => a.station = it.next(),
             "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
+            "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
+            "--mouse" => a.mouse_at = it.next().and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))),
             "--say" => a.say = it.next(),
             "--tab" => a.tab = it.next(),
             "--report" => a.report = it.next(),
@@ -647,6 +657,11 @@ fn main() {
         canvas.resize((ev.size.0 / shrink).max(640), (ev.size.1 / shrink).max(360));
         let mouse = ev.mouse;
         ev.mouse = (mouse.0 / shrink as i32, mouse.1 / shrink as i32);
+        if args.headless {
+            if let Some(m) = args.mouse_at {
+                ev.mouse = m;
+            }
+        }
         let view_w = canvas.w as i32 - ui::SIDEBAR;
         textbox::frame(&mut ev);
         // The wheel over the chat box scrolls the chat, not the camera.
@@ -803,6 +818,7 @@ fn main() {
                     args.say = rest;
                     last_said = now;
                 }
+                g.fixture_status = args.fixture_status;
                 if args.chat_open && args.say.is_none() && !talk.typing {
                     talk.start("");
                 }
@@ -910,7 +926,7 @@ fn main() {
                     let mut dummy_ctl = None;
                     let (mv, act) = if want == "wayfinder" {
                         let mv = missions::visit(g);
-                        if mv.is_none() && !journeys.missions {
+                        if mv.is_none() && !journeys.hub {
                             journeys.space();
                         }
                         (mv, None)
@@ -990,6 +1006,26 @@ fn main() {
 
             g.mouse = ev.mouse;
             let me = g.me_at(alpha);
+            // Headless `--fx-storm` (FX-006): every burst going off round you, the big ones
+            // (grenade, pillars) beside you, and a status mark on everyone in sight, so the
+            // drawing time and the screenshot show the worst case. Nothing is sent.
+            if args.headless && args.fx_storm {
+                let beat = (now * 2.0) as u64;
+                if g.vfx.iter().filter(|f| !f.on_me).count() < 60 && (now * 2.0).fract() < dt * 2.0 {
+                    let n = crate::props::BURSTS.len() as u64;
+                    for k in 0..12u64 {
+                        // One of the big ones (novas, pillars, the grenade) every beat, beside you.
+                        let w = if k == 0 { (beat % (crate::props::GRENADE_BLAST as u64 + 1)) as u8 } else { ((beat * 12 + k) % n) as u8 };
+                        let a = k as f32 * 0.5236 + beat as f32 * 0.3;
+                        let r = if k == 0 { 2.0 } else { 3.0 + (k % 3) as f32 * 1.5 };
+                        g.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::Burst(w), me.0 + a.cos() * r, me.1 + a.sin() * r, now));
+                    }
+                }
+                let ids: Vec<u16> = g.ents.keys().copied().collect();
+                for id in ids {
+                    g.marks.insert(id, 1 << ((id as u64 + beat / 2) % 17));
+                }
+            }
             // Headless `--station dummy:hover`: the mouse on the middle mannequin.
             if args.headless && args.station.as_deref() == Some("dummy:hover") && g.map.in_hideout(g.pos) {
                 let p = lw_shared::dummy::spot(&g.map, 2);
@@ -1103,10 +1139,10 @@ fn main() {
             }
             hud.busy |= over_insure;
             missions::banner(&mut canvas, &art, g, view_w, now);
-            if page == ui::Page::Closed && missions::pass_button(&mut canvas, &art, g, &ev) {
-                journeys.open_pass(false);
+            if page == ui::Page::Closed && missions::star_button(&mut canvas, &art, g, &ev) {
+                journeys.toggle();
             }
-            hud.busy |= page == ui::Page::Closed && ui::inside(&ev, 8, 26, 64, 20);
+            hud.busy |= page == ui::Page::Closed && ui::inside(&ev, 8, 26, 24, 24);
             let (asks, over_journey) = journeys.frame(&mut canvas, &art, g, &ev, view_w, now);
             for (op, a, b) in asks {
                 g.action(link, ACT_JOURNEY + op, a, b);
@@ -1122,6 +1158,12 @@ fn main() {
             stations.pack_hover = hud.hover.filter(|&at| (lw_shared::item::AT_PACK..lw_shared::item::AT_BAG).contains(&at)).map(|at| at - lw_shared::item::AT_PACK);
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
                 g.trade_req(link, &req);
+            }
+            // The hub's Shop tab: the gold packs, drawn in the hub's content area.
+            if let Some(rect) = journeys.shop_rect {
+                for req in stations.gold_panel(&mut canvas, &art, &ev, rect) {
+                    g.trade_req(link, &req);
+                }
             }
             hud.drop_zone = stations.bank_rect;
             hud.market_open = stations.market_open();
@@ -1190,7 +1232,7 @@ fn main() {
             hud.carrying = stations.carry.is_some();
             if page == ui::Page::Shop {
                 page = ui::Page::Closed;
-                stations.open_gold();
+                journeys.open(missions::TAB_SHOP);
             }
             if page == ui::Page::Record {
                 journeys.open_record();
@@ -1237,7 +1279,7 @@ fn main() {
                 // Monsters near the middle of the view, bosses most of all, bullets in the air and flashes.
                 let past = g.past_tick(now);
                 let near = g.ents.iter().filter(|(id, e)| **id & MONSTER_BIT != 0 && (e.at(past).0 - me.0).hypot(e.at(past).1 - me.1) < 8.0);
-                let score = near.map(|(_, e)| if g.content.monster(e.kind()).boss { 400 } else { 20 }).sum::<usize>() + meter.bullets + g.vfx.iter().filter(|f| f.overlay()).count() * 30 + args.dungeon as usize * g.in_dungeon() as usize * 1000;
+                let score = near.map(|(_, e)| if g.content.monster(e.kind()).boss { 400 } else { 20 }).sum::<usize>() + meter.bullets * if args.fx_storm { 60 } else { 1 } + g.vfx.iter().filter(|f| f.overlay()).count() * 30 + args.dungeon as usize * g.in_dungeon() as usize * 1000;
                 if score > busiest {
                     busiest = score;
                     busiest_px = canvas.px.clone();

@@ -168,7 +168,7 @@
    88
   ],
   "fps": 14,
-  "tiles": 4.0,
+  "tiles": 3.2,
   "secs": 1.26
  },
  "grenade-blast": {
@@ -2824,16 +2824,16 @@
  },
  "sf-cursed": {
   "file": "props/sf-cursed.png",
-  "frames": 20,
-  "w": 43,
-  "h": 65,
+  "frames": 18,
+  "w": 57,
+  "h": 56,
   "anchor": [
-   22,
-   24
+   29,
+   29
   ],
-  "fps": 12,
-  "tiles": 0.9,
-  "secs": 1.6
+  "fps": 14,
+  "tiles": 1.1,
+  "secs": 1.26
  },
  "sf-weak": {
   "file": "props/sf-weak.png",
@@ -2845,7 +2845,7 @@
    42
   ],
   "fps": 12,
-  "tiles": 0.7,
+  "tiles": 0.6,
   "secs": 0.96
  },
  "sf-exposed": {
@@ -2964,5 +2964,18 @@
   "fps": 12,
   "tiles": 1.2,
   "secs": 1.28
+ },
+ "fx-dust": {
+  "file": "props/fx-dust.png",
+  "frames": 13,
+  "w": 71,
+  "h": 40,
+  "anchor": [
+   36,
+   33
+  ],
+  "fps": 14,
+  "tiles": 0.55,
+  "secs": 0.91
  }
 }

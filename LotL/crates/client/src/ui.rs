@@ -74,6 +74,75 @@ pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
     hot && ev.click
 }
 
+// ---- Windows (UX-006) -------------------------------------------------------------------------
+
+/// Height of a window's title bar; content starts below it.
+pub const TITLE_H: i32 = 40;
+
+/// Where a window of (w, h) goes in the view: centred, a little above the middle, never past
+/// any edge (it shrinks to fit first). Returns (x, y, w, h).
+pub fn window_at(view_w: i32, view_h: i32, w: i32, h: i32) -> (i32, i32, i32, i32) {
+    let (w, h) = (w.min(view_w - 16).max(120), h.min(view_h - 16).max(80));
+    let x = ((view_w - w) / 2).max(8);
+    let y = ((view_h - h) / 2 - 30).clamp(8, (view_h - h - 8).max(8));
+    (x, y, w, h)
+}
+
+/// The close button every window has: 24x22 at a window's top right, a drawn cross.
+pub fn close_button(c: &mut Canvas, ev: &Events, x: i32, y: i32) -> bool {
+    let hot = inside(ev, x, y, 24, 22);
+    skin::get().frame(c, if hot { Frame::ButtonHot } else { Frame::Button }, x, y, 24, 22);
+    let col = if hot { FROST } else { SOFT };
+    for k in 0..8 {
+        c.fill(x + 8 + k, y + 7 + k, 1, 1, col);
+        c.fill(x + 15 - k, y + 7 + k, 1, 1, col);
+        c.fill(x + 9 + k, y + 7 + k, 1, 1, col);
+        c.fill(x + 14 - k, y + 7 + k, 1, 1, col);
+    }
+    if hot && ev.click {
+        crate::audio::ui("click");
+    }
+    hot && ev.click
+}
+
+/// One window look for the whole client: a shadow, the panel frame, a thin accent strip
+/// along the top (the window's identity colour), the title on the left, a divider under the
+/// title bar and the close button. Returns true when the close button is clicked. Content
+/// goes from `y + TITLE_H`; anything on the title bar's right (a balance, a count) goes left of
+/// `x + w - 44`.
+#[allow(clippy::too_many_arguments)]
+pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
+    c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
+    skin::panel(c, x, y, w, h);
+    c.fill(x + 1, y + 1, w - 2, 2, accent);
+    c.text(&art.body, x + 14, y + 10, &clip_text(&art.body, title, w - 120), FROST);
+    c.fill(x + 10, y + TITLE_H - 4, w - 20, 1, LINE);
+    close_button(c, ev, x + w - 34, y + 9)
+}
+
+/// A right-aligned note on a window's title bar (a balance, "3 / 20"), left of the close button.
+pub fn title_note(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, text: &str, color: u32) {
+    c.text(&art.small, x + w - 44 - art.small.width(text), y + 14, text, color);
+}
+
+/// A one-line tooltip box at (x, y), kept inside the canvas.
+pub fn text_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, text: &str) {
+    let tw = art.small.width(text) + 16;
+    let x = x.min(c.w as i32 - tw - 4);
+    skin::boxed(c, x, y, tw, art.small.line + 8);
+    c.text(&art.small, x + 8, y + 4, text, FROST);
+}
+
+/// The "Space   Do this" prompt at a station or NPC, bottom middle. True when clicked.
+pub fn space_prompt(c: &mut Canvas, art: &Art, ev: &Events, view_w: i32, text: &str) -> bool {
+    let tw = art.body.width(text) + 28;
+    let (x, y) = crate::chat::prompt_at(view_w, c.h as i32, tw, 36);
+    let hot = inside(ev, x, y, tw, 36);
+    c.panel(x, y, tw, 36, if hot { PANEL_2 } else { PANEL }, ACCENT);
+    c.text(&art.body, x + 14, y + 6, text, FROST);
+    hot && ev.click
+}
+
 // ---- Requirements (UX-002) -------------------------------------------------------------------
 
 /// Met and missing colours for requirement rows. Never the only cue: each row also carries a
@@ -158,32 +227,64 @@ pub fn need_mark(c: &mut Canvas, x: i32, y: i32, ok: bool) {
     }
 }
 
-/// The requirements block: one row each, icon, full name, owned/required right-aligned, and a
-/// tick or cross. `row` pixels a row (18 or more). Returns the height used. Text is cut to the
-/// width; nothing is drawn past `w`.
+/// Fixed control sizes (design rule 2): buttons never grow with the text around them.
+pub const ACTION_W: i32 = 150;
+pub const ACTION_H: i32 = 28;
+pub const ROW_W: i32 = 64;
+pub const ROW_H: i32 = 24;
+
+/// Size of one requirement cell and the gap between cells.
+pub const NEED_CELL: i32 = 40;
+pub const NEED_GAP: i32 = 6;
+
+/// Height a requirement grid of `n` entries takes in `w` pixels (cells wrap to new rows).
+pub fn need_grid_h(n: usize, w: i32) -> i32 {
+    if n == 0 {
+        return 0;
+    }
+    let cols = ((w + NEED_GAP) / (NEED_CELL + NEED_GAP)).max(1) as usize;
+    let rows = n.div_ceil(cols) as i32;
+    rows * (NEED_CELL + 16) + (rows - 1) * 4
+}
+
+/// The requirements as a wrapping grid of slot cells (design rule 4): the icon in a slot
+/// whose edge is green or red, a tick or cross in its corner, owned/required under it, and
+/// the full name with the count in a tooltip on hover. Wraps to more rows instead of growing
+/// sideways, so six or more entries never move the buttons. Returns the height used.
 #[allow(clippy::too_many_arguments)]
-pub fn requirements(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, row: i32, title: Option<&str>, needs: &[Need]) -> i32 {
+pub fn need_grid(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, needs: &[Need]) -> i32 {
     let font = &art.small;
-    let mut ry = y;
-    if let Some(t) = title {
-        c.text(font, x, ry, t, MUTE);
-        ry += font.line + 2;
-    }
-    for n in needs {
-        let col = if n.ok() { MET } else { MISSING };
-        let icon = row - 4;
-        if let Some(sp) = n.icon.and_then(|g| art.icon(g)) {
-            c.blit_scaled(sp, x + icon / 2, ry + row / 2, icon as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN);
+    let cols = ((w + NEED_GAP) / (NEED_CELL + NEED_GAP)).max(1);
+    let mut tip = None;
+    for (k, n) in needs.iter().enumerate() {
+        let (cx, cy) = (x + (k as i32 % cols) * (NEED_CELL + NEED_GAP), y + (k as i32 / cols) * (NEED_CELL + 20));
+        let ok = n.ok();
+        skin::slot(c, cx, cy, NEED_CELL, NEED_CELL, false);
+        c.outline(cx, cy, NEED_CELL, NEED_CELL, if ok { 0x2F6B3A } else { 0x7A2A24 });
+        match n.icon.and_then(|g| art.icon(g)) {
+            Some(sp) => c.blit_scaled(sp, cx + NEED_CELL / 2, cy + NEED_CELL / 2, (NEED_CELL - 10) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+            None => {
+                // No icon (pack space, a station tier): the name's first letters.
+                let t: String = n.name.chars().take(4).collect();
+                c.text(font, cx + (NEED_CELL - font.width(&t)) / 2, cy + (NEED_CELL - font.line) / 2, &t, SOFT);
+            }
         }
-        need_mark(c, x + w - 10, ry + (row - 9) / 2, n.ok());
+        need_mark(c, cx + NEED_CELL - 12, cy + 3, ok);
         let count = n.count();
-        let cw = font.width(&count);
-        c.text(font, x + w - 16 - cw, ry + (row - font.line) / 2, &count, col);
-        let name_x = x + icon + 6;
-        c.text(font, name_x, ry + (row - font.line) / 2, &clip_text(font, &n.name, (x + w - 22 - cw) - name_x), if n.ok() { SOFT } else { col });
-        ry += row;
+        let count = if count.is_empty() { if ok { "Yes".to_string() } else { "No".to_string() } } else { count };
+        let count = clip_text(font, &count, NEED_CELL + NEED_GAP);
+        c.text(font, cx + (NEED_CELL - font.width(&count)) / 2, cy + NEED_CELL + 1, &count, if ok { SOFT } else { MISSING });
+        if inside(ev, cx, cy, NEED_CELL, NEED_CELL + 16) {
+            tip = Some(format!("{}  {}", n.name, n.count()));
+        }
     }
-    ry - y
+    if let Some(t) = tip {
+        let tw = font.width(&t) + 16;
+        let (tx, ty) = ((ev.mouse.0 + 14).min(c.w as i32 - tw - 4), ev.mouse.1 + 14);
+        skin::boxed(c, tx, ty, tw, font.line + 8);
+        c.text(font, tx + 8, ty + 4, &t, FROST);
+    }
+    need_grid_h(needs.len(), w)
 }
 
 /// The same needs on one line for list rows ("Herb 12/40 x  Essence 3/2 v"), cut to `w`.
@@ -1621,6 +1722,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // Over the world: only what the moment needs.
     let (vw, vh) = (x0, h);
     if !g.alive() {
+        crate::chat::set_buff_row(0);
         c.shade(0, 0, vw, vh, 0x200404, 110);
         let head = if g.fell_for_good { "FALLEN FOR GOOD" } else { "YOU FELL" };
         c.label(&art.title, (vw - art.title.width(head)) / 2, vh / 2 - 60, head, EMBER);
@@ -1651,36 +1753,57 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             skin::boxed(c, px, py, tw, 36);
             c.text(body, px + 14, py + 6, &text, FROST);
         }
-        // Status effects on you: a chip each in a row at the bottom middle of the view, good
-        // ones first, debuffs red-edged.
+        // Status effects on you (UX-019, Austin 07:11 UTC): icons only, on the chat box's
+        // bottom line in the middle so they never sit in the play area; the name, what it
+        // does and the time left show on hover. Good ones first, debuffs red-edged.
+        // Each: (icon item or none, name, detail, colour, debuff).
         let m = g.smask();
-        let mut on: Vec<(String, u32, bool)> = (0..lw_shared::status::COUNT as u8)
+        // The status id rides along for its icon (`Art::status_icons`).
+        let mut on: Vec<(Option<Gear>, Option<u8>, String, String, u32, bool)> = (0..lw_shared::status::COUNT as u8)
             .filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE)
-            .map(|s| (lw_shared::status::NAMES[s as usize].to_string(), lw_shared::status::COLORS[s as usize], !lw_shared::status::positive(s)))
+            .map(|s| {
+                let bad = !lw_shared::status::positive(s);
+                (None, Some(s), lw_shared::status::NAMES[s as usize].to_string(), if bad { "Harmful".to_string() } else { "Helpful".to_string() }, lw_shared::status::COLORS[s as usize], bad)
+            })
             .collect();
-        // An Elixir of Fortune: its minutes left, first.
         let luck = g.luck_left(now);
         if luck > 0 {
-            on.insert(0, (format!("Fortune {}m", luck.div_ceil(60)), 0x22C08A, false));
+            on.insert(0, (Some(item::FORTUNE_ELIXIR as Gear), None, "Elixir of Fortune".to_string(), format!("{} min left", luck.div_ceil(60)), 0x22C08A, false));
         }
-        // Food: what it gives and its minutes left.
         if let Some((f, left)) = g.fed(now) {
             let what: Vec<String> = f.stats.iter().filter(|s| s.1 != 0).map(|&(st, v)| format!("+{v} {}", lw_shared::class::STAT_NAMES[st])).collect();
-            on.insert(0, (format!("{} {}m", what.join(" "), left.div_ceil(60)), 0xE0A050, false));
+            let code = item::FOODS.iter().position(|x| std::ptr::eq(x, f)).map(|k| item::food(k as u8, 1));
+            on.insert(0, (code, None, f.name.to_string(), format!("{}, {} min left", what.join(" "), left.div_ceil(60)), 0xE0A050, false));
         }
-        if !on.is_empty() {
-            let ws: Vec<i32> = on.iter().map(|(n, _, _)| small.width(n) + 18).collect();
-            let total: i32 = ws.iter().sum::<i32>() + 6 * (ws.len() as i32 - 1);
-            // Just above where the Space prompts sit.
-            let (mut sx, sy) = ((vw - total) / 2, vh - crate::chat::MARGIN - 36 - 6 - 22);
-            for ((name, col, bad), &tw) in on.iter().zip(&ws) {
-                let (name, col, bad) = (name.as_str(), *col, *bad);
-                c.shade(sx, sy, tw, 22, 0x0A0E14, 190);
-                c.outline(sx, sy, tw, 22, if bad { 0xC83A2E } else { 0x3A6A4A });
-                c.fill(sx + 2, sy + 2, 3, 18, col);
-                c.label(small, sx + 10, sy + 2, name, col);
-                sx += tw + 6;
+        let (cell, gap) = (28, 4);
+        let total = on.len() as i32 * (cell + gap) - gap;
+        let (mut sx, sy) = ((vw - total) / 2, vh - crate::chat::MARGIN - cell);
+        crate::chat::set_buff_row(if on.is_empty() { 0 } else { cell + gap });
+        let mut tip = None;
+        for (icon, sid, name, detail, col, bad) in &on {
+            c.shade(sx, sy, cell, cell, 0x0A0E14, 200);
+            c.outline(sx, sy, cell, cell, if *bad { 0xC83A2E } else { 0x3A6A4A });
+            let sprite = icon.and_then(|g| art.icon(g)).or_else(|| sid.and_then(|s| art.status_icons.get(s as usize)).filter(|sp| sp.bounds().is_some()));
+            match sprite {
+                Some(sp) => c.blit_scaled(sp, sx + cell / 2, sy + cell / 2, (cell - 4) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+                None => {
+                    // No status art yet (UX-104): the status colour and its first two letters.
+                    c.fill(sx + 3, sy + 3, cell - 6, cell - 6, lw_draw::paint::darken(*col, 120));
+                    let ab: String = name.chars().filter(|ch| ch.is_alphanumeric()).take(2).collect();
+                    c.label(small, sx + (cell - small.width(&ab)) / 2, sy + (cell - small.line) / 2, &ab, *col);
+                }
             }
+            if inside(ev, sx, sy, cell, cell) {
+                tip = Some((name.clone(), detail.clone(), *col));
+            }
+            sx += cell + gap;
+        }
+        if let Some((name, detail, col)) = tip {
+            let tw = small.width(&name).max(small.width(&detail)) + 20;
+            let (tx, ty) = ((ev.mouse.0 - tw / 2).clamp(4, vw - tw - 4), sy - 8 - 2 * small.line - 10);
+            skin::boxed(c, tx, ty, tw, 2 * small.line + 10);
+            c.text(small, tx + 10, ty + 5, &name, col);
+            c.text(small, tx + 10, ty + 5 + small.line, &detail, MUTE);
         }
         // R is listed under Esc > Settings > Controls; the view only says so while it waits.
         if now - st.denied_at < 1.6 && g.teleport_wait() > 0 {
@@ -2232,7 +2355,8 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
     let mut act = None;
     match *page {
         Page::Main => {
-            let items = ["Resume", "Settings", "Shop", "Battle pass", "Login calendar", "Record", "Switch character", "Log out", "Quit game"];
+            // Shop, Battle Pass and Calendar live in the Rewards hub (star button, UX-017).
+            let items = ["Resume", "Settings", "Record", "Switch character", "Log out", "Quit game"];
             let ph = 50 + items.len() as i32 * 38;
             let y = (h - ph) / 2;
             skin::panel(c, x, y, w, ph);
@@ -2242,12 +2366,9 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                     match i {
                         0 => *page = Page::Closed,
                         1 => *page = Page::Settings,
-                        2 => *page = Page::Shop,
-                        3 => *page = Page::Pass,
-                        4 => *page = Page::Calendar,
-                        5 => *page = Page::Record,
-                        6 => act = Some(MenuAct::SwitchCharacter),
-                        7 => act = Some(MenuAct::Logout),
+                        2 => *page = Page::Record,
+                        3 => act = Some(MenuAct::SwitchCharacter),
+                        4 => act = Some(MenuAct::Logout),
                         _ => act = Some(MenuAct::Quit),
                     }
                 }

@@ -164,7 +164,7 @@ BURST_FX = [
     # so re-running make_props.py would undo this: run `import_vfx.py --only effects` after it).
     ("holy-nova", "holy/holy-nova", 2.6),
     ("dark-burst", "shadow/shadow-burst", 2.6),
-    ("heavens-fury", "holy/divine-beam", 4.0),
+    ("heavens-fury", "holy/divine-beam", 3.2),
     ("fx-poof", "impacts/death-poof", 0.9),
     ("fx-wreck", "explosions/small-explosion", 1.4),
     ("fx-dispel", "arcane/dispel", 1.6),
@@ -177,6 +177,8 @@ BURST_FX = [
     ("fx-power", "status/power-up-aura", 1.4),
     ("fx-berserk", "status/berserk", 1.5),
     ("fx-shift", "nature/nature-cast", 1.5),
+    # Austin 2026-12-16: Invisible = you at 20% with dust kicked up behind you as you move.
+    ("fx-dust", "smoke/dust-puff", 0.55),
     # S58 review (2026-12-16): no drawn sparks or rings. Where a shot strikes, by what it is
     # (`fxpick.rs`): a blade's spark, a bullet's, or a spell's own impact by its colour. The
     # projectile impacts start with the bolt flying in; only the burst after it is kept
@@ -217,8 +219,10 @@ STATUS_FX = [
     ("sf-regen", "holy/regen-aura", 1.3),
     # Protocol 122: statuses others see on monsters and players (lw_shared::status::SHOWN).
     ("sf-slowed", "status/slowed", 1.0),
-    ("sf-cursed", "shadow/doom-mark", 0.9),
-    ("sf-weak", "ui/debuff-arrow", 0.7),
+    # REV-005: Cursed and Weak were both small purple marks; Cursed is now a sigil under the
+    # feet, Weak amber chevrons (TINT) drawn over the head (client MARK_FX lift).
+    ("sf-cursed", "shadow/hex-sigil", 1.1),
+    ("sf-weak", "ui/debuff-arrow", 0.6),
     ("sf-exposed", "status/target-mark", 1.0),
     ("sf-broken", "ui/guard-break", 0.8),
     ("sf-bleeding", "status/bleeding", 1.0),
@@ -455,6 +459,10 @@ def main():
     effects()
 
 
+# Loops recoloured on import: key -> (tint, strength).
+TINT = {"sf-weak": ("#F0A030", 0.85)}
+
+
 def effects():
     """The one-shot bursts and status loops, and each device's "gone" burst."""
     index = json.load(open(PROPS / "index.json"))
@@ -467,6 +475,8 @@ def effects():
         # blinks off and a burst spends its time on something visible.
         while len(frames) > 1 and max(frames[-1].getchannel("A").getextrema()[1], 0) < 20:
             frames.pop()
+        if key in TINT:
+            frames = [recolour(f.copy(), TINT[key][0], TINT[key][1], 1.0) for f in frames]
         frames, pivot = trim(frames, pivot)
         if cut:
             pivot = (frames[0].width / 2, frames[0].height / 2)

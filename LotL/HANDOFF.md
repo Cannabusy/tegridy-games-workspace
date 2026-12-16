@@ -4111,6 +4111,27 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   Heaven's Fury sheets (flat pale blobs) replaced by PVFX `holy/holy-nova`,
   `shadow/shadow-burst`, `holy/divine-beam` (same keys; re-running `make_props.py` undoes it, so
   run `import_vfx.py --only effects` after it). Not done: a frame-time line.
+- Round 2 (REV-005, same day):
+  - Big bursts (2.5 tiles or more: novas, pillars, the grenade's smoke; `props::big_burst`)
+    are drawn under the bullets and characters (`render::world`, before the depth-sorted list)
+    and thin out over the second half of their life. Grenade blast 4.2 to 3.4 tiles, Heaven's
+    Fury 4.0 to 3.2. Test `big_bursts_leave_bullets_visible`: a 2560 x 1369 scene with four
+    rings of enemy shots through all seven big bursts. The share of bullet pixels under a burst
+    that still show is at least 64% at every moment (it was 57% before the change). The scene
+    images are in project files `previews/fx-006/combat-*.png`.
+  - Cursed is now a hex sigil under the feet (shadow/hex-sigil). Weak is amber chevrons over the
+    head (ui/debuff-arrow, `import_vfx.py` TINT; `MARK_FX` gained a lift column).
+  - Frame-time line: run `lotl --headless --fx-storm` (bursts and marks drawn only, nothing
+    sent) against a local server, in a dungeon, 1300 frames. With the storm a frame took
+    12.5 to 12.9 ms; without it, 11.3 to 12.4 ms. The headless canvas for `--size 2560x1369` is
+    1280 x 684. No frame went over 50 ms beyond one load hitch in each mode.
+  - Austin (07:19 UTC): Invisible on you no longer shows the cloak shimmer. You are drawn at 20%,
+    and while you move you leave `fx-dust` (smoke/dust-puff) behind you every 5 ticks
+    (`game.rs`). `sf-cloak` is no longer drawn.
+- Status icons for the HUD buff row (UI thread's request): `content/sprites/ui/status.png`,
+  32 x 32 cells, cell N = status id N (`lw_shared::status::IDS` order), `status.json` lists the
+  ids; built by `tools/import_status_icons.py` from PVFX frames. Wiring into `ui.rs` is the UI
+  thread's (UX-104).
 - Coordinator note: the art audit of Austin's local folder found a sci-fi plasma cannon turret
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
@@ -4322,6 +4343,62 @@ Austin found the stations still charge iron ore and token essence. REV-003 is wi
 of deploy/server.args; never released). Charter 3.0 (shippable bar, check the rendered screens and
 Austin's words) and 3.4 (ingots not ore, essence a third of the hours, station tiers 10 h / 30 h of
 inputs, kill-dropped ore counted) added. Release 49736316012 (0a60184, REV-002) succeeded.
+
+## 2026-12-16: REV-005, ability effects follow-ups reviewed
+
+Approved with follow-ups (frame-time line, in-combat readability of grenade smoke and pillars,
+distinct Weak/Cursed marks). Not released: main carries UI work awaiting Austin's OK.
+
+## 2026-12-16: charter 3.2b, UI to MMO release quality (PROC-014)
+
+Austin's UI direction (fixed button sizes, scalable requirement lists, one hub window for
+pass/calendar/missions/shop behind an icon button, professional Settings, every window up to the
+right-side HUD) is now charter 3.2b and register PROC-014; passed to the UI thread.
+
+## 2026-12-16: UI review checklist
+
+`docs/UI-REVIEW-CHECKLIST.md`: the reviewer's pass/fail list for UI batches (spacing and type
+scales, colour tokens, shared components, fixed button sizes, scalable lists, clear HUD centre,
+five control states, tooltips, contrast 4.5:1, not colour alone, professional Settings), with
+sources. Linked from charter 3.2b.
+## 2026-12-16: UI batch 2, one window frame and fixed-size actions (Austin 07:04-07:11 UTC)
+
+- `ui::window` (shadow, panel frame, 2 px accent strip, title left, divider, drawn close cross),
+  `ui::window_at`, `ui::title_note`, `ui::space_prompt`, `ui::TITLE_H`. Moved onto it: bank,
+  shop, market, purchase gold, all Hideout stations, pets, prestige, insurance, player trade,
+  bug report, admin, missions/pass/calendar/record. Every Space prompt uses `ui::space_prompt`.
+- Requirements now a wrapping grid of slot cells (`ui::need_grid`): icon, edge and corner
+  tick/cross, owned/required under it, name on hover; 6+ entries add rows, never move buttons.
+  Buttons have fixed sizes (`ui::ACTION_W/H` 150x28, `ROW_W/H` 64x24). The station window is
+  560 wide; its footer (the station upgrade) grows with the upgrade's requirement rows.
+  `ui::requirements` (row list) removed in favour of the grid.
+- Design rules from published game UI practice added to docs/ui/UI_DESIGN_SYSTEM.md.
+- lw-client tests 34 passed. Not deployed.
+
+## 2026-12-16: REV-006, ability effects done
+
+FX-002 and FX-006 approved as Done (0fc2173). Release held until the UI batch on main passes
+charter 3.2b, since Austin judged UI batch 1 not production ready.
+## 2026-12-16: UX-019, buffs as icons on the chat's bottom line
+
+Status effects, food and the Elixir of Fortune show as 28 px icon cells at the bottom middle,
+level with the chat box's bottom, with the name and detail (helpful/harmful, minutes left) on
+hover; Space prompts in the middle move up above the row (`chat::set_buff_row`). Statuses
+have no icon art yet (UX-104, asked of the sprite thread): colour + two letters meanwhile.
+Headless UI fixtures: `--fixture-status a,b,c` (display only, `Game::fixture_status`, never
+sent) and `--mouse X,Y`. Not deployed.
+
+## 2026-12-16: UX-017 Rewards hub and star button; status icons in the buff row
+
+- One "Rewards" window (`missions::Windows`, `hub`/`tab`) with tabs Missions, Battle Pass,
+  Calendar, Shop, opened by a 24 px star button under the gold counter (`missions::star_button`,
+  dot when a pass reward waits, "Rewards" on hover). Space at the Wayfinder opens it on
+  Missions; Claim/Turn in/Swap stay enabled only at the Wayfinder (the server's rule) with a
+  one-line note elsewhere. The Shop tab draws the gold packs (`trade::gold_panel`) in the hub;
+  `Window::Gold`/`open_gold` removed. Esc menu: Resume, Settings, Record, Switch character,
+  Log out, Quit. Headless `--menu pass|calendar|shop` open the matching tab.
+- Buff row uses the sprite thread's status icons (`Art::status_icons`, `sprites/ui/status.png`).
+- Not deployed.
 
 ## 2026-12-16: S62 crafting in bars and essence (REV-004 return; candidates, off)
 

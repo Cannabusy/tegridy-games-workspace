@@ -9,7 +9,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, ACCENT, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
 use lw_draw::gfx::{Canvas, Look, Sprite};
 use lw_draw::platform::Events;
 use lw_protocol::*;
@@ -726,17 +726,12 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let (w, h) = (680.min(view_w - 20), 600.min(c.h as i32 - 20));
     let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2);
     let hover = inside(ev, x, y, w, h);
-    c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
-    c.fill(x, y, w, h, PANEL);
-    c.outline(x, y, w, h, LINE);
-    c.fill(x, y, w, 3, 0xFF8FC8);
-    c.text(body, x + 14, y + 12, "Pets", FROST);
+    let closed = crate::ui::window(c, art, ev, x, y, w, h, "Pets", 0xFF8FC8);
     let where_ = if at_sitter { "At the incubator" } else { "Visit the incubator in your hideout to buy, hatch and train" };
     c.text(small, x + 70, y + 16, where_, if at_sitter { HAZE } else { MUTE });
-    let gold_s = format!("{} gold", lw_shared::item::short_gold(gold as i64));
-    c.text(small, x + w - 48 - small.width(&gold_s), y + 16, &gold_s, RESIN);
+    crate::ui::title_note(c, art, x, y, w, &format!("{} gold", lw_shared::item::short_gold(gold as i64)), RESIN);
     let mut act = None;
-    if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
+    if closed {
         st.open = false;
     }
 
@@ -895,12 +890,7 @@ pub fn prompt(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32) -> 
         return false;
     }
     let p = "Space   Pets and eggs";
-    let tw = art.body.width(p) + 28;
-    let (x, y) = crate::chat::prompt_at(view_w, c.h as i32, tw, 36);
-    let hot = inside(ev, x, y, tw, 36);
-    c.panel(x, y, tw, 36, if hot { PANEL_2 } else { PANEL }, ACCENT);
-    c.text(&art.body, x + 14, y + 6, p, FROST);
-    hot && ev.click
+    crate::ui::space_prompt(c, art, ev, view_w, &p)
 }
 
 /// Headless (`--station pets`), once in the hideout: walk to the Pet Sitter and open the window.

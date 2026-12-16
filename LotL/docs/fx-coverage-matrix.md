@@ -129,7 +129,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-muzzle (scifi/muzzle-flash, turned to the shot) |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
 |  |  | impact | fx-hit-bullet |
-|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow (amber, over the head)) over them, sent as a protocol 122 mark |
 
 ## Death Knight
 
@@ -139,12 +139,12 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/hex-sigil) over them, sent as a protocol 122 mark |
 | Dread (Dread) | Skull | icon | Skull item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow (amber, over the head)) over them, sent as a protocol 122 mark |
 | Blood Rite (Blood) | Skull | icon | Skull item icons |
 |  |  | cast | fx-power (status/power-up-aura) |
 |  |  | status | Damaging on self: sf-power (status/power-up-aura) at your feet |
@@ -172,7 +172,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | fx-hit-spark |
-|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/hex-sigil) over them, sent as a protocol 122 mark |
 | Pinning (Pinning) | Bolt Case | icon | Bolt Case item icons |
 |  |  | cast | none: the swing or arrow is its own art |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
@@ -219,12 +219,12 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/hex-sigil) over them, sent as a protocol 122 mark |
 | Force Wave (Force) | Spellbook | icon | Spellbook item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow (amber, over the head)) over them, sent as a protocol 122 mark |
 
 ## Ninja
 
@@ -263,7 +263,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-cast-fire |
 |  |  | projectile | lute-note (fx/PvMusicNotes.png) |
 |  |  | impact | fx-hit-fire |
-|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow (amber, over the head)) over them, sent as a protocol 122 mark |
 
 ## Rogue
 
@@ -271,7 +271,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |---|---|---|---|
 | Vanish (base) | Cloak | icon | Cloak item icons |
 |  |  | cast | fx-vanish (smoke/smoke-bomb) |
-|  |  | status | Invisible on self: sf-cloak (scifi/cloak-shimmer), seen by you only |
+|  |  | status | Invisible on self: you drawn at 20% with fx-dust (smoke/dust-puff) left behind as you move, seen by you only |
 | Ambush (Ambush) | Cloak | icon | Cloak item icons |
 |  |  | cast | fx-power (status/power-up-aura) |
 |  |  | status | Damaging on self: sf-power (status/power-up-aura) at your feet |
@@ -300,7 +300,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | fx-cast-holy |
 |  |  | projectile | wand-bolt (fx/HolySpell.png) |
 |  |  | impact | smite effect |
-|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow) over them, sent as a protocol 122 mark |
+|  |  | status | Weak on enemies: sf-weak (ui/debuff-arrow (amber, over the head)) over them, sent as a protocol 122 mark |
 
 ## Warrior
 
@@ -358,7 +358,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/hex-sigil) over them, sent as a protocol 122 mark |
 | Blood Rite (Blood) | Skull | icon | Skull item icons |
 |  |  | cast | holy-nova and heal effects |
 | Grasp (Grasping) | Skull | icon | Skull item icons |
@@ -390,7 +390,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | fx-hit-arcane |
-|  |  | status | Cursed on enemies: sf-cursed (shadow/doom-mark) over them, sent as a protocol 122 mark |
+|  |  | status | Cursed on enemies: sf-cursed (shadow/hex-sigil) over them, sent as a protocol 122 mark |
 
 ## Witch
 
@@ -401,7 +401,7 @@ Totals: 88 abilities, 0 PLACEHOLDER stage entries, 0 PROCEDURAL.
 |  |  | summon | decoy: dv-decoy.png (upright, 0.91 tiles) |
 |  |  | expiry | fx-poof |
 |  |  | destruction | fx-poof |
-|  |  | status | Invisible on self: sf-cloak (scifi/cloak-shimmer), seen by you only |
+|  |  | status | Invisible on self: you drawn at 20% with fx-dust (smoke/dust-puff) left behind as you move, seen by you only |
 | Shadow Step (Shadows) | Prism | icon | Prism item icons |
 |  |  | cast | fx-power (status/power-up-aura) |
 |  |  | activation | fx-blink-out (arcane/blink-out) where it starts, fx-blink-in (arcane/teleport-in) where it ends |

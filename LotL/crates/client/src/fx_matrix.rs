@@ -116,7 +116,7 @@ fn onset(s: u8) -> Option<&'static str> {
 
 /// Where each `MARK_FX` loop comes from (PVFX Foundry), in `status::SHOWN` order.
 const MARK_SRC: [&str; 17] = [
-    "status/slowed", "shadow/doom-mark", "ui/debuff-arrow", "status/target-mark", "ui/guard-break", "status/bleeding",
+    "status/slowed", "shadow/hex-sigil", "ui/debuff-arrow (amber, over the head)", "status/target-mark", "ui/guard-break", "status/bleeding",
     "status/electrified", "status/poisoned", "status/frozen-chill", "arcane/time-stop", "status/petrified",
     "status/power-up-aura", "ice/frost-armor", "status/berserk", "holy/regen-aura", "status/haste", "status/blessed",
 ];
@@ -143,7 +143,7 @@ fn statuses(a: &Ability) -> String {
             (status::HEALING, "self") => format!("{name} on self: sf-regen (holy/regen-aura) at your feet"),
             (status::ARMORED, "self") => format!("{name} on self: sf-armor (ice/frost-armor) round you"),
             (status::SPEEDY, "self") => format!("{name} on self: sf-haste (status/haste) at your feet, seen by you"),
-            (status::INVISIBLE, "self") => format!("{name} on self: sf-cloak (scifi/cloak-shimmer), seen by you only"),
+            (status::INVISIBLE, "self") => format!("{name} on self: you drawn at 20% with fx-dust (smoke/dust-puff) left behind as you move, seen by you only"),
             _ => match mark(s) {
                 Some(m) => format!("{name} on {who}: {m}"),
                 None => format!("{name} on {who}: {PH} {NOT_SENT}"),

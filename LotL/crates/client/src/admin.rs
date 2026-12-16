@@ -7,7 +7,7 @@
 use crate::assets::{Art, CLASS_COLOR};
 use crate::game::Game;
 use crate::report::{type_into, wrap};
-use crate::ui::{button, clip_text, inside, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, clip_text, inside, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
 use lw_draw::gfx::Canvas;
 use lw_draw::platform::Events;
 use lw_protocol::admin::*;
@@ -220,11 +220,7 @@ impl Admin {
         let (x, y) = ((view_w - w) / 2, ((c.h as i32 - h) / 2 - 30).max(8));
         let over = inside(ev, x, y, w, h);
         self.rect = (x, y, w, h);
-        c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 130);
-        c.fill(x, y, w, h, PANEL);
-        c.outline(x, y, w, h, LINE);
-        c.fill(x, y, w, 3, EMBER);
-        c.text(body, x + 14, y + 12, "Admin", FROST);
+        let closed = crate::ui::window(c, art, ev, x, y, w, h, "Admin", EMBER);
         let req = |op: u8, target: u16, arg: u32, text: &str| AdminReq { op, target, arg, text: text.to_string() };
         // Tabs, refresh, close.
         let mut tx = x + 74;
@@ -239,7 +235,7 @@ impl Admin {
         if button(c, small, ev, x + w - 104, y + 10, 64, 24, "Refresh", true) {
             out.push(req(AD_REFRESH, panel.me, 0, ""));
         }
-        if button(c, small, ev, x + w - 36, y + 10, 24, 24, "X", true) {
+        if closed {
             self.open = false;
             self.focus = None;
         }
