@@ -349,6 +349,17 @@ use the free-guns pack, already the tier gun source. Rot Spider -> Rot Crawler:
 `import_art.py` rot-spider = 2D Zombie pack 2 Decay 03, crawl clips (`--skin rot-spider`
 with a folder holding `2D Zombie pack 2/Zombie Decay 03` from the v1.1 zip).
 
+UT icon correction (2026-12-16, CD-07, Austin's Post-Protocol 127 §7: "every icon must
+accurately represent the item's actual equipment family, type and slot"): all 174 Untiered
+icons were checked one by one; 55 were re-chosen. Leather = jerkins and tunics from
+craftpix-339915 (the clothing armour pack), never plate or robes; Plate = metal breastplates
+(316145, 553509 11-19, and 856004 made cool steel with the `(index, "steel")` candidate,
+because that pack draws plate in beige); Robe drops the figure with legs; Ring = craftpix-539335
+rings 0-39 (seven were amulets or pendants); Rifle = free-guns long guns (two were pistols);
+Prism = real crystals; Poison = a bottle; Sheath = `tools/make_sheath_icons.py` (katana 523267
+weapon_2_51-53 with the blade recoloured as a lacquered scabbard, gold collar, band and chape,
+in `art-src/icons/ut/derived/`; copy that folder to `DIR/derived` before `--icons DIR`).
+
 Bleeding (2026-12-16, FX-010): `sf-bleeding` = `tools/compose_bleeding.py` (PVFX status/bleeding
 drips 1.5x + impacts/blood-splat spurt twice a loop) -> art-src/vfx/pvfx/status/bleeding-pulse.
 

@@ -99,6 +99,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `render.rs` test `turret_looks_draw` | Every Sentry look, eight round an enemy so each faces it from another side; `LOTL_FX_SHOTS=dir` saves turrets.png |
 | `--device-shots DIR` | While a device (grenade, trap, turret) is in sight, save every 4th frame as device-NNN.png (at most 60): a thrown object's whole life (BUG-005) |
 | `--fx-storm` | Twelve bursts every half second round you (one big one beside you) and a status mark on everyone in sight, drawn only: the effect frame-time line (FX-006) |
+| `--keys 2@200;f@300` | Besides tab/space/enter/esc, any letter or digit key: a digit uses or equips that pack slot, `f` acts on the slot under `--mouse` (CD-07 equipped-gear shots) |
 | `--content DIR` | Content folder |
 
 ## Environment variables
@@ -192,3 +193,10 @@ the machine with the server, so their tick numbers are a smoke check, not a capa
 The release workflow's `run_tests` already runs every test in quick mode's list (`cargo test`),
 so quick mode needs no CI job of its own. Run the full suite (with the socket run) before any
 release that changes persistence, save fields or the protocol (REV-053).
+
+- Headless `--keys k@f` also holds the key down for frame f (so `space@f` casts the ability).
+  `--admin-do "realm;..."` waits until the character has left Pocket Dim and the hideout before
+  sending the rest (for example `11:4:` spawns enemy kind 4 beside you).
+- Headless `--shot-on-mark` ends the run 6 frames after a status mark is first drawn on an
+  enemy inside the play area, and prints where and which statuses. For example:
+  `--class 5 --autofire --keys "space@900;space@920;..." --shot-on-mark`.

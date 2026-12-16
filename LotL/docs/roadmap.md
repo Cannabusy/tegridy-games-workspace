@@ -492,6 +492,10 @@ source is in [untiered-source-register.md](untiered-source-register.md) (75 prop
 changes wait for Austin); the candidate danger 11-20 configuration is measured against live in
 [loot-candidate-comparison.md](loot-candidate-comparison.md), not approved for production.
 
+**CD-07 (2026-12-16):** every Untiered icon now matches its item's family, type and slot (55
+re-chosen, sheaths derived from katanas); checked in the pack and on equipped gear in the
+game. See HANDOFF.
+
 **Protocol 119 loot directive (S45, 2026-12-15, branch `p119/loot2`):** live unchanged. The
 candidate keeps potions on the tier row (`potions_by`), so the event dungeons it moved keep their
 10.5% potion chance; the boss Divine discrepancy is sampling noise (no RNG defect, audited in

@@ -60,18 +60,26 @@ PACK = {
     # Already the source of the tier gun icons; no licence file in the zip (Austin's collection).
     "guns": "free-guns-pixel-art",
     "128598": "craftpix-net-128598-free-magic-potions-pixel-art-icons",
+    # Made here from pack icons (tools/make_sheath_icons.py); --icons DIR must hold a copy.
+    "derived": "derived",
 }
 R = lambda a, b: list(range(a, b + 1))
+# The clothing armour pack's jerkins and tunics (no trousers, hoods or boots).
+LEATHER = [10, 11, 12, 13, 15, 17, 19, 40, 41, 42, 43, 44, 45, 47, 48, 49, 70, 71, 72, 73, 75, 77, 78, 79]
 # Family -> [(pack, [index in the pack's sorted file list])], chosen by eye from contact sheets.
 FAMILY = {
     # Body armour: chest pieces only, of the right kind (Austin 2026-12-16: a skirt is not a
     # robe). Robes are the cuirass pack's long robes, then the same robes recoloured ((index,
     # hue turn in degrees)); Austin allows recolours.
-    "Leather": [("316145", [1, 6, 15, 16, 24, 26, 27, 40, 47, 46]), ("553509", [50, 51, 52, 53, 10]), ("339915", [17, 19, 42, 43, 72, 73, 12, 13]),
-                ("316145", [(i, h) for h in (30, 330, 60) for i in (1, 6, 15, 16, 24, 26, 27, 40, 47, 46)])],
-    "Robe": [("316145", [0, 4, 8, 9, 10, 11, 18, 19, 28, 39, 38]
-                        + [(i, h) for h in (120, 240, 60, 180, 300) for i in (8, 9, 10, 11, 18, 19, 28, 39, 0, 4)])],
-    "Plate": [("316145", [2, 3, 12, 13, 14, 21, 25, 29, 30, 31, 33, 34, 36, 37, 44, 45, 41]), ("553509", R(11, 19) + R(54, 59)), ("856004", [18, 19, 60, 61, 63, 64, 65, 66, 67, 68, 69]), ("901759", R(30, 39))],
+    # Leather: jerkins, tunics and hide vests (the clothing armour pack), never metal or robes.
+    "Leather": [("339915", LEATHER), ("553509", [50, 51, 52, 53]), ("856004", [10, 11]),
+                ("339915", [(i, h) for h in (30, 330, 200) for i in LEATHER])],
+    "Robe": [("316145", [0, 4, 8, 9, 10, 11, 18, 19, 28]
+                        + [(i, h) for h in (120, 240, 60, 180, 300) for i in (8, 9, 10, 11, 18, 19, 28, 0, 4)])],
+    # Plate: metal breastplates only (no scale, leather straps or full figures).
+    "Plate": [("316145", [2, 3, 12, 13, 14, 21, 29, 30, 31, 33, 34, 37, 44, 45]), ("553509", R(11, 19)),
+              ("856004", [(i, "steel") for i in (18, 19, 60, 61, 63, 64, 65, 66, 67, 68, 69)]),
+              ("316145", [(i, h) for h in (60, 180, 300) for i in (14, 33, 37, 44, 45, 3, 21)]), ("856004", [(i, h) for h in (60, 180, 300) for i in (64, 69, 61, 68)])],
     "Wand": [("872304", [14, 17, 21, 26, 31, 36, 38, 4, 14, 22, 24, 34] + R(0, 49))],
     "Staff": [("666382", R(0, 155))],
     "Scepter": [("572657", [29, 31, 32, 30, 36]), ("666382", R(100, 155))],
@@ -82,8 +90,11 @@ FAMILY = {
     "Crossbow": [("996288", R(40, 77))],
     "Skull": [("637065", [1, 2, 5, 6, 7, 8, 10, 11, 25, 26, 27, 31, 33])],
     "Katana": [("523267", R(50, 56))],
-    "Sheath": [("523267", [57, 58, 55])],
-    "Rifle": [("159039", [44, 36])],
+    # No pack has a scabbard: katanas with the blade sheathed (tools/make_sheath_icons.py).
+    "Sheath": [("derived", ["sheath-0.png", "sheath-1.png", "sheath-2.png"])],
+    # Long guns that stand out on a dark slot (wood or olive, not the black ones).
+    "Rifle": [("guns", ["Sniper-rifle-1.png", "Sniper-rifle-3.png", "Assaut-rifle-2.png", "Assaut-rifle-1.png", "Sniper-rifle-1-scoped.png", "Sniper-rifle-3-scoped.png"])],
+    "Ring": [("539335", R(0, 39))],
     "Pistol": [("159039", [33, 36, 44]), ("guns", ["Pistol-3.png", "Pistol-4.png"])],
     "Relic": [("572657", [33, 40, 15, 18, 45, 14, 35])],
     "Shield": [("528631", R(0, 99))],
@@ -100,7 +111,7 @@ FAMILY = {
     "Helm": [("361566", [46, 15, 35, 23, 14, 39, 40, 45])],
     "Poison": [("652520", R(0, 95))],
     "Orb": [("572657", [0, 1, 5, 9, 11, 4, 6, 10])],
-    "Prism": [("754441", R(0, 95))],
+    "Prism": [("754441", [26, 25, 24, 1, 7, 32, 12, 18, 36, 42])],
     "Mace": [("368239", R(0, 157))],
     "Charm": [("539335", R(40, 99))],
 }
@@ -115,9 +126,15 @@ def files(folder):
 
 
 def load(path, hue=0):
-    """A picture, its colours turned round the hue wheel by `hue` degrees (0: as drawn)."""
+    """A picture, its colours turned round the hue wheel by `hue` degrees (0: as drawn), or with
+    hue "steel" made cool grey metal (the RPG armour pack draws its plate in beige)."""
     img = Image.open(path).convert("RGBA")
-    if hue:
+    if hue == "steel":
+        a = img.getchannel("A")
+        v = img.convert("RGB").convert("HSV").getchannel("V")
+        img = Image.merge("RGB", (v.point(lambda x: x * 78 // 100), v.point(lambda x: x * 86 // 100), v.point(lambda x: min(255, x * 102 // 100))))
+        img.putalpha(a)
+    elif hue:
         a = img.getchannel("A")
         h, sat, v = img.convert("RGB").convert("HSV").split()
         h = h.point(lambda x: (x + hue * 256 // 360) % 256)
@@ -220,7 +237,7 @@ def main():
     for key, rel in picked.items():
         i = icons[key]
         plain, _, hue = rel.partition("@hue")
-        atlas.paste(cellpic(load(SRC / plain, int(hue or 0)), cell), ((i % cols) * cell, (i // cols) * cell))
+        atlas.paste(cellpic(load(SRC / plain, hue if hue == "steel" else int(hue or 0)), cell), ((i % cols) * cell, (i // cols) * cell))
     atlas.save(ITEMS / "icons.png")
     json.dump(index, open(ITEMS / "index.json", "w"), indent=1)
     print(f"{len(picked)} pictures, atlas {atlas.width}x{atlas.height}")
