@@ -24,7 +24,7 @@
 //! was made in when the seed changes. Rectangles are clipped to the slot's inside: its outer
 //! ring stays rock, so instances stay sealed from each other. After the edits, the map must
 //! still work: entrance, boss and every home on open ground, the boss reachable from the
-//! entrance, and the generator's way through (`Pocket::path`, which residents walk) unblocked.
+//! entrance (homes under a new wall step to the nearest open tile).
 //! When it does not (a seed put a room where an edit walls it off), that opening gets the plain
 //! generated map: the overlay applies whole or not at all, the same on server and client.
 //!
@@ -307,8 +307,61 @@ impl Overlay {
             }
         }
         laid.props.sort_by_key(|&(x, y, _)| (y, x));
+        // A home under a new wall (or moved onto one) steps to the nearest open tile, so walls
+        // can be drawn freely round the rooms (Austin 2026-12-16: redesign by hand).
+        for j in 0..laid.homes.len() {
+            if blocked(laid.tiles[(laid.homes[j].1 * n + laid.homes[j].0) as usize]) {
+                if let Some(q) = nearest_open(&laid.tiles, laid.homes[j]) {
+                    laid.homes[j] = q;
+                }
+            }
+        }
         laid
     }
+
+    /// Add `e` as the newest edit, dropping the earlier edits it wholly covers from the same
+    /// anchor (so on every seed): painting the same tiles again and again, as the live editor
+    /// does a tile at a time, never piles up edits.
+    pub fn push(&mut self, e: Edit) {
+        let rect = |o: &Edit| {
+            let at = o.at();
+            let (w, h) = match o {
+                Edit::Tile { w, h, .. } | Edit::Bare { w, h, .. } => (*w as i32, *h as i32),
+                _ => (1, 1),
+            };
+            (at.from, at.x, at.y, at.x + w - 1, at.y + h - 1)
+        };
+        let (from, x0, y0, x1, y1) = rect(&e);
+        let covered = |o: &Edit| {
+            let (f, a0, b0, a1, b1) = rect(o);
+            f == from && a0 >= x0 && b0 >= y0 && a1 <= x1 && b1 <= y1
+        };
+        match &e {
+            Edit::Tile { .. } => self.edits.retain(|o| !(matches!(o, Edit::Tile { .. }) && covered(o))),
+            Edit::Bare { .. } | Edit::Prop { .. } => self.edits.retain(|o| !(matches!(o, Edit::Prop { .. }) && covered(o))),
+            Edit::Spawn { home, .. } => self.edits.retain(|o| !matches!(o, Edit::Spawn { home: h, .. } if h == home)),
+        }
+        self.edits.push(e);
+    }
+}
+
+/// The open tile nearest `p` (ring by ring, in a fixed order), inside the rock ring.
+pub fn nearest_open(tiles: &[u8], p: (i32, i32)) -> Option<(i32, i32)> {
+    let n = POCKET;
+    for r in 1..n {
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if dx.abs().max(dy.abs()) != r {
+                    continue;
+                }
+                let (x, y) = (p.0 + dx, p.1 + dy);
+                if x >= 1 && y >= 1 && x <= n - 2 && y <= n - 2 && !blocked(tiles[(y * n + x) as usize]) {
+                    return Some((x, y));
+                }
+            }
+        }
+    }
+    None
 }
 
 impl Anchor {
@@ -411,8 +464,10 @@ impl Edit {
     }
 }
 
-/// Does a map still work: entrance, boss and homes on open ground, the boss reachable from the
-/// entrance, and the way through clear?
+/// Does a map still work: entrance, boss and homes on open ground, and the boss reachable from
+/// the entrance? (The generated way through, `Base::path`, need not stay clear: monsters and
+/// residents find their own way with `nav.rs`. Austin 2026-12-16 wants to redesign rooms
+/// freely, and a check on the old corridor refused most walls drawn across it.)
 pub fn check(tiles: &[u8], base: &Base, homes: &[(i32, i32)]) -> Result<(), String> {
     let n = POCKET;
     let at = |(x, y): (i32, i32)| if x >= 0 && y >= 0 && x < n && y < n { tiles[(y * n + x) as usize] } else { WALL };
@@ -425,20 +480,6 @@ pub fn check(tiles: &[u8], base: &Base, homes: &[(i32, i32)]) -> Result<(), Stri
     }
     if let Some(j) = homes.iter().position(|&h| !open(h)) {
         return Err(format!("home {j} is blocked"));
-    }
-    // The way through, sampled every quarter tile.
-    for w in base.path.windows(2) {
-        let ((ax, ay), (bx, by)) = (w[0], w[1]);
-        let steps = ((bx - ax).abs().max((by - ay).abs()) * 4).max(1);
-        for s in 0..=steps {
-            // Tile centres: (a * 2 + 1) / 2, in quarter-tile steps.
-            let qx = (ax * 2 + 1) * 2 * steps + (bx - ax) * 4 * s;
-            let qy = (ay * 2 + 1) * 2 * steps + (by - ay) * 4 * s;
-            let p = (qx.div_euclid(4 * steps), qy.div_euclid(4 * steps));
-            if !open(p) {
-                return Err(format!("the way through is blocked at ({}, {})", p.0, p.1));
-            }
-        }
     }
     // Boss reachable from the entrance, walking tile to tile.
     let mut seen = vec![false; (n * n) as usize];
@@ -510,7 +551,9 @@ mod tests {
         let b = base();
         let wall = |x: i32, y: i32, w: u8, h: u8| Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Corner, x, y }, w, h, kind: WALL }] };
         // Across the whole room: the boss is cut off.
-        assert!(wall(0, 25, 40, 1).apply(&b).unwrap_err().contains("way through"));
+        assert!(wall(0, 25, 40, 1).apply(&b).unwrap_err().contains("cannot be reached"));
+        // Across the old way through with a gap: fine, the way through need not stay.
+        assert!(wall(0, 25, 30, 1).apply(&b).is_ok());
         // On the entrance.
         assert!(wall(20, 35, 1, 1).apply(&b).unwrap_err().contains("entrance"));
         // Beside the way through and off the homes: fine.
@@ -523,6 +566,36 @@ mod tests {
         let edge = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Corner, x: -5, y: -5 }, w: 40, h: 40, kind: FLOOR }] };
         let laid = edge.apply(&b).unwrap();
         assert!((0..POCKET).all(|i| laid.tiles[i as usize] == WALL && laid.tiles[(i * POCKET) as usize] == WALL));
+    }
+
+    /// The live editor's rules (Austin 2026-12-16): a wall on a home moves the home to the
+    /// nearest open tile instead of refusing, and painting the same tiles again keeps one edit.
+    #[test]
+    fn homes_step_aside_and_repainting_keeps_one_edit() {
+        let b = base();
+        let (hx, hy) = b.homes[2];
+        let o = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Home(2), x: 0, y: 0 }, w: 1, h: 1, kind: WALL }] };
+        let laid = o.apply(&b).unwrap();
+        assert_ne!(laid.homes[2], (hx, hy));
+        assert_eq!((laid.homes[2].0 - hx).abs().max((laid.homes[2].1 - hy).abs()), 1);
+        let mut o = Overlay { dungeon: "x".into(), edits: Vec::new() };
+        let t = |x: i32, w: u8, kind: u8| Edit::Tile { at: At { from: Anchor::Entrance, x, y: -3 }, w, h: w, kind };
+        o.push(t(0, 1, WALL));
+        o.push(t(0, 1, WALL));
+        o.push(t(1, 1, WALL));
+        assert_eq!(o.edits.len(), 2);
+        // A 3x3 over both, from the same room: one edit left.
+        o.push(t(-1, 3, FLOOR));
+        assert_eq!(o.edits, vec![t(-1, 3, FLOOR)]);
+        // From another room it may not cover them on another seed: both kept.
+        o.push(Edit::Tile { at: At { from: Anchor::Boss, x: 0, y: 0 }, w: 5, h: 5, kind: WALL });
+        assert_eq!(o.edits.len(), 2);
+        // A prop placed twice on one tile is one prop; clearing the tile drops it.
+        o.push(Edit::Prop { at: At { from: Anchor::Corner, x: 9, y: 9 }, sprite: "bones-1".into() });
+        o.push(Edit::Prop { at: At { from: Anchor::Corner, x: 9, y: 9 }, sprite: "bones-2".into() });
+        assert_eq!(o.edits.len(), 3);
+        o.push(Edit::Bare { at: At { from: Anchor::Corner, x: 9, y: 9 }, w: 1, h: 1 });
+        assert!(matches!(o.edits.last(), Some(Edit::Bare { .. })) && o.edits.len() == 3);
     }
 
     /// The editor's helpers: an edit counts from the nearest room, and covers the tiles it

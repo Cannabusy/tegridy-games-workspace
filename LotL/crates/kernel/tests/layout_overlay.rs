@@ -56,8 +56,8 @@ fn an_instance_opens_with_its_overlay_and_an_empty_one_changes_nothing() {
 }
 
 /// The live editor (EDIT-004): a layout relaid on an open instance changes its map and its
-/// minions' homes at once and bumps the version clients are sent; one that would wall in a
-/// living character or monster, or that breaks the dungeon, is refused and changes nothing; a
+/// minions' homes at once and bumps the version clients are sent; anyone a new wall covers steps
+/// out; one that breaks the dungeon is refused and changes nothing; a
 /// saved live layout comes before the pack's when the dungeon next opens.
 #[test]
 fn a_live_layout_relays_an_open_instance_or_changes_nothing() {
@@ -84,20 +84,24 @@ fn a_live_layout_relays_an_open_instance_or_changes_nothing() {
     let (cx, cy) = w.terrain.pockets[slot].corner;
     let centre = lw_kernel::fx::V2::new((cx + sx) * ONE + ONE / 2, (cy + sy) * ONE + ONE / 2);
 
-    // Someone stands there: refused, nothing changes.
+    // Someone stands there: the wall goes down and they step out to an open tile beside it.
     let c = w.add_character(Kind::Visitor, 7, 0) as usize;
     let ci = c;
     w.chars[ci].pos = centre;
-    assert_eq!(w.relay_layout(slot, overlay(vec![wall.clone()])), Err("someone stands there".to_string()), "a living character would be walled in");
+    w.relay_layout(slot, overlay(vec![wall.clone()])).unwrap();
+    assert_eq!(w.terrain.tile(cx + sx, cy + sy), WALL);
+    let p = w.chars[ci].pos;
+    assert!(!lw_kernel::terrain::blocked(w.terrain.at(p)), "stepped out of the wall");
+    assert!(((p.x >> FX_SHIFT) - (cx + sx)).abs().max(((p.y >> FX_SHIFT) - (cy + sy)).abs()) <= 2, "to a tile close by");
+    w.relay_layout(slot, overlay(Vec::new())).unwrap();
     assert_eq!(print(&w, slot), (tiles0.clone(), homes0.clone()));
-    assert_eq!(w.slot_layout_ver[slot], ver0);
+    let ver0 = w.slot_layout_ver[slot];
 
     // A broken dungeon (the entrance walled): refused, nothing changes.
     assert!(w.relay_layout(slot, overlay(vec![Edit::Tile { at: at(Anchor::Entrance, 0, 0), w: 1, h: 1, kind: WALL }])).is_err());
     assert_eq!(print(&w, slot), (tiles0.clone(), homes0.clone()));
 
-    // The character steps off: it lays, the minion moves home, the version goes up.
-    w.chars[ci].pos = w.terrain.pockets[slot].entrance;
+    // The minion's home moved too: the minion moves home, the version goes up.
     w.relay_layout(slot, overlay(vec![wall.clone(), Edit::Spawn { home: 0, at: at(Anchor::Home(1), 0, 0) }])).unwrap();
     assert_eq!(w.terrain.tile(cx + sx, cy + sy), WALL);
     let first = w.instances[slot].first as usize;

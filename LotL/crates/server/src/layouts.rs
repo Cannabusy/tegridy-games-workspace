@@ -21,7 +21,13 @@ const BACKUP: &str = "backup";
 
 pub struct Store {
     dir: PathBuf,
+    /// Each open instance's layouts before its last changes (slot, seed), newest last, for
+    /// Undo. Kept in memory only: a restart closes every instance anyway.
+    history: std::collections::HashMap<(usize, u32), Vec<Overlay>>,
 }
+
+/// How many changes Undo can take back in one instance.
+const UNDO_DEPTH: usize = 200;
 
 fn unix_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
@@ -34,7 +40,7 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
 
 impl Store {
     pub fn open(accounts_dir: &Path) -> Store {
-        Store { dir: accounts_dir.join(DIR) }
+        Store { dir: accounts_dir.join(DIR), history: Default::default() }
     }
 
     fn file(&self, id: &str) -> PathBuf {
@@ -105,58 +111,84 @@ impl Store {
 
 /// An admin's layout request (`AD_LAYOUT_*`) for the instance their character `ch` stands in.
 /// Returns the note shown to the admin (and kept in the admin log).
-pub fn request(world: &mut World, store: &Store, ch: u32, op: u8, arg: u32, text: &str) -> String {
+pub fn request(world: &mut World, store: &mut Store, ch: u32, op: u8, arg: u32, text: &str) -> String {
     use lw_protocol::admin::*;
     let Some(c) = world.chars.get(ch as usize) else { return String::new() };
-    let Some(slot) = world.terrain.pocket_at(c.pos).filter(|&s| world.instances.get(s).is_some_and(|i| i.open)) else { return "Stand in a dungeon to edit its layout.".into() };
+    let Some(slot) = world.terrain.pocket_at(c.pos).filter(|&s| world.instances.get(s).is_some_and(|i| i.open)) else { return "Layout: stand in a dungeon to edit it.".into() };
     let inst = world.instances[slot];
     let d = world.content.dungeon(inst.dungeon).clone();
     if d.legendary {
-        return "The Abyss takes no layout yet.".into();
+        return "Layout: the Abyss can't be edited yet.".into();
     }
     let mut o = world.layout_in(slot);
+    let was = o.clone();
+    let key = (slot, inst.seed);
+    // Each instance's undo history; an instance that closed has none left.
+    store.history.retain(|&(s, seed), _| world.instances.get(s).is_some_and(|i| i.open && i.seed == seed));
+    let remember = |store: &mut Store, r: Result<String, String>| {
+        if r.is_ok() {
+            let h = store.history.entry(key).or_default();
+            h.push(was.clone());
+            if h.len() > UNDO_DEPTH {
+                h.remove(0);
+            }
+        }
+        r
+    };
     let answer = match op {
         AD_LAYOUT_EDIT => match Edit::from_line(text) {
             Ok(e) => {
-                o.edits.push(e);
-                world.relay_layout(slot, o).map(|_| String::new())
+                o.push(e);
+                let r = world.relay_layout(slot, o).map(|_| String::new());
+                remember(store, r)
             }
             Err(why) => Err(why),
         },
-        AD_LAYOUT_UNDO => {
-            if arg == LAYOUT_LAST {
-                if o.edits.pop().is_none() {
-                    return "No edits to undo.".into();
-                }
-            } else {
-                let Some(base) = world.terrain.generated_base(slot, inst.seed as u64, d.style) else { return String::new() };
-                let (x, y) = ((arg & 0xFF) as i32, ((arg >> 8) & 0xFF) as i32);
-                let before = o.edits.len();
-                o.edits.retain(|e| !e.footprint(&base).is_some_and(|(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1));
-                if o.edits.len() == before {
-                    return String::new();
+        AD_LAYOUT_UNDO if arg == LAYOUT_LAST => {
+            let Some(prev) = store.history.get_mut(&key).and_then(|h| h.pop()) else { return "Layout: nothing to undo.".into() };
+            match world.relay_layout(slot, prev.clone()) {
+                Ok(()) => Ok(String::new()),
+                Err(why) => {
+                    store.history.entry(key).or_default().push(prev);
+                    Err(why)
                 }
             }
-            world.relay_layout(slot, o).map(|_| String::new())
+        }
+        AD_LAYOUT_UNDO => {
+            let Some(base) = world.terrain.generated_base(slot, inst.seed as u64, d.style) else { return String::new() };
+            let (x, y) = ((arg & 0xFF) as i32, ((arg >> 8) & 0xFF) as i32);
+            let wanted = |e: &Edit| match e {
+                Edit::Tile { .. } => arg & LAYOUT_PROPS == 0,
+                Edit::Prop { .. } | Edit::Bare { .. } => arg & LAYOUT_GROUND == 0,
+                Edit::Spawn { .. } => arg & (LAYOUT_GROUND | LAYOUT_PROPS) == 0,
+            };
+            let before = o.edits.len();
+            o.edits.retain(|e| !(wanted(e) && e.footprint(&base).is_some_and(|(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1)));
+            if o.edits.len() == before {
+                return String::new();
+            }
+            let r = world.relay_layout(slot, o).map(|_| String::new());
+            remember(store, r)
         }
         AD_LAYOUT_SAVE => match store.save(&o) {
             Ok(()) => {
                 let n = o.edits.len();
                 world.layouts.retain(|l| l.dungeon != o.dungeon);
                 world.layouts.push(o);
-                Ok(format!("Saved {}'s layout ({n} edits): every new opening uses it.", d.name))
+                Ok(format!("Layout saved for {} ({n} edits): every new opening uses it.", d.name))
             }
             Err(why) => Err(format!("not saved: {why}")),
         },
         AD_LAYOUT_REVERT if arg == 0 => {
             let saved = world.layouts.iter().find(|l| l.dungeon == d.id).cloned().or_else(|| world.content.layout(inst.dungeon).cloned()).unwrap_or(Overlay { dungeon: d.id.clone(), edits: Vec::new() });
-            world.relay_layout(slot, saved).map(|_| "Back to the saved layout.".to_string())
+            let r = world.relay_layout(slot, saved).map(|_| "Layout: back to the saved layout.".to_string());
+            remember(store, r)
         }
         AD_LAYOUT_REVERT => match store.revert(&d.id) {
             Ok(live) => {
                 world.layouts.retain(|l| l.dungeon != d.id);
                 let now = live.clone().or_else(|| world.content.layout(inst.dungeon).cloned()).unwrap_or(Overlay { dungeon: d.id.clone(), edits: Vec::new() });
-                let what = if live.is_some() { "Put back the layout saved before" } else { "No earlier save: back to the shipped layout" };
+                let what = if live.is_some() { "Layout: put back the save before" } else { "Layout: no earlier save, back to the shipped layout" };
                 if let Some(l) = live {
                     world.layouts.push(l);
                 }

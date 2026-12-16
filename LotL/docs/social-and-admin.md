@@ -110,7 +110,8 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
   are identical. Values shown come from the client's own `S_LIVE` table. Per-class knobs,
   projectile/enemy edits and realm controls stay in `lotl-dev`.
 - **Server**: also **Edit layout** (EDIT-004, enabled inside an ordinary dungeon): closes the
-  window and starts the live dungeon layout editor (`client/src/layout_edit.rs`; world.md
+  window and starts the live dungeon layout editor (Walls / Props / Ground / Spawn: left
+  adds, right deletes) (`client/src/layout_edit.rs`; world.md
   "Live editing"). Layout ops 27-30 answer with a chat note and the map itself, not a fresh
   panel, and a panel that arrives while the editor is on does not pop the window open.
 - `bans.txt` beside `users.tsv`; the sign-in thread refuses banned accounts (`ACC_BANNED`).
