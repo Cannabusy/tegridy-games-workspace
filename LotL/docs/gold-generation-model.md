@@ -59,8 +59,9 @@ From `gold_generation.rs::gold_sources_exactly` (a month = 30 days):
 
 Free time-gated total: **46,000 gold a day** for a player who claims everything. It does not
 depend on stage or skill. Gold packs are disabled (`--free-gold` only) and are not gameplay.
-Residents get none of these; their gold is the `RESIDENT_GOLD` purse (300,000) at each spawn
-and `DAILY_GOLD` (25,000) once per day of uptime.
+Residents get none of these. Before S60 their gold was the `RESIDENT_GOLD` purse (300,000) at
+each spawn and `DAILY_GOLD` (25,000) once per day of uptime; since S60 (P121 §14) both are 0
+and residents earn only from loot and sales.
 
 ### Per active hour (projected)
 

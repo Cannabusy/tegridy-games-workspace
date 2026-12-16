@@ -149,9 +149,10 @@ clear_secs, market_units, market_gold, gathered`, then stock and Market columns:
 | bought_units | Units residents bought (the kernel refuses resident buys: always 0) |
 
 Running totals since the server started, like `economy.tsv`. Kill loot dropped for residents
-is now counted in `gear_dropped` (it bypassed the drop path before). Residents' gold comes
-from the `RESIDENT_GOLD` purse at each spawn and `DAILY_GOLD`; the purse is not in
-`gold_made`. Measurements: [gold-generation-model.md](gold-generation-model.md).
+is now counted in `gear_dropped` (it bypassed the drop path before). Since S60 (P121 §14)
+residents get no issued gold: `RESIDENT_GOLD` is 0, no daily gold, no journey gold, and they
+never buy (Market buy offers and Shop purchases are refused); their gold comes only from loot
+and sales. Measurements: [gold-generation-model.md](gold-generation-model.md).
 
 ## Abuse telemetry (`kernel/src/watch.rs`, `abuse.tsv`, since S48)
 

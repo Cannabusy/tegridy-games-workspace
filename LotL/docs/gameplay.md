@@ -1170,7 +1170,7 @@ knob overrides it, or follows it while set to "All" (-5%, one step under 0).
 | Gathering | what a vein or fishing spot gives (never less than one) | 100 | 100 |
 | Boss materials | the extra materials a boss leaves | 100 | 100 |
 | Event rewards | every piece of gear a world event boss drops (instead of its own category) | 100 | 100 |
-| Currency | the Gold Pouch drop (and residents' daily gold; players get the login calendar) | 100 | 100 |
+| Currency | the Gold Pouch drop (players also get the login calendar; residents get no issued gold since S60) | 100 | 100 |
 | Quest rewards | gold, materials and experience of daily missions and their bonus | 100 | 100 |
 | Seasonal rewards | gold, materials and experience of the battle pass and the login calendar | 100 | 100 |
 

@@ -39,7 +39,8 @@ fn residents_count_apart_from_the_players_modes() {
         w.step();
     }
     assert_eq!(w.econ.by, modes, "a resident's gold is never a mode's");
-    assert!(w.watch.residents.gold_made > 0, "the residents' daily gold is theirs");
+    // Residents get no daily gold since P121 §14 (2026-12-16): nothing issued, to anyone.
+    assert_eq!(w.watch.residents.gold_made, 0, "residents receive no daily gold");
     assert!(w.watch.residents.played_secs >= 2);
     let line = w.watch_report("0\t0\t");
     assert!(line.starts_with("0\t0\tresidents\t"));

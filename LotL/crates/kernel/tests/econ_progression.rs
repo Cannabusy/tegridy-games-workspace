@@ -24,8 +24,11 @@ fn world_hash() -> u64 {
 }
 
 /// The world's state with every S59 switch off, pinned on main 6a56d85 before S59 changed a
-/// line: live loot, gathering and forging are byte for byte what they were.
-const LIVE_HASH: u64 = 0x3f25_2798_7b8d_ebae;
+/// line: live loot, gathering and forging are byte for byte what they were. Re-pinned once for
+/// the approved resident correction (P121 §14: residents start with no gold, get no daily gold
+/// and never buy), which changes the live world on purpose; before it the hash was
+/// 0x3f25_2798_7b8d_ebae, checked again on the merge.
+const LIVE_HASH: u64 = 0x62cb_308d_ee09_9e3b;
 
 #[test]
 fn switches_off_are_the_live_game() {

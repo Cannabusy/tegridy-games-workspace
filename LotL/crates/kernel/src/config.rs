@@ -42,9 +42,11 @@ pub const TELEPORT_COOLDOWN: u32 = secs(crate::class::TELEPORT_COOLDOWN_SECS);
 pub const PVP_LOCK: u32 = secs(10);
 /// New characters start with no gold (Austin, 2026-12-13: gold comes from luck and the grind).
 pub const START_GOLD: i64 = 0;
-/// What a resident (bot) starts with: the old starting purse, so their simulation still works.
-pub const RESIDENT_GOLD: i64 = 300 * crate::town::GOLD_SCALE;
-/// Gold everyone gets once a day for logging in (residents: once a day of uptime).
+/// What a resident (bot) starts with: nothing (directive P121 §14, approved correction,
+/// 2026-12-16). Residents only gain gold from their own loot and their Market sales; older
+/// residents keep the purse they were given (no balance is deleted).
+pub const RESIDENT_GOLD: i64 = 0;
+/// Gold every player gets once a day for logging in. Residents get none (P121 §14).
 pub const DAILY_GOLD: i64 = 25 * crate::town::GOLD_SCALE;
 /// The Market's buy limits count over this many ticks: four hours (`town::buy_limit`).
 pub const BUY_WINDOW: i64 = secs(4 * 3600) as i64;

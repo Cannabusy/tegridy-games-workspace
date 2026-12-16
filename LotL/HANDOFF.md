@@ -4151,3 +4151,23 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   tools/drop-calc/README.md, consolidated-requirements.md (S59), roadmap.md. Protocol
   unchanged (121): no wire or save type changed (with `--upgrade-candidate` on, the client
   still shows the live forge cost). Not deployed; every flag off. Protocol unchanged (121). Not deployed.
+
+## 2026-12-16: S60 econ merged to main; resident gold corrections (P121 §14)
+
+- `p121a/econ` (S59, fc88a29) merged into main: loot, gathering and upgrade measurements and
+  the three candidate switches (`--rarity-candidate`, `--gather-candidate`,
+  `--upgrade-candidate`), all off. See the S59 section above.
+- Approved resident corrections (directive P121 §14): `config::RESIDENT_GOLD` = 0; the
+  residents' once-a-day gold loop is gone and `World::grant_daily` returns early for
+  residents; journey rewards give residents no gold; `World::trade` refuses Market buy offers
+  and Shop purchases from residents (they still sell). Existing balances are not touched (no
+  wipe). Tests: `crates/kernel/tests/resident_economy.rs` (4), `econ_watch.rs` (resident
+  gold_made 0), `kernel.rs` ledger and daily-gold tests adjusted (a Visitor now claims the daily).
+- `econ_progression.rs` `LIVE_HASH` re-pinned for this deliberate change only: the merged main
+  without it still gives the S59 pin 0x3f25_2798_7b8d_ebae (checked).
+- A parallel attempt (loot/ore/forge candidates under other flags, boss-by-danger table) is
+  parked on branch `claude/project-thread-atv8b3` (bd2549e), not merged. Its one finding S59
+  lacks: bosses are the main D1-10 Legendary source (Wolf Den Knight ~45 Legendary/h live);
+  recorded in register LOOT-005.
+- Register rows LOOT-001/002/004/005/006, GATH-001/002, CRAFT-001/002/003, UPG-001,
+  RES-001/002/003 updated. Not deployed; protocol 121 unchanged.

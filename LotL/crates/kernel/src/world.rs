@@ -1813,8 +1813,8 @@ impl World {
         let id = self.chars.len() as u32;
         let mut inv = [0; ITEM_COUNT];
         inv[POTION] = START_POTIONS;
-        // Players start with none (`START_GOLD`, Austin 2026-12-13); residents keep a purse of
-        // their own so the civilization simulation can still pay its way.
+        // Players start with none (`START_GOLD`, Austin 2026-12-13); residents with none either
+        // (`RESIDENT_GOLD`, P121 §14).
         let start_gold = if kind == Kind::Resident { RESIDENT_GOLD } else { self.start_gold() };
         self.ledger.gold_minted += start_gold;
         self.ledger.minted[POTION] += START_POTIONS as u64;
@@ -2476,6 +2476,10 @@ impl World {
     /// an account has earned it (once a day); residents get theirs once a day of uptime.
     pub fn grant_daily(&mut self, id: u32) {
         let Some(c) = self.chars.get_mut(id as usize) else { return };
+        // Residents never receive issued gold (P121 §14).
+        if c.kind == Kind::Resident {
+            return;
+        }
         let daily = self.tune.get(tn::DAILY_GOLD) as i64 * self.tune.boost(tn::B_GOLD) as i64 / 100;
         let daily = daily * self.tune.mode_pct(c.soft, tn::M_GOLD) as i64 / 100;
         c.bank += daily;
@@ -3619,14 +3623,7 @@ impl World {
                     self.exchange.drift(code, d);
                 }
             }
-            // Residents' daily reward: once a day of uptime, each awake resident.
-            if tick > 0 && tick % secs(86_400) == 0 {
-                for i in 0..self.chars.len() as u32 {
-                    if self.chars[i as usize].kind == Kind::Resident && self.chars[i as usize].online {
-                        self.grant_daily(i);
-                    }
-                }
-            }
+            // Residents get no daily gold (directive P121 §14, approved correction 2026-12-16).
             let mut i = 0;
             while i < self.bags.len() {
                 if self.bags[i].expires <= tick {
@@ -6059,6 +6056,11 @@ impl World {
     /// The bank, the shop and the Market. Only ever called in a safe place.
     fn trade(&mut self, id: u32, cmd: Command) {
         let i = id as usize;
+        // Residents never buy: no Market buy offers and no Shop purchases (P121 §14, approved
+        // correction; Austin 2026-12-12 "bots never buy"). They still sell.
+        if self.chars[i].kind == Kind::Resident && matches!(cmd, Command::Offer { buy: true, .. } | Command::ShopBuy { .. }) {
+            return;
+        }
         let free_pack = |c: &Character| c.pack.iter().position(|&x| x == 0);
         match cmd {
             Command::Vault { slot, pack, into_bank } => {

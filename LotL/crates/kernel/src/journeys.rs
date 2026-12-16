@@ -295,7 +295,9 @@ impl World {
     /// and pass points are guaranteed and are never scaled.
     fn give_reward(&mut self, id: u32, r: &Reward, cat: usize) -> bool {
         let pct = self.tune.mode_pct(self.chars[id as usize].soft, cat) as u64;
-        let scaled = Reward { gold: (r.gold as u64 * pct / 100) as i64, mats: r.mats.map(|n| (n as u64 * pct / 100).min(u16::MAX as u64) as u16), xp_pct: (r.xp_pct as u64 * pct / 100).min(255) as u8, ..*r };
+        // Residents receive no mission, calendar or pass gold (P121 §14).
+        let gold_pct = if self.chars[id as usize].kind == crate::world::Kind::Resident { 0 } else { pct };
+        let scaled = Reward { gold: (r.gold as u64 * gold_pct / 100) as i64, mats: r.mats.map(|n| (n as u64 * pct / 100).min(u16::MAX as u64) as u16), xp_pct: (r.xp_pct as u64 * pct / 100).min(255) as u8, ..*r };
         let r = &scaled;
         let i = id as usize;
         let thing = if r.item == jn::KEY_FOR_LEVEL { self.key_for(id) } else { r.item };
