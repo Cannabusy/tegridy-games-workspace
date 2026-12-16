@@ -4280,3 +4280,9 @@ frontmatter (`model`, `effort`): coordinator Opus 5.5 high; reviewer (independen
 architecture review, security/transaction audits) and economy Fable high; server Opus 5.5 high;
 gameplay, client, UI, tech art, QA, release Opus 5.5 medium; new `lotl-docs` (docs and routine
 asset integration) Sonnet medium. Two or three implementation threads at a time.
+
+## 2026-12-16: REV-003, crafting cost candidates switched on (release held for UI OK)
+
+Reviewer approved the client cost fix (1d9a353) and added `--upgrade-candidate`,
+`--recipe-candidate`, `--scrap-candidate` to `deploy/server.args`. Not released yet: main also
+carries UI batch 1, which needs Austin's OK before any deploy (docs/UI-DIRECTIVE.md).
