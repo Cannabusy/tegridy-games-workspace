@@ -4532,6 +4532,13 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S67 GATH-004, optimized gathering within 1.5x
+
+Reachable optimized mining is 1.32-1.44x ordinary (gear: Prospector 2, +15%, the only gathering
+row; its 3-4 piece bonus can never be worn). `econ_progression::MINERS` optimized now uses what
+can be worn; guard test `gathering.rs gathering_gear_cannot_trivialize_the_work`. Fishing 1.93x goes
+to GATH-006. Doc: [docs/gathering-gath004-2026-12-16.md](docs/gathering-gath004-2026-12-16.md).
+
 ## 2026-12-16: S66 REV-012, the Abyss finale row (candidate `--abyss-finale`, off)
 
 The Abyss's last boss draws each player's three pieces from `progression::FINALE_OWN` /

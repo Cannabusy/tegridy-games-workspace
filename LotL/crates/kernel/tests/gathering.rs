@@ -190,3 +190,30 @@ fn every_node_kind_adds_up_over_several_nodes() {
     assert_eq!((v.state, held(&w, item::base(item::ore(0, 1)))), (ga::DONE, (v.count as u32, 1)));
     w.audit().expect("the books balance after all of it");
 }
+
+/// GATH-004 (reviewer's ratio: optimized within about 1.5x ordinary): the most gathering yield and
+/// speed equipment can add. A set gives a threshold only with that many pieces worn, and pieces
+/// sharing a slot cannot be worn together (the Prospector's are three armours and a ring: two at
+/// most). Summed over every set as an upper bound, the gear share stays at or under 1.5x; today it
+/// is the Prospector's 2 pieces, +15% yield (docs/gathering-gath004-2026-12-16.md).
+#[test]
+fn gathering_gear_cannot_trivialize_the_work() {
+    use lw_kernel::set;
+    let content = lw_kernel::content::Content::shipped();
+    let (mut yield_pct, mut speed_pct) = (0i64, 0i64);
+    for s in &content.sets {
+        let mut slots: Vec<u8> = s.pieces.iter().filter_map(|&d| item::item(item::def_gear(d)).map(|it| it.slot)).collect();
+        slots.sort();
+        slots.dedup();
+        let wearable = slots.len() as u8;
+        for t in s.thresholds.iter().filter(|t| t.pieces <= wearable) {
+            yield_pct += t.fx[set::FX_GATHER_YIELD] as i64;
+            speed_pct += t.fx[set::FX_GATHER_SPEED] as i64;
+        }
+    }
+    let yield_pct = yield_pct.min(set::UTILITY_MAX as i64);
+    let speed_pct = speed_pct.min(set::UTILITY_MAX as i64);
+    println!("gathering gear at most: +{yield_pct}% yield, +{speed_pct}% speed");
+    assert!((100 + yield_pct) * (100 + speed_pct) <= 150 * 100, "+{yield_pct}% yield and +{speed_pct}% speed beat 1.5x");
+    assert_eq!((yield_pct, speed_pct), (15, 0), "a new gathering bonus: remeasure GATH-004");
+}
