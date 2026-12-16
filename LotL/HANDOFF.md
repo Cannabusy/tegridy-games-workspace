@@ -4426,3 +4426,8 @@ sent) and `--mouse X,Y`. Not deployed.
   (`KILL_ORE_PCT` 20) in `world.rs` `roll_loot`.
 - Headless `--station scrap@K` picks pack slot K on the Scrap tab (for screenshots).
 - Doc, tables, screenshots: [docs/crafting-hours-s62-2026-12-16.md](docs/crafting-hours-s62-2026-12-16.md).
+
+## 2026-12-16: REV-007, crafting in ingots and essence switched on
+
+S62 approved; `--upgrade-candidate --recipe-candidate --scrap-candidate --kill-ore-candidate`
+added to deploy/server.args. Ships with the next release, which waits for a passing UI batch.

@@ -14,3 +14,12 @@
 #
 # REV-003 (upgrade, recipe and scrap candidates) was withdrawn by REV-004 the same day: they still
 # charged raw iron ore and token essence. They come back only after a new review.
+#
+# REV-007 (2026-12-16): crafting in ingots and essence (S62 ece2e0d): forge, bench, station tiers,
+# blueprints and tools cost bars + essence, never raw ore; station tier 2 = 1,000 essence + 600 iron
+# bars (15.7 h), tier 3 = 4,000 essence + 1,500 gold bars (37.6 h); scrap 5% of the item's recipe;
+# kills drop a fifth of the iron ore so mining sets the ore supply (GATH-009).
+--upgrade-candidate
+--recipe-candidate
+--scrap-candidate
+--kill-ore-candidate
