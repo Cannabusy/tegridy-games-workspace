@@ -4339,3 +4339,34 @@ Austin found the stations still charge iron ore and token essence. REV-003 is wi
 of deploy/server.args; never released). Charter 3.0 (shippable bar, check the rendered screens and
 Austin's words) and 3.4 (ingots not ore, essence a third of the hours, station tiers 10 h / 30 h of
 inputs, kill-dropped ore counted) added. Release 49736316012 (0a60184, REV-002) succeeded.
+
+## 2026-12-16: REV-005, ability effects follow-ups reviewed
+
+Approved with follow-ups (frame-time line, in-combat readability of grenade smoke and pillars,
+distinct Weak/Cursed marks). Not released: main carries UI work awaiting Austin's OK.
+
+## 2026-12-16: charter 3.2b, UI to MMO release quality (PROC-014)
+
+Austin's UI direction (fixed button sizes, scalable requirement lists, one hub window for
+pass/calendar/missions/shop behind an icon button, professional Settings, every window up to the
+right-side HUD) is now charter 3.2b and register PROC-014; passed to the UI thread.
+
+## 2026-12-16: UI review checklist
+
+`docs/UI-REVIEW-CHECKLIST.md`: the reviewer's pass/fail list for UI batches (spacing and type
+scales, colour tokens, shared components, fixed button sizes, scalable lists, clear HUD centre,
+five control states, tooltips, contrast 4.5:1, not colour alone, professional Settings), with
+sources. Linked from charter 3.2b.
+## 2026-12-16: UI batch 2, one window frame and fixed-size actions (Austin 07:04-07:11 UTC)
+
+- `ui::window` (shadow, panel frame, 2 px accent strip, title left, divider, drawn close cross),
+  `ui::window_at`, `ui::title_note`, `ui::space_prompt`, `ui::TITLE_H`. Moved onto it: bank,
+  shop, market, purchase gold, all Hideout stations, pets, prestige, insurance, player trade,
+  bug report, admin, missions/pass/calendar/record. Every Space prompt uses `ui::space_prompt`.
+- Requirements now a wrapping grid of slot cells (`ui::need_grid`): icon, edge and corner
+  tick/cross, owned/required under it, name on hover; 6+ entries add rows, never move buttons.
+  Buttons have fixed sizes (`ui::ACTION_W/H` 150x28, `ROW_W/H` 64x24). The station window is
+  560 wide; its footer (the station upgrade) grows with the upgrade's requirement rows.
+  `ui::requirements` (row list) removed in favour of the grid.
+- Design rules from published game UI practice added to docs/ui/UI_DESIGN_SYSTEM.md.
+- lw-client tests 34 passed. Not deployed.

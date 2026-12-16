@@ -74,6 +74,67 @@ pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
     hot && ev.click
 }
 
+// ---- Windows (UX-006) -------------------------------------------------------------------------
+
+/// Height of a window's title bar; content starts below it.
+pub const TITLE_H: i32 = 40;
+
+/// Where a window of (w, h) goes in the view: centred, a little above the middle, never past
+/// any edge (it shrinks to fit first). Returns (x, y, w, h).
+pub fn window_at(view_w: i32, view_h: i32, w: i32, h: i32) -> (i32, i32, i32, i32) {
+    let (w, h) = (w.min(view_w - 16).max(120), h.min(view_h - 16).max(80));
+    let x = ((view_w - w) / 2).max(8);
+    let y = ((view_h - h) / 2 - 30).clamp(8, (view_h - h - 8).max(8));
+    (x, y, w, h)
+}
+
+/// The close button every window has: 24x22 at a window's top right, a drawn cross.
+pub fn close_button(c: &mut Canvas, ev: &Events, x: i32, y: i32) -> bool {
+    let hot = inside(ev, x, y, 24, 22);
+    skin::get().frame(c, if hot { Frame::ButtonHot } else { Frame::Button }, x, y, 24, 22);
+    let col = if hot { FROST } else { SOFT };
+    for k in 0..8 {
+        c.fill(x + 8 + k, y + 7 + k, 1, 1, col);
+        c.fill(x + 15 - k, y + 7 + k, 1, 1, col);
+        c.fill(x + 9 + k, y + 7 + k, 1, 1, col);
+        c.fill(x + 14 - k, y + 7 + k, 1, 1, col);
+    }
+    if hot && ev.click {
+        crate::audio::ui("click");
+    }
+    hot && ev.click
+}
+
+/// One window look for the whole client: a shadow, the panel frame, a thin accent strip
+/// along the top (the window's identity colour), the title on the left, a divider under the
+/// title bar and the close button. Returns true when the close button is clicked. Content
+/// goes from `y + TITLE_H`; anything on the title bar's right (a balance, a count) goes left of
+/// `x + w - 44`.
+#[allow(clippy::too_many_arguments)]
+pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
+    c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
+    skin::panel(c, x, y, w, h);
+    c.fill(x + 1, y + 1, w - 2, 2, accent);
+    c.text(&art.body, x + 14, y + 10, &clip_text(&art.body, title, w - 120), FROST);
+    c.fill(x + 10, y + TITLE_H - 4, w - 20, 1, LINE);
+    close_button(c, ev, x + w - 34, y + 9)
+}
+
+/// A right-aligned note on a window's title bar (a balance, "3 / 20"), left of the close button.
+pub fn title_note(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, text: &str, color: u32) {
+    c.text(&art.small, x + w - 44 - art.small.width(text), y + 14, text, color);
+}
+
+/// The "Space   Do this" prompt at a station or NPC, bottom middle. True when clicked.
+pub fn space_prompt(c: &mut Canvas, art: &Art, ev: &Events, view_w: i32, text: &str) -> bool {
+    let tw = art.body.width(text) + 28;
+    let (x, y) = crate::chat::prompt_at(view_w, c.h as i32, tw, 36);
+    let hot = inside(ev, x, y, tw, 36);
+    c.panel(x, y, tw, 36, if hot { PANEL_2 } else { PANEL }, ACCENT);
+    c.text(&art.body, x + 14, y + 6, text, FROST);
+    hot && ev.click
+}
+
 // ---- Requirements (UX-002) -------------------------------------------------------------------
 
 /// Met and missing colours for requirement rows. Never the only cue: each row also carries a
@@ -158,32 +219,64 @@ pub fn need_mark(c: &mut Canvas, x: i32, y: i32, ok: bool) {
     }
 }
 
-/// The requirements block: one row each, icon, full name, owned/required right-aligned, and a
-/// tick or cross. `row` pixels a row (18 or more). Returns the height used. Text is cut to the
-/// width; nothing is drawn past `w`.
+/// Fixed control sizes (design rule 2): buttons never grow with the text around them.
+pub const ACTION_W: i32 = 150;
+pub const ACTION_H: i32 = 28;
+pub const ROW_W: i32 = 64;
+pub const ROW_H: i32 = 24;
+
+/// Size of one requirement cell and the gap between cells.
+pub const NEED_CELL: i32 = 40;
+pub const NEED_GAP: i32 = 6;
+
+/// Height a requirement grid of `n` entries takes in `w` pixels (cells wrap to new rows).
+pub fn need_grid_h(n: usize, w: i32) -> i32 {
+    if n == 0 {
+        return 0;
+    }
+    let cols = ((w + NEED_GAP) / (NEED_CELL + NEED_GAP)).max(1) as usize;
+    let rows = n.div_ceil(cols) as i32;
+    rows * (NEED_CELL + 16) + (rows - 1) * 4
+}
+
+/// The requirements as a wrapping grid of slot cells (design rule 4): the icon in a slot
+/// whose edge is green or red, a tick or cross in its corner, owned/required under it, and
+/// the full name with the count in a tooltip on hover. Wraps to more rows instead of growing
+/// sideways, so six or more entries never move the buttons. Returns the height used.
 #[allow(clippy::too_many_arguments)]
-pub fn requirements(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, row: i32, title: Option<&str>, needs: &[Need]) -> i32 {
+pub fn need_grid(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, needs: &[Need]) -> i32 {
     let font = &art.small;
-    let mut ry = y;
-    if let Some(t) = title {
-        c.text(font, x, ry, t, MUTE);
-        ry += font.line + 2;
-    }
-    for n in needs {
-        let col = if n.ok() { MET } else { MISSING };
-        let icon = row - 4;
-        if let Some(sp) = n.icon.and_then(|g| art.icon(g)) {
-            c.blit_scaled(sp, x + icon / 2, ry + row / 2, icon as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN);
+    let cols = ((w + NEED_GAP) / (NEED_CELL + NEED_GAP)).max(1);
+    let mut tip = None;
+    for (k, n) in needs.iter().enumerate() {
+        let (cx, cy) = (x + (k as i32 % cols) * (NEED_CELL + NEED_GAP), y + (k as i32 / cols) * (NEED_CELL + 20));
+        let ok = n.ok();
+        skin::slot(c, cx, cy, NEED_CELL, NEED_CELL, false);
+        c.outline(cx, cy, NEED_CELL, NEED_CELL, if ok { 0x2F6B3A } else { 0x7A2A24 });
+        match n.icon.and_then(|g| art.icon(g)) {
+            Some(sp) => c.blit_scaled(sp, cx + NEED_CELL / 2, cy + NEED_CELL / 2, (NEED_CELL - 10) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+            None => {
+                // No icon (pack space, a station tier): the name's first letters.
+                let t: String = n.name.chars().take(4).collect();
+                c.text(font, cx + (NEED_CELL - font.width(&t)) / 2, cy + (NEED_CELL - font.line) / 2, &t, SOFT);
+            }
         }
-        need_mark(c, x + w - 10, ry + (row - 9) / 2, n.ok());
+        need_mark(c, cx + NEED_CELL - 12, cy + 3, ok);
         let count = n.count();
-        let cw = font.width(&count);
-        c.text(font, x + w - 16 - cw, ry + (row - font.line) / 2, &count, col);
-        let name_x = x + icon + 6;
-        c.text(font, name_x, ry + (row - font.line) / 2, &clip_text(font, &n.name, (x + w - 22 - cw) - name_x), if n.ok() { SOFT } else { col });
-        ry += row;
+        let count = if count.is_empty() { if ok { "Yes".to_string() } else { "No".to_string() } } else { count };
+        let count = clip_text(font, &count, NEED_CELL + NEED_GAP);
+        c.text(font, cx + (NEED_CELL - font.width(&count)) / 2, cy + NEED_CELL + 1, &count, if ok { SOFT } else { MISSING });
+        if inside(ev, cx, cy, NEED_CELL, NEED_CELL + 16) {
+            tip = Some(format!("{}  {}", n.name, n.count()));
+        }
     }
-    ry - y
+    if let Some(t) = tip {
+        let tw = font.width(&t) + 16;
+        let (tx, ty) = ((ev.mouse.0 + 14).min(c.w as i32 - tw - 4), ev.mouse.1 + 14);
+        skin::boxed(c, tx, ty, tw, font.line + 8);
+        c.text(font, tx + 8, ty + 4, &t, FROST);
+    }
+    need_grid_h(needs.len(), w)
 }
 
 /// The same needs on one line for list rows ("Herb 12/40 x  Essence 3/2 v"), cut to `w`.

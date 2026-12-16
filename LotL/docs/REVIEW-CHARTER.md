@@ -22,6 +22,14 @@ reviewer's reading and says so; Austin's later word replaces it.
   `run_tests=true` and `wipe_saves=false`. The workflow keeps the rollback build and the
   pre-release save backup; check both steps succeeded.
 
+**Austin's delegation (2026-12-16 07:20 UTC):** "you have my authority to control and approve/deny
+whatever needs to be while im gone. nothing should need my attention." While he is away the reviewer
+also gives the UI OK for batches that pass 3.2b and the UI checklist. The items below that remain
+are his standing rules (no wipes, payments, real-money prices), not questions. **Public release**
+(Austin 07:22 UTC) is the reviewer's call only once every vital checklist, task and roadmap item is
+finished (register PROC-016 gate: no P0-P3 row Open or Partial, full regression and load tests green,
+real-client check, rollback drill). No large update ships before current plans are done.
+
 ## 2. What goes to Austin (only these, batched in one short message)
 
 1. A choice his goals and rulings do not settle (two readings that change the game differently).
@@ -72,6 +80,23 @@ players as finished. "Better than before" or "meets the measured line" is not en
 - Evidence: the coverage matrix ([fx-coverage-matrix.md](fx-coverage-matrix.md)) regenerated,
   plus a headless screenshot sheet of the new art in `/mnt/project-files/previews/`.
 - Effects work is not Done while any applicable stage is PLACEHOLDER or PROCEDURAL.
+
+### 3.2b User interface (Austin, 2026-12-16 07:04 and 07:09 UTC)
+"We cant make a prototype and call it done, we are making an mmo that will be played by thousands
+of people on release." UI work passes only as a whole-client design system, not one window at a time.
+- Buttons in a row or list share one fixed size. They never stretch with the text or the
+  requirements beside them.
+- Requirement lists scale cleanly to 5-6+ entries (future UT recipes) without changing button or
+  window sizes.
+- Battle Pass, Login Calendar, Missions and Shop live in one tabbed hub window, opened by a small
+  icon button (e.g. a star). The Esc menu does not carry a button for each.
+- The Settings window meets a professional standard: categories, consistent controls, alignment.
+- Nothing on the HUD blocks play or dodging. Buffs and statuses are icons only, with the name
+  (and time left) on hover, sitting no higher than the chat's bottom line (Austin 07:11 UTC).
+- The right-side HUD (inventory, gear, etc.) is the quality reference. Every window must reach it.
+- Judged line by line against [UI-REVIEW-CHECKLIST.md](UI-REVIEW-CHECKLIST.md) (design system,
+  layout, HUD, interaction, accessibility, Settings), built from published game UI practice.
+- Evidence: 2560x1369 screenshots of every window a batch touches. Release only with Austin's OK.
 
 ### 3.3 Game rules
 - **PvP and the Wilderness are removed** for good. Nothing may bring them back (a future arena

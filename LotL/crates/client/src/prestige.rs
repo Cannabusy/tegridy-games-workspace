@@ -5,7 +5,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, clip_text, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, RESIN, SOFT};
+use crate::ui::{button, clip_text, ACCENT, FROST, HAZE, LINE, MUTE, RESIN, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
@@ -77,10 +77,7 @@ impl Prestige {
         let vh = c.h as i32;
         if !self.open {
             let p = "Space   Speak to the Ascendant";
-            let tw = body.width(p) + 28;
-            let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
-            c.panel(x, y, tw, 36, PANEL, ACCENT);
-            c.text(body, x + 14, y + 6, p, FROST);
+            crate::ui::space_prompt(c, art, ev, view_w, p);
             return (None, false);
         }
         let done = prestiges(&g.prestige);
@@ -89,14 +86,9 @@ impl Prestige {
         let (w, h) = (460, 346);
         let (x, y) = ((view_w - w) / 2, (vh - h) / 2 - 30);
         let over = ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h;
-        c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
-        c.fill(x, y, w, h, PANEL);
-        c.outline(x, y, w, h, LINE);
-        c.fill(x, y, w, 3, GOLD);
-        c.text(body, x + 14, y + 12, "Prestige", FROST);
-        let count = format!("{done} / {PRESTIGE_MAX}");
-        c.text(small, x + w - 48 - small.width(&count), y + 16, &count, RESIN);
-        if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
+        let closed = crate::ui::window(c, art, ev, x, y, w, h, "Prestige", GOLD);
+        crate::ui::title_note(c, art, x, y, w, &format!("{done} / {PRESTIGE_MAX}"), RESIN);
+        if closed {
             self.esc();
         }
         // What it does, in a few lines.

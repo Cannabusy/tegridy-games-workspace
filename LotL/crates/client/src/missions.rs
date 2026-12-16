@@ -11,7 +11,7 @@
 use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
-use crate::ui::{button, clip_text, inside, ACCENT, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, clip_text, inside, ACCENT, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
 use lw_draw::atlas::At;
 use lw_draw::gfx::{Canvas, Look};
 use lw_draw::platform::Events;
@@ -146,12 +146,7 @@ pub fn bar(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, have: u32, need: u32,
 }
 
 pub fn frame(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
-    c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
-    c.fill(x, y, w, h, PANEL);
-    c.outline(x, y, w, h, LINE);
-    c.fill(x, y, w, 3, accent);
-    c.text(&art.body, x + 14, y + 12, title, FROST);
-    button(c, &art.small, ev, x + w - 36, y + 10, 24, 22, "X", true)
+    crate::ui::window(c, art, ev, x, y, w, h, title, accent)
 }
 
 /// The windows: the Wayfinder's missions, and the pass with its calendar.
@@ -202,15 +197,12 @@ impl Windows {
     pub fn frame(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, now: f64) -> (Vec<(u8, u8, u8)>, bool) {
         let mut out = Vec::new();
         let mut over = false;
-        let vh = c.h as i32;
+        let _vh = c.h as i32;
         if !near(g) {
             self.missions = false;
         } else if !self.any() {
             let p = "Space   Speak to the Wayfinder";
-            let tw = art.body.width(p) + 28;
-            let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
-            c.panel(x, y, tw, 36, PANEL, ACCENT);
-            c.text(&art.body, x + 14, y + 6, p, FROST);
+            crate::ui::space_prompt(c, art, ev, view_w, p);
         }
         if self.missions {
             over |= self.missions_window(c, art, g, ev, view_w, &mut out);

@@ -10,7 +10,7 @@ use crate::assets::Art;
 use crate::game::Game;
 use crate::render::View;
 use crate::skin::slot as skin_slot;
-use crate::ui::{button, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL, PANEL_2, RESIN, SOFT};
+use crate::ui::{button, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
 use lw_draw::gfx::{Canvas, Look, Sprite};
 use lw_draw::atlas::At;
 use lw_shared::content::IDLE;
@@ -513,11 +513,7 @@ impl Trade {
                 None => None,
             };
             if let Some(p) = prompt {
-                let tw = art.body.width(p) + 28;
-                let vh = c.h as i32;
-                let (x, y) = crate::chat::prompt_at(view_w, vh, tw, 36);
-                c.panel(x, y, tw, 36, PANEL, ACCENT);
-                c.text(&art.body, x + 14, y + 6, p, FROST);
+                crate::ui::space_prompt(c, art, ev, view_w, p);
             }
         }
 
@@ -538,10 +534,7 @@ impl Trade {
 
     fn frame_box(&mut self, c: &mut Canvas, art: &Art, ev: &Events, view_w: i32, w: i32, h: i32, title: &str) -> (i32, i32, bool) {
         let (x, y) = ((view_w - w) / 2, ((c.h as i32 - h) / 2 - 20).max(50));
-        c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 90);
-        c.panel(x, y, w, h, PANEL, ACCENT);
-        c.text(&art.body, x + 16, y + 10, title, ACCENT);
-        let close = button(c, &art.body, ev, x + w - 40, y + 8, 30, 28, "x", true);
+        let close = crate::ui::window(c, art, ev, x, y, w, h, title, ACCENT);
         self.busy |= inside(ev, x, y, w, h);
         (x, y, close)
     }

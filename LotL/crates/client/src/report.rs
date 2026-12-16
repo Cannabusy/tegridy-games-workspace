@@ -100,12 +100,7 @@ impl Reporter {
         let (w, h) = (440.min(view_w - 20), 230);
         let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 40);
         let over = inside(ev, x, y, w, h) || hot;
-        c.shade(x - 4, y - 4, w + 8, h + 8, 0x000000, 120);
-        c.fill(x, y, w, h, PANEL);
-        c.outline(x, y, w, h, LINE);
-        c.fill(x, y, w, 3, ACCENT);
-        c.text(&art.body, x + 14, y + 12, "Report a bug", FROST);
-        if button(c, small, ev, x + w - 36, y + 10, 24, 22, "X", true) {
+        if crate::ui::window(c, art, ev, x, y, w, h, "Report a bug", ACCENT) {
             self.open = false;
             return (None, over);
         }
