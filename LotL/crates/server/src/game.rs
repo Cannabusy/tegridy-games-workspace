@@ -2049,7 +2049,12 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price.min(i64::MAX as u64) as i64 },
         TR_ABORT => Command::AbortOffer { slot: r.a },
         TR_COLLECT if r.a == 255 => {
-            for slot in 0..lw_kernel::town::OFFER_SLOTS as u8 {
+            // Only the slots with an offer in them; none at all is refused as "nothing to collect".
+            let full: Vec<u8> = (0..lw_kernel::town::OFFER_SLOTS as u8).filter(|&k| h.world.exchange.offers[ch as usize].get(k as usize).is_some_and(|o| o.code != 0)).collect();
+            if full.is_empty() {
+                h.world.command(ch, Command::Collect { slot: 255 });
+            }
+            for slot in full {
                 h.world.command(ch, Command::Collect { slot });
             }
             return;

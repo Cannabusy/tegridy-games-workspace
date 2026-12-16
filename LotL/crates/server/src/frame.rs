@@ -519,7 +519,8 @@ impl Tracker {
                 continue;
             }
             let i = c.id as usize;
-            let rev = ex.rev[i].wrapping_mul(0x9E37_79B9) ^ self.board_seen.wrapping_mul(0x85EB_CA6B) ^ (c.bank as u32).wrapping_mul(0xC2B2_AE35);
+            let refused = world.trade_refused.get(i).copied().unwrap_or((0, 0));
+            let rev = ex.rev[i].wrapping_mul(0x9E37_79B9) ^ self.board_seen.wrapping_mul(0x85EB_CA6B) ^ (c.bank as u32).wrapping_mul(0xC2B2_AE35) ^ (refused.1 as u32).wrapping_mul(0x27D4_EB2F);
             if slot.as_ref().is_some_and(|(r, _)| *r == rev) {
                 continue;
             }
@@ -545,6 +546,7 @@ impl Tracker {
                     .collect(),
                 quote: QuoteRec { limit, ..q(ex.quote(watched)) },
                 board: ex.board(16).into_iter().map(q).collect(),
+                refused,
             };
             let mut bytes = Vec::with_capacity(1024);
             st.encode(&mut bytes);

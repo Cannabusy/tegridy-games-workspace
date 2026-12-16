@@ -196,6 +196,9 @@ pub struct TradeState {
     pub offers: Vec<OfferRec>,
     pub quote: QuoteRec,
     pub board: Vec<QuoteRec>,
+    /// The last refused request: why (`town::REFUSE_*` in lw-shared; 0 none) and a count that
+    /// changes with every refusal (protocol 125, REV-016).
+    pub refused: (u8, u8),
 }
 
 /// `QuoteRec::limit` for a thing with no buy limit (equipment since 2026-12-14).
@@ -259,6 +262,8 @@ impl TradeState {
         for q in &self.board {
             put_quote(out, q);
         }
+        out.push(self.refused.0);
+        out.push(self.refused.1);
     }
 
     pub fn decode(b: &[u8]) -> Option<Self> {
@@ -279,7 +284,8 @@ impl TradeState {
         let quote = r.quote()?;
         let n = r.u8()?;
         let board = (0..n).map(|_| r.quote()).collect::<Option<_>>()?;
-        Some(TradeState { bank, vault, offers, quote, board })
+        let refused = (r.u8()?, r.u8()?);
+        Some(TradeState { bank, vault, offers, quote, board, refused })
     }
 }
 
@@ -300,6 +306,7 @@ mod tests {
             offers: vec![OfferRec { code: 9, buy: true, aborted: true, qty: 5, done: 2, price: 5_000_000_100, value: 200, gold: 300, items: 2 }; 8],
             quote: QuoteRec { code: 9, bid: 90, bid_qty: 1, ask: 4_300_000_110, ask_qty: 2, last: 100, volume: 7, guide: 9_000_000_105, limit: NO_LIMIT },
             board: vec![QuoteRec::default(); 3],
+            refused: (3, 7),
         };
         let mut out = Vec::new();
         st.encode(&mut out);
