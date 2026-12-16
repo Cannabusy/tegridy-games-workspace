@@ -90,6 +90,8 @@ struct Args {
     /// Headless only (BUG-005): while any device (a grenade, a trap, a turret) is in sight, save
     /// every 4th frame to this folder as device-NNN.png (at most 60), for its whole life.
     device_shots: Option<String>,
+    /// Headless: save every 6th frame inside a dungeon, at most 80 (`--frame-shots DIR`).
+    frame_shots: Option<String>,
     /// Headless: once in, switch character, come back in, then quit (times each step).
     relog: bool,
     dungeon: bool,
@@ -148,7 +150,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, shot_on_mark: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, frame_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, shot_on_mark: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -161,6 +163,7 @@ fn args() -> Args {
             "--busiest" => a.busiest = true,
             "--fx-storm" => a.fx_storm = true,
             "--device-shots" => a.device_shots = it.next(),
+            "--frame-shots" => a.frame_shots = it.next(),
             "--relog" => a.relog = true,
             "--zoom-sweep" => a.zoom_sweep = true,
             "--dungeon" => a.dungeon = true,
@@ -170,10 +173,22 @@ fn args() -> Args {
             "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
             "--send-trade" => a.send_trade = it.next().unwrap_or_default(),
-            "--fixture" => a.fixture = it.next().unwrap_or_default(),
+            "--fixture" => {
+                a.fixture = it.next().unwrap_or_default();
+                // `marks+12,5`: status ids added to enemies that already show a live mark.
+                if let Some(list) = a.fixture.split(',').find_map(|f| f.strip_prefix("marks+")).map(|_| a.fixture.split_once("marks+").map_or("", |x| x.1).to_string()) {
+                    let bits = list.split(['+', ',']).filter_map(|v| v.trim().parse::<u8>().ok()).fold(0u32, |m, s| m | lw_shared::status::shown_bits(1 << s));
+                    render::EXTRA_MARKS.store(bits, std::sync::atomic::Ordering::Relaxed);
+                }
+            }
             "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
             "--autofire" => a.autofire = true,
             "--shot-on-mark" => a.shot_on_mark = true,
+            // `--shot-on-marks N`: wait for an enemy showing at least N statuses at once.
+            "--shot-on-marks" => {
+                a.shot_on_mark = true;
+                render::MARKS_WANTED.store(it.next().and_then(|v| v.parse().ok()).unwrap_or(1), std::sync::atomic::Ordering::Relaxed);
+            }
             "--clicks" => {
                 a.clicks = it.next().unwrap_or_default().split(';').filter_map(|c| {
                     let (p, f) = c.split_once('@')?;
@@ -396,7 +411,9 @@ fn autopilot(g: &Game, now: f64, dungeon: bool, keyed: bool) -> (Controls, Optio
             c.aim = to;
             c.reach = (d * 4.0).min(255.0) as u8;
             c.fire = d < range;
-            c.ability = d < range && g.me.mp >= item::worn_ability(g.class, g.equip[1]).cost;
+            let ab = item::worn_ability(g.class, g.equip[1]);
+            // A charged ability (the Ninja's star) fires on release: hold about a second, let go.
+            c.ability = d < range && g.me.mp >= ab.cost && (ab.charge.1 == 0 || now % 1.6 < 1.2);
             let side = if (now / 2.5) as i64 % 2 == 0 { 16384 } else { 49152u16 };
             c.mv = Some(if d > range * 0.75 { to } else if d < range * 0.4 { to.wrapping_add(32768) } else { to.wrapping_add(side) });
         }
@@ -677,6 +694,7 @@ fn main() {
     let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy, mut bytes_before) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64, 0u64);
     let (mut busiest, mut busiest_px) = (0usize, Vec::new());
     let mut device_saved = 0u32;
+    let mut frame_saved = 0u32;
     let (mut keyed, mut last_act, mut seen) = (false, 0.0f64, [false; 3]);
     let mut dps_said = false;
     // --relog: frames since entering the world, and switches done.
@@ -1402,6 +1420,12 @@ fn main() {
             }
             window_bytes = link.bytes_in.load(std::sync::atomic::Ordering::Relaxed);
             seen = [seen[0] || g.in_lobby(), seen[1] || !g.in_lobby() && !g.in_dungeon(), seen[2] || g.in_dungeon()];
+            if let (true, Some(dir)) = (args.headless, &args.frame_shots) {
+                if g.in_dungeon() && frames % 6 == 0 && frame_saved < 80 {
+                    let _ = std::fs::write(format!("{dir}/frame-{frame_saved:03}.png"), png::encode_rgb(canvas.w, canvas.h, &canvas.px));
+                    frame_saved += 1;
+                }
+            }
             if let (true, Some(dir)) = (args.headless, &args.device_shots) {
                 if !g.devices.is_empty() && frames % 4 == 0 && device_saved < 60 {
                     let _ = std::fs::write(format!("{dir}/device-{device_saved:03}.png"), png::encode_rgb(canvas.w, canvas.h, &canvas.px));
@@ -1516,8 +1540,9 @@ fn main() {
         // `--shot-on-mark`: end a few frames after an enemy first shows a status mark, so the
         // shot catches it (UX-102: statuses on live enemies).
         if args.headless && args.shot_on_mark {
-            if render::ENEMY_MARK_DRAWN.load(std::sync::atomic::Ordering::Relaxed) && frames + 6 < args.frames {
-                args.frames = frames + 6;
+            let nudge = args.fixture.split(',').any(|f| f == "nudge") && render::PLATE_NUDGED.load(std::sync::atomic::Ordering::Relaxed);
+            if (render::ENEMY_MARK_DRAWN.load(std::sync::atomic::Ordering::Relaxed) && !args.fixture.split(',').any(|f| f == "nudge") || nudge) && frames + 1 < args.frames {
+                args.frames = frames + 1;
                 args.shot_on_mark = false;
                 let at = render::ENEMY_MARK_AT.load(std::sync::atomic::Ordering::Relaxed);
                 let names: Vec<&str> = lw_shared::status::shown_list(at as u32).map(|s| lw_shared::status::NAMES[s as usize]).collect();
