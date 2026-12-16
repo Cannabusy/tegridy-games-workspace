@@ -219,3 +219,25 @@ Reuse the existing decision package and update only affected sections.
 Do not spend another large amount of usage regenerating the same information.
 Prioritize implementation, verification and completion of existing requirements over unnecessary expansion.
 The goal is to establish a stable, enjoyable and economically coherent MMORPG before preparing for public release.
+
+---
+
+## Austin's confirmation (2026-12-16 15:09 UTC), word for word
+
+Confirmed. The workstream assignments and interpretation of the directive are correct.
+Disabling egg hatch-up is approved for private deployment after verification. Preserve all legitimately acquired existing pets.
+Core engineering fixes and UI/visual corrections may continue through the established private deployment process.
+Additional requirements for coordination:
+
+* Stream A has priority over shared persistence, protocol and server-authority changes, but independent work in B and C should continue concurrently.
+* Require a single coordinated migration plan for Market rarity, including existing listings, backward compatibility and recovery.
+* Consolidate compatible protocol changes and deployments where practical to avoid unnecessary release cycles.
+* Agents should independently resolve ordinary engineering decisions without repeatedly requesting my approval.
+* Escalate decisions involving gameplay philosophy, irreversible data changes, economic activation, architectural replacements or monetization.
+* Do not mark requirements Done merely because code exists. Require appropriate verification evidence.
+* Preserve the permanent requirements register as the source of truth.
+* Avoid repeatedly regenerating full audits and reports. Update affected sections and rerun relevant tests.
+* Continue through the approved backlog without waiting for me unless genuinely blocked.
+
+At the next review, prioritize completed work, measured results, unresolved defects and decisions requiring my input rather than another comprehensive description of existing systems.
+Proceed.
