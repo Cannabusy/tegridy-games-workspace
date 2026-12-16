@@ -537,6 +537,7 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-029 | 2026-12-16 12:55 | da60935, a7a0fcb (S69) | PERSIST-013, MKT-007, MKT-008 | Approved. Reran capped_logs_rotate_and_keep_their_header and market_report --test (pass). Logs are capped at about 227 MB per world, which closes the REV-028 follow-up. | Reviewer |
 | REV-030 | 2026-12-16 13:00 | aea0a5c (S69) | MKT-009, ECON-013 | Accepted: design doc and a modeled simulation (econ_sim --test passes). Nothing is exposed or switched on. The findings (monthly budget reading about 7x live issuance; membership gold above its price under the monthly reading) go into Austin's ECON-006/025/§19 batch. ECON-004/016 offline dashboard OK: the old 'no dashboard' rule is superseded (C4). | Reviewer |
 | REV-031 | 2026-12-16 13:10 | b6e4b6b, db8c894 (S69) | ECON-018, ECON-016 | Accepted. The offline dashboard is checked on screen (previews/econ016): readable, no network calls, edits stay in the browser. Its guide-vs-stack price mismatch (800 vs 169-420 for ore, herbs and essence) goes into Austin's ECON-006 batch. | Reviewer |
+| REV-032 | 2026-12-16 13:40 | 1e8c171, 5119839 (S69) | ECON-011, RES-004 | Approved. Reran currency_accounting (2) and integration (13), all pass. The integration change narrows a tester check to the statistics fields, which is correct because the flows count testers on purpose and statistics exclude them. Logging only. | Reviewer |
 
 ## Amendment and P121 section map
 
