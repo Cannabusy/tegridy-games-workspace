@@ -41,6 +41,27 @@ pub fn coin_amount(c: &mut Canvas, font: &Font, x: i32, y: i32, g: Gear) {
     }
 }
 
+/// `s` broken into lines no wider than `w` (UX-005: the one word-wrap every window uses).
+pub fn wrap(font: &Font, s: &str, w: i32) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in s.split(' ') {
+        let last = lines.last_mut().unwrap();
+        let joined = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
+        if font.width(&joined) <= w || last.is_empty() {
+            *last = joined;
+        } else {
+            lines.push(word.to_string());
+        }
+    }
+    lines
+}
+
+/// A time left as a clock (UX-005: one format everywhere): "m:ss", or "h:mm:ss" from an hour.
+pub fn clock(secs: f64) -> String {
+    let s = secs.max(0.0) as u64;
+    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+}
+
 pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
     ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
 }

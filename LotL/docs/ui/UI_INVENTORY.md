@@ -12,11 +12,11 @@ phase (no claim about it). Headless flags are in [../testing-and-tools.md](../te
 
 | Screen | Source | Headless | Status | Notes |
 |---|---|---|---|---|
-| Sign in / create account | `front.rs` `Screen::Login`, `ui::field` | (first screen; no stop flag) | Unseen | needs a `--stop login` flag (UX-010) |
+| Sign in / create account | `front.rs` `Screen::Login`, `ui::field` | `--stop login` | Seen (batch 4) | login.png |
 | World list | `front.rs` `Screen::Worlds` | `--stop worlds` | Seen | |
 | Characters (8 slots) | `front.rs` `Screen::Characters` | `--stop characters` | Seen | |
 | New character: class grid + detail | `front.rs` `create_screen`, `ui::class_cards`, `ui::class_layout` | `--stop create --class N` | Fixed | UX-001; mode toggle UX-003 |
-| Graveyard | `front.rs` | `--stop graveyard` | Unseen | |
+| Graveyard | `front.rs` | `--stop graveyard` | Fixed (batch 4): `ui::window`, no footer Close | graveyard.png |
 | Reconnect / errors / notices | `front.rs` `message` | (network fault) | Unseen | |
 
 ## HUD (ui.rs `hud`, render.rs, restart.rs, chat.rs)
@@ -29,11 +29,11 @@ phase (no claim about it). Headless flags are in [../testing-and-tools.md](../te
 | Stats tab | `ui::Tab::Stats` | `--tab stats` | Seen |
 | Social tab: Friends / Clan / Ignored | `ui::Tab::Social` | `--tab social|clan|ignored` | Seen (Friends) |
 | Loot panel beside the sidebar | `ui::hud` | loot underfoot | Unseen |
-| Item tooltips | `ui::item_tip`, `draw_tip_at` | `--tip key,...` | Unseen |
+| Item tooltips | `ui::item_tip`, `draw_tip_at` | `--tip key,...` | Seen (batch 4) |
 | Drag ghost | `ui::draw_drag` | (mouse) | Unseen |
 | Gold counter, Pass button, bug button | `ui::hud`, `missions::pass_button`, `report.rs` | any | Seen |
 | Space prompts, status chips | `chat::prompt_at`, station `prompt` fns | `--station X:look` | Seen (hideout) |
-| Chat box, open line, whispers | `chat.rs` | `--say`, `--chat-open` | Unseen |
+| Chat box, open line, whispers | `chat.rs` | `--say`, `--chat-open` | Seen (batch 4) |
 | Announcements, restart countdown, boss bar, event banner | `restart.rs`, `missions::banner` | admin / events | Unseen |
 | Teleport cooldown box, danger note | `ui::hud` | realm play | Unseen |
 | Waystone hover | `ui::hud` | realm | Unseen |
@@ -71,19 +71,19 @@ phase (no claim about it). Headless flags are in [../testing-and-tools.md](../te
 | Station upgrade footer | `workshop.rs` `window` | any station | Fixed |
 | Pets / incubator | `pets.rs` `window` | `--station pets` | Seen |
 | Ascendant (prestige) | `prestige.rs` | `--station prestige` | Seen |
-| Insurance agent | `insurance.rs` | `--station insurance` | Unseen |
+| Insurance agent | `insurance.rs` | `--station insurance` | Seen (batch 4) |
 | Wayfinder missions | `missions.rs` `Windows` | (walk + Space) | Unseen |
 | Battle pass, login calendar | `missions.rs` | (Pass button) | Unseen |
 | Event banner | `missions::banner` | events | Unseen |
-| Record window | `record.rs` | (menu) | Unseen |
-| Training dummies / DPS meter | `dummies.rs` | `--station dummy` | Unseen |
+| Record window | `record.rs` | `--station record[:tab][+demo]` | Fixed (batch 4): accent frame, equal toggles, empty states, fixed page buttons |
+| Training dummies / DPS meter | `dummies.rs` | `--station dummy` | Seen (batch 4) |
 | Gathering progress | `gather.rs` | (vein + F) | Unseen |
 
 ## Staff and tools (not shown to players)
 
 | Window | Source | Headless | Status |
 |---|---|---|---|
-| Admin panel: Players/Items/Bots/Tuning/Reports/Mutes/Server | `admin.rs` | `--admin-tab` | Unseen (tabs migrated to `ui::toggle`) |
+| Admin panel: Players/Items/Bots/Tuning/Reports/Mutes/Server | `admin.rs` | `--say /admin --admin-tab T` (staff account in data/admins.txt) | Seen (batch 4): gold buttons now +1K/+10K/+100K |
 | Bug report | `report.rs` | `--report` | Unseen |
 | lotl-dev pages | `crates/dev` | `lotl-dev --headless --page` | Out of scope (dev tool) |
 

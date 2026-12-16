@@ -186,8 +186,7 @@ pub fn draw_station(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, st:
 }
 
 fn clock(secs: f32) -> String {
-    let s = secs.ceil() as u32;
-    if s >= 60 { format!("{}:{:02}", s / 60, s % 60) } else { format!("{s} s") }
+    crate::ui::clock(secs.ceil() as f64)
 }
 
 /// Herb, ore and essence in the pack.
@@ -464,7 +463,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
 
 /// A note wrapped to `w` (up to three lines), so it never runs past the window's edge.
 fn hint(c: &mut Canvas, font: &lw_draw::gfx::Font, x: i32, y: i32, w: i32, text: &str, col: u32) {
-    for (i, l) in crate::report::wrap(font, text, w).iter().take(3).enumerate() {
+    for (i, l) in crate::ui::wrap(font, text, w).iter().take(3).enumerate() {
         c.text(font, x, y + i as i32 * 16, l, col);
     }
 }

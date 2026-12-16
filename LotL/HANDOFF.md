@@ -4531,3 +4531,21 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Battle Pass rewards are 32 px icons, rows 36 px, eight tiers a page.
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
+
+## 2026-12-16: UI batch 4b (REV-013: UX-005, UX-011, UX-013, UX-014)
+
+- UX-005: one `ui::wrap` and one `ui::clock` ("m:ss" / "h:mm:ss"); the copies in report,
+  missions, pets and workshop are gone (admin imports `ui::wrap`).
+- UX-011: text boxes take a drag on the scroll bar (`textbox::DRAG`; a press on the bar strip
+  starts it and is not passed on as a click). Test `dragging_the_bar_scrolls`.
+- UX-013: Market/Shop/Bank spends (shop buy, offer, abort, collect, coins out, bank upgrade)
+  are pending until the trade state, gold or pack changes: "Sending..." shows, a second spend
+  is held until the first is answered (no double buy on a double click), and no answer in
+  `trade::PENDING_SECS` (3 s) says "That did not go through". The protocol has no error reply,
+  so the client cannot say why; disabled actions already say why before sending.
+- UX-014: rendered login, graveyard, insurance, record, dummies, open chat, item tooltips and
+  the admin panel. Graveyard is a `ui::window` (X/Esc, no footer Close, no subtitle). Record
+  uses the accent frame, equal `ui::toggle` tabs, empty states and fixed `ROW_W/H` page and
+  Wear buttons. Admin gold buttons read +1K/+10K/+100K. Admin shots need a staff account in
+  `data/admins.txt` and `--say /admin --admin-tab T`.
+- No gameplay, price or drop values changed. Not deployed.

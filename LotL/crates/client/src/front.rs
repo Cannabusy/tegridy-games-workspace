@@ -1086,15 +1086,11 @@ impl Front {
         let (w, h) = (c.w as i32, c.h as i32);
         let (pw, ph) = (720.min(w - 40), (h - 200).max(240));
         let (px, py) = ((w - pw) / 2, 100);
-        c.panel(px, py, pw, ph, PANEL, LINE);
-        let title = "GRAVEYARD";
-        c.text(&art.body, px + (pw - art.body.width(title)) / 2, py + 14, title, EMBER);
-        let sub = "Characters that fell. Their gear was left for anyone to take.";
-        c.text(&art.small, px + (pw - art.small.width(sub)) / 2, py + 44, &clip(art, sub, pw - 24), SOFT);
+        let close = crate::ui::window(c, art, ev, px, py, pw, ph, "Graveyard", EMBER);
         let row_h = 34;
-        let mut y = py + 78;
+        let mut y = py + crate::ui::TITLE_H + 14;
         if self.fallen.is_empty() {
-            let t = "Nobody rests here yet.";
+            let t = "Nobody rests here yet";
             c.text(&art.body, px + (pw - art.body.width(t)) / 2, py + ph / 2 - 10, t, MUTE);
         }
         let cols = [16, 190, 270, 370, 470, 560];
@@ -1115,7 +1111,7 @@ impl Front {
             c.text(&art.small, px + cols[5], y + 6, &clip(art, &format!("{}, {when}", f.place), pw - cols[5] - 16), SOFT);
             y += row_h;
         }
-        if button(c, &art.small, ev, px + pw / 2 - 60, py + ph - 46, 120, 34, "Close", true) || ev.hit(KEY_ESC) {
+        if close || ev.hit(KEY_ESC) {
             self.graveyard_open = false;
         }
     }

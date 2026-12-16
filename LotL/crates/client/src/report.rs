@@ -4,7 +4,7 @@
 
 use crate::assets::Art;
 use crate::ui::{button, inside, ACCENT, FROST, LINE, MUTE, PANEL, SOFT};
-use lw_draw::gfx::{Canvas, Font};
+use lw_draw::gfx::Canvas;
 use lw_draw::platform::{Events, KEY_BACK, KEY_ENTER, KEY_ESC};
 use lw_protocol::admin::{Report, REPORT_GAP_SECS, REPORT_MAX};
 
@@ -32,21 +32,6 @@ pub fn type_into(ev: &mut Events, s: &mut String, max: usize) -> bool {
     ev.pressed.retain(|&k| k == KEY_ESC);
     ev.text.clear();
     enter
-}
-
-/// `s` broken into lines no wider than `w`.
-pub fn wrap(font: &Font, s: &str, w: i32) -> Vec<String> {
-    let mut lines = vec![String::new()];
-    for word in s.split(' ') {
-        let last = lines.last_mut().unwrap();
-        let joined = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
-        if font.width(&joined) <= w || last.is_empty() {
-            *last = joined;
-        } else {
-            lines.push(word.to_string());
-        }
-    }
-    lines
 }
 
 impl Reporter {
@@ -108,7 +93,7 @@ impl Reporter {
         // The box: the description, wrapped, with a caret.
         let (tx, ty, tw, th) = (x + 14, y + 84, w - 28, 80);
         crate::skin::slot(c, tx, ty, tw, th, true);
-        let mut lines = wrap(small, &self.text, tw - 20);
+        let mut lines = crate::ui::wrap(small, &self.text, tw - 20);
         if (now * 2.0) as i64 % 2 == 0 {
             lines.last_mut().unwrap().push('|');
         }

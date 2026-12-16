@@ -88,6 +88,10 @@ pub struct Trade {
     /// Coins picked up: when, and how many, for the "+N" that floats up.
     pops: Vec<(f64, i64)>,
     note: Option<(String, f64)>,
+    /// A request that spends or moves something, sent and not yet answered (UX-013): when it
+    /// went, and what the trade state, gold and pack were then. Any change answers it; none
+    /// within `PENDING_SECS` means the server refused it, and the player is told.
+    pending: Option<(f64, Option<TradeState>, u64, Vec<item::Gear>)>,
     /// The bank: the first row showing, the slot being dragged, the mouse last frame, the
     /// last click (slot, when) for double-clicks, and where the window was drawn.
     bank_top: usize,
@@ -124,6 +128,14 @@ pub struct Trade {
     bank_typing: bool,
     bank_tab: u8,
     now: f64,
+}
+
+/// How long a sent request may go unanswered before the window says it did not go through.
+const PENDING_SECS: f64 = 3.0;
+
+/// Requests that spend gold or move things: one at a time, with a pending state.
+fn commits(op: u8) -> bool {
+    matches!(op, TR_SHOP_BUY | TR_OFFER | TR_ABORT | TR_COLLECT | TR_VAULT_UPGRADE | TR_COINS)
 }
 
 /// The bank's category filters.
@@ -525,7 +537,31 @@ impl Trade {
             Some(Window::Exchange) => self.exchange(c, art, g, ev, view_w, &mut out),
             None => {}
         }
+        self.settle(c, art, g, view_w, now, &mut out);
         out
+    }
+
+    /// The pending request (UX-013): answered when anything it could change has changed;
+    /// while it waits, a second spend is held back (no double buys) and "Sending..." shows;
+    /// past `PENDING_SECS` the player is told it did not go through.
+    fn settle(&mut self, c: &mut Canvas, art: &Art, g: &Game, view_w: i32, now: f64, out: &mut Vec<TradeReq>) {
+        if let Some((at, trade, gold, pack)) = &self.pending {
+            if *trade != g.trade || *gold != g.me.gold || pack[..] != g.pack[..] {
+                self.pending = None;
+            } else if now - at > PENDING_SECS || self.open.is_none() {
+                if self.open.is_some() {
+                    self.note = Some(("That did not go through. Check the price, gold and pack space.".into(), now));
+                }
+                self.pending = None;
+            }
+        }
+        if self.pending.is_some() {
+            out.retain(|r| !commits(r.op));
+            let msg = "Sending...";
+            c.label(&art.body, (view_w - art.body.width(msg)) / 2, c.h as i32 / 2 - 140, msg, SOFT);
+        } else if out.iter().any(|r| commits(r.op)) {
+            self.pending = Some((now, g.trade.clone(), g.me.gold, g.pack.to_vec()));
+        }
     }
 
     fn frame_box(&mut self, c: &mut Canvas, art: &Art, ev: &Events, view_w: i32, w: i32, h: i32, title: &str) -> (i32, i32, bool) {

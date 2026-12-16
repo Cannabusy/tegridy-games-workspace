@@ -67,8 +67,7 @@ fn until_midnight() -> String {
 }
 
 fn clock(secs: f64) -> String {
-    let s = secs.max(0.0) as u32;
-    format!("{}:{:02}", s / 60, s % 60)
+    crate::ui::clock(secs)
 }
 
 pub fn skin(content: &Content) -> Option<usize> {
