@@ -4050,3 +4050,11 @@ had art; other classes had the same gap. Branch `p121a/fx`, client and content o
 - Tests (`render::device_art_tests`): every device but a telegraph (`mark`) has a skin or art;
   thrown objects 0.35-1.0 tiles and upright art at most 2.4 x 2.6 tiles; a drawing of every
   device (`LOTL_DEVICE_SHOTS=dir` saves the sheets as PNGs for looking at).
+- Coverage matrix: `docs/fx-coverage-matrix.md`, generated from code and content by
+  `crates/client/src/fx_matrix.rs` (`LOTL_FX_MATRIX=<path> cargo test --release -p lw-client
+  fx_matrix`): every class, base ability and three styles, each applicable stage with its asset,
+  PLACEHOLDER or PROCEDURAL. Test `no_physical_object_is_a_circle` fails if a thrown, summoned or
+  deployed object an ability makes falls back to the plain bead. Remaining placeholders are listed
+  at its top (most common: nothing drawn on cast for self-buffs and forms, enemy statuses not
+  shown on the enemy, devices vanishing with no expiry effect, Druid forms with no form skin,
+  Bolt Case with no item icon).

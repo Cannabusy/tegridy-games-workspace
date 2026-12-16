@@ -54,6 +54,8 @@ mod trade;
 mod ui;
 mod textbox;
 mod workshop;
+#[cfg(test)]
+mod fx_matrix;
 
 use game::{Controls, Game, TICK_SECS};
 use lw_protocol::*;
