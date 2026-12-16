@@ -83,57 +83,57 @@ impl Prestige {
         let done = prestiges(&g.prestige);
         let level = g.me.level as u16;
         let ready = level >= MAX_LEVEL && done < PRESTIGE_MAX;
-        let (w, h) = (460, 346);
-        let (x, y) = ((view_w - w) / 2, (vh - h) / 2 - 30);
+        use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
+        let (bw, bh) = (206, 40);
+        let (w, h) = (14 * 2 + 2 * bw + 10, TITLE_H + 52 + 4 * (bh + 8) + 56);
+        let (x, y, w, h) = crate::ui::window_at(view_w, vh, w, h);
         let over = ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h;
         let closed = crate::ui::window(c, art, ev, x, y, w, h, "Prestige", GOLD);
         crate::ui::title_note(c, art, x, y, w, &format!("{done} / {PRESTIGE_MAX}"), RESIN);
         if closed {
             self.esc();
         }
-        // What it does, in a few lines.
-        let mut ly = y + 44;
-        for line in [
-            format!("At level {MAX_LEVEL}, start this character again at level 1"),
-            "and raise one stat for good. It stays with this character".to_string(),
-            "only, and is lost if it dies where death is permanent.".to_string(),
-        ] {
-            c.text(small, x + 14, ly, &clip_text(small, &line, w - 28), SOFT);
-            ly += 18;
-        }
+        // What it does, short (Austin: no long text in the UI).
+        let ly = y + TITLE_H + 6;
+        c.text(small, x + 14, ly, &clip_text(small, &format!("Restart at level 1 and raise one stat for good (from level {MAX_LEVEL})."), w - 28), SOFT);
+        c.text(small, x + 14, ly + 18, &clip_text(small, "Lost if this character dies in permadeath.", w - 28), MUTE);
         // The eight stats, two columns: what a pick adds and what is already added.
         let bonus = prestige_bonus(&g.prestige);
-        let (bw, bh) = ((w - 38) / 2, 34);
-        let top = ly + 10;
+        let top = ly + 46;
         for k in 0..STAT_COUNT {
             let (bx, by) = (x + 14 + (k as i32 % 2) * (bw + 10), top + (k as i32 / 2) * (bh + 8));
             let picked = self.pick == Some(k);
             let hot = ready && ev.mouse.0 >= bx && ev.mouse.0 < bx + bw && ev.mouse.1 >= by && ev.mouse.1 < by + bh;
             c.fill(bx, by, bw, bh, if picked { 0x2A2410 } else if hot { 0x14222E } else { 0x0C1620 });
             c.outline(bx, by, bw, bh, if picked { GOLD } else if hot { ACCENT } else { LINE });
-            c.text(small, bx + 10, by + 3, FULL[k], if ready { FROST } else { MUTE });
-            c.text(small, bx + 10, by + 17, &format!("+{} a pick", PRESTIGE_GAIN[k]), MUTE);
+            if picked {
+                c.fill(bx + 4, by + bh - 4, bw - 8, 2, GOLD);
+            }
+            c.text(small, bx + 10, by + 4, FULL[k], if ready { FROST } else { MUTE });
+            c.text(small, bx + 10, by + 20, &format!("+{} a pick", PRESTIGE_GAIN[k]), MUTE);
             if bonus[k] > 0 {
                 let have = format!("+{}", bonus[k]);
-                c.text(body, bx + bw - 10 - body.width(&have), by + 7, &have, HAZE);
+                c.text(body, bx + bw - 10 - body.width(&have), by + (bh - body.line) / 2, &have, HAZE);
             }
             if hot && ev.click {
                 self.pick = Some(k);
             }
         }
-        let foot = top + 4 * (bh + 8) + 6;
+        // Footer: why the action is off (or what it will do), and the action.
+        let fy = y + h - 42;
+        c.fill(x + 10, fy - 10, w - 20, 1, LINE);
         let note = if done >= PRESTIGE_MAX {
-            "This character has prestiged as often as it can.".to_string()
+            "Prestiged as often as it can.".to_string()
         } else if level < MAX_LEVEL {
-            format!("Reach level {MAX_LEVEL} first (now level {level}).")
+            format!("Reach level {MAX_LEVEL} first (now {level}).")
         } else if let Some(k) = self.pick {
-            format!("Back to level 1, with {} +{} for good.", FULL[k], PRESTIGE_GAIN[k])
+            format!("Level 1, {} +{} for good.", FULL[k], PRESTIGE_GAIN[k])
         } else {
             "Pick the stat to raise.".to_string()
         };
-        c.text(small, x + 14, foot, &clip_text(small, &note, w - 28), if ready && self.pick.is_some() { RESIN } else { MUTE });
+        c.text(small, x + 14, fy + (ACTION_H - small.line) / 2, &clip_text(small, &note, w - 28 - ACTION_W - 12), if ready && self.pick.is_some() { RESIN } else { MUTE });
         let mut req = None;
-        if button(c, small, ev, x + 14, y + h - 40, w - 28, 28, "Prestige", ready && self.pick.is_some()) {
+        if button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, "Prestige", ready && self.pick.is_some()) {
             req = self.pick.take().map(|k| k as u8);
             self.open = false;
         }

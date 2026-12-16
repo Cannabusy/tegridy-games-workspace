@@ -4439,6 +4439,26 @@ under all eight crafting-flag combinations, shop-then-scrap arbitrage, rarity by
 limits, plus a craft-and-scrap loop through the world. Fix: `--recipe-candidate` now also makes
 scrap follow the recipe (`EconConfig::scrap_back`); the deployed flags (scrap on) are unchanged.
 The live findings are listed in [docs/econ-loops-upg006-2026-12-16.md](docs/econ-loops-upg006-2026-12-16.md).
+## 2026-12-16: UI batch 3b, Market, Shop, Bank, Prestige, Character mode, Pets; HUD gold
+
+- Market (`trade::exchange`): gold as a title note; offer cards with a dashed empty cell and
+  fixed `ROW_W` Buy/Sell; filled cards show state word, icon cell, clipped name, price,
+  progress and a Collect dot. Every page has the same footer (rule, `ACTION_W` buttons):
+  Collect all, Back, Place offer (with the reason it is off beside it: not enough gold, set a
+  quantity/price, enchantments wiped), Collect / Abort offer. Pick has equal-width `toggle`
+  tabs and an empty state; Setup and Detail use label/value columns.
+- NPC Shop (UX-015) is a store: equal tabs, a 6x3 card grid (icon, price foot, red when
+  unaffordable), "All classes" toggle on gear tabs, an item pane on the right (big icon,
+  name, kind, price, Buy and Buy 10 as `ACTION_W` buttons, "Not enough gold").
+- Bank: equal-width tabs, `ROW_W` Sort, fixed take-out chips, footer "Upgrade bank" button
+  with the reason when it is off (was a full-width stretched button).
+- Prestige and Character mode: shorter text, fixed `ACTION_W` footer buttons.
+- Pets: sentence-case section labels, centred empty state, window sized to its content.
+- HUD gold counter is a short label (15K), per Austin's 2026-12-13 rule. Coin stacks in slots
+  keep Austin's OSRS stack rule (`item::coin_label`, tested).
+- Headless `--clicks x,y@frame;...` clicks canvas points on given frames (UI fixtures).
+- Not deployed.
+
 
 ## 2026-12-16: S63 LOOT-003, loot by source
 

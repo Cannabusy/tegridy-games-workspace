@@ -692,24 +692,6 @@ fn egg_icon(c: &mut Canvas, art: &Art, e: Egg, cx: i32, foot: i32, scale: f32, f
     }
 }
 
-fn wrap(c: &mut Canvas, font: &lw_draw::gfx::Font, x: i32, mut y: i32, w: i32, text: &str, color: u32) -> i32 {
-    let mut line = String::new();
-    for word in text.split(' ') {
-        if !line.is_empty() && font.width(&line) + font.width(word) + 4 > w {
-            c.text(font, x, y, line.trim_end(), color);
-            y += font.line;
-            line.clear();
-        }
-        line += word;
-        line.push(' ');
-    }
-    if !line.trim().is_empty() {
-        c.text(font, x, y, line.trim_end(), color);
-        y += font.line;
-    }
-    y
-}
-
 /// The Pets window, over the world. Returns a request to send (`ACT_PET`, op, arg), and
 /// whether the mouse is over it (so a click here does not also attack).
 pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32, now: f64) -> (Option<(u8, u8)>, bool) {
@@ -723,8 +705,8 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let (small, body) = (&art.small, &art.body);
     let (at_sitter, gold, level) = (g.at_sitter(), g.me.gold as i64, g.me.level as u16);
     let st = &mut g.pets;
-    let (w, h) = (680.min(view_w - 20), 600.min(c.h as i32 - 20));
-    let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2);
+    // As tall as its content: pets, incubator and eggs, the egg shop, a line for notes.
+    let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 680, 566);
     let hover = inside(ev, x, y, w, h);
     let closed = crate::ui::window(c, art, ev, x, y, w, h, "Pets", 0xFF8FC8);
     let where_ = if at_sitter { "At the incubator" } else { "Visit the incubator in your hideout to buy, hatch and train" };
@@ -737,7 +719,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
     // Your pets: thirty places, six by five.
     let (gx, gy, cell, cols) = (x + 14, y + 46, 48, 6);
-    c.text(small, gx, gy, &format!("YOUR PETS  {}/{}", st.book.pets.len(), pet::MAX_PETS), MUTE);
+    c.text(small, gx, gy, &format!("Your pets  {}/{}", st.book.pets.len(), pet::MAX_PETS), MUTE);
     for i in 0..pet::MAX_PETS {
         let (cx, cy) = (gx + (i as i32 % cols) * (cell + 4), gy + 20 + (i as i32 / cols) * (cell + 4));
         let p = st.book.pets.get(i);
@@ -800,12 +782,15 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
             act = Some((PET_RELEASE, i));
         }
     } else {
-        wrap(c, small, dx + 10, dy + 12, dw - 20, "No pets yet. Buy or find an egg and hatch it in the incubator.", SOFT);
+        // Empty state: centred, short.
+        let (a, b) = ("No pets yet", "Hatch an egg in the incubator.");
+        c.text(body, dx + (dw - body.width(a)) / 2, dy + dh / 2 - 22, a, SOFT);
+        c.text(small, dx + (dw - small.width(b)) / 2, dy + dh / 2 + 4, b, MUTE);
     }
 
     // The incubator and your eggs.
     let iy = y + 46 + 20 + 5 * (cell + 4) + 10;
-    c.text(small, gx, iy, "INCUBATOR", MUTE);
+    c.text(small, gx, iy, "Incubator", MUTE);
     c.fill(gx, iy + 20, 110, 96, PANEL_2);
     c.outline(gx, iy + 20, 110, 96, LINE);
     match st.book.incubating {
@@ -840,7 +825,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let hovered = st.book.eggs.iter().enumerate().find(|(i, _)| inside(ev, egg_at(*i).0, egg_at(*i).1, ew, eh)).map(|(_, e)| *e);
     let egg_title = match hovered {
         Some(e) => format!("{} egg", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES]),
-        None => format!("EGGS  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
+        None => format!("Eggs  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
     };
     c.text(small, ex, iy, &egg_title, hovered.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
     for i in 0..pet::MAX_EGGS {
@@ -860,7 +845,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
     // The Pet Sitter's eggs for sale.
     let sy = iy + 20 + 3 * (eh + 3) + 10;
-    c.text(small, gx, sy, "BUY AN EGG", MUTE);
+    c.text(small, gx, sy, "Buy an egg", MUTE);
     let bw = (w - 28 - 4 * 8) / 5;
     for r in 0..pet::RARITIES {
         let price = pet::EGG_PRICE[r];
