@@ -4322,3 +4322,8 @@ Austin found the stations still charge iron ore and token essence. REV-003 is wi
 of deploy/server.args; never released). Charter 3.0 (shippable bar, check the rendered screens and
 Austin's words) and 3.4 (ingots not ore, essence a third of the hours, station tiers 10 h / 30 h of
 inputs, kill-dropped ore counted) added. Release 49736316012 (0a60184, REV-002) succeeded.
+
+## 2026-12-16: REV-005, ability effects follow-ups reviewed
+
+Approved with follow-ups (frame-time line, in-combat readability of grenade smoke and pillars,
+distinct Weak/Cursed marks). Not released: main carries UI work awaiting Austin's OK.
