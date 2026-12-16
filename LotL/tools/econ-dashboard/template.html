@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LotL economy dashboard (offline)</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --panel2:#252932; --line:#333845; --text:#e6e8ec; --muted:#8f96a3; --accent:#7fd17a; --warn:#f0b84a; --bad:#e8716b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 system-ui, Segoe UI, sans-serif; }
+  header { display:flex; align-items:baseline; gap:14px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:16px; margin:0; }
+  header .stamp { color:var(--muted); font-size:11px; }
+  nav { display:flex; gap:2px; padding:0 16px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  nav button { background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); padding:8px 12px; font:inherit; cursor:pointer; }
+  nav button.on { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+  main > section { display:none; padding:14px 16px; }
+  main > section.on { display:block; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+  label { display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  select, input { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:5px 6px; font:inherit; }
+  input[type=number] { width:110px; }
+  #q { width:260px; }
+  button.act { background:#2f3a2f; color:var(--accent); border:1px solid #3f5a3f; border-radius:4px; padding:6px 10px; font:inherit; cursor:pointer; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; position:sticky; top:0; background:var(--panel); cursor:pointer; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .wrap { max-height:calc(100vh - 230px); overflow:auto; border:1px solid var(--line); border-radius:6px; }
+  .ico { width:28px; height:28px; image-rendering:pixelated; background-image:url(data:image/png;base64,ICONS_B64); display:inline-block; }
+  .note { color:var(--muted); font-size:12px; margin:6px 0 10px; max-width:1100px; }
+  .chg { color:var(--warn); }
+  .ok { color:var(--accent); } .over { color:var(--bad); } .under { color:var(--warn); }
+  td input.pr { width:120px; text-align:right; }
+  .src { color:var(--muted); font-size:11px; max-width:420px; }
+  h2 { font-size:14px; margin:16px 0 6px; }
+  .cards { display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 12px; min-width:170px; }
+  .card b { display:block; font-size:18px; }
+  .card span { color:var(--muted); font-size:11px; text-transform:uppercase; }
+</style>
+</head>
+<body>
+<header><h1>LotL economy dashboard</h1><span class="stamp" id="stamp"></span><span class="stamp">Offline. Proposed values stay in this browser until exported; nothing changes the live server.</span></header>
+<nav>
+  <button data-tab="items" class="on">Items and prices</button>
+  <button data-tab="farming">Farming</button>
+  <button data-tab="gathering">Gathering</button>
+  <button data-tab="recipes">Recipes</button>
+  <button data-tab="coins">Dungeon coins</button>
+  <button data-tab="sim">Currency, membership, pass, residents</button>
+  <button data-tab="export">Export</button>
+</nav>
+<main>
+<section id="items" class="on">
+  <div class="row">
+    <label>Search<input id="q" placeholder="name, key, id or source"></label>
+    <label>Category<select id="fs"></select></label>
+    <label>Tier<select id="ft"></select></label>
+    <label>Class<select id="fc"></select></label>
+    <label>Price at rarity<select id="fr"><option value="0">Common</option><option value="1">Uncommon</option><option value="2">Rare</option><option value="3">Legendary</option><option value="4">Divine</option></select></label>
+    <label>Status<select id="fx"><option value="">all</option><option>obtainable</option><option>retired</option><option>unobtainable_by_design</option><option value="changed">changed (proposed)</option></select></label>
+    <label>Kills an hour<input id="kph" type="number" value="600"></label>
+    <span class="note" id="count"></span>
+  </div>
+  <div class="note">Live guide = the game's reference price at this commit. Type a proposed price to change it here only (Export saves it). Rarity uses the rarity price percent (editable on the Export tab). $ = guide / gold per dollar. Exact per-kill chances are shown where the game has them (dungeon tables, the Untiered pool); ordinary tiered gear rolls by ring and tier, so open the drop calculator (drop-calc.html in the audit package) for those rates and for Permadeath/Softcore and loot-configuration comparisons. Wait times assume the kills an hour above against that one source.</div>
+  <div class="wrap"><table><thead><tr><th></th><th data-k="d" class="n">def</th><th data-k="n">Item</th><th data-k="s">Category</th><th data-k="t">Tier</th><th>Classes</th><th data-k="p" class="n">Live guide</th><th class="n">Proposed</th><th class="n">$ equiv.</th><th>Best known chance</th><th class="n">Median h</th><th class="n">90% h</th><th class="n">99% h</th><th>Sources</th></tr></thead><tbody id="itemrows"></tbody></table></div>
+</section>
+
+<section id="farming">
+  <div class="row">
+    <label>Place<select id="fplace"></select></label>
+    <label>Kills an hour<input id="fkph" type="number" value="600"></label>
+    <label>Boss kills an hour (dungeons)<input id="fbph" type="number" value="8"></label>
+    <label>Dungeon coins (ECON-010, off live)<select id="fcoins"><option value="0">off</option><option value="1">on</option></select></label>
+    <label>Stage target<select id="fstage"></select></label>
+  </div>
+  <div class="note">Value per hour at proposed guide prices: gold-equivalent if everything sold at guide (an upper bound: guide is not a sale price). Realm rings: materials, ordinary gear (tier and rarity odds of the ring on the weapon price ladder, weighted 0.85 because armour and abilities are 4/5 of it) and potions; prices are the item rows (edit them on the Items tab). Dungeons: the table rows per boss kill, plus coins when on.</div>
+  <div class="cards" id="fcards"></div>
+  <div class="wrap"><table><thead><tr><th>Drop</th><th class="n">Chance</th><th class="n">Per hour</th><th class="n">Guide each</th><th class="n">Gold/h</th></tr></thead><tbody id="frows"></tbody></table></div>
+</section>
+
+<section id="gathering">
+  <div class="row">
+    <label>Nodes worked an hour<input id="gnph" type="number" value="30"></label>
+    <label>Smelt ore into bars<select id="gsmelt"><option value="0">no</option><option value="1">yes</option></select></label>
+    <label>Ore per bar (blank = game)<input id="gore" type="number" placeholder="2"></label>
+  </div>
+  <div class="note">Code defaults from resources.json (mean yield per node sampled from the game). The gather candidate deployed on the test server changes rates: compare in the drop calculator's Economy panel. Gathering creates no gold: this is value at guide.</div>
+  <div class="wrap"><table><thead><tr><th>Node</th><th>Item (tool tier)</th><th class="n">Per node</th><th class="n">Per hour</th><th class="n">Guide each</th><th class="n">Gold/h</th><th class="n">As bars gold/h</th></tr></thead><tbody id="grows"></tbody></table></div>
+</section>
+
+<section id="recipes">
+  <div class="note">Margin = output guide - input guides - Market tax on the sale (inputs bought at guide). Bars, brews and forge blueprints from the code's tables. Edit any price on the Items tab and this updates. Material rows are the item registry's guides (Ditch Weed, Iron Ore and Essence rows are 800 each; the bank's stack price table, `town::STACK_PRICES`, is lower: a known docs-vs-code difference in the audit).</div>
+  <div class="wrap"><table><thead><tr><th>Recipe</th><th>Inputs</th><th class="n">Input cost</th><th class="n">Output guide</th><th class="n">Tax</th><th class="n">Margin</th><th class="n">ROI</th></tr></thead><tbody id="rrows"></tbody></table></div>
+</section>
+
+<section id="coins">
+  <div class="row">
+    <label>Clear minutes<input id="cmin" type="number" value="7"></label>
+    <label>Minutes between clears<input id="cgap" type="number" value="5"></label>
+    <label>Chance scale %<input id="cscale" type="number" value="100"></label>
+    <label>Amount scale %<input id="cascale" type="number" value="100"></label>
+  </div>
+  <div class="note">ECON-010 table (`progression::DUNGEON_COINS`, off in the game). Per looter per clear: chance x uniform amount. Gold per hour against the stage targets (`pricing::GOLD_TARGETS`). Danger maps to stages 1-4 beginner, 5-8 early, 9-12 midgame, 13-16 late, 17-20 endgame.</div>
+  <div class="wrap"><table><thead><tr><th class="n">Danger</th><th class="n">Chance</th><th class="n">Least</th><th class="n">Most</th><th class="n">Expected a clear</th><th class="n">Gold/h</th><th>Target</th><th>Verdict</th></tr></thead><tbody id="crows"></tbody></table></div>
+</section>
+
+<section id="sim">
+  <div class="note">The economy model from tools/econ-sim (ECON-013), MODELED, not measured. Active players are held at the population; new players replace those who leave. Change any input; the table updates.</div>
+  <div class="row" id="simin"></div>
+  <div class="cards" id="simcards"></div>
+  <h2>Long-term supply by horizon</h2>
+  <div class="wrap"><table><thead><tr><th class="n">Days</th><th class="n">Issued</th><th class="n">Removed</th><th class="n">Active held</th><th class="n">Dormant</th><th class="n">Residents</th><th class="n">Per active</th><th class="n">Spend per good</th><th class="n">Price index</th><th class="n">Players acquired</th><th class="n">Revenue a month</th></tr></thead><tbody id="simrows"></tbody></table></div>
+</section>
+
+<section id="export">
+  <div class="row">
+    <button class="act" id="excsv">Items CSV</button>
+    <button class="act" id="exjson">Items + settings JSON</button>
+    <button class="act" id="exreset">Clear all proposed values</button>
+    <label>Import JSON<input type="file" id="imp" accept=".json"></label>
+  </div>
+  <div class="note">Exports carry def_id and key (stable item ids), the live guide, the proposed guide and a status column (live or proposed). Importing a JSON export restores its proposed values. Nothing here is applied to a server: hand the file to a developer or the admin tools.</div>
+  <h2>Shared numbers</h2>
+  <div class="row" id="shared"></div>
+  <div id="exsummary" class="note"></div>
+</section>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const $ = s => document.querySelector(s);
+const fmt = v => { const a = Math.abs(v); if (!isFinite(v)) return '-'; for (const [d, s] of [[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']]) if (a >= d) return (v/d).toFixed(a/d >= 100 ? 0 : 1) + s; return a < 10 && a % 1 ? v.toFixed(2) : Math.round(v).toString(); };
+const pct = v => v === 0 ? '0%' : (v*100).toFixed(v < 0.001 ? 4 : v < 0.1 ? 2 : 1) + '%';
+const LS = 'lotl-econ-dashboard-v1';
+let S = JSON.parse(localStorage.getItem(LS) || '{}');
+S.prop = S.prop || {}; S.shared = S.shared || {};
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+const SH = { gold_per_usd: DATA.sim.gold_per_usd, tax_pct: DATA.tax_pct, rarity_pct: DATA.prices.rarity_pct.join(',') };
+const sh = k => (S.shared[k] !== undefined ? S.shared[k] : SH[k]);
+const rarityPct = () => String(sh('rarity_pct')).split(',').map(Number);
+$('#stamp').textContent = `commit ${DATA.build.commit} · ${DATA.build.date.slice(0,10)} · protocol ${DATA.build.protocol}`;
+
+// ---- prices ------------------------------------------------------------------------------
+const byDef = new Map(DATA.items.map(x => [x.d, x]));
+const byName = new Map(); DATA.items.forEach(x => { if (!byName.has(x.n)) byName.set(x.n, x); });
+const resLive = new Map(DATA.res_prices.map(r => [r.resource || r.name, r.reference_price]));
+const guide = x => S.prop[x.d] !== undefined ? S.prop[x.d] : x.p;
+function priceOf(name) {
+  const x = byName.get(name); if (x) return guide(x);
+  return resLive.get(name) || 0;
+}
+
+// ---- tabs --------------------------------------------------------------------------------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
+  render[b.dataset.tab]();
+});
+
+// ---- items -------------------------------------------------------------------------------
+const uniq = a => [...new Set(a)].sort();
+const opt = (sel, vals) => { sel.innerHTML = '<option value="">all</option>' + vals.map(v => `<option>${v}</option>`).join(''); };
+opt($('#fs'), uniq(DATA.items.map(x => x.s)));
+opt($('#ft'), uniq(DATA.items.map(x => x.t)).sort((a, b) => (parseInt(a.slice(1)) || 99) - (parseInt(b.slice(1)) || 99)));
+opt($('#fc'), uniq(DATA.items.flatMap(x => x.c)));
+let sortK = 'd', sortDir = 1;
+document.querySelectorAll('#items th[data-k]').forEach(th => th.onclick = () => { sortDir = sortK === th.dataset.k ? -sortDir : 1; sortK = th.dataset.k; render.items(); });
+function icon(x) {
+  const i = DATA.atlas.icons[x.i]; if (i === undefined) return '';
+  const c = DATA.atlas.cell, cols = DATA.atlas.cols, sc = 28 / c;
+  return `<span class="ico" style="background-size:${cols*c*sc}px auto;background-position:-${(i%cols)*c*sc}px -${Math.floor(i/cols)*c*sc}px"></span>`;
+}
+const hoursFor = (p, q, kph) => { if (!p || !kph) return Infinity; const n = Math.log(1 - q) / Math.log(1 - Math.min(p, 0.999999)); return n / kph; };
+const render = {};
+render.items = () => {
+  const q = $('#q').value.trim().toLowerCase(), fs = $('#fs').value, ft = $('#ft').value, fc = $('#fc').value, fx = $('#fx').value;
+  const rp = rarityPct()[Number($('#fr').value)] / 100, kph = Number($('#kph').value);
+  let rows = DATA.items.filter(x => (!fs || x.s === fs) && (!ft || x.t === ft) && (!fc || x.c.includes(fc))
+    && (!fx || (fx === 'changed' ? S.prop[x.d] !== undefined : x.st === fx))
+    && (!q || x.n.toLowerCase().includes(q) || x.k.includes(q) || String(x.d) === q || x.a.toLowerCase().includes(q)));
+  rows.sort((a, b) => (a[sortK] > b[sortK] ? 1 : a[sortK] < b[sortK] ? -1 : 0) * sortDir);
+  $('#count').textContent = `${rows.length} of ${DATA.items.length} items`;
+  const gpd = Number(sh('gold_per_usd'));
+  $('#itemrows').innerHTML = rows.slice(0, 800).map(x => {
+    const g = guide(x) * (['weapon','armor','ability','ring'].includes(x.s) ? rp : 1);
+    const best = x.ch.slice().sort((a, b) => b.p - a.p)[0];
+    const h = q => best ? fmt(hoursFor(best.p, q, kph)) : '';
+    return `<tr><td>${icon(x)}</td><td class="n">${x.d}</td><td>${x.n}${x.set ? ' <span class="src">(' + x.set + ')</span>' : ''}<div class="src">${x.k}</div></td><td>${x.s}</td><td>${x.t}</td><td class="src">${x.c.length > 4 ? x.c.length + ' classes' : x.c.join(', ')}</td>`
+      + `<td class="n">${fmt(x.p)}</td><td class="n"><input class="pr${S.prop[x.d] !== undefined ? ' chg' : ''}" data-d="${x.d}" value="${S.prop[x.d] !== undefined ? S.prop[x.d] : ''}" placeholder="${x.p}"></td>`
+      + `<td class="n">$${(g / gpd).toFixed(g / gpd < 1 ? 3 : 2)}</td><td class="src">${best ? `1 in ${fmt(1/best.p)} (${best.where})` : ''}</td><td class="n">${h(0.5)}</td><td class="n">${h(0.9)}</td><td class="n">${h(0.99)}</td><td class="src">${x.a}</td></tr>`;
+  }).join('');
+  document.querySelectorAll('#itemrows input.pr').forEach(inp => inp.onchange = () => {
+    const v = inp.value.trim(); if (v === '') delete S.prop[inp.dataset.d]; else S.prop[inp.dataset.d] = Math.max(0, Math.round(Number(v)));
+    save(); render.items();
+  });
+};
+['#q','#fs','#ft','#fc','#fr','#fx','#kph'].forEach(s => $(s).oninput = render.items);
+
+// ---- farming -----------------------------------------------------------------------------
+$('#fplace').innerHTML = DATA.rings.map(r => `<option value="r${r.danger}">Realm danger ${r.danger}</option>`).join('') + DATA.dungeons.filter(d => d.rows.length).map(d => `<option value="d${d.id}">Dungeon: ${d.n} (danger ${d.danger})</option>`).join('');
+$('#fstage').innerHTML = DATA.targets.map((t, i) => `<option value="${i}">${t.stage} ${fmt(t.low)}-${fmt(t.high)}</option>`).join('');
+const stageOf = dg => dg <= 4 ? 0 : dg <= 8 ? 1 : dg <= 12 ? 2 : dg <= 16 ? 3 : 4;
+const coinExp = (dg, cs = 1, as = 1) => { const [c, lo, hi] = DATA.coins[Math.min(20, Math.max(1, dg)) - 1]; return Math.min(1, c * cs / 100) * (lo + hi) / 2 * as; };
+render.farming = () => {
+  const v = $('#fplace').value, kph = Number($('#fkph').value), bph = Number($('#fbph').value);
+  const rows = []; let dg;
+  if (v[0] === 'r') {
+    const r = DATA.rings.find(r => 'r' + r.danger === v); dg = r.danger; const R = r.rolls;
+    const metal = (DATA.metals.find(m => m.ring === r.danger) || { metal: 'Iron' }).metal + ' Ore';
+    rows.push(['Ditch Weed', R.herb_pct / 100, kph * R.herb_pct / 100, priceOf('Ditch Weed')]);
+    rows.push([metal + ' <span class="src">(ring metal)</span>', R.ore_pct / 100, kph * R.ore_pct / 100, priceOf(metal)]);
+    rows.push(['Essence', R.essence_pct / 100, kph * R.essence_pct / 100, priceOf('Essence')]);
+    rows.push(['Health Potion', R.ordinary_potion_per_1000 / 1000, kph * R.ordinary_potion_per_1000 / 1000, priceOf('Health Potion')]);
+    const rp = rarityPct(); const W = DATA.prices.weapon;
+    const tierV = r.tiers.reduce((s, t) => s + t.p * W[t.tier] * 0.85, 0);
+    const rarV = r.rarity.reduce((s, p, i) => s + p * rp[i] / 100, 0);
+    rows.push(['Ordinary gear (tier and rarity mix)', R.ordinary_gear_per_1000 / 1000, kph * R.ordinary_gear_per_1000 / 1000, tierV * rarV]);
+  } else {
+    const d = DATA.dungeons.find(d => 'd' + d.id === v); dg = d.danger;
+    d.rows.forEach(x => { const it = byDef.get(x.d); rows.push([`${x.n} <span class="src">(${x.src})</span>`, x.p, bph * x.p * x.q, it ? guide(it) : 0]); });
+  }
+  if ($('#fcoins').value === '1') rows.push(['Dungeon coins (gold)', DATA.coins[dg - 1][0] / 100, (v[0] === 'd' ? bph : 0) * DATA.coins[dg - 1][0] / 100, (DATA.coins[dg - 1][1] + DATA.coins[dg - 1][2]) / 2]);
+  let tot = 0;
+  $('#frows').innerHTML = rows.map(([n, p, ph, g]) => { tot += ph * g; return `<tr><td>${n}</td><td class="n">${pct(p)}</td><td class="n">${fmt(ph)}</td><td class="n">${fmt(g)}</td><td class="n">${fmt(ph * g)}</td></tr>`; }).join('');
+  const t = DATA.targets[Number($('#fstage').value)];
+  const cls = tot > t.high ? 'over' : tot < t.low ? 'under' : 'ok';
+  $('#fcards').innerHTML = `<div class="card"><span>Guide value an hour</span><b class="${cls}">${fmt(tot)}</b></div><div class="card"><span>Target (${t.stage})</span><b>${fmt(t.low)}-${fmt(t.high)}</b></div><div class="card"><span>x target top</span><b>${(tot / t.high).toFixed(1)}x</b></div><div class="card"><span>$ an hour at guide</span><b>$${(tot / Number(sh('gold_per_usd'))).toFixed(2)}</b></div>`;
+};
+['#fplace','#fkph','#fbph','#fcoins','#fstage'].forEach(s => $(s).oninput = render.farming);
+$('#fplace').addEventListener('change', () => { const v = $('#fplace').value; const dg = v[0] === 'r' ? Number(v.slice(1)) : DATA.dungeons.find(d => 'd' + d.id === v).danger; $('#fstage').value = stageOf(dg); render.farming(); });
+
+// ---- gathering ---------------------------------------------------------------------------
+const orePerBar = s => Number($('#gore').value) || s.ore_per_ingot;
+const barOf = ore => { const m = ore.replace(' Ore', ''); const s = DATA.smelting.find(s => s.metal === m); if (!s) return null; const bar = (m === 'Riftstone' ? 'Riftsteel' : m) + ' Ingot'; return { bar, ore: orePerBar(s), coal: s.coal_per_ingot }; };
+render.gathering = () => {
+  const nph = Number($('#gnph').value), smelt = $('#gsmelt').value === '1';
+  $('#grows').innerHTML = DATA.nodes.flatMap(n => n.yield_sampled.map(y => {
+    const item = y.tool_and_item.split(': ')[1], per = y.share * y.mean_count, ph = per * nph, g = priceOf(item);
+    let bars = '';
+    const b = barOf(item); if (smelt && b) { const bh = ph / b.ore; bars = fmt(bh * priceOf(b.bar) - bh * b.coal * priceOf('Coal')); }
+    return `<tr><td>${n.name}</td><td>${y.tool_and_item}</td><td class="n">${per.toFixed(2)}</td><td class="n">${fmt(ph)}</td><td class="n">${fmt(g)}</td><td class="n">${fmt(ph * g)}</td><td class="n">${bars}</td></tr>`;
+  })).join('');
+};
+['#gnph','#gsmelt','#gore'].forEach(s => $(s).oninput = render.gathering);
+
+// ---- recipes -----------------------------------------------------------------------------
+render.recipes = () => {
+  const tax = Number(sh('tax_pct')) / 100, out = [];
+  DATA.smelting.forEach(s => { const bar = (s.metal === 'Riftstone' ? 'Riftsteel' : s.metal) + ' Ingot'; const ins = [[s.metal + ' Ore', orePerBar(s)]]; if (s.coal_per_ingot) ins.push(['Coal', s.coal_per_ingot]); out.push([`Smelt ${bar}`, ins, priceOf(bar)]); });
+  DATA.brews.forEach(b => { const ins = [['Ditch Weed', b.herbs]]; if (b.essence) ins.push(['Essence', b.essence]); out.push([`Brew ${b.makes}`, ins, priceOf(b.makes)]); });
+  DATA.blueprints.forEach(b => { const ins = [[(b.metal === 'Riftstone' ? 'Riftsteel' : b.metal) + ' Ingot', b.ingots], ['Essence', b.essence]]; const comp = byDef.get(b.component_def_id); const it = byDef.get(b.makes_def_id);
+    out.push([`Forge ${b.makes_name} <span class="src">(plan from ${b.learned_from_enemy}, forge T${b.forge_tier})</span>`, ins.concat(comp ? [[comp.n, 1, guide(comp)]] : []), it ? guide(it) : 0]); });
+  $('#rrows').innerHTML = out.map(([n, ins, o]) => {
+    const cost = ins.reduce((s, [nm, q, p]) => s + q * (p !== undefined ? p : priceOf(nm)), 0), t = o * tax, m = o - t - cost;
+    return `<tr><td>${n}</td><td class="src">${ins.map(([nm, q]) => q + ' ' + nm).join(', ')}</td><td class="n">${fmt(cost)}</td><td class="n">${fmt(o)}</td><td class="n">${fmt(t)}</td><td class="n ${m >= 0 ? 'ok' : 'over'}">${fmt(m)}</td><td class="n">${cost ? (100 * m / cost).toFixed(0) + '%' : '-'}</td></tr>`;
+  }).join('');
+};
+
+// ---- coins -------------------------------------------------------------------------------
+render.coins = () => {
+  const cyc = (Number($('#cmin').value) + Number($('#cgap').value)) / 60, cs = Number($('#cscale').value) / 100, as = Number($('#cascale').value) / 100;
+  $('#crows').innerHTML = DATA.coins.map(([c, lo, hi], i) => {
+    const e = coinExp(i + 1, cs, as), gh = e / cyc, t = DATA.targets[stageOf(i + 1)];
+    const v = gh > t.high ? `<span class="over">${(gh / t.high).toFixed(1)}x over</span>` : gh < t.low ? '<span class="under">under</span>' : '<span class="ok">in band</span>';
+    return `<tr><td class="n">${i + 1}</td><td class="n">${Math.min(100, c * cs).toFixed(1)}%</td><td class="n">${fmt(lo * as)}</td><td class="n">${fmt(hi * as)}</td><td class="n">${fmt(e)}</td><td class="n">${fmt(gh)}</td><td>${t.stage} ${fmt(t.low)}-${fmt(t.high)}</td><td>${v}</td></tr>`;
+  }).join('');
+};
+['#cmin','#cgap','#cscale','#cascale'].forEach(s => $(s).oninput = render.coins);
+
+// ---- simulation (port of tools/econ-sim/econ_sim.py run()) -------------------------------
+const SIMK = [['pop','Active players',1000],['rewards','Rewards (live/monthly/seasonal)','monthly'],['coins','Coins (off/quarter/econ010)','off'],
+  ['member','Members %',5],['pass','Premium pass %',8],['buyer','Gold buyers %',3],['buyer_usd_month','Buyer $ a month',15],
+  ['membership_usd','Membership $',DATA.sim.membership_usd],['pass_price_usd','Pass $',DATA.sim.pass_price_usd],['pass_gold','Pass gold',DATA.sim.pass_gold],
+  ['free_budget','Free budget',DATA.sim.free_budget],['member_budget','Member budget',DATA.sim.member_budget],['season_days','Season days',DATA.sim.season_days],
+  ['reward_completion','Reward completion',DATA.sim.reward_completion],['market_velocity','Market velocity a week',DATA.sim.market_velocity],
+  ['resident_supply_share','Resident share of buys',DATA.sim.resident_supply_share],['week1_retention','Week-1 retention',DATA.sim.week1_retention],
+  ['hours_per_active_day','Hours a day',DATA.sim.hours_per_active_day]];
+S.sim = S.sim || {};
+$('#simin').innerHTML = SIMK.map(([k, l, d]) => `<label>${l}${typeof d === 'string' ? `<select data-s="${k}">${(k === 'rewards' ? ['live','monthly','seasonal'] : ['off','quarter','econ010']).map(o => `<option${(S.sim[k] ?? d) === o ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input type="number" step="any" data-s="${k}" value="${S.sim[k] ?? d}">`}</label>`).join('');
+document.querySelectorAll('#simin [data-s]').forEach(e => e.oninput = () => { S.sim[e.dataset.s] = e.tagName === 'SELECT' ? e.value : Number(e.value); save(); render.sim(); });
+function simRun(c, pop, weeks, reward, coins, mon) {
+  const hw = c.days_active_per_week * c.hours_per_active_day;
+  const surv = w => w === 0 ? 1 : Math.min(1, c.week1_retention * Math.pow(w, -c.retention_decay));
+  const stage = h => { let s = 0; c.stage_hours.forEach((x, i) => { if (h >= x) s = i; }); return s; };
+  const recWeek = b => reward === 'live' ? c.live_daily_gold * c.days_active_per_week : b / (reward === 'monthly' ? 30 : c.season_days) * 7 * c.reward_completion;
+  const cohorts = []; let dormant = 0, base = null, acquired = 0, rstock = 0; const residents = c.residents_per_world * Math.max(1, Math.ceil(pop / c.players_per_world)); const T = { issued: 0, removed: 0, to_res: 0 }; const rows = [];
+  for (let wk = 0; wk < weeks; wk++) {
+    let active = 0;
+    for (const co of cohorts) { const now = co[0] * surv(co[2]), nx = co[0] * surv(co[2] + 1); dormant += (now - nx) * co[1]; co[2]++; active += nx; }
+    const nw = Math.max(0, pop - active); acquired += nw; cohorts.push([nw, 0, 0]);
+    let turnover = 0, goods = 0, gold = 0;
+    for (const co of cohorts) {
+      const n = co[0] * surv(co[2]); if (n <= 0) continue;
+      const st = stage(co[2] * hw); let g = co[1];
+      const rec = (1 - mon.member) * recWeek(c.free_budget) + mon.member * recWeek(c.member_budget);
+      const pas = mon.pass * c.pass_gold * c.pass_completion * 7 / c.season_days;
+      const buy = mon.buyer * mon.buyer_usd_month * c.gold_per_usd * 7 / 30;
+      const coin = hw * c.dungeon_share * c.dungeon_clear_rate * c.dungeon_coins[coins][st];
+      const inflow = rec + pas + buy + coin + hw * c.pouch_gold_per_hour; g += inflow;
+      const shop = Math.min(g, hw * c.shop_gold_per_hour[st]); g -= shop;
+      const spend = g * c.market_velocity, tax = spend * c.market_tax_pct / 100, res = spend * c.resident_supply_share;
+      g -= res + tax * (1 - c.resident_supply_share); co[1] = g;
+      T.issued += inflow * n; T.removed += (shop + tax) * n; T.to_res += (res - tax * c.resident_supply_share) * n;
+      turnover += spend * n; gold += g * n; goods += hw * c.gear_per_hour[st] * c.gear_kept_share * n;
+    }
+    const listed = residents * c.resident_listings_per_hour * 24 * 7, cap = residents * c.resident_offer_cap;
+    const avg = (turnover / Math.max(1, goods)) || 1, bought = turnover * c.resident_supply_share / avg;
+    const sold = Math.min(rstock + listed, bought); rstock = Math.min(cap, rstock + listed - sold);
+    const pressure = gold * c.market_velocity / Math.max(1, goods + sold); if (base === null && pressure > 0) base = pressure;
+    const rev = pop * (mon.member * c.membership_usd + mon.pass * c.pass_price_usd * 30 / c.season_days + mon.buyer * mon.buyer_usd_month);
+    rows.push({ issued: T.issued, removed: T.removed, active: gold, dormant, res: T.to_res, per: gold / Math.max(1, pop), spg: pressure, idx: base ? Math.pow(pressure / base, c.price_elasticity) : 1, acquired, rev });
+  }
+  return rows;
+}
+render.sim = () => {
+  const c = JSON.parse(JSON.stringify(DATA.sim)); const v = k => S.sim[k] ?? SIMK.find(x => x[0] === k)[2];
+  for (const k of ['membership_usd','pass_price_usd','pass_gold','free_budget','member_budget','season_days','reward_completion','market_velocity','resident_supply_share','week1_retention','hours_per_active_day']) c[k] = Number(v(k));
+  const mon = { member: v('member') / 100, pass: v('pass') / 100, buyer: v('buyer') / 100, buyer_usd_month: Number(v('buyer_usd_month')) };
+  const pop = Number(v('pop')), days = c.horizons_days, rows = simRun(c, pop, Math.round(Math.max(...days) / 7), v('rewards'), v('coins'), mon);
+  $('#simrows').innerHTML = days.map(d => { const r = rows[Math.max(1, Math.round(d / 7)) - 1];
+    return `<tr><td class="n">${d}</td><td class="n">${fmt(r.issued)}</td><td class="n">${fmt(r.removed)}</td><td class="n">${fmt(r.active)}</td><td class="n">${fmt(r.dormant)}</td><td class="n">${fmt(r.res)}</td><td class="n">${fmt(r.per)}</td><td class="n">${fmt(r.spg)}</td><td class="n">${r.idx.toFixed(2)}</td><td class="n">${fmt(r.acquired)}</td><td class="n">$${fmt(r.rev)}</td></tr>`; }).join('');
+  const gpd = c.gold_per_usd, rw = v('rewards');
+  const extra = rw === 'live' ? 0 : (c.member_budget - c.free_budget) * c.reward_completion * (rw === 'monthly' ? 1 : 30 / c.season_days);
+  const passRet = c.pass_gold * c.pass_completion / gpd / c.pass_price_usd;
+  const y = rows[Math.round(365 / 7) - 1];
+  $('#simcards').innerHTML = `<div class="card"><span>Membership: extra gold a month</span><b>${fmt(extra)}</b>= $${(extra / gpd).toFixed(2)} for $${c.membership_usd}</div>`
+    + `<div class="card"><span>Premium pass return (earned)</span><b>${(100 * passRet).toFixed(0)}%</b>${fmt(c.pass_gold)} at ${(100 * c.pass_completion).toFixed(0)}% for $${c.pass_price_usd}</div>`
+    + `<div class="card"><span>Residents hold after 1 year</span><b>${fmt(y.res)}</b>sequestered (they never buy)</div>`
+    + `<div class="card"><span>Dormant + residents, 1 year</span><b>${(100 * (y.dormant + y.res) / Math.max(1, y.issued)).toFixed(0)}%</b>of gold issued</div>`;
+};
+
+// ---- export ------------------------------------------------------------------------------
+$('#shared').innerHTML = Object.entries(SH).map(([k, d]) => `<label>${k.replace(/_/g, ' ')}<input ${k === 'rarity_pct' ? 'type="text"' : 'type="number"'} data-h="${k}" value="${S.shared[k] ?? d}"></label>`).join('');
+document.querySelectorAll('#shared [data-h]').forEach(e => e.onchange = () => { const k = e.dataset.h; S.shared[k] = k === 'rarity_pct' ? e.value : Number(e.value); if (String(S.shared[k]) === String(SH[k])) delete S.shared[k]; save(); render.export(); });
+const dl = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
+const csvq = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : s;
+$('#excsv').onclick = () => dl(`lotl-prices-${DATA.build.commit}.csv`, ['def_id,key,name,category,tier,live_guide,proposed_guide,status'].concat(DATA.items.map(x => [x.d, x.k, x.n, x.s, x.t, x.p, S.prop[x.d] ?? x.p, S.prop[x.d] !== undefined ? 'proposed' : 'live'].map(csvq).join(','))).join('\n') + '\n', 'text/csv');
+$('#exjson').onclick = () => dl(`lotl-econ-proposal-${DATA.build.commit}.json`, JSON.stringify({ what: 'LotL economy dashboard proposal: values here are PROPOSED and not applied to any server', commit: DATA.build.commit,
+  items: DATA.items.filter(x => S.prop[x.d] !== undefined).map(x => ({ def_id: x.d, key: x.k, name: x.n, live_guide: x.p, proposed_guide: S.prop[x.d], status: 'proposed' })),
+  shared: Object.fromEntries(Object.keys(SH).map(k => [k, { live: SH[k], proposed: S.shared[k] ?? SH[k], status: S.shared[k] !== undefined ? 'proposed' : 'live' }])), simulation_inputs: S.sim }, null, 1), 'application/json');
+$('#exreset').onclick = () => { S = { prop: {}, shared: {}, sim: {} }; save(); location.reload(); };
+$('#imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { const j = JSON.parse(t); (j.items || []).forEach(x => { if (byDef.has(x.def_id)) S.prop[x.def_id] = x.proposed_guide; }); Object.entries(j.shared || {}).forEach(([k, v]) => { if (v.status === 'proposed') S.shared[k] = v.proposed; }); Object.assign(S.sim, j.simulation_inputs || {}); save(); render.export(); }); };
+render.export = () => { const n = Object.keys(S.prop).length, m = Object.keys(S.shared).length; $('#exsummary').textContent = `${n} proposed item price${n === 1 ? '' : 's'}, ${m} proposed shared number${m === 1 ? '' : 's'}, ${Object.keys(S.sim).length} simulation input${Object.keys(S.sim).length === 1 ? '' : 's'} changed.`; };
+render.items();
+</script>
+</body>
+</html>

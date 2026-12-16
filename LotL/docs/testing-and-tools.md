@@ -135,6 +135,12 @@ against a real `World`, kill for kill. Details and limits: [tools/drop-calc/READ
   modeled economy simulation (ECON-013); `--test` checks conservation and the scenario logic.
   Results: [economy-simulation-econ013-2026-12-16.md](economy-simulation-econ013-2026-12-16.md).
 
+## Offline economy dashboard
+
+`python3 tools/econ-dashboard/build.py [--test]` writes `tools/econ-dashboard/econ-dashboard.html`
+from the audit package (ECON-016). `--test` opens it in headless Chromium and checks every tab.
+Details: [tools/econ-dashboard/README.md](../tools/econ-dashboard/README.md).
+
 ## Economy audit package
 
 `python tools/audit-export/build_package.py` builds `target/audit/LotL_Economy_Audit_Package.zip`:

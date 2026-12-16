@@ -4790,3 +4790,21 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   P121 §13).
 - Register: ECON-018 is Done.
 
+## 2026-12-16: S69 ECON-016 offline economy dashboard (ECON-004 partial)
+
+- tools/econ-dashboard/build.py + template.html write `econ-dashboard.html`, one ~1 MB offline
+  file built from the audit package (items.json, loot_tables, crafting, resources, icons). It
+  also reads `progression::DUNGEON_COINS` and `pricing::GOLD_TARGETS` from source, and
+  econ_sim.DEFAULTS.
+- Tabs: items and prices (editable proposed guides kept in localStorage), farming, gathering,
+  recipes, dungeon coins, the simulator (a JS port of econ_sim.run, checked against it at one
+  year), and export (CSV/JSON with def_id + key, marked live or proposed).
+- `--test` runs the page in headless Chromium. build_package.py builds the dashboard into the
+  package. Screenshots: project files previews/econ016/.
+- Finding visible in the Recipes tab: the item rows for Ditch Weed, Iron Ore and Essence have a
+  guide of 800 each. That makes Iron bars (490) and every brew lose money at guide. The bank's
+  `STACK_PRICES` are 169/196/420. This is the known docs-vs-code difference in the audit, and the
+  prices are Austin's (ECON-006).
+- Register: ECON-016 is Done and ECON-004 is Partial (upgrade costs and loot are still only in
+  drop-calc).
+

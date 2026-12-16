@@ -250,3 +250,4 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | MKT-009 Market API design | Static snapshots behind `--market-api` (off), nginx cache and limits, privacy rules; design only |
 | S69 | ECON-013 economy simulation | tools/econ-sim: populations, horizons, monthly vs seasonal budgets, coin configs, monetization; modeled |
 | S69 | ECON-018 research references | The 13 §43 references mapped to the methods that use them; no numbers copied; no alchemy-style conversion; in the audit package |
+| S69 | ECON-016 (ECON-004 partial) offline dashboard | tools/econ-dashboard: item registry, editable guides, profitability, coins, issuance/membership/pass/resident simulator, CSV/JSON export marked live/proposed; offline, out of the game build |

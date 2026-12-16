@@ -12,7 +12,8 @@ What it does, in order:
   3. Adds the hand-checked sections in manual/ (gold sources and sinks, market, death rules,
      events, missions, achievements, battle pass notes, progression, store, infrastructure,
      encounter benchmarks). Each claim there carries a code reference.
-  4. Builds the drop calculator (tools/drop-calc/build.py) unless --no-calc, copies it in.
+  4. Builds the drop calculator (tools/drop-calc/build.py) unless --no-calc, copies it in; builds the
+     offline economy dashboard (tools/econ-dashboard/build.py) from the package's own files.
   5. Writes build_info.json, economic_telemetry.json, schemas/, data_dictionary.md, icons/,
      source/, then validates everything (validation_report.md and .json) and zips it.
   With --bench DIR, the measured class benchmarks (CSVs and notes written by
@@ -633,6 +634,11 @@ def main():
         "status_vocabulary": {"implemented": "in main's code and reachable in play", "planned": "named in docs/roadmap, not in code", "retired": "kept for old saves, no longer dropped or sold", "disabled": "in code but off (knob 0, flag off)", "admin-only": "only through admin tools; excluded from economy figures", "unimplemented": "proposal with no code"},
     }
     dump(pkg / "build_info.json", build_info)
+
+    # ECON-016: the offline economy dashboard, built from this package's own files.
+    r = subprocess.run([sys.executable, str(LOTL / "tools" / "econ-dashboard" / "build.py"), "--package", str(pkg), "--out", str(pkg / "econ-dashboard.html")], cwd=LOTL)
+    if r.returncode != 0:
+        sys.exit("econ-dashboard build failed")
 
     # ---- schemas and data dictionary -------------------------------------------------------
     print("5. schemas, validation", flush=True)
