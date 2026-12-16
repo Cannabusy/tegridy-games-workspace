@@ -685,6 +685,18 @@ impl Game {
         self.map.space_at(self.pos)
     }
 
+    /// Dungeons whose monsters may be met soon: the one you are in, and those whose portals
+    /// are within `tiles` of you (none at all for a negative `tiles`). Their rosters are built
+    /// ahead (`Art::want_dungeon`).
+    pub fn dungeons_near(&self, tiles: f32) -> Vec<u8> {
+        let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+        let mut out: Vec<u8> = self.portals.iter().filter(|p| (p.x - x).hypot(p.y - y) <= tiles).map(|p| p.dungeon).collect();
+        if let Some(d) = self.inside().and(self.dungeon).filter(|_| tiles >= 0.0) {
+            out.push(d);
+        }
+        out
+    }
+
     fn portal_in_reach(&self) -> Option<&Portal> {
         let (x, y, reach) = (tiles_f(self.pos.x), tiles_f(self.pos.y), tiles_f(dungeon::PORTAL_REACH));
         self.portals.iter().find(|p| (p.x - x).hypot(p.y - y) <= reach)

@@ -624,6 +624,10 @@ fn main() {
     let (mut world_frames, mut relogs) = (0u32, 0u32);
     // Headless: the slowest frame drawn in the world, and how many took over 50 ms.
     let (mut worst_world_ms, mut slow_world) = (0f64, 0u32);
+    // The first 120 frames after first stepping into a dungeon: the slowest, and how many
+    // over 50 ms (Phase A: monsters met for the first time).
+    let (mut dungeon_frames, mut worst_dungeon_ms, mut slow_dungeon) = (0u32, 0f64, 0u32);
+    let preload = std::env::var("LOTL_PRELOAD").map_or(true, |v| v.trim() != "0");
 
     loop {
         window.poll(&mut ev);
@@ -682,7 +686,15 @@ fn main() {
                     art.want(g.content.monster(EntityRec { id: *id, x: 0, y: 0, bits: e.bits, ext: e.ext }.kind()).skin as usize);
                 }
             }
+            // A dungeon's roster as its portal comes near, or as it is entered: the first
+            // frames inside do not build its monsters on the spot.
+            // (`LOTL_PRELOAD=0` turns this off, to measure without it.)
+            for d in g.dungeons_near(if preload { 18.0 } else { -1.0 }) {
+                art.want_dungeon(g.content.dungeon(d));
+            }
         }
+        // Over the sprite budget: monster skins not drawn for a while are let go.
+        art.end_frame();
         // The first rescale reads and builds every sprite: that is loading, not zooming.
         if sweep_frame > 1 {
             worst_zoom_ms = worst_zoom_ms.max(zoom_ms);
@@ -1296,6 +1308,11 @@ fn main() {
             worst_world_ms = worst_world_ms.max(spent * 1000.0);
             slow_world += (spent > 0.05) as u32;
         }
+        if dungeon_frames < 120 && session.as_ref().is_some_and(|(g, _)| g.in_dungeon()) {
+            dungeon_frames += 1;
+            worst_dungeon_ms = worst_dungeon_ms.max(spent * 1000.0);
+            slow_dungeon += (spent > 0.05) as u32;
+        }
         meter.worst_ms = meter.worst_ms.max(spent as f32 * 1000.0);
         if sweep_frame > 1 {
             worst_frame_ms = worst_frame_ms.max(spent * 1000.0 + zoom_ms);
@@ -1330,6 +1347,13 @@ fn main() {
                     println!("zoom sweep: {sweep_frame} zoom changes, slowest rescale {worst_zoom_ms:.2} ms, slowest frame drawn {worst_frame_ms:.2} ms");
                 }
                 println!("drawing: {:.2} ms a frame at {} x {}, {} sprites and {} bullets in the last one; slowest {worst_world_ms:.1} ms, {slow_world} over 50 ms", meter.frame_ms, canvas.w, canvas.h, meter.sprites, meter.bullets);
+                if dungeon_frames > 0 {
+                    println!("dungeon entry: first {dungeon_frames} frames inside, slowest {worst_dungeon_ms:.1} ms, {slow_dungeon} over 50 ms");
+                }
+                let (held, budget) = art.atlas.held();
+                // Linux only: the process's memory now and at its peak.
+                let mem: String = std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().filter(|l| l.starts_with("VmRSS") || l.starts_with("VmHWM")).map(|l| l.split_whitespace().take(2).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(", ");
+                println!("sprites: {} MB built, budget {} MB; {mem}", held >> 20, budget >> 20);
             }
             if let Some(path) = &args.shot {
                 let px = if args.busiest && busiest_px.len() == canvas.px.len() { &busiest_px } else { &canvas.px };

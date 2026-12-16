@@ -11,14 +11,22 @@
 //! - `built`:  those frames tinted and resized for one tile size. Cleared on zoom.
 //! - `table`:  for each skin, layer and clip, which built set to draw. Rebuilt when the
 //!   content changes. This is the only one the drawing path touches, and it is a plain index.
+//!
+//! Built sprites are held to a memory budget (`LOTL_SPRITE_MB`, default `SPRITE_MB`): each
+//! skin carries the frame it was last drawn or built in, and `trim`, called between frames,
+//! lets go of the skins drawn longest ago once the budget is passed. Class skins and pinned
+//! skins (the loading screen's first batch) are never let go, nor a skin drawn this frame. A
+//! skin let go is built again, on the side or on the spot, the next time it is wanted: never
+//! invisible. The drawing path holds an `Arc` of what it draws, so letting go of a cell never
+//! pulls sprites from under a draw.
 
 use crate::gfx::{scale_nearest, scale_rgba, Canvas, Look, Sprite};
 use crate::png;
 use lw_shared::content::{Content, Rig, ATTACK, ATTACK_RUN, BACK, CAST, IDLE, LEFT, LEGS, RIGHT, RUN, TORSO};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// One frame, cut down to the pixels that are not empty.
 struct Source {
@@ -31,6 +39,21 @@ struct Source {
 }
 
 type Frames = Arc<Vec<Sprite>>;
+/// One skin, layer, clip and size: not built yet (`None`), built (`Some(Some)`), or known to
+/// have nothing to show (`Some(None)`). Locked while it is built, so a sprite is built once
+/// even when the drawing thread and a builder want it together.
+type Cell = Mutex<Option<Option<Frames>>>;
+type BuiltKey = (String, u32, u16, u32, bool);
+
+/// The default budget for built sprites, in megabytes (`LOTL_SPRITE_MB` overrides it).
+pub const SPRITE_MB: usize = 1024;
+/// A skin not drawn (or built) for this many frames may be let go when over budget.
+pub const IDLE_FRAMES: u32 = 600;
+
+/// The budget for built sprites, in bytes: `LOTL_SPRITE_MB` if set, else `SPRITE_MB`.
+pub fn sprite_budget() -> usize {
+    std::env::var("LOTL_SPRITE_MB").ok().and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(SPRITE_MB).max(16) << 20
+}
 
 /// Where in a clip to draw from.
 #[derive(Clone, Copy)]
@@ -65,8 +88,16 @@ pub struct Atlas {
     tile_px: AtomicI32,
     /// A sheet, cut: or why it could not be (`None` if the file is simply not there).
     sheets: Mutex<HashMap<String, Result<Arc<Vec<Source>>, Option<String>>>>,
-    built: Mutex<HashMap<(String, u32, u16, u32, bool), Option<Frames>>>,
-    table: Vec<Vec<Vec<[OnceLock<Option<Frames>>; LEVELS.len()]>>>,
+    built: Mutex<HashMap<BuiltKey, Option<Frames>>>,
+    table: Vec<Vec<Vec<[Cell; LEVELS.len()]>>>,
+    /// Bytes held by the sprites in `built`, and the budget `trim` keeps them under.
+    bytes: AtomicUsize,
+    budget: AtomicUsize,
+    /// The frame count (`next_frame`), and the frame each skin was last drawn or built in.
+    now: AtomicU32,
+    seen: Vec<AtomicU32>,
+    /// Skins never let go: the classes, and whatever the client pins (its first batch).
+    pinned: Vec<AtomicBool>,
 }
 
 /// The tile sizes sprites are built at. Drawing at any other zoom resizes the nearest larger
@@ -113,7 +144,19 @@ fn cut(img: &png::Image, rig: &Rig, frames: usize) -> Result<Vec<Source>, String
 impl Atlas {
     /// `root` is the folder the skins' layer folders are in: `content/sprites`.
     pub fn new(root: PathBuf, content: Arc<Content>, tile_px: i32) -> Atlas {
-        let mut atlas = Atlas { root, content: content.clone(), tile_px: AtomicI32::new(tile_px), sheets: Mutex::default(), built: Mutex::default(), table: Vec::new() };
+        let mut atlas = Atlas {
+            root,
+            content: content.clone(),
+            tile_px: AtomicI32::new(tile_px),
+            sheets: Mutex::default(),
+            built: Mutex::default(),
+            table: Vec::new(),
+            bytes: AtomicUsize::new(0),
+            budget: AtomicUsize::new(sprite_budget()),
+            now: AtomicU32::new(1),
+            seen: Vec::new(),
+            pinned: Vec::new(),
+        };
         atlas.set_content(content);
         atlas
     }
@@ -140,9 +183,12 @@ impl Atlas {
             .iter()
             .map(|k| {
                 let clips = content.rigs.get(k.rig as usize).map_or(0, |r| r.clips.len());
-                k.layers.iter().map(|_| (0..clips).map(|_| std::array::from_fn(|_| OnceLock::new())).collect()).collect()
+                k.layers.iter().map(|_| (0..clips).map(|_| std::array::from_fn(|_| Mutex::new(None))).collect()).collect()
             })
             .collect();
+        let pinned: Vec<bool> = (0..content.skins.len()).map(|s| self.pinned.get(s).is_some_and(|p| p.load(Ordering::Relaxed)) || content.class_skins.contains(&(s as u16))).collect();
+        self.pinned = pinned.into_iter().map(AtomicBool::new).collect();
+        self.seen = (0..content.skins.len()).map(|_| AtomicU32::new(0)).collect();
         self.content = content;
     }
 
@@ -156,6 +202,7 @@ impl Atlas {
     pub fn reload(&mut self) {
         self.sheets.lock().unwrap().clear();
         self.built.lock().unwrap().clear();
+        self.bytes.store(0, Ordering::Relaxed);
         self.set_content(self.content.clone());
     }
 
@@ -176,15 +223,29 @@ impl Atlas {
         self.sheets.lock().unwrap().entry(key).or_insert(sheet).as_ref().ok().cloned()
     }
 
+    /// Every character is outlined so it reads against any ground; only the bottom layer
+    /// gets it, so stacked layers do not outline each other.
+    fn edge(&self, skin: usize, layer: usize) -> Option<u32> {
+        if layer > 0 { None } else if self.content.class_skins.contains(&(skin as u16)) { Some(PLAYER_EDGE) } else { Some(MONSTER_EDGE) }
+    }
+
+    /// What a built set is kept under in `built`: skins that share a layer share its sprites.
+    fn built_key(&self, skin: usize, layer: usize, clip: usize, level: usize) -> Option<BuiltKey> {
+        let k = self.content.skins.get(skin)?;
+        let rig = self.content.rigs.get(k.rig as usize)?;
+        let (l, c) = (k.layers.get(layer)?, rig.clips.get(clip)?);
+        let scale = LEVELS[level] as f32 / rig.tile_px.max(1) as f32 * k.scale_pct as f32 / 100.0;
+        let edge = self.edge(skin, layer);
+        Some((format!("{}/{}#{}x{}x{}x{}@{},{}~{:?}", l.folder, c.file, rig.cell.0, rig.cell.1, c.frames, rig.dirs, rig.anchor.0, rig.anchor.1, edge), l.tint, l.gain_pct, (scale * 1000.0) as u32, rig.smooth))
+    }
+
     fn build(&self, skin: usize, layer: usize, clip: usize, level: usize) -> Option<Frames> {
         let k = self.content.skins.get(skin)?;
         let rig = self.content.rigs.get(k.rig as usize)?;
         let (l, c) = (k.layers.get(layer)?, rig.clips.get(clip)?);
         let scale = LEVELS[level] as f32 / rig.tile_px.max(1) as f32 * k.scale_pct as f32 / 100.0;
-        // Every character is outlined so it reads against any ground; only the bottom layer
-        // gets it, so stacked layers do not outline each other.
-        let edge = if layer > 0 { None } else if self.content.class_skins.contains(&(skin as u16)) { Some(PLAYER_EDGE) } else { Some(MONSTER_EDGE) };
-        let key = (format!("{}/{}#{}x{}x{}x{}@{},{}~{:?}", l.folder, c.file, rig.cell.0, rig.cell.1, c.frames, rig.dirs, rig.anchor.0, rig.anchor.1, edge), l.tint, l.gain_pct, (scale * 1000.0) as u32, rig.smooth);
+        let edge = self.edge(skin, layer);
+        let key = self.built_key(skin, layer, clip, level)?;
         if let Some(hit) = self.built.lock().unwrap().get(&key) {
             return hit.clone();
         }
@@ -213,11 +274,122 @@ impl Atlas {
                     .collect::<Vec<Sprite>>(),
             )
         });
-        self.built.lock().unwrap().entry(key).or_insert(frames).clone()
+        let mut built = self.built.lock().unwrap();
+        match built.entry(key) {
+            std::collections::hash_map::Entry::Occupied(e) => e.get().clone(),
+            std::collections::hash_map::Entry::Vacant(e) => {
+                if let Some(f) = &frames {
+                    self.bytes.fetch_add(f.iter().map(|s| s.bytes()).sum::<usize>(), Ordering::Relaxed);
+                }
+                e.insert(frames).clone()
+            }
+        }
     }
 
-    fn frames(&self, skin: usize, layer: usize, clip: usize, level: usize) -> Option<&Vec<Sprite>> {
-        self.table.get(skin)?.get(layer)?.get(clip)?[level].get_or_init(|| self.build(skin, layer, clip, level)).as_deref()
+    /// The sprites for one skin, layer, clip and size, built now if they are not yet (or
+    /// were let go). Marks the skin as used this frame.
+    fn frames(&self, skin: usize, layer: usize, clip: usize, level: usize) -> Option<Frames> {
+        let cell = &self.table.get(skin)?.get(layer)?.get(clip)?[level];
+        if let Some(t) = self.seen.get(skin) {
+            t.store(self.now.load(Ordering::Relaxed), Ordering::Relaxed);
+        }
+        let mut slot = cell.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.is_none() {
+            *slot = Some(self.build(skin, layer, clip, level));
+        }
+        slot.clone().flatten()
+    }
+
+    /// A new frame begins: skins drawn from now on are stamped with it.
+    pub fn next_frame(&self) {
+        self.now.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Never let this skin go (the client's first batch: the classes and the town's keepers).
+    pub fn pin(&self, skin: usize) {
+        if let Some(p) = self.pinned.get(skin) {
+            p.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Bytes held by built sprites now, and the budget.
+    pub fn held(&self) -> (usize, usize) {
+        (self.bytes.load(Ordering::Relaxed), self.budget.load(Ordering::Relaxed))
+    }
+
+    pub fn set_budget(&self, bytes: usize) {
+        self.budget.store(bytes, Ordering::Relaxed);
+    }
+
+    /// Is anything of this skin built (at any size)? A cell being built just now is not counted.
+    pub fn is_built(&self, skin: usize) -> bool {
+        self.table.get(skin).is_some_and(|layers| layers.iter().flatten().flatten().any(|c| c.try_lock().is_ok_and(|s| matches!(*s, Some(Some(_))))))
+    }
+
+    /// Over budget: let go of the skins drawn longest ago (not pinned, not drawn or built for
+    /// `idle` frames) until a little under it, so it does not churn at the edge. Call it
+    /// between frames. Returns the skins let go, for whoever asks for skins ahead to ask
+    /// again when they are next wanted.
+    pub fn trim(&self, idle: u32) -> Vec<usize> {
+        let budget = self.budget.load(Ordering::Relaxed);
+        if self.bytes.load(Ordering::Relaxed) <= budget {
+            return Vec::new();
+        }
+        let now = self.now.load(Ordering::Relaxed);
+        let mut old: Vec<(u32, usize)> = self
+            .seen
+            .iter()
+            .enumerate()
+            .filter(|&(s, _)| !self.pinned.get(s).is_some_and(|p| p.load(Ordering::Relaxed)))
+            .map(|(s, t)| (t.load(Ordering::Relaxed), s))
+            .filter(|&(t, _)| now.saturating_sub(t) >= idle.max(1))
+            .collect();
+        old.sort_unstable();
+        let goal = budget - budget / 8;
+        let mut out = Vec::new();
+        for (_, skin) in old {
+            if self.bytes.load(Ordering::Relaxed) <= goal {
+                break;
+            }
+            if self.evict(skin) {
+                out.push(skin);
+            }
+        }
+        out
+    }
+
+    /// Let go of one skin's built sprites. A cell being built just now is left alone; sprites
+    /// another skin shares stay until neither holds them.
+    fn evict(&self, skin: usize) -> bool {
+        let Some(layers) = self.table.get(skin) else { return false };
+        let mut taken: Vec<(usize, usize, usize, Frames)> = Vec::new();
+        for (l, clips) in layers.iter().enumerate() {
+            for (c, levels) in clips.iter().enumerate() {
+                for (v, cell) in levels.iter().enumerate() {
+                    let Ok(mut slot) = cell.try_lock() else { continue };
+                    if matches!(*slot, Some(Some(_))) {
+                        if let Some(Some(f)) = slot.take() {
+                            taken.push((l, c, v, f));
+                        }
+                    }
+                }
+            }
+        }
+        if taken.is_empty() {
+            return false;
+        }
+        let mut built = self.built.lock().unwrap();
+        for (l, c, v, f) in taken {
+            drop(f);
+            let Some(key) = self.built_key(skin, l, c, v) else { continue };
+            // Only `built` holds it now: no other skin's cell, no draw.
+            if built.get(&key).is_some_and(|e| e.as_ref().is_some_and(|f| Arc::strong_count(f) == 1)) {
+                if let Some(Some(f)) = built.remove(&key) {
+                    self.bytes.fetch_sub(f.iter().map(|s| s.bytes()).sum::<usize>(), Ordering::Relaxed);
+                }
+            }
+        }
+        true
     }
 
     /// Build everything these skins can show, at every size the atlas keeps, on every core:
@@ -333,7 +505,8 @@ impl Atlas {
         let zoom = tile_px as f32 / LEVELS[level] as f32;
         let mut out: Option<(f32, f32, f32, f32)> = None;
         for layer in 0..k.layers.len() {
-            let Some(s) = self.frames(skin, layer, clip, level).and_then(|f| f.get(at)) else { continue };
+            let Some(f) = self.frames(skin, layer, clip, level) else { continue };
+            let Some(s) = f.get(at) else { continue };
             let Some((l, t, r, b)) = s.bounds() else { continue };
             let bx = ((l - s.ax) as f32 * zoom, (t - s.ay) as f32 * zoom, (r - s.ax) as f32 * zoom, (b - s.ay) as f32 * zoom);
             out = Some(match out {
@@ -371,7 +544,8 @@ impl Atlas {
         let zoom = tile_px as f32 / LEVELS[level] as f32;
         let mut top = 0;
         for layer in 0..k.layers.len() {
-            if let Some(sprite) = self.frames(skin, layer, clip, level).and_then(|f| f.get(at)) {
+            let Some(f) = self.frames(skin, layer, clip, level) else { continue };
+            if let Some(sprite) = f.get(at) {
                 c.blit_scaled(sprite, x, y, zoom, look);
                 top = top.max((sprite.ay as f32 * zoom) as i32);
             }
@@ -411,7 +585,7 @@ impl Atlas {
         let Some(clip) = k.clip(rig, IDLE) else { return 0 };
         // The frame facing the viewer, first frame.
         let at = rig.row(16384) * rig.clips[clip].frames as usize;
-        self.frames(skin, 0, clip, level).and_then(|f| f.get(at)).map_or(0, |s| ((s.ay - 1) as f32 * zoom * 0.5) as i32)
+        self.frames(skin, 0, clip, level).and_then(|f| f.get(at).map(|s| ((s.ay - 1) as f32 * zoom * 0.5) as i32)).unwrap_or(0)
     }
 
     /// Where to put a skin's anchor, relative to the character's position, so the body is
@@ -428,7 +602,7 @@ impl Atlas {
         let Some(rig) = self.content.rigs.get(k.rig as usize) else { return (0, mid) };
         let Some(clip) = k.clip(rig, IDLE) else { return (0, mid) };
         let at = rig.row(turn) * rig.clips[clip].frames as usize;
-        let dx = self.frames(skin, 0, clip, level).and_then(|f| f.get(at)).map_or(0.0, |s| s.mass_x() * zoom);
+        let dx = self.frames(skin, 0, clip, level).and_then(|f| f.get(at).map(|s| s.mass_x() * zoom)).unwrap_or(0.0);
         (-dx.round() as i32, mid)
     }
 

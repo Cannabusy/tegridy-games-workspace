@@ -3983,3 +3983,23 @@ had never been measured. Method, numbers and causes:
 - Code: `crates/client/src/front.rs` (`loading_screen`, `first_card`), `assets.rs`
   (`loading`, builder threads), `main.rs` (loading loop). Docs: client-smoothness-2026-12-15.md.
 - Protocol unchanged (121); client only.
+
+## 2026-12-16: S56 bounded monster sprite cache and dungeon preloading (Phase A, part 1)
+
+- Directive P121 §2: built monster sprites were kept for the whole session (S55 left this for
+  later). The atlas now counts the bytes it holds against a budget (`LOTL_SPRITE_MB`, default
+  1024 MB) and, between frames, lets go of the monster skins drawn longest ago (none drawn or
+  built in the last 600 frames, never the classes or the pinned first batch of classes and town
+  keepers). A skin let go is asked for again and built on the side builders, or on the spot if
+  drawn first: never invisible. Drawing holds an `Arc` of the sprites it draws, so a cell let go
+  never pulls sprites from under a draw.
+- A dungeon's roster (minion, minions, elites, boss) is queued for the builders when its portal
+  is within 18 tiles or once inside (`LOTL_PRELOAD=0` turns it off to measure). First 120 frames
+  inside Demon Pit here: slowest 28-33 ms without, 11-12 ms with. Long headless session: 619 MB
+  of sprites without a budget, 503 MB with `LOTL_SPRITE_MB=400`.
+- Code: `crates/draw/src/atlas.rs` (`trim`, `pin`, `held`, `next_frame`, cells are
+  `Mutex<Option<Option<Frames>>>`), `crates/client/src/assets.rs` (`end_frame`,
+  `want_dungeon`, first batch pinned), `game.rs` (`dungeons_near`), `main.rs` (headless report
+  lines `dungeon entry:` and `sprites:`). Tests: `crates/draw/tests/sprite_budget.rs`.
+- Docs: docs/phase-a-stability.md, consolidated-requirements.md (S56), HANDOFF-P119.md start
+  table, roadmap.md. Protocol unchanged (121); client only. Not deployed.

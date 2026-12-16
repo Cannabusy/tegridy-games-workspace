@@ -91,8 +91,8 @@ keepers drawn).
   flush would show as a slow tick at the moment someone first enters a world or changes world.
   The VPS's `data/slow.log` would show it. A cross-world hop waits up to half a second on each
   side for the hand-over polling.
-- The sprites built for monsters met stay in memory for the session (at worst the 5 GB of
-  before, after meeting every monster); an eviction of skins not drawn for a while would cap it.
+- ~~The sprites built for monsters met stay in memory for the session~~: done in S56, held to
+  a budget with eviction, and dungeon rosters built ahead ([phase-a-stability.md](phase-a-stability.md)).
 - Log in still waits about 1-2 s for the world map on a first entry; making it on the side
   while the character screen is up would need the realm seeds in the roster (a wire change).
 - Numbers are from Linux; Windows numbers come from a player's `startup.log`.

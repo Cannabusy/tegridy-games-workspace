@@ -551,6 +551,8 @@ impl Art {
             let town: Vec<usize> = classes.chain(crate::pets::sitter_skin(&self.content)).chain(crate::prestige::skin(&self.content)).chain(crate::missions::skin(&self.content)).chain(crate::insurance::skin(&self.content)).chain(crate::trade::keeper_skins(&self.content)).collect();
             let before = self.asked.borrow().iter().filter(|&&a| a).count();
             for skin in town {
+                // The first batch stays built: the sprite budget never lets it go.
+                self.atlas.pin(skin);
                 self.want(skin);
             }
             self.first_batch = if self.ahead.is_some() { self.asked.borrow().iter().filter(|&&a| a).count() - before } else { 0 };
@@ -591,6 +593,31 @@ impl Art {
             asked[skin] = true;
             if let Some(tx) = &self.ahead {
                 let _ = tx.send(skin);
+            }
+        }
+    }
+
+    /// A dungeon's monsters will be met soon (its portal is near, or it was just entered):
+    /// build its roster on the side, the boss and the elites included.
+    pub fn want_dungeon(&self, d: &lw_shared::dungeon::DungeonDef) {
+        for kind in [d.minion, d.boss].into_iter().chain(d.minions.iter().copied()).chain(d.elites.iter().copied()) {
+            self.want(self.content.monster(kind).skin as usize);
+        }
+    }
+
+    /// Between frames: the next frame begins, and if built sprites are over the budget
+    /// (`LOTL_SPRITE_MB`) the monster skins drawn longest ago are let go. A skin let go is
+    /// asked for again, on the side, the next time it is wanted (and drawn on the spot if it
+    /// is drawn before then).
+    pub fn end_frame(&self) {
+        self.atlas.next_frame();
+        let gone = self.atlas.trim(lw_draw::atlas::IDLE_FRAMES);
+        if !gone.is_empty() {
+            let mut asked = self.asked.borrow_mut();
+            for s in gone {
+                if let Some(a) = asked.get_mut(s) {
+                    *a = false;
+                }
             }
         }
     }

@@ -83,6 +83,11 @@ side as monsters appear; connecting and the world map no longer freeze the scree
 character 0.1-0.2 s; quit at once. See
 [client-smoothness-2026-12-15.md](client-smoothness-2026-12-15.md). Not deployed.
 
+**Phase A stability, part 1 (S56, 2026-12-16, branch `p121/phase-a`, protocol 121 unchanged):**
+built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); skins not drawn
+for a while are let go and built again when next met; a dungeon's monsters are built as its
+portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
+
 **Directives of 2026-12-15, section 5 (remaining correctness issues), S47:** approved live
 corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26), and a rod
 lands the fish its tier allows (it always landed Perch; the same defect)
