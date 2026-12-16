@@ -678,6 +678,11 @@ def main():
     if r.returncode != 0:
         print(r.stdout, r.stderr)
         sys.exit("valuation candidate failed")
+    # DR-08: specific-item acquisition times across all sources combined.
+    r = subprocess.run([sys.executable, str(LOTL / "tools" / "valuation" / "acquisition.py"), "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg)], cwd=LOTL, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout, r.stderr)
+        sys.exit("acquisition times failed")
 
     # ECON-016: the offline economy dashboard, built from this package's own files.
     r = subprocess.run([sys.executable, str(LOTL / "tools" / "econ-dashboard" / "build.py"), "--package", str(pkg), "--out", str(pkg / "econ-dashboard.html")], cwd=LOTL)
@@ -855,7 +860,7 @@ def main():
         ("Complete obtainable item registry", ["items.json", "item_availability.json", "econ-dashboard.html"], ""),
         ("Individual proposed guide prices", ["items.json", "valuation_candidate.csv", "econ-dashboard.html", "reports/guides-econ002-2026-12-16.md"], W + " (ECON-006): items.json carries the live reference prices; the dashboard takes proposed prices and exports them, but Austin sets them"),
         ("Acquisition probabilities", ["loot_tables.json", "untiered_source_register.csv", "named_item_acquisition_paths.csv", "drop-calc.html"], ""),
-        ("Acquisition-time distributions", ["econ-dashboard.html", "drop-calc.html"], "Dashboard: median, 90% and 99% waits for every item with an exact chance; drop calculator Economy panel: mean and median waits by rarity and danger"),
+        ("Acquisition-time distributions", ["dr08_specific_item_acquisition.csv", "dr08_untiered_pool_candidates.csv", "econ-dashboard.html", "drop-calc.html"], "Dashboard: median, 90% and 99% waits for every item with an exact chance; drop calculator Economy panel: mean and median waits by rarity and danger"),
         ("Equipment utility measurements", ["item_utility_benchmarks.csv", "reports/equipment-measurements.md", "reports/unique-utility.md"], ""),
         ("Farming profitability by encounter", ["reports/profitability-econ005-2026-12-16.md", "econ-dashboard.html"], ""),
         ("Gathering profitability", ["econ-dashboard.html", "resources.json", "drop-calc.html"], ""),

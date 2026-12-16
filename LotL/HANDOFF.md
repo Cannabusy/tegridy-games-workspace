@@ -4929,3 +4929,20 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
     uncapped-guide flag, both off or with live guides kept).
 - No code yet. It waits for stream A to agree, because stream A has priority on persistence and
   protocol.
+
+## 2026-12-16: S70 DR-08, specific-item acquisition times across all sources
+
+- tools/valuation/acquisition.py, run in audit package step 4b and with a `--test`, writes
+  `dr08_specific_item_acquisition.csv`. Each row is one design, rarity and profile (fresh D8,
+  intermediate D14, endgame D20): 8,118 rows of mean, median, p90 and p99.
+- Sources combined: realm kills, dungeon bosses, event bosses and the Abyss add up as drops; the
+  forge (bench, steps, catalyst wait) competes with them.
+- Also written: `dr08_untiered_pool_candidates.csv`, the 49 pieces only the event pool gives,
+  under a smaller pool, a rotation of 10, and the chance multiplier for a 1,000 h median.
+- Findings, in docs/acquisition-dr08-2026-12-16.md:
+  - the forge makes a specific tiered Legendary 1-12 h and a Divine 7-37 h at endgame
+    (median), the same mechanism as UPG-005;
+  - the pool-only Untiered pieces have a median of 86K h, and no pool change alone brings them
+    into the thousands;
+  - Riftbolt Case, Order's End and The Last Barricade come only from holiday events.
+- Analysis only.

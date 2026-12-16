@@ -120,8 +120,9 @@ decides.
 
 Austin approved the direction on 2026-12-16 at 14:56 UTC. He asked for one coordinated migration
 plan at 15:09 UTC. Stream A approved the format with changes A-E; they are folded in below. Stream
-A has priority on persistence, protocol and server authority, so this plan goes to stream A before
-any code.
+A has priority on persistence, protocol and server authority. Stream A agreed to this plan at
+15:12 UTC. It owns the rollback check, and its loot-bag save (D4, an additive `bags=` field) rides
+the same private release.
 
 **One release, protocol 127.** It carries:
 - Market rarity, behind `--market-rarity` (off);
@@ -159,13 +160,13 @@ Nothing is activated by the release itself.
 **Rollback and recovery.**
 1. The first rollback is to turn the flag off, not to swap the binary. Open rarity offers stay in
    their books and still fill and collect. No new ones are made.
-2. Rolling the binary back to 126 is safe only while the flag has never been on: no rarity code
-   exists yet. After the flag has been on, a 126 build would read a Rare offer as Common. Before
-   any binary rollback, the release step therefore checks the saves for non-Common offer codes
-   (one grep) and refuses if any exist. Recovery is then the backup the release keeps, not a
-   conversion.
-3. Every escrow and collect writes items.log events with the full code, so any listed piece can be
-   traced and reconstructed.
+2. Rolling the binary back to 126 is safe only while the flag has never been on: until then no
+   rarity code exists. After the flag has been on, a 126 build would read a Rare offer as Common.
+   So the release workflow's rollback step runs `server --rollback-check` with the 127 binary
+   (stream A builds it). The check reads the saved offers and exits 1 if any code carries rarity
+   bits. Recovery is then the backup the release keeps, not a conversion.
+3. A listed piece is traced through the market-trades rows (with the new rarity column) and the
+   saved offers. items.log records gear instance events, not each escrowed code.
 
 **Tests before the reviewer can pass it** (stream A's C and D included):
 - one book per rarity;

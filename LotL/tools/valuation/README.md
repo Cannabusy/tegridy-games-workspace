@@ -20,3 +20,10 @@ Outputs:
 
 The knobs are in `CONFIG`: supplier kills an hour, hour value by danger, clears an hour, event
 boss kills an hour, and Untiered rarity shares.
+
+## Acquisition times (DR-08)
+
+`acquisition.py` takes the same inputs. It writes `dr08_specific_item_acquisition.csv`: the mean,
+median, p90 and p99 hours for each design and rarity, for three player profiles, across every
+source combined (drops add up; the forge competes). It also writes
+`dr08_untiered_pool_candidates.csv`. Method: docs/acquisition-dr08-2026-12-16.md.
