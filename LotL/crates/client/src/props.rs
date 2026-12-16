@@ -25,6 +25,9 @@ pub struct Prop {
     sprites: Vec<Sprite>,
     /// The topmost drawn pixel row over every frame.
     top: usize,
+    /// Frames that are facings, not an animation (index "facings"): from facing right,
+    /// clockwise on the screen. 0: an animation.
+    pub facings: usize,
 }
 
 impl Prop {
@@ -51,7 +54,8 @@ impl Prop {
         let anchor = (a.first()?.num()? as f32, a.get(1)?.num()? as f32);
         let fps = d.get("fps").and_then(|f| f.num()).unwrap_or(0.0) as f32;
         let top = (0..img.h).find(|&y| (0..img.w).any(|x| img.rgba[(y * img.w + x) * 4 + 3] > 0)).unwrap_or(0);
-        Some(Prop { frames, w, h: img.h, anchor, fps, tiles, scale: 0, sprites: Vec::new(), top })
+        let facings = d.get("facings").and_then(|f| f.num()).unwrap_or(0.0) as usize;
+        Some(Prop { frames, w, h: img.h, anchor, fps, tiles, scale: 0, sprites: Vec::new(), top, facings })
     }
 
     /// How far its art reaches above its anchor, in tiles (for a name over it).
@@ -99,6 +103,14 @@ impl Prop {
     /// The frame showing at `t` seconds, looping.
     pub fn frame_at(&self, t: f64) -> usize {
         ((t * self.fps as f64).max(0.0) as usize) % self.frames.len().max(1)
+    }
+
+    /// The frame facing screen angle `a` (radians, 0 right, clockwise as y grows down), for
+    /// art whose frames are facings.
+    pub fn facing_frame(&self, a: f32) -> usize {
+        let n = self.facings.max(1);
+        let step = std::f32::consts::TAU / n as f32;
+        ((a.rem_euclid(std::f32::consts::TAU) / step).round() as usize) % n
     }
 }
 
@@ -194,10 +206,43 @@ pub struct Props {
     /// Effect art for devices (`tools/import_vfx.py`): every "dv-" entry of the index, by
     /// device id, and whether it is stretched to the device's reach ("fit").
     pub devices: Vec<(String, Prop, bool)>,
+    /// What a device leaves as it goes (index "gone"): device id and a burst (`BURSTS`).
+    pub gone: Vec<(String, u8)>,
+    /// Effects shown while a status lasts, in the order of `STATUS_FX`.
+    pub status_fx: Vec<Option<Prop>>,
 }
 
+/// Effects looped on a character while a status lasts (`tools/import_vfx.py` STATUS_FX):
+/// prop name, height in tiles.
+pub const STATUS_FX: [(&str, f32); 4] = [("sf-stun", 0.45), ("sf-haste", 0.8), ("sf-ward", 1.9), ("sf-cloak", 1.7)];
+pub const SF_STUN: usize = 0;
+pub const SF_HASTE: usize = 1;
+pub const SF_WARD: usize = 2;
+pub const SF_CLOAK: usize = 3;
+
 /// Spell bursts: prop name, height in tiles, seconds it plays.
-pub const BURSTS: [(&str, f32, f32); 7] = [("holy-nova", 2.6, 0.55), ("heal", 1.9, 0.66), ("smite", 1.5, 0.5), ("holy-shield", 2.0, 0.6), ("dark-burst", 3.2, 0.56), ("heavens-fury", 4.0, 0.75), ("grenade-blast", 4.2, 1.15)];
+/// From `FX_POOF` on: PVFX Foundry effects (`tools/import_vfx.py` BURST_FX, S58 part 3).
+pub const BURSTS: [(&str, f32, f32); 19] = [
+    ("holy-nova", 2.6, 0.55),
+    ("heal", 1.9, 0.66),
+    ("smite", 1.5, 0.5),
+    ("holy-shield", 2.0, 0.6),
+    ("dark-burst", 3.2, 0.56),
+    ("heavens-fury", 4.0, 0.75),
+    ("grenade-blast", 4.2, 1.15),
+    ("fx-poof", 0.9, 0.91),
+    ("fx-wreck", 1.4, 0.84),
+    ("fx-dispel", 1.6, 1.02),
+    ("fx-blink-out", 1.7, 1.14),
+    ("fx-blink-in", 1.7, 1.14),
+    ("fx-dash", 0.6, 0.78),
+    ("fx-dash-in", 1.0, 0.54),
+    ("fx-haste", 1.2, 1.02),
+    ("fx-vanish", 1.4, 1.47),
+    ("fx-power", 1.4, 0.98),
+    ("fx-berserk", 1.5, 1.12),
+    ("fx-shift", 1.5, 0.91),
+];
 pub const HOLY_NOVA: u8 = 0;
 pub const HEAL: u8 = 1;
 pub const SMITE: u8 = 2;
@@ -206,6 +251,21 @@ pub const DARK_BURST: u8 = 4;
 pub const HEAVENS_FURY: u8 = 5;
 /// A grenade going off: flash, fireball, smoke (the Frag Grenade, and bombs that throw shards).
 pub const GRENADE_BLAST: u8 = 6;
+// 7-9 (fx-poof, fx-wreck, fx-dispel): a device going, chosen by name from its art's "gone"
+// (a summon, decoy or trap's puff, a machine's wreck, an aura running out).
+/// A magic step: where it starts, where it ends.
+pub const FX_BLINK_OUT: u8 = 10;
+pub const FX_BLINK_IN: u8 = 11;
+/// A dash: dust where it starts, a rush of air where it ends.
+pub const FX_DASH: u8 = 12;
+pub const FX_DASH_IN: u8 = 13;
+/// Statuses taking hold on yourself: Speedy, Invisible, Damaging, Berserk.
+pub const FX_HASTE: u8 = 14;
+pub const FX_VANISH: u8 = 15;
+pub const FX_POWER: u8 = 16;
+pub const FX_BERSERK: u8 = 17;
+/// Shifting into or out of a form.
+pub const FX_FORM: u8 = 18;
 
 /// The crafting stations' art pixels to a tile.
 pub const STATION_PX: f32 = 19.0;
@@ -219,6 +279,18 @@ impl Props {
     /// A training dummy's strip by name ("mannequin1-idle", "target", ...).
     pub fn dummy(&self, name: &str) -> Option<&Prop> {
         self.dummies.iter().find(|(n, _)| n == name).map(|(_, p)| p)
+    }
+
+    /// The burst a device leaves as it goes, if any.
+    pub fn gone(&self, id: &str) -> Option<u8> {
+        self.gone.iter().find(|(n, _)| n == id).map(|(_, b)| *b)
+    }
+
+    /// A status effect's loop (`STATUS_FX`), frame at `t` seconds, at (x, y), see-through by `alpha`.
+    pub fn status_fx(&self, c: &mut Canvas, which: usize, x: i32, y: i32, tile: f32, t: f64, alpha: u32) -> bool {
+        let Some(Some(p)) = self.status_fx.get(which) else { return false };
+        p.draw(c, p.frame_at(t), x, y, tile, 1.0, &Look { alpha, ..Look::PLAIN });
+        true
     }
 
     /// A device's effect art by device id, and whether it fits the device's reach.
@@ -272,6 +344,18 @@ impl Props {
             veins: read("veins", 1.8),
             waystone: read("waystone", 2.2),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
+            status_fx: STATUS_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
+            gone: match index.as_ref() {
+                Some(Json::Obj(entries)) => entries
+                    .iter()
+                    .filter_map(|(k, d)| {
+                        let name = k.strip_prefix("dv-")?;
+                        let burst = d.get("gone")?.str()?;
+                        Some((name.to_string(), BURSTS.iter().position(|b| b.0 == burst)? as u8))
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
             devices: match index.as_ref() {
                 Some(Json::Obj(entries)) => entries
                     .iter()
@@ -302,7 +386,7 @@ impl Props {
         for (_, p, _) in self.devices.iter_mut() {
             p.rescale(tile_px);
         }
-        for p in self.bursts.iter_mut().chain(self.portals.iter_mut()).flatten() {
+        for p in self.bursts.iter_mut().chain(self.status_fx.iter_mut()).chain(self.portals.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
     }

@@ -16,6 +16,7 @@ from an item icon, a character sheet or an effect, upright and never stretched.
 
     python3 tools/import_vfx.py [--from DIR]
     python3 tools/import_vfx.py --only frag-grenade,decoy   (just these; nothing else rewritten)
+    python3 tools/import_vfx.py --only effects              (the bursts, status loops and "gone" keys)
 """
 import json
 import re
@@ -154,6 +155,38 @@ DEVICES = [
     ("ut-creation-pulse", "holy/sanctuary", True, 1.0),
 ]
 
+# One-shot effects (S58 part 3, 2026-12-16): (props index key, effect, tiles tall). The client
+# plays them as bursts (`props::BURSTS`, same order at the end): a summon or trap vanishing, a
+# machine wrecked, an aura running out, a step's start and end, a status taking hold, a shift.
+BURST_FX = [
+    ("fx-poof", "impacts/death-poof", 0.9),
+    ("fx-wreck", "explosions/small-explosion", 1.4),
+    ("fx-dispel", "arcane/dispel", 1.6),
+    ("fx-blink-out", "arcane/blink-out", 1.7),
+    ("fx-blink-in", "arcane/teleport-in", 1.7),
+    ("fx-dash", "smoke/dash-dust", 0.6),
+    ("fx-dash-in", "movement/air-dash-burst", 1.0),
+    ("fx-haste", "wind/air-burst", 1.2),
+    ("fx-vanish", "smoke/smoke-bomb", 1.4),
+    ("fx-power", "status/power-up-aura", 1.4),
+    ("fx-berserk", "status/berserk", 1.5),
+    ("fx-shift", "nature/nature-cast", 1.5),
+]
+# Effects that last while a status does (looped on the character): (key, effect, tiles tall).
+STATUS_FX = [
+    ("sf-stun", "status/stun-stars", 0.45),
+    ("sf-haste", "status/haste", 0.8),
+    ("sf-ward", "holy/shield-bubble", 1.9),
+    ("sf-cloak", "scifi/cloak-shimmer", 1.7),
+]
+# What a device leaves as it goes (expires or is destroyed): its "gone" burst. Devices that go
+# off (a burst) show their explosion instead.
+GONE = {
+    "turret": "fx-wreck", "seeker": "fx-wreck", "mine": "fx-wreck", "snare-trap": "fx-poof",
+    "decoy": "fx-poof", "wisp-minion": "fx-poof", "swarmling": "fx-poof", "leech-wisp": "fx-poof",
+    "guardian": "fx-poof", "valor-aura": "fx-dispel", "warding-aura": "fx-dispel",
+}
+
 # Physical objects (S58, 2026-12-16, amendment P121-A section 8: "a thrown grenade lying on the
 # ground is a plain circle"): the thing itself, upright and about a tile or less, never stretched.
 # Its reach or blast stays a ring on the ground under it. Sources:
@@ -168,8 +201,13 @@ OBJECTS = [
     ("cluster-bomb", ("icon", "Grenade/1"), 0.7, None, 1.0, True),
     ("bomblet", ("icon", "Grenade/1"), 0.45, None, 1.0, True),
     ("fire-bomb", ("icon", "Grenade/6"), 0.75, None, 1.0, True),
-    # The Witch's Mirror Step: a pale blue copy of the Witch where she stood.
-    ("decoy", ("sheet", "content/sprites/chars/hero-witch/Idle.png", 128, 0, 20), 1.6, ("#9AD0FF", 0.55), 0.7, False),
+    # The Witch's Mirror Step (Austin, 2026-12-16): a small copy of the Hideout's training
+    # dummy where she stood, as it is drawn there.
+    ("decoy", ("sheet", "content/sprites/props/dummies/mannequin1-idle.png", 32, 0, 1), 0.95, None, 1.0, False),
+    # The Soldier's Sentry (Austin, 2026-12-16: "a real turret sprite"): the mounted ballista
+    # turret of SmallScaleInt's 2D Fantasy Dungeon pack (Animations/Traps/Turret1), eight frames
+    # that are eight facings from facing right, clockwise; the client turns it to its target.
+    ("turret", ("files", [f"art-src/small/turret/CB{i}.png" for i in range(1, 9)]), 1.4, None, 1.0, False),
     # The Summoner's Mace styles: small violet spirits, a crimson hungry wisp, a spectral guardian
     # (a rock golem turned ally blue and see-through, so it never reads as an enemy golem).
     ("swarmling", ("pvfx", "shadow/ghost-wisp"), 0.6, ("#D0A0FF", 0.7), 1.0, False),
@@ -279,6 +317,8 @@ def objects(only):
             frames = icon_frames(src[1])
         elif src[0] == "sheet":
             frames = sheet_frames(*src[1:])
+        elif src[0] == "files":
+            frames = [Image.open(ROOT / f).convert("RGBA") for f in src[1]]
         else:
             frames, _, ms = frames_of(src[1])
             fps = round(1000 / ms)
@@ -300,6 +340,12 @@ def objects(only):
                               "anchor": [w * k // 2, h * k - k], "fps": fps, "tiles": tiles, "fit": False}
         if tumble:
             index[f"dv-{did}"]["tumble"] = True
+        if did in GONE:
+            index[f"dv-{did}"]["gone"] = GONE[did]
+        if src[0] == "files":
+            # One frame per facing (from facing right, clockwise); not an animation.
+            index[f"dv-{did}"]["facings"] = len(frames)
+            index[f"dv-{did}"]["fps"] = 0
         print(f"  object {did}: {src[0]} {src[1]} ({len(frames)} frames)")
     json.dump(index, open(PROPS / "index.json", "w"), indent=1)
 
@@ -314,6 +360,8 @@ def main():
                 write_device(index, did, effect, fit, tiles)
         json.dump(index, open(PROPS / "index.json", "w"), indent=1)
         objects(only)
+        if "effects" in only:
+            effects()
         return
     if "--from" in sys.argv:
         src = Path(sys.argv[sys.argv.index("--from") + 1])
@@ -354,6 +402,25 @@ def main():
         print(f"  prop {key}: {effect} ({len(frames)} frames)")
     json.dump(index, open(PROPS / "index.json", "w"), indent=1)
     objects(set())
+    effects()
+
+
+def effects():
+    """The one-shot bursts and status loops, and each device's "gone" burst."""
+    index = json.load(open(PROPS / "index.json"))
+    for key, effect, tiles in BURST_FX + STATUS_FX:
+        frames, pivot, ms = frames_of(effect)
+        frames, pivot = trim(frames, pivot)
+        w, h = frames[0].size
+        strip(frames).save(PROPS / f"{key}.png", optimize=True)
+        index[key] = {"file": f"props/{key}.png", "frames": len(frames), "w": w, "h": h,
+                      "anchor": [round(pivot[0]), round(pivot[1])], "fps": round(1000 / ms), "tiles": tiles,
+                      "secs": round(len(frames) * ms / 1000, 2)}
+        print(f"  effect {key}: {effect} ({len(frames)} frames, {len(frames) * ms / 1000:.2f} s)")
+    for did, key in GONE.items():
+        if f"dv-{did}" in index:
+            index[f"dv-{did}"]["gone"] = key
+    json.dump(index, open(PROPS / "index.json", "w"), indent=1)
 
 
 def write_device(index, did, effect, fit, tiles):
@@ -365,6 +432,8 @@ def write_device(index, did, effect, fit, tiles):
     anchor = [w // 2, h // 2] if fit else [round(pivot[0]), round(pivot[1])]
     index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": w, "h": h, "anchor": anchor,
                           "fps": round(1000 / ms), "tiles": tiles, "fit": fit}
+    if did in GONE:
+        index[f"dv-{did}"]["gone"] = GONE[did]
     print(f"  device {did}: {effect} ({len(frames)} frames)")
 
 

@@ -98,7 +98,7 @@ DEVICES = [
     # The open jaws are a flat strip: 0.3 tiles tall is about 1.2 wide (S58, 2026-12-16; 0.8 drew a
     # 3.3-tile fence).
     ("snare-trap", "traps/large-trap.png", (48, 48), [0], 1, 2, 0.3),
-    ("turret", "traps/rusty-gun.png", (48, 48), None, 10, 2, 1.0),
+    # turret: since 2026-12-16 the ballista turret in tools/import_vfx.py OBJECTS (Austin wanted a real turret).
     ("mine", "drones/mine_drone_idle.png", (16, 32), None, 6, 3, 0.7),
     ("seeker", "drones/elec_drone_charging.png", (16, 32), None, 12, 3, 0.7),
 ]
@@ -170,8 +170,11 @@ def main():
             strip.paste(f.resize((fw * k, fh * k), Image.NEAREST), (i * fw * k, 0))
         strip.save(PROPS / f"dv-{did}.png", optimize=True)
         # Standing things stand on their feet: the anchor is the bottom middle.
+        gone = index.get(f"dv-{did}", {}).get("gone")  # set by tools/import_vfx.py (GONE); kept
         index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": fw * k, "h": fh * k,
                               "anchor": [fw * k // 2, fh * k - k], "fps": fps, "tiles": tiles, "fit": False}
+        if gone:
+            index[f"dv-{did}"]["gone"] = gone
         print(f"  device {did}: {src} ({len(frames)} frames)")
     json.dump(index, open(PROPS / "index.json", "w"), indent=1)
 

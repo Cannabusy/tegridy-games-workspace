@@ -99,29 +99,44 @@ fn telegraph(d: &DeviceDef) -> String {
     if t.is_empty() { "-".into() } else { format!("geometric (kept): {}", t.join("; ")) }
 }
 
+/// The burst a status taking hold on yourself plays (`game.rs`, S58 part 3), if any.
+fn onset(s: u8) -> Option<&'static str> {
+    match s {
+        status::SPEEDY => Some("fx-haste (wind/air-burst)"),
+        status::INVISIBLE => Some("fx-vanish (smoke/smoke-bomb)"),
+        status::DAMAGING => Some("fx-power (status/power-up-aura)"),
+        status::BERSERK => Some("fx-berserk (status/berserk)"),
+        _ => None,
+    }
+}
+
+/// Enemy statuses other than Stunned are not on the wire (protocol 121 sends a monster's
+/// health, target, facing, stun and encounter state only): drawing them needs a protocol change.
+const NOT_SENT: &str = "(not shown on the enemy: not sent by protocol 121)";
+
 fn statuses(a: &Ability) -> String {
-    let shown_on_self = [status::DAMAGING, status::ARMORED, status::BERSERK, status::HEALING];
     let mut out = vec![];
     for (who, (s, _)) in [("self", a.on_self), ("allies", a.on_allies)] {
         if s == NO_STATUS {
             continue;
         }
         let name = status::NAMES[s as usize];
-        out.push(if shown_on_self.contains(&s) {
-            format!("{name} on {who}: {PROC} colour pulse ring")
-        } else {
-            format!("{name} on {who}: {PH} (not shown in the world)")
+        out.push(match (s, who) {
+            (status::DAMAGING | status::ARMORED | status::BERSERK | status::HEALING, _) => format!("{name} on {who}: {PROC} colour pulse ring"),
+            (status::SPEEDY, "self") => format!("{name} on self: sf-haste (status/haste) at your feet, seen by you"),
+            (status::INVISIBLE, "self") => format!("{name} on self: sf-cloak (scifi/cloak-shimmer), seen by you only"),
+            _ => format!("{name} on {who}: {PH} (other players' statuses are not sent by protocol 121)"),
         });
     }
     if a.on_hit.0 != NO_STATUS {
         let name = status::NAMES[a.on_hit.0 as usize];
-        out.push(if a.on_hit.0 == status::STUNNED { format!("{name} on enemies: {PROC} stun stars") } else { format!("{name} on enemies: {PH} (not shown on the enemy)") });
+        out.push(if a.on_hit.0 == status::STUNNED { format!("{name} on enemies: sf-stun (status/stun-stars)") } else { format!("{name} on enemies: {PH} {NOT_SENT}") });
     }
     if a.stun > 0 {
-        out.push(format!("Stunned on enemies: {PROC} stun stars"));
+        out.push("Stunned on enemies: sf-stun (status/stun-stars)".to_string());
     }
     if a.ward > 0 {
-        out.push(format!("Warded: {PH} (shield not shown)"));
+        out.push("Warded: sf-ward (holy/shield-bubble) round you".to_string());
     }
     if out.is_empty() { "-".into() } else { out.join("; ") }
 }
@@ -155,10 +170,11 @@ fn rows(p: &Pack) -> Vec<Row> {
                 cells.push(("projectile", shot_art(p, sid)));
                 cells.push(("impact", impact_art(p, sid)));
             } else if !heal_burst && a.device.is_empty() {
-                cells.push(("cast", format!("{PH}: nothing drawn when cast")));
+                let burst = onset(a.on_self.0).map(String::from).or_else(|| (!a.form.0.is_empty()).then(|| "fx-shift (nature/nature-cast)".to_string()));
+                cells.push(("cast", burst.unwrap_or_else(|| format!("{PH}: nothing drawn when cast"))));
             }
             if a.blink > 0 {
-                cells.push(("activation", format!("{PH}: the step has no trail")));
+                cells.push(("activation", if a.item == "Sheath" { "fx-dash (smoke/dash-dust) where it starts, fx-dash-in (movement/air-dash-burst) where it ends".to_string() } else { "fx-blink-out (arcane/blink-out) where it starts, fx-blink-in (arcane/teleport-in) where it ends".to_string() }));
             }
             if !a.form.0.is_empty() {
                 let skin = p.content.forms.iter().find(|f| f.id == a.form.0).and_then(|f| f.skin);
@@ -181,9 +197,10 @@ fn rows(p: &Pack) -> Vec<Row> {
                     let l = p.content.device(k);
                     cells.push(("ground object", format!("{}: {}", l.id, device_art(p, l))));
                 }
-                cells.push(("expiry", if d.burst.is_some() { "goes off (explosion above)".into() } else { format!("{PH}: vanishes") }));
-                if d.hp > 0 {
-                    cells.push(("destruction", format!("{PH}: vanishes when destroyed")));
+                let gone = p.props.gone(&d.id).map(|b| crate::props::BURSTS[b as usize].0);
+                cells.push(("expiry", if d.burst.is_some() { "goes off (explosion above)".into() } else { gone.map_or(format!("{PH}: vanishes"), |g| g.to_string()) }));
+                if d.hp > 0 && d.burst.is_none() {
+                    cells.push(("destruction", gone.map_or(format!("{PH}: vanishes when destroyed"), |g| g.to_string())));
                 }
             }
             let st = statuses(a);
@@ -263,9 +280,21 @@ fn fx_matrix() {
            | frag-grenade | dv-frag-grenade.png, tumbles in flight | Grenade item icon (olive pineapple) |\n\
            | cluster-bomb, bomblet | dv-cluster-bomb.png, dv-bomblet.png | Grenade item icon (round bomb) |\n\
            | fire-bomb | dv-fire-bomb.png | Grenade item icon (fire grenade) |\n\
-           | decoy | dv-decoy.png | the Witch's idle sheet, pale blue, see-through |\n\
+           | decoy | dv-decoy.png | the Hideout's training dummy (mannequin 1), small (Austin, 2026-12-16) |\n\
+           | turret | dv-turret.png, 8 facings, turns to the nearest enemy in reach | SmallScaleInt 2D Fantasy Dungeon, Traps/Turret1 (Austin, 2026-12-16) |\n\
            | swarmling, leech-wisp | dv-swarmling.png, dv-leech-wisp.png | ghost wisp effect, violet / crimson |\n\
            | guardian | dv-guardian.png | golem sheet, ally blue, see-through |\n\
-           | sentinel-eye | dv-sentinel-eye.png | beholder sheet, gilded |\n";
+           | sentinel-eye | dv-sentinel-eye.png | beholder sheet, gilded |\n\
+           \n## Effects (part 3)\n\nPVFX Foundry (CC0), `tools/import_vfx.py` `BURST_FX`, `STATUS_FX`, `GONE`:\n\n\
+           | Key | Effect | Played |\n|---|---|---|\n\
+           | fx-poof | impacts/death-poof | a summon, decoy or trap going |\n\
+           | fx-wreck | explosions/small-explosion | a turret or drone going |\n\
+           | fx-dispel | arcane/dispel | an aura running out |\n\
+           | fx-blink-out, fx-blink-in | arcane/blink-out, arcane/teleport-in | a magic step's start and end (any player) |\n\
+           | fx-dash, fx-dash-in | smoke/dash-dust, movement/air-dash-burst | a blade dash's start and end (any player) |\n\
+           | fx-haste, fx-vanish, fx-power, fx-berserk | wind/air-burst, smoke/smoke-bomb, status/power-up-aura, status/berserk | Speedy, Invisible, Damaging, Berserk taking hold on you |\n\
+           | fx-shift | nature/nature-cast | changing form |\n\
+           | sf-stun | status/stun-stars | over a stunned enemy |\n\
+           | sf-haste, sf-ward, sf-cloak | status/haste, holy/shield-bubble, scifi/cloak-shimmer | on you while Speedy, Warded, Invisible |\n";
     std::fs::write(path, md).unwrap();
 }

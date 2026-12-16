@@ -478,7 +478,20 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 // Under any debuff, the outline pulses red.
                 let bad = (lw_shared::status::ARMOR_BROKEN..lw_shared::status::COUNT as u8).filter(|&s| !lw_shared::status::positive(s)).any(|s| lw_shared::status::has(g.smask(), s));
                 let glow_k = if bad { 110 + (146.0 * (0.5 + 0.5 * (now * 5.0).sin())) as u32 } else { 0 };
+                // Speedy: rushing air at your feet (S58 part 3, PVFX status/haste), behind you.
+                let has = |st: u8| lw_shared::status::has(g.smask(), st);
+                if has(lw_shared::status::SPEEDY) {
+                    art.props.status_fx(c, crate::props::SF_HASTE, sx, sy + mid + (0.35 * v.tile) as i32, v.tile, now, 170);
+                }
                 let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, ..Look::PLAIN });
+                // Warded: a see-through shield bubble round you; Invisible: a shimmer over you
+                // (only you see it: to everyone else you are gone).
+                if has(lw_shared::status::WARDED) {
+                    art.props.status_fx(c, crate::props::SF_WARD, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, 120);
+                }
+                if has(lw_shared::status::INVISIBLE) {
+                    art.props.status_fx(c, crate::props::SF_CLOAK, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, 190);
+                }
                 // Your own health over your head while you are hurt.
                 if g.alive() && g.me.hp < g.me.max_hp {
                     let hp31 = ((g.me.hp.max(0) as u32 * 31).div_ceil(g.me.max_hp.max(1) as u32)).min(31) as u8;
@@ -558,7 +571,9 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     let beat = 1.0 + ((now * 4.0).sin() as f32) * 0.04;
                     c.ring(sx as f32, (sy + mid) as f32 - reach * 0.5, reach * 1.25 * beat, 2.5, col, 200);
                 }
-                if r.stunned() {
+                if r.stunned() && art.props.status_fx(c, crate::props::SF_STUN, sx, top - 2, v.tile, now + *id as f64 * 0.37, 256) {
+                    // Stars circling over its head (PVFX status/stun-stars).
+                } else if r.stunned() {
                     let spin = (now * 6.0) as f32;
                     for k in 0..3 {
                         let a = spin + k as f32 * 2.094;
@@ -621,7 +636,28 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         } else {
                             now + *id as f64 * 0.37
                         };
-                        device_art(c, &art.props, def, sx, sy - up, v.tile, t, flash).unwrap_or(sy - up)
+                        // Art with facings (the Sentry's turret) turns to the nearest enemy
+                        // in its reach; with none, it faces the camera.
+                        let aim = art.props.device(&def.id).filter(|(p, _)| p.facings > 0).map(|_| {
+                            let reach = def.fire.map_or(8.0, |f| g.content.shot(f.shot).range() as f32 / lw_shared::fx::ONE as f32).max(4.0);
+                            let (dx0, dy0) = e.at(past);
+                            let mut best: Option<(f32, f32, f32)> = None;
+                            for (mid, m) in g.ents.iter() {
+                                if !(EntityRec { id: *mid, x: 0, y: 0, bits: m.bits, ext: m.ext }).is_monster() {
+                                    continue;
+                                }
+                                let (mx, my) = m.at(past);
+                                let d = (mx - dx0).hypot(my - dy0);
+                                if d <= reach && best.is_none_or(|b| d < b.0) {
+                                    best = Some((d, mx, my));
+                                }
+                            }
+                            best.map_or(std::f32::consts::FRAC_PI_2, |(_, mx, my)| {
+                                let (tx, ty) = v.at(mx, my);
+                                (ty - sy as f32).atan2(tx - sx as f32)
+                            })
+                        });
+                        device_art(c, &art.props, def, sx, sy - up, v.tile, t, flash, aim).unwrap_or(sy - up)
                     }
                     None => {
                         // No art yet: a plain marker in the row's colour, a bead on a short post.
@@ -842,6 +878,13 @@ fn rest(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64) {
             continue;
         }
         let (sx, sy) = v.at(x, y);
+        if let crate::vfx::VfxKind::Gone(kind) = fx.kind {
+            // A device going: its "gone" burst, played over `GONE_SECS` at its feet.
+            if let Some(b) = art.props.gone(&g.content.device(kind).id) {
+                art.props.burst(c, b, sx, sy + 0.4 * v.tile, v.tile, fx.t(now));
+            }
+            continue;
+        }
         combat_flash(c, art, v, fx, fx.t(now), sx, sy);
     }
 
@@ -926,7 +969,7 @@ fn combat_flash(c: &mut Canvas, art: &Art, v: &View, fx: &crate::vfx::Vfx, t: f3
 /// it reaches, or an upright thing (a grenade, a turret, a spirit) at its own size. `t`: seconds
 /// into its animation (below 0: its first frame). Returns the top of the art, or None when the
 /// device has no art.
-pub(crate) fn device_art(c: &mut Canvas, props: &crate::props::Props, def: &lw_shared::device::DeviceDef, x: i32, y: i32, tile: f32, t: f64, flash: u32) -> Option<i32> {
+pub(crate) fn device_art(c: &mut Canvas, props: &crate::props::Props, def: &lw_shared::device::DeviceDef, x: i32, y: i32, tile: f32, t: f64, flash: u32, aim: Option<f32>) -> Option<i32> {
     let (p, fit) = props.device(&def.id)?;
     let grow = if fit {
         let reach = def.pulse.map(|p| p.radius_x10).or(def.trigger.map(|t| t.1)).unwrap_or(def.radius_x10 as u16) as f32 / 10.0;
@@ -940,7 +983,8 @@ pub(crate) fn device_art(c: &mut Canvas, props: &crate::props::Props, def: &lw_s
     // art carries its own see-through where it is a spirit).
     let alpha = if fit { 110 } else if def.motion == lw_shared::device::FOLLOW && def.hp == 0 { 150 } else { 256 };
     let look = Look { white: flash, alpha, ..Look::PLAIN };
-    let f = if t < 0.0 { 0 } else { p.frame_at(t) };
+    // Art whose frames are facings shows the one facing `aim` (screen radians), else the camera.
+    let f = if p.facings > 0 { p.facing_frame(aim.unwrap_or(std::f32::consts::FRAC_PI_2)) } else if t < 0.0 { 0 } else { p.frame_at(t) };
     p.draw(c, f, x, y, tile, grow, &look);
     Some(y - (p.rise() * grow * tile) as i32)
 }
@@ -1091,7 +1135,7 @@ mod device_art_tests {
                 c.disc(x as f32, y as f32, d.radius_x10 as f32 / 10.0 * TILE * 0.8, 0x000000, 50);
                 let before = c.px.clone();
                 let t = if d.motion == lw_shared::device::THROWN { -1.0 } else { 0.4 };
-                device_art(&mut c, &props, d, x, y, TILE, t, 0).unwrap();
+                device_art(&mut c, &props, d, x, y, TILE, t, 0, None).unwrap();
                 assert!(c.px != before, "{}: its art drew nothing", d.id);
             }
             if let Some(dir) = &out {

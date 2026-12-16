@@ -1192,9 +1192,9 @@
     {"id": "crimson-petals", "name": "Crimson Petals", "color": "#C83A4A", "life_ticks": 270, "delay_ticks": 40, "limit": 6, "pulse": {"every_ticks": 15, "radius": 1.6, "damage_pct": 30, "enemy": {"status": "exposed", "secs": 2}}}
   ],
   "forms": [
-    {"id": "wolf", "name": "Wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
-    {"id": "bear", "name": "Bear", "speed_pct": 85, "fire_rate_pct": 80, "damage_pct": 60, "defense": 12, "immune": ["slowed", "dazed"], "weapon": {"shot": "claw", "shots": 3, "spread_deg": 18}},
-    {"id": "hawk", "name": "Hawk", "speed_pct": 120, "fire_rate_pct": 110, "damage_pct": 80, "weapon": {"shot": "arrow", "shots": 2, "spread_deg": 8}},
+    {"id": "wolf", "name": "Wolf", "skin": "grey-wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
+    {"id": "bear", "name": "Bear", "skin": "beast-brown-bear", "speed_pct": 85, "fire_rate_pct": 80, "damage_pct": 60, "defense": 12, "immune": ["slowed", "dazed"], "weapon": {"shot": "claw", "shots": 3, "spread_deg": 18}},
+    {"id": "hawk", "name": "Hawk", "skin": "sky-predator", "speed_pct": 120, "fire_rate_pct": 110, "damage_pct": 80, "weapon": {"shot": "arrow", "shots": 2, "spread_deg": 8}},
     {"id": "critter", "name": "Critter", "speed_pct": 80, "fire_rate_pct": 60, "damage_pct": 30, "defense": -5, "casts": false, "hexed": true, "weapon": {"shot": "slime-blob", "shots": 1}}
   ],
   "sets": [

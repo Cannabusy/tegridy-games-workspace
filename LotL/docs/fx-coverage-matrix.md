@@ -7,34 +7,26 @@ PLACEHOLDER: nothing fitting is drawn. PROCEDURAL: shapes drawn in code stand in
 (a cast ring, impact sparks, a status pulse). Telegraphs (reach, blast and warning rings)
 are geometric on purpose and are kept (amendment section 8).
 
-Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
+Totals: 88 abilities, 40 PLACEHOLDER stage entries, 90 PROCEDURAL.
 
 ## Remaining placeholders, most common first
 
 | Count | Stage: what is missing |
 |---|---|
-| 12 | cast: nothing drawn when cast |
-| 10 | expiry: vanishes |
-| 7 | activation: the step has no trail |
-| 6 | destruction: vanishes when destroyed |
-| 6 | status: Slowed on enemies: (not shown on the enemy) |
-| 5 | status: Cursed on enemies: (not shown on the enemy) |
-| 5 | status: Speedy on self: (not shown in the world) |
-| 5 | status: Weak on enemies: (not shown on the enemy) |
+| 6 | status: Slowed on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 5 | status: Cursed on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 5 | status: Weak on enemies: (not shown on the enemy: not sent by protocol 121) |
 | 4 | icon: no item icon |
-| 4 | status: Exposed on enemies: (not shown on the enemy) |
-| 3 | form: no form skin |
-| 3 | status: Armor Broken on enemies: (not shown on the enemy) |
-| 3 | status: Bleeding on enemies: (not shown on the enemy) |
-| 3 | status: Paralyzed on enemies: (not shown on the enemy) |
-| 2 | status: Invisible on self: (not shown in the world) |
-| 2 | status: Poisoned on enemies: (not shown on the enemy) |
-| 1 | status: Inspired on allies: (not shown in the world) |
-| 1 | status: Speedy on allies: (not shown in the world) |
-| 1 | status: Stasis on enemies: (not shown on the enemy) |
-| 1 | status: Temporal Slow on enemies: (not shown on the enemy) |
-| 1 | status: Time Locked on enemies: (not shown on the enemy) |
-| 1 | status: Warded: (shield not shown) |
+| 4 | status: Exposed on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 3 | status: Armor Broken on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 3 | status: Bleeding on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 3 | status: Paralyzed on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 2 | status: Poisoned on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 1 | status: Inspired on allies: (other players' statuses are not sent by protocol 121) |
+| 1 | status: Speedy on allies: (other players' statuses are not sent by protocol 121) |
+| 1 | status: Stasis on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 1 | status: Temporal Slow on enemies: (not shown on the enemy: not sent by protocol 121) |
+| 1 | status: Time Locked on enemies: (not shown on the enemy: not sent by protocol 121) |
 
 ## Paladin
 
@@ -46,15 +38,15 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 | Valor (Valor) | Relic | icon | Relic item icons |
 |  |  | persistent effect | valor-aura: dv-valor-aura.png (fitted over its reach, see-through) |
 |  |  | telegraph | geometric (kept): reach ring beating outward |
-|  |  | expiry | PLACEHOLDER: vanishes |
+|  |  | expiry | fx-dispel |
 | Swiftness (Swiftness) | Relic | icon | Relic item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Speedy on allies: PLACEHOLDER (not shown in the world) |
+|  |  | status | Speedy on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
 | Warding (Warding) | Relic | icon | Relic item icons |
 |  |  | cast | holy-nova and heal effects |
 |  |  | persistent effect | warding-aura: dv-warding-aura.png (upright, 0.88 tiles) |
 |  |  | telegraph | geometric (kept): reach ring beating outward |
-|  |  | expiry | PLACEHOLDER: vanishes |
+|  |  | expiry | fx-dispel |
 
 ## Knight
 
@@ -64,10 +56,10 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Stunned on enemies: PROCEDURAL stun stars |
+|  |  | status | Stunned on enemies: sf-stun (status/stun-stars) |
 | Bulwark (the Bulwark) | Shield | icon | Shield item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Warded: PLACEHOLDER (shield not shown) |
+|  |  | status | Warded: sf-ward (holy/shield-bubble) round you |
 | Rally (Rallying) | Shield | icon | Shield item icons |
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
@@ -77,7 +69,7 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Soldier
 
@@ -95,10 +87,10 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | ground object | bomblet: dv-bomblet.png (upright, 0.43 tiles) |
 |  |  | expiry | goes off (explosion above) |
 | Sentry (the Sentry) | Grenade | icon | Grenade item icons |
-|  |  | deployed device | turret: dv-turret.png (upright, 0.96 tiles) |
+|  |  | deployed device | turret: dv-turret.png (upright, 1.38 tiles) |
 |  |  | projectile | rifle-round (fx/RifleRound.png) |
-|  |  | expiry | PLACEHOLDER: vanishes |
-|  |  | destruction | PLACEHOLDER: vanishes when destroyed |
+|  |  | expiry | fx-wreck |
+|  |  | destruction | fx-wreck |
 | Incendiary (Fire) | Grenade | icon | Grenade item icons |
 |  |  | thrown object | fire-bomb: dv-fire-bomb.png (upright, 0.73 tiles) |
 |  |  | telegraph | geometric (kept): blast reach ring filling as the fuse burns |
@@ -114,7 +106,7 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | heavy-arrow (fx/FireArrow.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Volley (Volleys) | Quiver | icon | Quiver item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | heavy-arrow (fx/FireArrow.png) |
@@ -122,11 +114,11 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 | Seeker (Seeking) | Quiver | icon | Quiver item icons |
 |  |  | deployed device | seeker: dv-seeker.png (upright, 0.66 tiles) |
 |  |  | telegraph | geometric (kept): trigger ring once armed |
-|  |  | expiry | PLACEHOLDER: vanishes |
+|  |  | expiry | fx-wreck |
 | Snare (Snares) | Quiver | icon | Quiver item icons |
 |  |  | deployed device | snare-trap: dv-snare-trap.png (upright, 0.27 tiles) |
 |  |  | telegraph | geometric (kept): trigger ring once armed |
-|  |  | expiry | PLACEHOLDER: vanishes |
+|  |  | expiry | fx-poof |
 
 ## Sheriff
 
@@ -141,17 +133,17 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: muzzle flash |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Quickdraw (Quickdraw) | Speedloader | icon | Speedloader item icons |
 |  |  | cast | PROCEDURAL: muzzle flash |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Speedy on self: PLACEHOLDER (not shown in the world) |
+|  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you |
 | Ricochet (Ricochets) | Speedloader | icon | Speedloader item icons |
 |  |  | cast | PROCEDURAL: muzzle flash |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Death Knight
 
@@ -161,20 +153,20 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Dread (Dread) | Skull | icon | Skull item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Blood Rite (Blood) | Skull | icon | Skull item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
+|  |  | cast | fx-power (status/power-up-aura) |
 |  |  | status | Damaging on self: PROCEDURAL colour pulse ring |
 | Grasp (Grasping) | Skull | icon | Skull item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy); Stunned on enemies: PROCEDURAL stun stars |
+|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121); Stunned on enemies: sf-stun (status/stun-stars) |
 
 ## Hunter
 
@@ -184,22 +176,22 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Siege Bolt (Siege) | Bolt Case | icon | PLACEHOLDER: no item icon |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Barbs (Barbs) | Bolt Case | icon | PLACEHOLDER: no item icon |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Pinning (Pinning) | Bolt Case | icon | PLACEHOLDER: no item icon |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | crossbow-bolt (fx/MagicArrow.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Riot Officer
 
@@ -209,12 +201,12 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Armored on self: PROCEDURAL colour pulse ring; Stunned on enemies: PROCEDURAL stun stars |
+|  |  | status | Armored on self: PROCEDURAL colour pulse ring; Stunned on enemies: sf-stun (status/stun-stars) |
 | Taser (Shock) | Riot Shield | icon | Riot Shield item icons |
 |  |  | cast | PROCEDURAL: muzzle flash |
 |  |  | projectile | pistol-round (fx/RifleRound.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Stunned on enemies: PROCEDURAL stun stars |
+|  |  | status | Stunned on enemies: sf-stun (status/stun-stars) |
 | Hold the Line (Holding) | Riot Shield | icon | Riot Shield item icons |
 |  |  | cast | holy-nova and heal effects |
 |  |  | status | Armored on allies: PROCEDURAL colour pulse ring |
@@ -222,7 +214,7 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Wizard
 
@@ -236,17 +228,17 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Hex (Hexes) | Spellbook | icon | Spellbook item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Force Wave (Force) | Spellbook | icon | Spellbook item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Ninja
 
@@ -264,9 +256,9 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | shuriken (fx/PvShurikenFlight.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Wind Step (the Wind) | Shuriken | icon | Shuriken item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
+|  |  | cast | fx-berserk (status/berserk) |
 |  |  | status | Berserk on self: PROCEDURAL colour pulse ring |
 
 ## Bard
@@ -275,7 +267,7 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |---|---|---|---|
 | Ballad (base) | Lute | icon | Lute item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Inspired on allies: PLACEHOLDER (not shown in the world) |
+|  |  | status | Inspired on allies: PLACEHOLDER (other players' statuses are not sent by protocol 121) |
 | Song of Vigor (Vigor) | Lute | icon | Lute item icons |
 |  |  | cast | holy-nova and heal effects |
 | War Song (War) | Lute | icon | Lute item icons |
@@ -285,26 +277,26 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | lute-note (fx/PvMusicNotes.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Rogue
 
 | Ability (style) | Item | Stage | Asset |
 |---|---|---|---|
 | Vanish (base) | Cloak | icon | Cloak item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | status | Invisible on self: PLACEHOLDER (not shown in the world) |
+|  |  | cast | fx-vanish (smoke/smoke-bomb) |
+|  |  | status | Invisible on self: sf-cloak (scifi/cloak-shimmer), seen by you only |
 | Ambush (Ambush) | Cloak | icon | Cloak item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
+|  |  | cast | fx-power (status/power-up-aura) |
 |  |  | status | Damaging on self: PROCEDURAL colour pulse ring |
 | Smoke Bomb (Smoke) | Cloak | icon | Cloak item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | dagger-stab (fx/PvDaggerSlash.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Haste (Haste) | Cloak | icon | Cloak item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | status | Speedy on self: PLACEHOLDER (not shown in the world) |
+|  |  | cast | fx-haste (wind/air-burst) |
+|  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you |
 
 ## Priest
 
@@ -322,7 +314,7 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | wand-bolt (fx/HolySpell.png) |
 |  |  | impact | smite effect |
-|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Weak on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Warrior
 
@@ -330,7 +322,7 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |---|---|---|---|
 | War Cry (base) | Helm | icon | Helm item icons |
 |  |  | cast | holy-nova and heal effects |
-|  |  | status | Speedy on self: PLACEHOLDER (not shown in the world); Damaging on allies: PROCEDURAL colour pulse ring |
+|  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you; Damaging on allies: PROCEDURAL colour pulse ring |
 | Fury (Fury) | Helm | icon | Helm item icons |
 |  |  | cast | holy-nova and heal effects |
 |  |  | status | Berserk on allies: PROCEDURAL colour pulse ring |
@@ -341,7 +333,7 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | holy-shield effect |
 |  |  | projectile | shield-wave (fx/SwordAoE.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Stunned on enemies: PROCEDURAL stun stars |
+|  |  | status | Stunned on enemies: sf-stun (status/stun-stars) |
 
 ## Assassin
 
@@ -351,22 +343,22 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Poisoned on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Poisoned on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Venom (Venom) | Poison | icon | Poison item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Nerve Toxin (Nerve Toxin) | Poison | icon | Poison item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Paralyzed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Rot (Rot) | Poison | icon | Poison item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Armor Broken on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Necromancer
 
@@ -380,14 +372,14 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Blood Rite (Blood) | Skull | icon | Skull item icons |
 |  |  | cast | holy-nova and heal effects |
 | Grasp (Grasping) | Skull | icon | Skull item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Mage
 
@@ -397,47 +389,47 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Stasis on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Stasis on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Stillness (Stillness) | Orb | icon | Orb item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Time Locked on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Time Locked on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Slow Time (Slowing) | Orb | icon | Orb item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Temporal Slow on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Temporal Slow on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Curse (Curses) | Orb | icon | Orb item icons |
 |  |  | cast | dark-burst effect |
 |  |  | projectile | spell-spark (fx/DeathSpell.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Cursed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Witch
 
 | Ability (style) | Item | Stage | Asset |
 |---|---|---|---|
 | Mirror Step (base) | Prism | icon | Prism item icons |
-|  |  | activation | PLACEHOLDER: the step has no trail |
-|  |  | summon | decoy: dv-decoy.png (upright, 1.58 tiles) |
-|  |  | expiry | PLACEHOLDER: vanishes |
-|  |  | destruction | PLACEHOLDER: vanishes when destroyed |
-|  |  | status | Invisible on self: PLACEHOLDER (not shown in the world) |
+|  |  | activation | fx-blink-out (arcane/blink-out) where it starts, fx-blink-in (arcane/teleport-in) where it ends |
+|  |  | summon | decoy: dv-decoy.png (upright, 0.91 tiles) |
+|  |  | expiry | fx-poof |
+|  |  | destruction | fx-poof |
+|  |  | status | Invisible on self: sf-cloak (scifi/cloak-shimmer), seen by you only |
 | Shadow Step (Shadows) | Prism | icon | Prism item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | activation | PLACEHOLDER: the step has no trail |
+|  |  | cast | fx-power (status/power-up-aura) |
+|  |  | activation | fx-blink-out (arcane/blink-out) where it starts, fx-blink-in (arcane/teleport-in) where it ends |
 |  |  | status | Damaging on self: PROCEDURAL colour pulse ring |
 | Flight (Flight) | Prism | icon | Prism item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | activation | PLACEHOLDER: the step has no trail |
-|  |  | status | Speedy on self: PLACEHOLDER (not shown in the world) |
+|  |  | cast | fx-haste (wind/air-burst) |
+|  |  | activation | fx-blink-out (arcane/blink-out) where it starts, fx-blink-in (arcane/teleport-in) where it ends |
+|  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you |
 | Trick (Trickery) | Prism | icon | Prism item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | dagger-stab (fx/PvDaggerSlash.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | activation | PLACEHOLDER: the step has no trail |
-|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | activation | fx-blink-out (arcane/blink-out) where it starts, fx-blink-in (arcane/teleport-in) where it ends |
+|  |  | status | Slowed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Sorcerer
 
@@ -455,12 +447,12 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | wand-bolt (fx/HolySpell.png) |
 |  |  | impact | smite effect |
-|  |  | status | Stunned on enemies: PROCEDURAL stun stars |
+|  |  | status | Stunned on enemies: sf-stun (status/stun-stars) |
 | Ruin (Ruin) | Scepter | icon | Scepter item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | wand-bolt (fx/HolySpell.png) |
 |  |  | impact | smite effect |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Summoner
 
@@ -469,24 +461,24 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 | Summon (base) | Mace | icon | Mace item icons |
 |  |  | summon | wisp-minion: dv-wisp-minion.png (upright, 0.55 tiles) |
 |  |  | projectile | wisp (fx/ShadowBall.png) |
-|  |  | expiry | PLACEHOLDER: vanishes |
-|  |  | destruction | PLACEHOLDER: vanishes when destroyed |
+|  |  | expiry | fx-poof |
+|  |  | destruction | fx-poof |
 | Swarm (Swarms) | Mace | icon | Mace item icons |
 |  |  | summon | swarmling: dv-swarmling.png (upright, 0.58 tiles) |
 |  |  | projectile | wisp (fx/ShadowBall.png) |
-|  |  | expiry | PLACEHOLDER: vanishes |
-|  |  | destruction | PLACEHOLDER: vanishes when destroyed |
+|  |  | expiry | fx-poof |
+|  |  | destruction | fx-poof |
 | Guardian (Guardians) | Mace | icon | Mace item icons |
 |  |  | summon | guardian: dv-guardian.png (upright, 1.26 tiles) |
 |  |  | telegraph | geometric (kept): reach ring beating outward |
-|  |  | expiry | PLACEHOLDER: vanishes |
-|  |  | destruction | PLACEHOLDER: vanishes when destroyed |
+|  |  | expiry | fx-poof |
+|  |  | destruction | fx-poof |
 | Hunger (Hunger) | Mace | icon | Mace item icons |
 |  |  | summon | leech-wisp: dv-leech-wisp.png (upright, 0.83 tiles) |
 |  |  | telegraph | geometric (kept): reach ring beating outward |
 |  |  | projectile | wisp (fx/ShadowBall.png) |
-|  |  | expiry | PLACEHOLDER: vanishes |
-|  |  | destruction | PLACEHOLDER: vanishes when destroyed |
+|  |  | expiry | fx-poof |
+|  |  | destruction | fx-poof |
 
 ## Samurai
 
@@ -496,40 +488,40 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | katana-slash (fx/PvQuickdrawSlash.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | activation | PLACEHOLDER: the step has no trail |
-|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | activation | fx-dash (smoke/dash-dust) where it starts, fx-dash-in (movement/air-dash-burst) where it ends |
+|  |  | status | Exposed on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 | Gale (the Gale) | Sheath | icon | Sheath item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | activation | PLACEHOLDER: the step has no trail |
-|  |  | status | Speedy on self: PLACEHOLDER (not shown in the world) |
+|  |  | cast | fx-haste (wind/air-burst) |
+|  |  | activation | fx-dash (smoke/dash-dust) where it starts, fx-dash-in (movement/air-dash-burst) where it ends |
+|  |  | status | Speedy on self: sf-haste (status/haste) at your feet, seen by you |
 | Focus (Focus) | Sheath | icon | Sheath item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
+|  |  | cast | fx-berserk (status/berserk) |
 |  |  | status | Berserk on self: PROCEDURAL colour pulse ring |
 | Open Vein (Bleeding) | Sheath | icon | Sheath item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | katana-slash (fx/PvQuickdrawSlash.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | activation | PLACEHOLDER: the step has no trail |
-|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | activation | fx-dash (smoke/dash-dust) where it starts, fx-dash-in (movement/air-dash-burst) where it ends |
+|  |  | status | Bleeding on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Druid
 
 | Ability (style) | Item | Stage | Asset |
 |---|---|---|---|
 | Wolf Form (base) | Charm | icon | Charm item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | form | PLACEHOLDER: no form skin |
+|  |  | cast | fx-shift (nature/nature-cast) |
+|  |  | form | form wolf (skin 4) |
 | Bear Form (the Bear) | Charm | icon | Charm item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | form | PLACEHOLDER: no form skin |
+|  |  | cast | fx-shift (nature/nature-cast) |
+|  |  | form | form bear (skin 46) |
 | Hawk Form (the Hawk) | Charm | icon | Charm item icons |
-|  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | form | PLACEHOLDER: no form skin |
+|  |  | cast | fx-shift (nature/nature-cast) |
+|  |  | form | form hawk (skin 125) |
 | Serpent Form (the Serpent) | Charm | icon | Charm item icons |
 |  |  | cast | PROCEDURAL: cast ring in the shot's colour |
 |  |  | projectile | frag-shard (fx/FragShard.png) |
 |  |  | impact | PROCEDURAL: impact sparks |
-|  |  | status | Poisoned on enemies: PLACEHOLDER (not shown on the enemy) |
+|  |  | status | Poisoned on enemies: PLACEHOLDER (not shown on the enemy: not sent by protocol 121) |
 
 ## Physical objects (part 1)
 
@@ -540,7 +532,24 @@ The things themselves, upright over their ground ring (`tools/import_vfx.py` `OB
 | frag-grenade | dv-frag-grenade.png, tumbles in flight | Grenade item icon (olive pineapple) |
 | cluster-bomb, bomblet | dv-cluster-bomb.png, dv-bomblet.png | Grenade item icon (round bomb) |
 | fire-bomb | dv-fire-bomb.png | Grenade item icon (fire grenade) |
-| decoy | dv-decoy.png | the Witch's idle sheet, pale blue, see-through |
+| decoy | dv-decoy.png | the Hideout's training dummy (mannequin 1), small (Austin, 2026-12-16) |
+| turret | dv-turret.png, 8 facings, turns to the nearest enemy in reach | SmallScaleInt 2D Fantasy Dungeon, Traps/Turret1 (Austin, 2026-12-16) |
 | swarmling, leech-wisp | dv-swarmling.png, dv-leech-wisp.png | ghost wisp effect, violet / crimson |
 | guardian | dv-guardian.png | golem sheet, ally blue, see-through |
 | sentinel-eye | dv-sentinel-eye.png | beholder sheet, gilded |
+
+## Effects (part 3)
+
+PVFX Foundry (CC0), `tools/import_vfx.py` `BURST_FX`, `STATUS_FX`, `GONE`:
+
+| Key | Effect | Played |
+|---|---|---|
+| fx-poof | impacts/death-poof | a summon, decoy or trap going |
+| fx-wreck | explosions/small-explosion | a turret or drone going |
+| fx-dispel | arcane/dispel | an aura running out |
+| fx-blink-out, fx-blink-in | arcane/blink-out, arcane/teleport-in | a magic step's start and end (any player) |
+| fx-dash, fx-dash-in | smoke/dash-dust, movement/air-dash-burst | a blade dash's start and end (any player) |
+| fx-haste, fx-vanish, fx-power, fx-berserk | wind/air-burst, smoke/smoke-bomb, status/power-up-aura, status/berserk | Speedy, Invisible, Damaging, Berserk taking hold on you |
+| fx-shift | nature/nature-cast | changing form |
+| sf-stun | status/stun-stars | over a stunned enemy |
+| sf-haste, sf-ward, sf-cloak | status/haste, holy/shield-bubble, scifi/cloak-shimmer | on you while Speedy, Warded, Invisible |

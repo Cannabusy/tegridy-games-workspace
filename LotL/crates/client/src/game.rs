@@ -1131,7 +1131,15 @@ impl Game {
             let err = ex.hypot(ey);
             // Dying, respawning, portals, recalling and the first snapshot move the character
             // on purpose: those are not mispredictions, and nothing glides across the map.
-            let moved_on_purpose = first || dead || self.was_dead || err >= 3.0;
+            // A step of your own (a blink or dash, within your class's reach) moves you on
+            // purpose too, but stays where you are: no beam, nothing forgotten (S58 part 3).
+            let (reach, dash) = step_reach(self.class);
+            let stepped = !first && !dead && !self.was_dead && reach > 0.0 && err >= 3.0 && err <= reach + 1.5;
+            if stepped {
+                let (ox, oy) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
+                step_fx(&mut self.vfx, dash, (ox, oy), (tiles_f(p.x), tiles_f(p.y)), now);
+            }
+            let moved_on_purpose = first || dead || self.was_dead || err >= 3.0 || stepped;
             if !moved_on_purpose {
                 self.stats.corrections += 1;
                 self.stats.worst_error = self.stats.worst_error.max(err);
@@ -1139,7 +1147,7 @@ impl Game {
             }
             self.prev = V2::new(self.prev.x + p.x - self.pos.x, self.prev.y + p.y - self.pos.y);
             self.pos = p;
-            if moved_on_purpose && err >= 3.0 && !first && !dead && !self.was_dead {
+            if moved_on_purpose && err >= 3.0 && !first && !dead && !self.was_dead && !stepped {
                 // A portal or a recall: a beam lifts you away and sets you down.
                 use crate::vfx::{Vfx, VfxKind};
                 let (ox, oy) = (tiles_f(self.pos.x) + ex, tiles_f(self.pos.y) + ey);
@@ -1149,7 +1157,7 @@ impl Game {
             if moved_on_purpose {
                 self.prev = p;
                 self.nudge = (0.0, 0.0);
-                if err >= 3.0 {
+                if err >= 3.0 && !stepped {
                     self.vols.clear();
                     self.ents.clear();
                     self.devices.clear();
@@ -1174,6 +1182,21 @@ impl Game {
             if dead != self.was_dead && !dead {
                 self.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::WarpIn, x, y, now));
             }
+            // A status taking hold on you, or a change of form: a burst of its own (S58 part 3,
+            // the abilities that drew nothing when cast).
+            if !dead {
+                use crate::props::{FX_BERSERK, FX_HASTE, FX_POWER, FX_FORM, FX_VANISH};
+                use crate::vfx::{Vfx, VfxKind};
+                let gained = me.status & !before.status;
+                for (st, fx) in [(status::SPEEDY, FX_HASTE), (status::INVISIBLE, FX_VANISH), (status::DAMAGING, FX_POWER), (status::BERSERK, FX_BERSERK)] {
+                    if gained & 1 << st != 0 {
+                        self.vfx.push(Vfx::on_me(VfxKind::Burst(fx), now));
+                    }
+                }
+                if me.form != before.form {
+                    self.vfx.push(Vfx::on_me(VfxKind::Burst(FX_FORM), now));
+                }
+            }
         }
         self.was_dead = dead;
     }
@@ -1187,7 +1210,14 @@ impl Game {
         if r.is_device() {
             // A device is no player and no monster: it only stands (or flies) and is drawn.
             if r.hp31() == 0 {
-                self.devices.remove(&r.id);
+                // Gone (run out or destroyed): what it leaves, a puff or a wreck (S58 part 3).
+                // One that goes off shows its explosion instead.
+                if let Some(e) = self.devices.remove(&r.id) {
+                    let kind = EntityRec { bits: e.bits, ext: e.ext, ..r }.kind();
+                    if self.content.device(kind).burst.is_none() {
+                        self.vfx.push(crate::vfx::Vfx::new(crate::vfx::VfxKind::Gone(kind), x, y, now));
+                    }
+                }
                 return;
             }
             let serial = self.serial;
@@ -1226,7 +1256,12 @@ impl Game {
             use crate::vfx::{Vfx, VfxKind};
             if let Some(e) = self.ents.get(&r.id) {
                 let (ox, oy) = (e.samples[2].1, e.samples[2].2);
-                if (x - ox).abs() + (y - oy).abs() > 6.0 {
+                let jump = (x - ox).hypot(y - oy);
+                let (reach, dash) = step_reach(r.class());
+                if reach > 0.0 && jump > 2.5 && jump <= reach + 1.5 {
+                    // A step (the Witch's, the Samurai's dash): where it starts and ends.
+                    step_fx(&mut self.vfx, dash, (ox, oy), (x, y), now);
+                } else if (x - ox).abs() + (y - oy).abs() > 6.0 {
                     self.vfx.push(Vfx::new(VfxKind::WarpOut, ox, oy, now));
                     self.vfx.push(Vfx::new(VfxKind::WarpIn, x, y, now));
                 }
@@ -1606,4 +1641,26 @@ impl Game {
         assert_eq!(w.len(), WELCOME_HEAD);
         Game::new(&w, "test", content).expect("a test game")
     }
+}
+
+/// How far a class's steps reach, in tiles (the longest blink of its ability and styles), and
+/// whether they are dashes (a blade's, the Sheath) rather than magic steps. 0: it has none.
+pub fn step_reach(class: u8) -> (f32, bool) {
+    use lw_shared::class::{ABILITY_STYLES, CLASSES, CLASS_COUNT, STYLES};
+    let c = class as usize % CLASS_COUNT;
+    let mut m = CLASSES[c].ability.blink;
+    for s in 0..STYLES {
+        m = m.max(ABILITY_STYLES[c][s].blink);
+    }
+    (m as f32 / lw_shared::fx::ONE as f32, CLASSES[c].ability.item == "Sheath")
+}
+
+/// A step's look: a magic step fades out where it starts and in where it ends; a dash kicks
+/// up dust and ends in a rush of air.
+fn step_fx(vfx: &mut Vec<crate::vfx::Vfx>, dash: bool, from: (f32, f32), to: (f32, f32), now: f64) {
+    use crate::props::{FX_BLINK_IN, FX_BLINK_OUT, FX_DASH, FX_DASH_IN};
+    use crate::vfx::{Vfx, VfxKind};
+    let (a, b) = if dash { (FX_DASH, FX_DASH_IN) } else { (FX_BLINK_OUT, FX_BLINK_IN) };
+    vfx.push(Vfx::new(VfxKind::Burst(a), from.0, from.1, now));
+    vfx.push(Vfx::new(VfxKind::Burst(b), to.0, to.1, now));
 }

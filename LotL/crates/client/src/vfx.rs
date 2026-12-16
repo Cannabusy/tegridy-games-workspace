@@ -21,7 +21,13 @@ pub enum VfxKind {
     Cast(u32),
     /// A spell burst from the effect packs (`props::BURSTS`): a holy nova, a heal, a smite...
     Burst(u8),
+    /// A device going (expired or destroyed), by device kind: its "gone" burst, if its art has
+    /// one (`props::Props::gone`), else nothing.
+    Gone(u16),
 }
+
+/// How long a device's going plays (its burst is stretched or squeezed to it).
+pub const GONE_SECS: f64 = 0.9;
 
 pub const WARP_COLOR: u32 = 0x7FE4FF;
 pub const HEALTH_COLOR: u32 = 0xFF5A6A;
@@ -58,13 +64,14 @@ impl Vfx {
             VfxKind::Muzzle(..) => 0.09,
             VfxKind::Cast(_) => 0.2,
             VfxKind::Burst(k) => crate::props::BURSTS.get(k as usize).map_or(0.5, |b| b.2 as f64),
+            VfxKind::Gone(_) => GONE_SECS,
         }
     }
 
     /// Drawn over everything, not sorted in among the characters. A muzzle flash is sorted, so
     /// one at a weapon aimed away from the camera stays behind its shooter.
     pub fn overlay(&self) -> bool {
-        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Cast(_) | VfxKind::Burst(_))
+        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Cast(_) | VfxKind::Burst(_) | VfxKind::Gone(_))
     }
 
     /// 0 to 1 through its life at `now`.

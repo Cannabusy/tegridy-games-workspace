@@ -1199,7 +1199,8 @@
   ],
   "fps": 13,
   "tiles": 0.9,
-  "fit": false
+  "fit": false,
+  "gone": "fx-poof"
  },
  "dv-valor-aura": {
   "file": "props/dv-valor-aura.png",
@@ -1212,7 +1213,8 @@
   ],
   "fps": 17,
   "tiles": 1.0,
-  "fit": true
+  "fit": true,
+  "gone": "fx-dispel"
  },
  "dv-set-sanctuary": {
   "file": "props/dv-set-sanctuary.png",
@@ -1238,7 +1240,8 @@
   ],
   "fps": 14,
   "tiles": 1.8,
-  "fit": false
+  "fit": false,
+  "gone": "fx-dispel"
  },
  "dv-void-mine": {
   "file": "props/dv-void-mine.png",
@@ -1576,20 +1579,23 @@
   ],
   "fps": 1,
   "tiles": 0.3,
-  "fit": false
+  "fit": false,
+  "gone": "fx-poof"
  },
  "dv-turret": {
   "file": "props/dv-turret.png",
-  "frames": 6,
-  "w": 82,
-  "h": 46,
+  "frames": 8,
+  "w": 105,
+  "h": 81,
   "anchor": [
-   41,
-   44
+   52,
+   80
   ],
-  "fps": 10,
-  "tiles": 1.0,
-  "fit": false
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
  },
  "dv-mine": {
   "file": "props/dv-mine.png",
@@ -1602,7 +1608,8 @@
   ],
   "fps": 6,
   "tiles": 0.7,
-  "fit": false
+  "fit": false,
+  "gone": "fx-wreck"
  },
  "dv-seeker": {
   "file": "props/dv-seeker.png",
@@ -1615,7 +1622,8 @@
   ],
   "fps": 12,
   "tiles": 0.7,
-  "fit": false
+  "fit": false,
+  "gone": "fx-wreck"
  },
  "waystone": {
   "file": "props/waystone.png",
@@ -2221,16 +2229,17 @@
  },
  "dv-decoy": {
   "file": "props/dv-decoy.png",
-  "frames": 20,
-  "w": 43,
-  "h": 71,
+  "frames": 1,
+  "w": 17,
+  "h": 25,
   "anchor": [
-   21,
-   70
+   8,
+   24
   ],
   "fps": 8,
-  "tiles": 1.6,
-  "fit": false
+  "tiles": 0.95,
+  "fit": false,
+  "gone": "fx-poof"
  },
  "dv-swarmling": {
   "file": "props/dv-swarmling.png",
@@ -2243,7 +2252,8 @@
   ],
   "fps": 13,
   "tiles": 0.6,
-  "fit": false
+  "fit": false,
+  "gone": "fx-poof"
  },
  "dv-leech-wisp": {
   "file": "props/dv-leech-wisp.png",
@@ -2256,7 +2266,8 @@
   ],
   "fps": 13,
   "tiles": 0.85,
-  "fit": false
+  "fit": false,
+  "gone": "fx-poof"
  },
  "dv-guardian": {
   "file": "props/dv-guardian.png",
@@ -2269,7 +2280,8 @@
   ],
   "fps": 8,
   "tiles": 1.3,
-  "fit": false
+  "fit": false,
+  "gone": "fx-poof"
  },
  "dv-sentinel-eye": {
   "file": "props/dv-sentinel-eye.png",
@@ -2283,5 +2295,213 @@
   "fps": 8,
   "tiles": 1.0,
   "fit": false
+ },
+ "fx-poof": {
+  "file": "props/fx-poof.png",
+  "frames": 13,
+  "w": 46,
+  "h": 42,
+  "anchor": [
+   22,
+   28
+  ],
+  "fps": 14,
+  "tiles": 0.9,
+  "secs": 0.91
+ },
+ "fx-wreck": {
+  "file": "props/fx-wreck.png",
+  "frames": 14,
+  "w": 63,
+  "h": 63,
+  "anchor": [
+   32,
+   57
+  ],
+  "fps": 17,
+  "tiles": 1.4,
+  "secs": 0.84
+ },
+ "fx-dispel": {
+  "file": "props/fx-dispel.png",
+  "frames": 17,
+  "w": 76,
+  "h": 84,
+  "anchor": [
+   38,
+   38
+  ],
+  "fps": 17,
+  "tiles": 1.6,
+  "secs": 1.02
+ },
+ "fx-blink-out": {
+  "file": "props/fx-blink-out.png",
+  "frames": 19,
+  "w": 49,
+  "h": 79,
+  "anchor": [
+   24,
+   72
+  ],
+  "fps": 17,
+  "tiles": 1.7,
+  "secs": 1.14
+ },
+ "fx-blink-in": {
+  "file": "props/fx-blink-in.png",
+  "frames": 19,
+  "w": 40,
+  "h": 64,
+  "anchor": [
+   20,
+   57
+  ],
+  "fps": 17,
+  "tiles": 1.7,
+  "secs": 1.14
+ },
+ "fx-dash": {
+  "file": "props/fx-dash.png",
+  "frames": 13,
+  "w": 68,
+  "h": 30,
+  "anchor": [
+   24,
+   26
+  ],
+  "fps": 17,
+  "tiles": 0.6,
+  "secs": 0.78
+ },
+ "fx-dash-in": {
+  "file": "props/fx-dash-in.png",
+  "frames": 9,
+  "w": 57,
+  "h": 38,
+  "anchor": [
+   15,
+   19
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "secs": 0.54
+ },
+ "fx-haste": {
+  "file": "props/fx-haste.png",
+  "frames": 17,
+  "w": 104,
+  "h": 53,
+  "anchor": [
+   5,
+   26
+  ],
+  "fps": 17,
+  "tiles": 1.2,
+  "secs": 1.02
+ },
+ "fx-vanish": {
+  "file": "props/fx-vanish.png",
+  "frames": 21,
+  "w": 62,
+  "h": 50,
+  "anchor": [
+   31,
+   44
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "secs": 1.47
+ },
+ "fx-power": {
+  "file": "props/fx-power.png",
+  "frames": 14,
+  "w": 51,
+  "h": 56,
+  "anchor": [
+   25,
+   50
+  ],
+  "fps": 14,
+  "tiles": 1.4,
+  "secs": 0.98
+ },
+ "fx-berserk": {
+  "file": "props/fx-berserk.png",
+  "frames": 16,
+  "w": 44,
+  "h": 55,
+  "anchor": [
+   22,
+   53
+  ],
+  "fps": 14,
+  "tiles": 1.5,
+  "secs": 1.12
+ },
+ "fx-shift": {
+  "file": "props/fx-shift.png",
+  "frames": 13,
+  "w": 56,
+  "h": 55,
+  "anchor": [
+   28,
+   28
+  ],
+  "fps": 14,
+  "tiles": 1.5,
+  "secs": 0.91
+ },
+ "sf-stun": {
+  "file": "props/sf-stun.png",
+  "frames": 16,
+  "w": 44,
+  "h": 27,
+  "anchor": [
+   23,
+   11
+  ],
+  "fps": 13,
+  "tiles": 0.45,
+  "secs": 1.2
+ },
+ "sf-haste": {
+  "file": "props/sf-haste.png",
+  "frames": 16,
+  "w": 63,
+  "h": 46,
+  "anchor": [
+   48,
+   41
+  ],
+  "fps": 17,
+  "tiles": 0.8,
+  "secs": 0.96
+ },
+ "sf-ward": {
+  "file": "props/sf-ward.png",
+  "frames": 16,
+  "w": 70,
+  "h": 83,
+  "anchor": [
+   35,
+   82
+  ],
+  "fps": 13,
+  "tiles": 1.9,
+  "secs": 1.2
+ },
+ "sf-cloak": {
+  "file": "props/sf-cloak.png",
+  "frames": 24,
+  "w": 37,
+  "h": 68,
+  "anchor": [
+   15,
+   68
+  ],
+  "fps": 14,
+  "tiles": 1.7,
+  "secs": 1.68
  }
 }
