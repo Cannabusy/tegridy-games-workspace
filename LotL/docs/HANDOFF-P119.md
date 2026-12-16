@@ -13,7 +13,11 @@ conflict still hold (content freeze, provisional economy values, experimental co
 payment processing, no Steam, private VPS deploys after regression with backups and rollback).
 Work its phases A to H in order (§44); report per §46.
 
-- **Live on the private VPS:** see the newest "LotL release" run; protocol 121. Every release
+- **Live on the private VPS:** 8bf5ec9 (Phase A), released 2026-12-16 01:17 UTC, run 49683913729;
+  protocol 121. VPS `slow.log` after the release held only the old pre-S49 status+friends
+  entries. The audit package and calculator in Austin's files are still from a3bdb64 (same game
+  rules); refresh `TEST_SERVER` in `tools/audit-export/build_package.py` to 8bf5ec9 at the next
+  package build (not rebuilt now, to save credit, per §1). Every release
   keeps a rollback build (`~/rollback/`) and a save backup (`~/backups/pre-release-*.tgz`).
 - **Done before the directive (all live):** S49 server pauses, S51 latency tests, S53 benchmark
   method, S54 playtest bugs (invisible dungeon enemies, Potion of Recall, double-click), S55
@@ -27,10 +31,10 @@ Work its phases A to H in order (§44); report per §46.
 
 | Phase | Item | Status | Where to start |
 |---|---|---|---|
-| A | Remaining synchronous persistence (§2) | **Done (S57, `p121/phase-a`, not deployed):** `claims.rs` thread does claims, take-overs (flushed before the answer), wants listing, roster reads, restart/update/tuning files; claim pending until confirmed; hand-over in two steps, no wait on the tick. Start-up recovery still runs before the first tick (by design) | docs/phase-a-stability.md part 2; deploy and watch the VPS `data/slow.log` |
+| A | Remaining synchronous persistence (§2) | **Done (S57, on main 8bf5ec9, released 2026-12-16):** `claims.rs` thread does claims, take-overs (flushed before the answer), wants listing, roster reads, restart/update/tuning files; claim pending until confirmed; hand-over in two steps, no wait on the tick. Start-up recovery still runs before the first tick (by design) | docs/phase-a-stability.md part 2; deploy and watch the VPS `data/slow.log` |
 | A | World transition responsiveness | Partly: connect and world map off the UI thread, map cached per world (S55); the tick no longer waits on hand-overs or claims (S57); a claim is asked at once on Join. Hand-over still polls: the holder lists requests and the asker asks again every 0.5 s (up to ~0.5 s each side) | `game.rs` 0.5 s block: list wants and re-ask more often, or wake the holder on a new request |
-| A | Sprite loading stutters | **Done (S56, `p121/phase-a`, not deployed):** 3 background builders, monsters queued from snapshots, built on the spot if needed (never invisible); a dungeon's roster is queued when its portal is within 18 tiles or inside (first frames in Demon Pit: slowest 28-33 ms to 11-12 ms) | docs/phase-a-stability.md part 1 |
-| A | Bounded sprite caching | **Done (S56, `p121/phase-a`, not deployed):** byte budget `LOTL_SPRITE_MB` (default 1024 MB), last-drawn stamps, `Atlas::trim` between frames on the main thread lets go of monster skins not drawn for 600 frames; classes and the first batch pinned; a skin drawn this frame never let go | `crates/draw/src/atlas.rs`, `crates/draw/tests/sprite_budget.rs` |
+| A | Sprite loading stutters | **Done (S56, on main 8bf5ec9, released 2026-12-16):** 3 background builders, monsters queued from snapshots, built on the spot if needed (never invisible); a dungeon's roster is queued when its portal is within 18 tiles or inside (first frames in Demon Pit: slowest 28-33 ms to 11-12 ms) | docs/phase-a-stability.md part 1 |
+| A | Bounded sprite caching | **Done (S56, on main 8bf5ec9, released 2026-12-16):** byte budget `LOTL_SPRITE_MB` (default 1024 MB), last-drawn stamps, `Atlas::trim` between frames on the main thread lets go of monster skins not drawn for 600 frames; classes and the first batch pinned; a skin drawn this frame never let go | `crates/draw/src/atlas.rs`, `crates/draw/tests/sprite_budget.rs` |
 | A | Measurements (§2 list) | Startup, login, relog, quit measured (docs/client-smoothness-2026-12-15.md); dungeon first entry and long-session memory measured (docs/phase-a-stability.md); `startup.log` from Austin's Windows client still wanted | headless report lines `dungeon entry:`, `sprites:`; `--relog`, `LOTL_TIMING=1` |
 | B | Real effects (§9) | One readability fix; placeholder audit not done | `docs/design-live-editor-and-fx.md` Part B |
 | B | Admin dungeon/world editor (§10) | Design only | same doc, Part A |
@@ -39,8 +43,14 @@ Work its phases A to H in order (§44); report per §46.
 | E | Coin drops, rewards, membership, pass, overrides, telemetry (§15-21) | Not done; price layers and guide overrides exist (S48, `shared/src/pricing.rs`) | reuse S48 |
 | F, G, H | Audit, market analytics, integration | Not done; trade history and abuse telemetry exist (S48) | reuse |
 
-Credit: Austin's usage resets Wednesday Dec 16, 10 PM CT. Start the next session at Phase A,
-first row.
+Credit: Austin's usage resets Wednesday Dec 16, 10 PM CT. Work stopped on 2026-12-16 00:40 UTC
+to save credit, with `main` clean at the released build. **Start the next session at Phase A,
+row 2 (hand-over polling in the `game.rs` 0.5 s block)**, then the small Phase A leftovers in
+docs/phase-a-stability.md ("What is left"), then Phase B: the effects placeholder audit
+(`docs/design-live-editor-and-fx.md` Part B, and Austin's rule that every effect is chosen or
+altered to suit this game), then the editor's layout overlay format (Part A, step 1). After a
+release, read the VPS `data/slow.log` through the release run's "Server health" step to confirm
+no slow ticks from claims or hand-overs.
 
 ## The directives (summary; full text: `docs/directives-2026-12-15-1339.md`)
 
