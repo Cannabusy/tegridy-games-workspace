@@ -98,7 +98,7 @@ def quantiles(lam, fixed=None, mu=None):
     return out
 
 
-def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES):
+def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None):
     pkg, out = pathlib.Path(pkg), pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     items = json.load(open(pkg / "items.json"))
@@ -126,6 +126,12 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES):
             gen_share[int(r["def_id"])] = float(r["general_share_now"])
         except ValueError:
             pass
+
+    if ut_sources:
+        # CD-02 candidate home rows for the event-pool-only Untiered pieces (ut_sources.py).
+        import ut_sources as U
+        for i, extra in U.extra_sources(ut_sources).items():
+            ut_src.setdefault(i, []).extend(extra)
 
     def catalyst_rate(p):
         """Divine Catalysts an hour at the best danger within reach (10x the Divine gear chance)."""
@@ -268,11 +274,12 @@ def main():
     ap.add_argument("--shares")
     ap.add_argument("--craft")
     ap.add_argument("--out", default=str(V.LOTL / "target" / "acquisition"))
+    ap.add_argument("--ut-sources", help="CD-02 candidate home rows (ut_sources.py CSV)")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     if a.test:
         return test()
-    rows, cands, s = build(a.package, a.shares, a.craft, a.out)
+    rows, cands, s = build(a.package, a.shares, a.craft, a.out, ut_sources=a.ut_sources)
     print(json.dumps({k: v for k, v in s.items() if k not in ("profiles",)}, indent=1))
 
 

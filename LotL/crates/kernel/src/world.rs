@@ -4744,7 +4744,18 @@ impl World {
         // gives each player who loots it a personal roll for a coin stack by the dungeon's
         // danger (P121 §16), on no luck bonus. Its gold is minted when it lands in the bag.
         if let Some(d) = dungeon.filter(|_| self.econ_cfg.dungeon_coins && k.clears && self.chars[who as usize].kind == Kind::Visitor) {
-            if let Some(n) = crate::progression::dungeon_coins_roll(content.dungeon(d).danger, mix(g ^ 0xC014_57AC)) {
+            let danger = content.dungeon(d).danger;
+            let won = crate::progression::dungeon_coins_roll(danger, mix(g ^ 0xC014_57AC));
+            if let Some(e) = self.econ_of(who) {
+                let (pct, lo, hi) = crate::progression::dungeon_coin_row(danger);
+                e.coin_rolls += 1;
+                e.coin_expected += pct as i64 * (lo + hi) / 200;
+                if let Some(n) = won {
+                    e.coin_stacks += 1;
+                    e.coin_gold += n;
+                }
+            }
+            if let Some(n) = won {
                 own.push(item::coins(n));
             }
         }

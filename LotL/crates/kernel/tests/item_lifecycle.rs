@@ -36,7 +36,8 @@ fn every_line_has_every_column() {
     for line in text.lines() {
         assert_eq!(line.split('\t').count(), 2 + econ::COLUMNS.len(), "{line}");
     }
-    assert!(econ::COLUMNS.ends_with(&["held_carried", "held_bank", "held_escrow", "consumed", "destroyed", "normalized"]));
+    // ECON-012's columns, then CD-05's coin columns, each appended after the last.
+    assert!(econ::COLUMNS.ends_with(&["held_carried", "held_bank", "held_escrow", "consumed", "destroyed", "normalized", "coin_rolls", "coin_stacks", "coin_gold", "coin_expected"]));
 }
 
 #[test]

@@ -149,6 +149,27 @@ def build(a, alerts):
             out.append(f"| {mode} | {h:.1f} | {ph(g['gold_made'])} | {ph(g['kills'])} | {short(g['market_units'])} | {short(g['market_gold'])} | {short(g['gear_dropped'])} | {short(g['rare_dropped'])} | {short(g['lost_to_death'])} | {short(g.get('destroyed', 0))} | {short(g.get('consumed', 0))} | {short(g['used_in_crafting'])} | {short(g.get('normalized', 0))} | {short(f(rs[-1]['gear_held']))} |")
         out += ["", "Normalized: gear listed with something wiped. Under `--market-rarity` (DR-02, protocol 127) only enchantments are wiped; a listed piece and the gear held in Market escrow keep their rarity, each in its own rarity's book."]
         out += ["", "Recipe and farming profitability at prices: the offline dashboard (tools/econ-dashboard), and spreads below when market-stats.tsv is given.", ""]
+    # 4b. Dungeon clear coin stacks (CD-05, Table B under --dungeon-coins): rolls, stacks won and
+    # their gold against what Table B expects for the same rolls (whatever the mix of dangers),
+    # per clear and per played hour, beside the gold actually minted (currency.tsv, all
+    # characters; residents never roll, testers' rolls are not in the mode counters).
+    if eco and "coin_rolls" in eco[-1]:
+        out += ["## Dungeon coin stacks (CD-05, Table B)", "",
+                "| Mode | Played h | Clears | Rolls | Stacks won | Win rate | Gold won | Table B expects | Won / expected | Gold won / clear | Gold won / played h |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+        for mode in ("permadeath", "softcore"):
+            rs = [r for r in eco if r.get("mode") == mode and "coin_rolls" in r]
+            if not rs:
+                continue
+            g = {k: grown([f(r[k]) for r in rs]) for k in ("played_secs", "clears", "coin_rolls", "coin_stacks", "coin_gold", "coin_expected")}
+            h = g["played_secs"] / 3600
+            rate = f"{g['coin_stacks'] / g['coin_rolls'] * 100:.1f}%" if g["coin_rolls"] else "-"
+            ratio = f"{g['coin_gold'] / g['coin_expected']:.2f}" if g["coin_expected"] else "-"
+            per_clear = short(g["coin_gold"] / g["clears"]) if g["clears"] else "-"
+            out.append(f"| {mode} | {h:.1f} | {int(g['clears'])} | {int(g['coin_rolls'])} | {int(g['coin_stacks'])} | {rate} | {short(g['coin_gold'])} | {short(g['coin_expected'])} | {ratio} | {per_clear} | {short(g['coin_gold'] / h) if h > 0 else '-'} |")
+        if cur and "mint_dungeon_coins" in cur[-1]:
+            out += ["", f"Minted as dungeon coins in the window (currency.tsv, after the mode's currency multiplier, every character): {short(grown([f(r['mint_dungeon_coins']) for r in cur]))}. Pouches minted: {short(grown([f(r['mint_pouch']) for r in cur])) if 'mint_pouch' in cur[-1] else '-'} (pouches owned before still open)."]
+        out += ["", "Won / expected near 1.00 means the rolls pay what Table B says for the dungeons played. A stack is a jackpot (2-3% a clear), so a few hundred rolls are needed before the ratio means much.", ""]
     # 5. Residents.
     if res:
         last = res[-1]
@@ -209,9 +230,9 @@ def self_test():
         vals = [0, mint, 0, burn, 0] + [500, 400, 0, 900, 100, 50, 0, 0, 0, sup, 0, 10, 10, 50, 90, 200, 300, 300, 500, 800, 900, 7]
         cur.append(f"{1000 + t * 3600}\t{t * 3600}\t" + "\t".join(str(v) for v in vals))
     open(os.path.join(d, "currency.tsv"), "w").write("\n".join(cur) + "\n")
-    eco = ["unix_time\tworld_secs\tmode\tplayed_secs\tlevels\tkills\tgold_made\tgold_removed\tgear_dropped\trare_dropped\tlost_to_death\tused_in_crafting\tdeaths\tclears\tclear_secs\tmarket_units\tmarket_gold\tgathered\tgear_held\tcalendar_gold"]
+    eco = ["unix_time\tworld_secs\tmode\tplayed_secs\tlevels\tkills\tgold_made\tgold_removed\tgear_dropped\trare_dropped\tlost_to_death\tused_in_crafting\tdeaths\tclears\tclear_secs\tmarket_units\tmarket_gold\tgathered\tgear_held\tcalendar_gold\tcoin_rolls\tcoin_stacks\tcoin_gold\tcoin_expected"]
     for t in range(4):
-        eco.append(f"{1000 + t * 3600}\t0\tsoftcore\t{t * 3600}\t0\t{t * 100}\t{t * 1000}\t0\t{t * 5}\t0\t0\t0\t0\t0\t0\t{t}\t{t * 50}\t0\t{t}\t0")
+        eco.append(f"{1000 + t * 3600}\t0\tsoftcore\t{t * 3600}\t0\t{t * 100}\t{t * 1000}\t0\t{t * 5}\t0\t0\t0\t0\t{t * 10}\t0\t{t}\t{t * 50}\t0\t{t}\t0\t{t * 10}\t{t}\t{t * 4000}\t{t * 4400}")
     open(os.path.join(d, "economy.tsv"), "w").write("\n".join(eco) + "\n")
     abuse = ["unix_time\tworld_secs\tsignal\twho\tother\tcode\tqty\tvalue\treference"] + [f"{1000 + k * 100}\t0\tgold_rate\tx\t-\t0\t0\t0\t0" for k in range(30)]
     open(os.path.join(d, "abuse.tsv"), "w").write("\n".join(abuse) + "\n")
@@ -222,6 +243,7 @@ def self_test():
     assert "top1_share_permille" in "".join(fired) and "gini_permille" in "".join(fired), fired
     assert "abuse_flags_per_hour" in "".join(fired)
     assert "softcore | 3.0 | 1.0K | 100 |" in text, text
+    assert "Dungeon coin stacks" in text and "| 0.91 |" in text, text  # 12K won against 13.2K expected
     print("econ_report: all tests passed")
 
 
