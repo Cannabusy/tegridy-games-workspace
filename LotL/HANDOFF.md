@@ -5265,6 +5265,22 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   unchanged): list, abort, collect, buy, collect, rarity books valued apart. Flag off renders
   as before. Shots: project files previews/dr02/. lw-client tests 40 passed.
 
+## 2026-12-16: Stream B, continuation directive CD-02 to CD-05 (candidates; telemetry ships)
+
+See docs/continuation-stream-b-2026-12-16.md.
+- CD-02: `tools/valuation/ut_sources.py`, home dungeon rows for the 49 event-pool-only
+  Untiered pieces by Austin's categories. Candidate table only; no world.json change.
+- CD-03: `tools/valuation/forge_candidates.py` separates why the forge beats drops and simulates
+  three targeted step candidates. F1 is recommended (catalysts on the Legendary and Divine steps,
+  chance x3).
+- CD-04: `valuation.py` and `acquisition.py` take `--ut-sources`; the audit package's step 4b
+  values the registry with the CD-02 rows and writes the acquisition times with them under
+  `cd02/`. The dashboard labels per-unit prices "each".
+- CD-05 (code): `econ::Counts` gains `coin_rolls`, `coin_stacks`, `coin_gold` and
+  `coin_expected`. They are appended to `economy.tsv`, whose header change rotates the old file
+  aside. econ-report has a new "Dungeon coin stacks" table. dungeon_coins.rs now checks one roll
+  a clear and that the counters match the bags. Log file only: no wire or save change.
+
 ## 2026-12-16: Dungeon coins use Table B (DR-05, Austin approved 17:01 UTC)
 
 `progression::DUNGEON_COINS` now holds Table B (2-3% a clear, jackpot stacks); §16's table is
@@ -5360,6 +5376,25 @@ passed). Gold/h table in docs/dungeon-coins-econ010-2026-12-16.md.
 - Register: PERSIST-009 Done, PERSIST-014 Done (live with protocol 127), DR-10 Done.
   CLIENT-007 is Deferred to the UI polish pass.
 
+## 2026-12-16: CD-07 Untiered icons corrected, ability sprites checked in play
+
+Austin's Post-Protocol 127 §7 rejected the UT icon set ("distinctness alone is insufficient").
+- Every one of the 174 Untiered icons was checked against family, type and slot. 55 were
+  re-chosen in `tools/import_ut_icons.py`: all Leather (tunics/jerkins only), all Plate (metal
+  breastplates; the beige RPG armour pack is recoloured steel), a Robe that had legs, 7 Rings
+  that were amulets/pendants, 2 Rifles that were pistols, the Liar's Facet prism, Vial of Black
+  Rot, Sacred Flame (read as a club), Ancient Root (read as a lightning bolt).
+- Sheath: no scabbard exists in any pack, so `tools/make_sheath_icons.py` sheathes pack katanas
+  (blade recoloured as lacquer, gold collar/band/chape). The Sheath stand-in is gone.
+- Checked in the game at 2560x1369 (headless, admin give): all 174 in the pack
+  (`previews/cd-07/ut-icons-in-inventory.png`) and full UT sets equipped on Soldier, Knight,
+  Ninja, Necromancer (`ut-icons-equipped.png`). Headless `--keys` now takes letters and digits.
+- Ability sprites in a real dungeon run (goblin-warren): Soldier grenade in flight, on its
+  fuse ring and bursting, Summoner wisps, Witch decoy and smoke, Archer arrows
+  (`grenade-in-dungeon.png`, `wisps-in-dungeon.png`, `decoy-in-dungeon.png`). The Sentry
+  looks were checked earlier (turret_looks_draw).
+- No protocol, save or economy change.
+
 ## 2026-12-16 18:40 UTC: Austin's continuation directive saved (reviewer)
 Austin's post-protocol 127 continuation directive is saved word for word in
 docs/continuation-directive-2026-12-16.md, and register rows CD-01 to CD-08 track it with their
@@ -5380,6 +5415,11 @@ owners. Nothing activated. Live: 5d91bc5 (Market rarity and Table B coins on).
   run once an enemy's status mark is drawn in the play area and logs it. A Death Knight casting
   Soul Reap in the realm under the deployed flags caught "Cursed" on an Ashpelt Wolf (shots in
   project files previews/s7/ux102-*). UX-102 is closed.
+- REV-056 follow-up: 8 more icons re-chosen (Command Insignia, Ring of Faith, Last Breath are
+  now plain finger rings; Falling Star is the pack's throwing star in gold (`TINT` recolours in
+  import_ut_icons.py); Shepherd's Bell a flanged mace; Ancient Root a wooden branch wand; Wild
+  Hunt Plate a steel breastplate; Disc of Ra a full-size sun shield). Ninja star in flight
+  captured with the new `--frame-shots DIR`; sheet `previews/cd-07/rev056-fixes.png`.
 
 ## 2026-12-16: enemy status icons (REV-055, stream C)
 

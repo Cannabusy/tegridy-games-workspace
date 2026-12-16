@@ -27,3 +27,16 @@ boss kills an hour, and Untiered rarity shares.
 median, p90 and p99 hours for each design and rarity, for three player profiles, across every
 source combined (drops add up; the forge competes). It also writes
 `dr08_untiered_pool_candidates.csv`. Method: docs/acquisition-dr08-2026-12-16.md.
+
+## CD-02 to CD-04 (continuation directive, 2026-12-16)
+
+- `ut_sources.py --out <dir>`: candidate home dungeon rows for the 49 Untiered pieces only the
+  event pool gave (`cd02_ut_source_candidates.csv`), and the existing home-row pieces on the same
+  metric (`cd02_existing_home_rows_reference.csv`).
+- `valuation.py ... --ut-sources cd02_ut_source_candidates.csv` and
+  `acquisition.py ... --ut-sources cd02_ut_source_candidates.csv`: value the pieces, and time
+  them, with those rows.
+- `forge_candidates.py --craft craft.csv --dr08 dr08_specific_item_acquisition.csv --out <dir>`:
+  why the forge beats drops, and the targeted candidates F1-F3 (`cd03_*.csv`).
+
+The audit package runs all of them in step 4b. See docs/continuation-stream-b-2026-12-16.md.

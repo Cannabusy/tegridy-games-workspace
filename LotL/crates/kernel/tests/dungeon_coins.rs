@@ -61,6 +61,8 @@ fn a_dungeon_clear_pays_coin_stacks_only_with_the_flag() {
     assert!(!kinds.is_empty());
     let clears = |on: bool| {
         let (mut stacks, mut gold, mut n) = (0u32, 0i64, 0u32);
+        // CD-05 telemetry: rolls, stacks won, their gold and Table B's expected gold.
+        let mut tele = [0i64; 4];
         for seed in 0..120u64 {
             let mut w = World::new(WorldConfig { seed: 1000 + seed, seats: 0, side_tiles: 160, camps: 0 }, content.clone());
             w.econ_cfg.dungeon_coins = on;
@@ -88,6 +90,21 @@ fn a_dungeon_clear_pays_coin_stacks_only_with_the_flag() {
                 }
             }
             w.audit().expect("coin stacks are in the ledger");
+            for c in w.econ.by {
+                tele[0] += c.coin_rolls as i64;
+                tele[1] += c.coin_stacks as i64;
+                tele[2] += c.coin_gold;
+                tele[3] += c.coin_expected;
+            }
+            let (pct, lo, hi) = lw_kernel::progression::dungeon_coin_row(content.dungeon(kind).danger);
+            assert_eq!(w.econ.by.iter().map(|c| c.coin_expected).sum::<i64>(), if on { pct as i64 * (lo + hi) / 200 } else { 0 });
+        }
+        if on {
+            assert_eq!(tele[0], n as i64, "one coin roll a clear");
+            assert_eq!((tele[1], tele[2]), (stacks as i64, gold), "telemetry counts the stacks that landed");
+            assert!(tele[3] > 0);
+        } else {
+            assert_eq!(tele, [0; 4], "no rolls counted without the flag");
         }
         (n, stacks, gold)
     };

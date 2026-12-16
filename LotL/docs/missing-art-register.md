@@ -34,7 +34,7 @@ art standing in for something it is not), **code** (pixels drawn by a script), *
 
 | What | Status | Evidence / where |
 |---|---|---|
-| Sheath icons (Samurai ability) | stand-in | Katana pictures cased in a scabbard; no sheath art anywhere |
+| Sheath icons (Samurai ability) | real (derived) | No pack has a scabbard: pack katanas with the blade drawn as a lacquered scabbard (`tools/make_sheath_icons.py`, CD-07) |
 | Forge plans (`plan`) | real | craftpix scroll pack (`tools/import_ut_icons.py`; run it after `make_plan.py`) |
 | Potion of Recall (`recall`) | real | craftpix magic potions pack (`tools/import_ut_icons.py`) |
 | Early grenades T0-T2 (clay, black-powder, stick) and the cluster bomb or bomblet | code | `make_props.py make_grenade`; kept because they read better than the pack grenades (checked 2026-12-16) |
@@ -47,5 +47,5 @@ art standing in for something it is not), **code** (pixels drawn by a script), *
 |---|---|---|
 | Hideout bank chest | code, kept | `make_props.py make_chest`. The only chest art (2D Fantasy Dungeon wooden chest) is isometric and reads worse at 1 tile; compared 2026-12-16, `previews/fx-006/fx014-before-after.png` |
 | Old Market and Shop stalls | code, unused | replaced by Austin's keepers |
-| Untiered item icons | real | every Untiered item has its own picture: 47 earlier picks plus 127 unused craftpix icons (`tools/import_ut_icons.py`, `art-src/icons/ut/picked.json`); Austin swaps any in the item viewer |
+| Untiered item icons | real | every Untiered item has its own picture of its own kind (checked one by one, CD-07): 47 earlier picks plus 127 craftpix icons, 55 re-chosen 2026-12-16 (`tools/import_ut_icons.py`, `art-src/icons/ut/picked.json`); Austin swaps any in the item viewer |
 | Megarare and collectible distinct art | none needed yet | no megarare or collectible item exists (content freeze, P121 §24); they get art when they are made |

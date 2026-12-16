@@ -157,6 +157,11 @@ def build(pkg, shares_csv, craft_csv, out, c=CONFIG):
             continue
         ut_src.setdefault(int(r["def_id"]), []).append((r["source_kind"], r["source_place"], p, r["unit"]))
     dungeons = {d["name"]: d["effective_danger"] for d in json.load(open(pkg / "dungeons.json"))}
+    if c.get("ut_sources"):
+        # CD-02 candidate home rows for the event-pool-only Untiered pieces (ut_sources.py).
+        import ut_sources
+        for i, extra in ut_sources.extra_sources(c["ut_sources"]).items():
+            ut_src.setdefault(i, []).extend(extra)
 
     metals = ["copper", "iron", "silver", "gold", "cobalt", "crimsonite", "riftstone"]
     src = (LOTL / "crates/shared/src/progression.rs").read_text()
@@ -294,11 +299,12 @@ def main():
     ap.add_argument("--shares")
     ap.add_argument("--craft")
     ap.add_argument("--out", default=str(LOTL / "target" / "valuation"))
+    ap.add_argument("--ut-sources", help="CD-02 candidate home rows (ut_sources.py CSV) to value the 49 event-pool-only Untiered pieces with")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     if a.test:
         return test()
-    rows, s = build(a.package, a.shares, a.craft, a.out)
+    rows, s = build(a.package, a.shares, a.craft, a.out, dict(CONFIG, ut_sources=a.ut_sources) if a.ut_sources else CONFIG)
     print(json.dumps({k: v for k, v in s.items() if k != "config"}, indent=1))
 
 

@@ -51,6 +51,15 @@ pub struct Counts {
     pub consumed: u64,
     pub destroyed: u64,
     pub normalized: u64,
+    /// CD-05 (continuation directive 2026-12-16 §5): dungeon clear coin rolls (`--dungeon-coins`)
+    /// for players of this mode: rolls made, stacks won, their gold before the mode's currency
+    /// multiplier, and the gold Table B expects for those rolls (chance x mean stack, summed by
+    /// each roll's danger). Won against expected checks the issuance against the table whatever
+    /// the mix of dangers played; the minted gold is `mint_dungeon_coins` in currency.tsv.
+    pub coin_rolls: u64,
+    pub coin_stacks: u64,
+    pub coin_gold: i64,
+    pub coin_expected: i64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,11 +150,13 @@ impl Default for Econ {
     }
 }
 
-pub const COLUMNS: [&str; 24] = [
+pub const COLUMNS: [&str; 28] = [
     "mode", "played_secs", "levels", "kills", "gold_made", "gold_removed", "gear_dropped", "rare_dropped", "lost_to_death", "used_in_crafting", "deaths", "clears", "clear_secs", "market_units", "market_gold", "gathered", "gear_held", "calendar_gold",
     // ECON-012 (appended): where the players' gear is now (worn or carried, in the bank, held
     // by the Market for their sell offers), then the lifecycle counters.
     "held_carried", "held_bank", "held_escrow", "consumed", "destroyed", "normalized",
+    // CD-05 (appended): dungeon clear coin rolls.
+    "coin_rolls", "coin_stacks", "coin_gold", "coin_expected",
 ];
 
 impl Econ {
@@ -157,12 +168,12 @@ impl Econ {
         let mut out = String::new();
         for (m, c) in self.by.iter().enumerate() {
             out += &format!(
-                "{lead}{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                "{lead}{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
                 MODE_NAMES[m], c.played_secs, c.levels, c.kills, c.gold_made, c.gold_removed, c.gear_dropped, c.rare_dropped, c.lost_to_death, c.used_in_crafting, c.deaths, c.clears, c.clear_secs, c.market_units, c.market_gold, c.gathered, held[m], c.calendar_gold,
-                at[m][0], at[m][1], at[m][2], c.consumed, c.destroyed, c.normalized
+                at[m][0], at[m][1], at[m][2], c.consumed, c.destroyed, c.normalized, c.coin_rolls, c.coin_stacks, c.coin_gold, c.coin_expected
             );
         }
-        out += &format!("{lead}admin\t0\t0\t0\t{}\t0\t{}\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n", self.admin_gold, self.admin_items);
+        out += &format!("{lead}admin\t0\t0\t0\t{}\t0\t{}\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n", self.admin_gold, self.admin_items);
         out
     }
 }

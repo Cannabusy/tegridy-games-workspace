@@ -99,6 +99,8 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `render.rs` test `turret_looks_draw` | Every Sentry look, eight round an enemy so each faces it from another side; `LOTL_FX_SHOTS=dir` saves turrets.png |
 | `--device-shots DIR` | While a device (grenade, trap, turret) is in sight, save every 4th frame as device-NNN.png (at most 60): a thrown object's whole life (BUG-005) |
 | `--fx-storm` | Twelve bursts every half second round you (one big one beside you) and a status mark on everyone in sight, drawn only: the effect frame-time line (FX-006) |
+| `--keys 2@200;f@300` | Besides tab/space/enter/esc, any letter or digit key: a digit uses or equips that pack slot, `f` acts on the slot under `--mouse` (CD-07 equipped-gear shots) |
+| `--frame-shots DIR` | Inside a dungeon, save every 6th frame as frame-NNN.png (at most 80): projectiles such as the Ninja's star (REV-056). The self-playing bot now holds a charged ability about a second and lets go, so it throws |
 | `--content DIR` | Content folder |
 
 ## Environment variables
@@ -125,6 +127,8 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 
 `python3 tools/valuation/valuation.py --test` checks the candidate valuation (DR-03), and
 `python3 tools/econ-sim/seasonal_dr04.py --test` checks the DR-04 seasonal grid,
+`python3 tools/valuation/ut_sources.py --test` and `forge_candidates.py --test` check the CD-02
+Untiered source candidates and the CD-03 forge candidates ([continuation-stream-b-2026-12-16.md](continuation-stream-b-2026-12-16.md)).
 `python3 tools/valuation/acquisition.py --test` checks the specific-item acquisition times
 (DR-08). Its
 inputs come from the ignored tests in kernel/tests/valuation.rs, and the audit package builds
