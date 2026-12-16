@@ -532,6 +532,7 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-025 | 2026-12-16 11:25 | 899e13a (S69) | ECON-005 | Report accepted, stays Partial (crafting margin, per-boss and net-of-costs columns owed). No numbers changed. Combat value is in band only at D1-2 and runs 20-730x over §17 from D8 up because of the gear guide ladder; this goes into the ECON-006 pricing batch for Austin with ECON-002. | Reviewer |
 | REV-026 | 2026-12-16 11:50 | d9237c2, b03bf62 (S69) | ECON-012 | Approved, Done. Reran item_lifecycle (4 passed). Logging only, no play change. The old economy.tsv is set aside (renamed), not deleted, so no data is lost. Gaps (quick-slot potions not counted as consumed, resident line without the new counters) are noted, not blocking. | Reviewer |
 | REV-027 | 2026-12-16 12:12 | bc8dae8, b60a468 (S69) | MKT-003 | Approved, Done. Reran trades_carry_their_orders (pass). Logging only. market-trades.tsv names accounts: it stays server-side private data, never published. The old file is set aside, not deleted. | Reviewer |
+| REV-028 | 2026-12-16 12:40 | 2ff2745, 716ccb9 (S69) | MKT-005, MKT-006 | Approved. Reran stats_windows_aggregate (pass). Logging only. Follow-up returned: market-stats.tsv (and the other growing market/economy logs) need a size cap or rotation, per Austin's file-cleanliness rule (reports.log/admin.log rotate at 512 KB). | Reviewer |
 
 ## Amendment and P121 section map
 
