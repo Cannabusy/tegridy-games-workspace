@@ -193,3 +193,36 @@ fn time_lock_slow_and_banish_are_three_different_things() {
     assert!(status::boss_immune(status::TIME_LOCKED) && status::boss_immune(status::BANISHED) && status::boss_immune(status::TEMPORAL_SLOW));
     println!("temporal: Time Locked holds and is hurt; Banished is untouched and drops its target; Temporal Slow clock {slowed} against {plain} in 2 s");
 }
+
+/// DR-12 (CD-06): the candidate Bear's claws Daze what they hit (`"inflict"` on its row), the
+/// live Bear's do not, and a weapon volley outside any form carries nothing.
+#[test]
+fn the_candidate_bears_claws_daze_and_the_live_bears_do_not() {
+    let (mut w, id, mon, at) = scene(2);
+    let content = w.content.clone();
+    let (bear, bear_c) = (content.form_id("bear"), content.form_id("bear-c"));
+    assert!(bear != 0 && bear_c != 0);
+    assert_eq!(content.form(bear).unwrap().inflict.0, u8::MAX, "the live Bear inflicts nothing");
+    assert_eq!(content.form(bear_c).unwrap().inflict.0, status::DAZED);
+    let claws = |w: &mut World, form: u8| -> bool {
+        w.transform(id, form, 50);
+        // Let any bullets of the last round land, then start clean.
+        for _ in 0..30 {
+            w.step();
+        }
+        w.monsters[mon as usize].status = [0; 36];
+        let mut dazed = false;
+        for _ in 0..45 {
+            let c = &mut w.chars[id as usize];
+            (c.input.fire, c.input.aim) = (true, c.pos.angle_to(at));
+            w.chars[id as usize].pos = V2::new(at.x - tiles(2), at.y);
+            w.step();
+            dazed |= status::has(status::mask(&w.monsters[mon as usize].status), status::DAZED);
+        }
+        w.chars[id as usize].input.fire = false;
+        dazed
+    };
+    assert!(!claws(&mut w, bear), "the live Bear's claws do not Daze");
+    assert!(claws(&mut w, bear_c), "the candidate Bear's claws Daze");
+    assert!(!claws(&mut w, 0), "a soldier's own rounds do not Daze");
+}

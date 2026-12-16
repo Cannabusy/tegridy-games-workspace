@@ -99,8 +99,25 @@ the safe range and the area damage at 1.2x the wand. Steps tried and dropped: Wo
 damage without Defence (9/12 bosses, 4/24 dungeons). Hawk at 60% stays above the Archer in
 dungeons (20/24 against 10/24); lowering it further would hide the Druid's ranged option.
 
-Not covered: Bear "close-range control" has no control yet (a form cannot inflict a status
-today; that would be a kernel rule, not a row). Human playtest of the forms.
+Bear close-range control (added after the first review): a form row may now say what its own
+attack inflicts (`"inflict"`, the same on-hit as an ability's). The candidate Bear's claws Daze
+for 1 s (an ordinary enemy fires half its bullets; bosses shrug Daze off, `BOSS_IMMUNE`, so
+boss numbers do not move). Still behind `druid_forms_c`; the live Bear is unchanged. Test
+`forms.rs` `the_candidate_bears_claws_daze_and_the_live_bears_do_not`. Measured with the route
+controller (human-like) through the four end dungeons, 15 worlds each (`dr12_bear_daze`,
+/mnt/project-files/dr12/dr12_bear_daze.csv):
+
+| Party | Bear | Cleared /60 | Deaths per run | Damage taken a minute | Median clear s |
+|---|---|---|---|---|---|
+| Four Bear Druids | no Daze | 57 | 0.42 | 2,421 | 126 |
+| Four Bear Druids | Daze 1 s | 55 | 0.43 | 2,508 | 133 |
+| Knight, Priest, Archer, Bear | no Daze | 58 | 0.28 | 2,143 | 88 |
+| Knight, Priest, Archer, Bear | Daze 1 s | 60 | 0.07 | 1,947 | 84 |
+
+A small group gain: with a Bear in front, the party takes 9% less and dies a quarter as often.
+Four Bears gain nothing (they all Daze the same target, and the route controller pulls one
+enemy at a time, where Daze matters least). It gives the Bear a group role without more
+damage. Not covered: human playtest of the forms.
 
 ## 3. Bard (CLASS-002)
 

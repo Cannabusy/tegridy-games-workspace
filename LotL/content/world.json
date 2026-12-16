@@ -1226,7 +1226,7 @@
     {"id": "hawk", "name": "Hawk", "skin": "sky-predator", "speed_pct": 120, "fire_rate_pct": 110, "damage_pct": 80, "weapon": {"shot": "arrow", "shots": 2, "spread_deg": 8}},
     {"id": "critter", "name": "Critter", "speed_pct": 80, "fire_rate_pct": 60, "damage_pct": 30, "defense": -5, "casts": false, "hexed": true, "weapon": {"shot": "slime-blob", "shots": 1}},
     {"id": "wolf-c", "name": "Wolf", "skin": "form-wolf", "speed_pct": 140, "fire_rate_pct": 135, "damage_pct": 150, "defense": 10, "immune": ["slowed"], "weapon": {"shot": "form-claw", "shots": 1}},
-    {"id": "bear-c", "name": "Bear", "skin": "form-bear", "speed_pct": 90, "fire_rate_pct": 80, "damage_pct": 75, "defense": 30, "immune": ["slowed", "dazed", "stunned", "paralyzed"], "weapon": {"shot": "form-claw", "shots": 3, "spread_deg": 18}},
+    {"id": "bear-c", "name": "Bear", "skin": "form-bear", "speed_pct": 90, "fire_rate_pct": 80, "damage_pct": 75, "defense": 30, "immune": ["slowed", "dazed", "stunned", "paralyzed"], "weapon": {"shot": "form-claw", "shots": 3, "spread_deg": 18}, "inflict": {"status": "dazed", "secs": 1}},
     {"id": "hawk-c", "name": "Hawk", "skin": "sky-predator", "speed_pct": 120, "fire_rate_pct": 110, "damage_pct": 60, "weapon": {"shot": "arrow", "shots": 2, "spread_deg": 8}}
   ],
   "sets": [

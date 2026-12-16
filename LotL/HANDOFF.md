@@ -5541,6 +5541,16 @@ EDIT-004: the release workflow `rsync --delete`s `content/`, so live-saved layou
 exported to the repo before the next release. No dungeon ships an overlay. Rollback: revert
 the commit (no data written anywhere).
 
+## 2026-12-16: candidate Bear close-range control (CLASS-001, CD-06)
+
+- A form row may now carry `"inflict"` (status + seconds), applied by the form's own attack
+  like an ability's on-hit (`FormDef::inflict`, `read_form`, weapon volley in `world.rs`).
+  Only `bear-c` uses it: Daze 1 s. Live forms unchanged; `bear-c` only applies with
+  `druid_forms_c` (default 0). No protocol change (content row only; ships with protocol 128).
+- Test `forms.rs` `the_candidate_bears_claws_daze_and_the_live_bears_do_not`; measurement
+  `dr12_bear_daze` (route controller): mixed party with a Bear takes 9% less damage, deaths
+  0.28 to 0.07 a run; four Bears no gain. docs/class-druid-bard-dr12-2026-12-16.md §2.
+
 ## 2026-12-16: Live dungeon editor step 2, editing overlays in lotl-editor (EDIT-003)
 
 Reviewer approved step 1 (REV-062) and asked to continue. This batch is step 2 of

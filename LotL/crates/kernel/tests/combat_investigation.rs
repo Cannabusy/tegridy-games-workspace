@@ -1947,6 +1947,13 @@ fn enc_run(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, ge
 /// None).
 #[allow(clippy::too_many_arguments)]
 fn enc_run_ctl(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, gear: u8, salt: u64, dodge_sk: Option<Skill>, danger: Option<u8>, limit_s: u32, route: bool) -> EncRun {
+    enc_run_full(content, dungeon, classes, level, gear, salt, dodge_sk, danger, limit_s, route, &[], &[])
+}
+
+/// `enc_run_ctl` with each member's ability in style `styles[n]` (when given) and live tuning
+/// knobs set on the world (the DR-12 candidates).
+#[allow(clippy::too_many_arguments)]
+fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16, gear: u8, salt: u64, dodge_sk: Option<Skill>, danger: Option<u8>, limit_s: u32, route: bool, styles: &[u8], knobs: &[(usize, i32)]) -> EncRun {
     let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
     let mut h = Harness::new(WorldConfig::for_seats(0xD06 + classes.len() as u64 + (salt << 20), classes.len() as u32), content.clone(), 0);
     h.world.sites.clear();
@@ -1965,13 +1972,20 @@ fn enc_run_ctl(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u16
     }
     let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| h.world.chars[i].kind == Kind::Resident).collect();
     assert_eq!(ids.len(), classes.len());
-    for (&id, &class) in ids.iter().zip(classes) {
+    for &(i, v) in knobs {
+        h.world.tune.set(i, v);
+    }
+    for (n, (&id, &class)) in ids.iter().zip(classes).enumerate() {
         h.world.chars[id].class = class;
         h.world.grant_maturity(id as u32, level, gear);
         let c = &mut h.world.chars[id];
         if gear > MAX_WEAPON {
             c.equip = [item::weapon(class, gear), item::ability(class, gear), item::armor(class, gear), item::ring(0, 5)];
             c.elixirs = std::array::from_fn(|k| elixir_cap(class, k));
+            c.recompute();
+        }
+        if let Some(&st) = styles.get(n) {
+            c.equip[1] |= item::Mods { variant: st, ..Default::default() }.pack();
             c.recompute();
         }
         c.hp = c.max_hp();
@@ -3111,6 +3125,60 @@ fn dr12_route() {
             if !ka.is_empty() {
                 println!("{d}, {}: killing blows by attack: {}", c.0, top(&ka, 6));
             }
+        }
+    }
+    println!("{} runs in {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 (CD-06): the candidate Bear's close-range control (`"inflict"` on the `bear-c` row: its
+/// claws Daze, so an ordinary enemy it hits fires half its bullets for a second; bosses shrug
+/// Daze off, `status::BOSS_IMMUNE`). Candidate on (`druid_forms_c` 2), four Bear Druids and a
+/// Knight, Priest, Archer and Bear Druid, through the four end dungeons with the route
+/// controller (human-like), 15 worlds each, with and without the Daze. Writes `dr12_bear_daze.csv`.
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_bear_daze -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_bear_daze() {
+    let t0 = std::time::Instant::now();
+    let with = Arc::new(Content::shipped());
+    let bear = with.forms.iter().position(|f| f.id == "bear-c").expect("bear-c row");
+    assert_ne!(with.forms[bear].inflict.0, u8::MAX, "bear-c has its Daze");
+    let mut plain = (*with).clone();
+    plain.forms[bear].inflict = (u8::MAX, 0);
+    let plain = Arc::new(plain);
+    let variants: [(&str, &Arc<Content>); 2] = [("bear-c, no Daze", &plain), ("bear-c, Daze 1 s", &with)];
+    let parties: [(&str, &[u8], &[u8]); 2] = [("four Bear Druids", &[DRUID; 4], &[1, 1, 1, 1]), ("Knight, Priest, Archer, Bear Druid", &[KNIGHT, PRIEST, ARCHER, DRUID], &[0, 0, 0, 1])];
+    let mut dungeons = vec!["convergence"];
+    dungeons.extend(END_DUNGEONS);
+    let mut jobs = Vec::new();
+    for di in 0..dungeons.len() {
+        for vi in 0..variants.len() {
+            for pi in 0..parties.len() {
+                for salt in 0..15u64 {
+                    jobs.push((di, vi, pi, salt));
+                }
+            }
+        }
+    }
+    let knobs = [(lw_kernel::tune::DRUID_FORMS_C, 2)];
+    let res = par(jobs.len(), |j| {
+        let (di, vi, pi, salt) = jobs[j];
+        enc_run_full(variants[vi].1, dungeons[di], parties[pi].1, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, parties[pi].2, &knobs)
+    });
+    let mut rows = Vec::new();
+    for (&(di, vi, pi, salt), r) in jobs.iter().zip(&res) {
+        rows.push(format!("{},{},{},{salt},{},{},{},{},{},{}", dungeons[di], q(variants[vi].0), q(parties[pi].0), r.cleared as u8, r.secs, r.deaths, r.total, r.boss_left_pct, r.potions));
+    }
+    write_csv("dr12_bear_daze.csv", "dungeon,variant,party,salt,cleared,secs,deaths,bullet_damage_taken,boss_left_pct,potions_used", &rows);
+    println!("\n| Party | Variant | Cleared /60 | Deaths per run | Damage taken per minute | Median clear s | Potions per run |\n|---|---|---|---|---|---|---|");
+    for (pi, p) in parties.iter().enumerate() {
+        for (vi, v) in variants.iter().enumerate() {
+            let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.1 == vi && j.2 == pi).map(|(_, r)| r).collect();
+            let n = rs.len() as f64;
+            let mut cs: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+            cs.sort();
+            let secs: u32 = rs.iter().map(|r| r.secs).sum();
+            println!("| {} | {} | {} | {:.2} | {:.0} | {} | {:.1} |", p.0, v.0, cs.len(), rs.iter().map(|r| r.deaths).sum::<u32>() as f64 / n, rs.iter().map(|r| r.total).sum::<i64>() as f64 * 60.0 / secs.max(1) as f64, cs.get(cs.len() / 2).map_or("-".into(), |x| x.to_string()), rs.iter().map(|r| r.potions).sum::<u32>() as f64 / n);
         }
     }
     println!("{} runs in {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
