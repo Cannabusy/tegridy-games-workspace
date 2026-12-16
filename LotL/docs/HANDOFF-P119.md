@@ -7,6 +7,8 @@ is done, what is on which branch, and what is next.
 
 ## Start here (2026-12-15 late; read this first)
 
+**Requirements register (2026-12-16): `docs/requirements-register.md`: 225 rows, 86 Open and 45 Partial (counts in its Summary); update it in every commit.**
+
 **Source of truth now: `docs/DIRECTIVE-CONSOLIDATED-P121.md`** (Austin, 2026-12-15 23:42 UTC,
 verbatim). It wins over earlier economic proposals; earlier approved requirements that do not
 conflict still hold (content freeze, provisional economy values, experimental configs off, no
