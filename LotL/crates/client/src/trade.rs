@@ -40,6 +40,8 @@ enum Mode {
     Setup { buy: bool },
     /// One offer: progress, collect, abort.
     Detail,
+    /// DR-02: the player's own latest fills (`S_MARKET_HISTORY`), newest first.
+    History,
 }
 
 #[derive(Default)]
@@ -184,6 +186,9 @@ pub struct Trade {
     asked: (u64, f64),
     /// The book the rarity table last asked about by itself.
     swept: u64,
+    /// DR-02: the Market just opened (or History was clicked); main asks the server for the
+    /// player's fills (`ACT_MARKET_HISTORY`).
+    pub want_history: bool,
 }
 
 /// How long a sent request may go unanswered before the window says it did not go through.
@@ -608,7 +613,12 @@ impl Trade {
         match self.open {
             Some(Window::Bank(_)) => self.bank(c, art, g, ev, view_w, &mut out),
             Some(Window::Shop) => self.shop(c, art, g, ev, view_w, &mut out),
-            Some(Window::Exchange) => self.exchange(c, art, g, ev, view_w, &mut out),
+            Some(Window::Exchange) => {
+                if !was_bank && g.workshop.econ.market_rarity {
+                    self.want_history = true;
+                }
+                self.exchange(c, art, g, ev, view_w, &mut out)
+            }
             None => {}
         }
         self.settle(c, art, g, view_w, now, &mut out);
@@ -1121,6 +1131,7 @@ impl Trade {
             Mode::Pick { buy } => self.ex_pick(c, art, g, ev, x, y, w, h, buy, out),
             Mode::Setup { buy } => self.ex_setup(c, art, g, ev, x, y, w, h, buy, &st, out),
             Mode::Detail => self.ex_detail(c, art, g, ev, x, y, w, h, &st, out),
+            Mode::History => self.ex_history(c, art, g, ev, x, y, w, h),
         }
         self.sweep_quotes(&st, out);
     }
@@ -1256,7 +1267,16 @@ impl Trade {
         if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Collect all", (!waiting).then_some("Nothing to collect")) {
             out.push(TradeReq { op: TR_COLLECT, a: 255, ..TradeReq::default() });
         }
-        c.text(small, x + PAD, fy + (ACTION_H - small.line) / 2, &format!("Click an item in your pack to sell it. {}% tax on sales.", g.tune.get(lw_shared::tune::TAX)), MUTE);
+        // DR-02: History (the player's own fills) at the footer's left, the hint after it.
+        let mut hx = x + PAD;
+        if g.workshop.econ.market_rarity {
+            if button(c, small, ev, hx, fy, ACTION_W, ACTION_H, "History", true) {
+                self.ex.mode = Mode::History;
+                self.want_history = true;
+            }
+            hx += ACTION_W + crate::ui::SP_L;
+        }
+        c.text(small, hx, fy + (ACTION_H - small.line) / 2, &format!("Click an item in your pack to sell it. {}% tax on sales.", g.tune.get(lw_shared::tune::TAX)), MUTE);
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);
         }
@@ -1684,6 +1704,61 @@ impl Trade {
             let code = if self.ex.picked != 0 && mkey(g, self.ex.picked) == code { self.ex.picked } else { code };
             out.push(TradeReq { op: TR_OFFER, a: self.ex.slot, b: 0, code, qty: self.ex.qty, price: self.ex.price });
             self.ex = Ex::default();
+        }
+    }
+
+    /// DR-02: the player's latest Market fills, newest first: when, bought or sold, the item
+    /// and its rarity, how many, the price each and the total.
+    #[allow(clippy::too_many_arguments)]
+    fn ex_history(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32) {
+        use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
+        let small = &art.small;
+        let top = y + TITLE_H + 8;
+        c.text(small, x + PAD, top, "History", SOFT);
+        const COLS: [(&str, i32); 7] = [("When", 0), ("", 96), ("Item", 166), ("Rarity", 396), ("Qty", 486), ("Each", 536), ("Total", 606)];
+        let hy = top + 26;
+        for (t, cx) in COLS {
+            c.text(small, x + PAD + cx, hy, t, MUTE);
+        }
+        c.fill(x + PAD, hy + 20, w - 2 * PAD, 1, LINE);
+        let rows = ((y + h - 60 - (hy + 26)) / 18).max(0) as usize;
+        if g.market_history.is_empty() {
+            let (a, b) = ("No trades yet", "What you buy and sell on the Market shows here.");
+            let my = (hy + y + h - 52) / 2 - 18;
+            c.text(&art.body, x + (w - art.body.width(a)) / 2, my, a, SOFT);
+            c.text(small, x + (w - small.width(b)) / 2, my + 26, b, MUTE);
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+        let ago = |unix: u32| {
+            let s = (now - unix as i64).max(0);
+            match s {
+                0..=59 => "just now".to_string(),
+                60..=3599 => format!("{}m ago", s / 60),
+                3600..=86_399 => format!("{}h ago", s / 3600),
+                _ => format!("{}d ago", s / 86_400),
+            }
+        };
+        let mut ly = hy + 26;
+        for f in g.market_history.iter().rev().take(rows) {
+            let col = |i: usize| x + PAD + COLS[i].1;
+            c.text(small, col(0), ly, &ago(f.unix), SOFT);
+            c.text(small, col(1), ly, if f.buy { "Bought" } else { "Sold" }, if f.buy { ACCENT } else { RESIN });
+            c.text(small, col(2), ly, &crate::ui::clip_text(small, &bare_name(g, f.code), COLS[3].1 - COLS[2].1 - 10), FROST);
+            if let Some(r) = kept_rarity(g, f.code) {
+                c.text(small, col(3), ly, item::RARITY_NAMES[r as usize], item::RARITY_COLORS[r as usize]);
+            } else {
+                c.text(small, col(3), ly, "-", MUTE);
+            }
+            c.text(small, col(4), ly, &f.qty.to_string(), SOFT);
+            c.text(small, col(5), ly, &gold_text(f.price), RESIN);
+            c.text(small, col(6), ly, &gold_text(f.price.saturating_mul(f.qty as u64)), FROST);
+            ly += 18;
+        }
+        let fy = Self::ex_footer(c, x, y, w, h);
+        let note = "Your last 20 trades";
+        c.text(small, x + w - PAD - small.width(note), fy + (ACTION_H - small.line) / 2, note, MUTE);
+        if button(c, small, ev, x + PAD, fy, ACTION_W, ACTION_H, "Back", true) {
+            self.ex.mode = Mode::Slots;
         }
     }
 
