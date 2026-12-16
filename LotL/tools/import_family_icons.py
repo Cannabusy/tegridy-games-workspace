@@ -66,6 +66,16 @@ PICKS = [
     ("Shotgun/6", "Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/Benelli_M4_Super_90.png"),
     ("Shotgun/7", "free-guns-pixel-art/Shotgun-2.png"),
     ("Shotgun/8", "Deymoon_s_Pixel_Guns_Pack_Pixel_Art_Gun_Assets/AA-12.png"),
+    # The Hunter's Bolt Case (S58 review, 2026-12-16): craftpix "arrow and bolt icons" (in the
+    # audit archive's Candidate/Icons/Weapons; licence in Source/Licenses), a bolt per tier,
+    # plain to gilded. Claude's picks; Austin swaps any he dislikes.
+    ("Bolt Case/0", "craftpix-net-912769-arrow-and-bolt-icons-pixel-art/Icon26.png"),
+    ("Bolt Case/1", "craftpix-net-912769-arrow-and-bolt-icons-pixel-art/Icon28.png"),
+    ("Bolt Case/2", "craftpix-net-912769-arrow-and-bolt-icons-pixel-art/Icon30.png"),
+    ("Bolt Case/3", "craftpix-net-912769-arrow-and-bolt-icons-pixel-art/Icon35.png"),
+    ("Bolt Case/4", "craftpix-net-912769-arrow-and-bolt-icons-pixel-art/Icon37.png"),
+    ("Bolt Case/5", "craftpix-net-912769-arrow-and-bolt-icons-pixel-art/Icon39.png"),
+    ("Bolt Case/6", "craftpix-net-912769-arrow-and-bolt-icons-pixel-art/Icon42.png"),
 ]
 
 # Shotgun T9, T10 and UT have no picture yet (the archive's other shotguns are drawn at a

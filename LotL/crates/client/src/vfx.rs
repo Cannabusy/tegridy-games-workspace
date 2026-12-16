@@ -13,12 +13,8 @@ pub enum VfxKind {
     WarpIn,
     /// Sparkles rising, in a colour: red for health, blue for mana, anything else.
     Sparkle(u32),
-    /// A bullet striking something: a flash, a ring and sparks in the shot's colour.
-    Impact(u32),
     /// A gun going off: a flash at the muzzle, along the world angle it fired at.
     Muzzle(u32, u16),
-    /// Any other attack leaving its owner: a quick ring in the shot's colour.
-    Cast(u32),
     /// A spell burst from the effect packs (`props::BURSTS`): a holy nova, a heal, a smite...
     Burst(u8),
     /// A device going (expired or destroyed), by device kind: its "gone" burst, if its art has
@@ -60,9 +56,7 @@ impl Vfx {
         match self.kind {
             VfxKind::WarpOut | VfxKind::WarpIn => 0.65,
             VfxKind::Sparkle(_) => 0.6,
-            VfxKind::Impact(_) => 0.26,
             VfxKind::Muzzle(..) => 0.09,
-            VfxKind::Cast(_) => 0.2,
             VfxKind::Burst(k) => crate::props::BURSTS.get(k as usize).map_or(0.5, |b| b.2 as f64),
             VfxKind::Gone(_) => GONE_SECS,
         }
@@ -71,7 +65,7 @@ impl Vfx {
     /// Drawn over everything, not sorted in among the characters. A muzzle flash is sorted, so
     /// one at a weapon aimed away from the camera stays behind its shooter.
     pub fn overlay(&self) -> bool {
-        matches!(self.kind, VfxKind::Impact(_) | VfxKind::Cast(_) | VfxKind::Burst(_) | VfxKind::Gone(_))
+        matches!(self.kind, VfxKind::Burst(_) | VfxKind::Gone(_))
     }
 
     /// 0 to 1 through its life at `now`.

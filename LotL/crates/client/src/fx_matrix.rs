@@ -42,18 +42,22 @@ fn shot_art(p: &Pack, sid: u16) -> String {
 
 /// The flash where an attack leaves its owner (`game.rs`, the volley's first frame).
 fn cast_art(p: &Pack, sid: u16) -> String {
-    let id = p.content.shot(sid).id.as_str();
-    match id {
-        _ if id.ends_with("-round") => format!("{PROC}: muzzle flash"),
+    let s = p.content.shot(sid);
+    match s.id.as_str() {
+        id if id.ends_with("-round") => "fx-muzzle (scifi/muzzle-flash, turned to the shot)".into(),
         "shield-wave" => "holy-shield effect".into(),
         "spell-spark" => "dark-burst effect".into(),
-        _ => format!("{PROC}: cast ring in the shot's colour"),
+        _ => match crate::fxpick::cast(s) {
+            Some(b) => crate::props::BURSTS[b as usize].0.to_string(),
+            None => "none: the swing or arrow is its own art".into(),
+        },
     }
 }
 
 /// Where a shot strikes.
 fn impact_art(p: &Pack, sid: u16) -> String {
-    if p.content.shot(sid).id == "wand-bolt" { "smite effect".into() } else { format!("{PROC}: impact sparks") }
+    let s = p.content.shot(sid);
+    if s.id == "wand-bolt" { "smite effect".into() } else { crate::props::BURSTS[crate::fxpick::impact(s) as usize].0.to_string() }
 }
 
 fn device_art(p: &Pack, d: &DeviceDef) -> String {
@@ -110,9 +114,21 @@ fn onset(s: u8) -> Option<&'static str> {
     }
 }
 
-/// Enemy statuses other than Stunned are not on the wire (protocol 121 sends a monster's
-/// health, target, facing, stun and encounter state only): drawing them needs a protocol change.
-const NOT_SENT: &str = "(not shown on the enemy: not sent by protocol 121)";
+/// Where each `MARK_FX` loop comes from (PVFX Foundry), in `status::SHOWN` order.
+const MARK_SRC: [&str; 17] = [
+    "status/slowed", "shadow/doom-mark", "ui/debuff-arrow", "status/target-mark", "ui/guard-break", "status/bleeding",
+    "status/electrified", "status/poisoned", "status/frozen-chill", "arcane/time-stop", "status/petrified",
+    "status/power-up-aura", "ice/frost-armor", "status/berserk", "holy/regen-aura", "status/haste", "status/blessed",
+];
+
+/// The art a status shows on someone else (a protocol 122 mark), if it is one that is sent.
+fn mark(s: u8) -> Option<String> {
+    let i = status::SHOWN.iter().position(|&x| x == s)?;
+    Some(format!("{} ({}) over them, sent as a protocol 122 mark", crate::props::MARK_FX[i].0, MARK_SRC[i]))
+}
+
+/// Statuses protocol 122 does not send to others (`status::SHOWN` leaves them out).
+const NOT_SENT: &str = "(not sent to others: not in status::SHOWN)";
 
 fn statuses(a: &Ability) -> String {
     let mut out = vec![];
@@ -122,15 +138,28 @@ fn statuses(a: &Ability) -> String {
         }
         let name = status::NAMES[s as usize];
         out.push(match (s, who) {
-            (status::DAMAGING | status::ARMORED | status::BERSERK | status::HEALING, _) => format!("{name} on {who}: {PROC} colour pulse ring"),
+            (status::DAMAGING, "self") => format!("{name} on self: sf-power (status/power-up-aura) at your feet"),
+            (status::BERSERK, "self") => format!("{name} on self: sf-berserk (status/berserk) at your feet"),
+            (status::HEALING, "self") => format!("{name} on self: sf-regen (holy/regen-aura) at your feet"),
+            (status::ARMORED, "self") => format!("{name} on self: sf-armor (ice/frost-armor) round you"),
             (status::SPEEDY, "self") => format!("{name} on self: sf-haste (status/haste) at your feet, seen by you"),
             (status::INVISIBLE, "self") => format!("{name} on self: sf-cloak (scifi/cloak-shimmer), seen by you only"),
-            _ => format!("{name} on {who}: {PH} (other players' statuses are not sent by protocol 121)"),
+            _ => match mark(s) {
+                Some(m) => format!("{name} on {who}: {m}"),
+                None => format!("{name} on {who}: {PH} {NOT_SENT}"),
+            },
         });
     }
     if a.on_hit.0 != NO_STATUS {
         let name = status::NAMES[a.on_hit.0 as usize];
-        out.push(if a.on_hit.0 == status::STUNNED { format!("{name} on enemies: sf-stun (status/stun-stars)") } else { format!("{name} on enemies: {PH} {NOT_SENT}") });
+        out.push(if a.on_hit.0 == status::STUNNED {
+            format!("{name} on enemies: sf-stun (status/stun-stars)")
+        } else {
+            match mark(a.on_hit.0) {
+                Some(m) => format!("{name} on enemies: {m}"),
+                None => format!("{name} on enemies: {PH} {NOT_SENT}"),
+            }
+        });
     }
     if a.stun > 0 {
         out.push("Stunned on enemies: sf-stun (status/stun-stars)".to_string());

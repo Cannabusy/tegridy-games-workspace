@@ -22,6 +22,11 @@ reviewer's reading and says so; Austin's later word replaces it.
   `run_tests=true` and `wipe_saves=false`. The workflow keeps the rollback build and the
   pre-release save backup; check both steps succeeded.
 
+**Austin's delegation (2026-12-16 07:20 UTC):** "you have my authority to control and approve/deny
+whatever needs to be while im gone. nothing should need my attention." While he is away the reviewer
+also gives the UI OK for batches that pass 3.2b and the UI checklist. The items below that remain
+are his standing rules (no wipes, payments, real-money prices, public/Steam release), not questions.
+
 ## 2. What goes to Austin (only these, batched in one short message)
 
 1. A choice his goals and rulings do not settle (two readings that change the game differently).
@@ -33,6 +38,19 @@ reviewer's reading and says so; Austin's later word replaces it.
 Everything else is decided in the thread with the work, by this charter.
 
 ## 3. Rules every piece of work must pass
+
+### 3.0 The bar is a shippable game, not an improvement (Austin, 2026-12-16 07:04 UTC)
+"We are making a real game not a demo." A change passes only if Austin could put it in front of
+players as finished. "Better than before" or "meets the measured line" is not enough.
+- **Look at what the player sees.** For every change that shows anything (costs, windows, effects,
+  text), the reviewer opens the headless client screenshot of every affected window at
+  `--size 2560x1369` and reads every number and word on it against Austin's words. A table in a
+  doc is not a substitute for the screen.
+- **Read Austin's words, not only the numbers.** Check each change against the plain meaning of
+  what he said ("costs ingots, not ore", "a ton of essence", "takes dedication") as well as the
+  pass lines. If the pass line and his words disagree, his words win and the line is fixed.
+- **UI must be production quality**: one consistent design across all windows (docs/UI-DIRECTIVE.md),
+  no overflow, no placeholder layout. A single window fixed while the rest look different is not a pass.
 
 ### 3.1 Process (all work)
 - On `main`, pushed directly (no PRs for Claude's work). Builds; `cargo test --release` green
@@ -59,6 +77,23 @@ Everything else is decided in the thread with the work, by this charter.
 - Evidence: the coverage matrix ([fx-coverage-matrix.md](fx-coverage-matrix.md)) regenerated,
   plus a headless screenshot sheet of the new art in `/mnt/project-files/previews/`.
 - Effects work is not Done while any applicable stage is PLACEHOLDER or PROCEDURAL.
+
+### 3.2b User interface (Austin, 2026-12-16 07:04 and 07:09 UTC)
+"We cant make a prototype and call it done, we are making an mmo that will be played by thousands
+of people on release." UI work passes only as a whole-client design system, not one window at a time.
+- Buttons in a row or list share one fixed size. They never stretch with the text or the
+  requirements beside them.
+- Requirement lists scale cleanly to 5-6+ entries (future UT recipes) without changing button or
+  window sizes.
+- Battle Pass, Login Calendar, Missions and Shop live in one tabbed hub window, opened by a small
+  icon button (e.g. a star). The Esc menu does not carry a button for each.
+- The Settings window meets a professional standard: categories, consistent controls, alignment.
+- Nothing on the HUD blocks play or dodging. Buffs and statuses are icons only, with the name
+  (and time left) on hover, sitting no higher than the chat's bottom line (Austin 07:11 UTC).
+- The right-side HUD (inventory, gear, etc.) is the quality reference. Every window must reach it.
+- Judged line by line against [UI-REVIEW-CHECKLIST.md](UI-REVIEW-CHECKLIST.md) (design system,
+  layout, HUD, interaction, accessibility, Settings), built from published game UI practice.
+- Evidence: 2560x1369 screenshots of every window a batch touches. Release only with Austin's OK.
 
 ### 3.3 Game rules
 - **PvP and the Wilderness are removed** for good. Nothing may bring them back (a future arena
@@ -92,6 +127,19 @@ endgame character. The reviewer assumes **2-3 active hours a day** to turn "days
 | Scrapping | From the item's own recipe, far less | Returns a small share of that recipe (<= ~10%), never a profit loop with upgrade/list |
 | Upgrades | Deterministic, no failure gambling, no paid shortcut | `forge_plan` has no roll; no money path |
 | Bosses | **LOOT-005 Candidate B approved** (boss rarity by danger) | Applied through the candidate switch with the tables above |
+
+**Materials and dedication (Austin, 2026-12-16 07:04 UTC):**
+- Crafting, station upgrades, rarity upgrades and blueprints take **refined materials (ingots/bars)
+  and essence, never raw ore**. Raw ore only feeds smelting. A window that still says "Iron Ore"
+  on a recipe fails.
+- Every cost is measured in **hours of real income of each input** for the player who will pay
+  it (fresh and endgame kill rates, gathering rates, and ore/herb/essence that kills drop), not
+  only hours of bars. Essence is its own time cost, not a token: at least a third of an upgrade's
+  hours must come from essence.
+- **Station tier upgrades take dedication**: reviewer's line, tier 2 at least 10 active hours of
+  inputs, tier 3 at least 30, on top of the build timer.
+- A raw-resource source that undermines a target (for example ore dropped by kills next to the
+  mining band) fails the target until it is accounted for.
 
 Pass lines apply to a character without drop boosts; boosts (luck builds, events) may shorten waits in proportion. Candidates stay off until they pass every line above; once they do, the reviewer may switch them
 on for the private server and logs it. Austin tunes final prices and drop rates himself; all

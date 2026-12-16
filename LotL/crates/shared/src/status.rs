@@ -498,3 +498,30 @@ mod tests {
         assert_eq!(damage_taken(raw * pct / 100, 20, m(&[ARMORED, CURSED])), 56);
     }
 }
+
+/// The statuses other players see on a monster or character (protocol 122, S58 review): the
+/// bits of a snapshot's mark record, in this order. Everything else stays private to its owner.
+pub const SHOWN: [u8; 17] = [SLOWED, CURSED, WEAK, EXPOSED, ARMOR_BROKEN, BLEEDING, PARALYZED, POISONED, STASIS, TEMPORAL_SLOW, TIME_LOCKED, DAMAGING, ARMORED, BERSERK, HEALING, SPEEDY, INSPIRED];
+
+/// A status mask as the shown bits (`SHOWN` order).
+pub fn shown_bits(mask: Mask) -> u32 {
+    let mut out = 0;
+    for (i, &s) in SHOWN.iter().enumerate() {
+        if has(mask, s) {
+            out |= 1 << i;
+        }
+    }
+    out
+}
+
+/// The statuses in shown bits, in `SHOWN` order.
+pub fn shown_list(bits: u32) -> impl Iterator<Item = u8> {
+    SHOWN.iter().enumerate().filter(move |(i, _)| bits & 1 << i != 0).map(|(_, &s)| s)
+}
+
+#[test]
+fn shown_bits_round_trip() {
+    let m = (1 << SLOWED) | (1 << INSPIRED) | (1 << INVISIBLE);
+    let b = shown_bits(m);
+    assert_eq!(shown_list(b).collect::<Vec<_>>(), vec![SLOWED, INSPIRED]);
+}

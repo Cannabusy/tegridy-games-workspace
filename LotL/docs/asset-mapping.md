@@ -329,6 +329,15 @@ at the bottom middle): snare-trap = the traps pack's large bear trap (still), tu
 gun (6 frames), mine = the mine drone idle (3 frames), seeker = the electric drone charging
 (4 frames). Sources in `art-src/small/`.
 
+S58 review round 1 (2026-12-16): PVFX Foundry (CC0, 2d-art `effects.zip`) sources copied to
+`art-src/vfx/pvfx/<family>/<effect>/` for `fx-hit-*`, `fx-cast-*`, `fx-muzzle`
+(scifi/muzzle-flash), the self loops and the protocol 122 marks (status/slowed, shadow/doom-mark,
+ui/debuff-arrow, status/target-mark, ui/guard-break, status/bleeding, status/electrified,
+status/poisoned, status/frozen-chill, arcane/time-stop, status/petrified, status/blessed);
+`holy-nova`, `dark-burst`, `heavens-fury` now from holy/holy-nova, shadow/shadow-burst,
+holy/divine-beam (was the older Holy Nova / Dark Spell / Heaven's Fury sheets). Bolt Case
+icons 0-6 = craftpix-net-912769 arrow-and-bolt icons Icon26, 28, 30, 35, 37, 39, 42.
+
 S58 (2026-12-16): physical objects, see [fx-coverage-matrix.md](fx-coverage-matrix.md). Austin
 asked for the decoy as a small training dummy and a real turret: decoy = `props/dummies/
 mannequin1-idle.png` (ours); turret = SmallScaleInt "2D Fantasy Dungeon" `Animations/Traps/

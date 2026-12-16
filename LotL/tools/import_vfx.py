@@ -159,6 +159,12 @@ DEVICES = [
 # plays them as bursts (`props::BURSTS`, same order at the end): a summon or trap vanishing, a
 # machine wrecked, an aura running out, a step's start and end, a status taking hold, a shift.
 BURST_FX = [
+    # FX-006 (S58 review): the old Holy Nova / Dark Spell / Heaven's Fury sheets from
+    # tools/make_props.py read as flat pale blobs in game; PVFX art replaces them (same keys,
+    # so re-running make_props.py would undo this: run `import_vfx.py --only effects` after it).
+    ("holy-nova", "holy/holy-nova", 2.6),
+    ("dark-burst", "shadow/shadow-burst", 2.6),
+    ("heavens-fury", "holy/divine-beam", 4.0),
     ("fx-poof", "impacts/death-poof", 0.9),
     ("fx-wreck", "explosions/small-explosion", 1.4),
     ("fx-dispel", "arcane/dispel", 1.6),
@@ -171,13 +177,57 @@ BURST_FX = [
     ("fx-power", "status/power-up-aura", 1.4),
     ("fx-berserk", "status/berserk", 1.5),
     ("fx-shift", "nature/nature-cast", 1.5),
+    # S58 review (2026-12-16): no drawn sparks or rings. Where a shot strikes, by what it is
+    # (`fxpick.rs`): a blade's spark, a bullet's, or a spell's own impact by its colour. The
+    # projectile impacts start with the bolt flying in; only the burst after it is kept
+    # (frames from the fraction given). Centred on where it struck.
+    ("fx-hit-spark", "impacts/hit-spark", 0.8, 0.1),
+    ("fx-hit-bullet", "scifi/bullet-impact", 0.7, 0.1),
+    ("fx-hit-fire", "projectiles/fireball-impact", 0.9, 0.12),
+    ("fx-hit-ice", "projectiles/ice-shard-impact", 0.9, 0.3),
+    ("fx-hit-water", "projectiles/water-bolt-impact", 0.9, 0.3),
+    ("fx-hit-nature", "projectiles/acid-glob-impact", 0.7, 0.2),
+    ("fx-hit-lightning", "projectiles/lightning-bolt-impact", 0.9, 0.25),
+    ("fx-hit-holy", "projectiles/holy-lance-impact", 0.9, 0.25),
+    ("fx-hit-arcane", "projectiles/arcane-bolt-impact", 0.9, 0.25),
+    ("fx-hit-shadow", "projectiles/shadow-bolt-impact", 0.9, 0.25),
+    # A spell leaving its caster, by the spell's colour (at the feet).
+    ("fx-cast-fire", "fire/fire-cast", 1.3),
+    ("fx-cast-ice", "ice/ice-cast", 1.3),
+    ("fx-cast-water", "water/water-cast", 1.3),
+    ("fx-cast-nature", "nature/nature-cast", 1.3),
+    ("fx-cast-lightning", "lightning/lightning-cast", 1.3),
+    ("fx-cast-holy", "holy/holy-cast", 1.3),
+    ("fx-cast-arcane", "arcane/arcane-cast", 1.3),
+    ("fx-cast-shadow", "shadow/shadow-cast", 1.3),
 ]
+# A gun's flash, turned to 16 facings (frames = facings, from facing right, clockwise): the
+# brightest frame of scifi/muzzle-flash, its back end on the middle of the picture.
+MUZZLE = ("fx-muzzle", "scifi/muzzle-flash", 0.45, 16)
 # Effects that last while a status does (looped on the character): (key, effect, tiles tall).
 STATUS_FX = [
     ("sf-stun", "status/stun-stars", 0.45),
     ("sf-haste", "status/haste", 0.8),
     ("sf-ward", "holy/shield-bubble", 1.9),
     ("sf-cloak", "scifi/cloak-shimmer", 1.7),
+    # S58 review: your own Damaging, Berserk, Armored and Healing, which were colour rings.
+    ("sf-power", "status/power-up-aura", 1.0),
+    ("sf-berserk", "status/berserk", 1.3),
+    ("sf-armor", "ice/frost-armor", 1.5),
+    ("sf-regen", "holy/regen-aura", 1.3),
+    # Protocol 122: statuses others see on monsters and players (lw_shared::status::SHOWN).
+    ("sf-slowed", "status/slowed", 1.0),
+    ("sf-cursed", "shadow/doom-mark", 0.9),
+    ("sf-weak", "ui/debuff-arrow", 0.7),
+    ("sf-exposed", "status/target-mark", 1.0),
+    ("sf-broken", "ui/guard-break", 0.8),
+    ("sf-bleeding", "status/bleeding", 1.0),
+    ("sf-paralyzed", "status/electrified", 1.1),
+    ("sf-poisoned", "status/poisoned", 1.2),
+    ("sf-stasis", "status/frozen-chill", 0.9),
+    ("sf-tslow", "arcane/time-stop", 0.9),
+    ("sf-locked", "status/petrified", 1.0),
+    ("sf-inspired", "status/blessed", 1.2),
 ]
 # What a device leaves as it goes (expires or is destroyed): its "gone" burst. Devices that go
 # off (a burst) show their explosion instead.
@@ -408,15 +458,40 @@ def main():
 def effects():
     """The one-shot bursts and status loops, and each device's "gone" burst."""
     index = json.load(open(PROPS / "index.json"))
-    for key, effect, tiles in BURST_FX + STATUS_FX:
+    for key, effect, tiles, *cut in BURST_FX + STATUS_FX:
         frames, pivot, ms = frames_of(effect)
+        if cut:
+            # Only the burst: from that fraction on, centred where it struck.
+            frames = frames[int(len(frames) * cut[0]):]
+        # FX-006: the packs end on faded-out frames; drop the (near) blank tail so a loop never
+        # blinks off and a burst spends its time on something visible.
+        while len(frames) > 1 and max(frames[-1].getchannel("A").getextrema()[1], 0) < 20:
+            frames.pop()
         frames, pivot = trim(frames, pivot)
+        if cut:
+            pivot = (frames[0].width / 2, frames[0].height / 2)
         w, h = frames[0].size
         strip(frames).save(PROPS / f"{key}.png", optimize=True)
         index[key] = {"file": f"props/{key}.png", "frames": len(frames), "w": w, "h": h,
                       "anchor": [round(pivot[0]), round(pivot[1])], "fps": round(1000 / ms), "tiles": tiles,
                       "secs": round(len(frames) * ms / 1000, 2)}
         print(f"  effect {key}: {effect} ({len(frames)} frames, {len(frames) * ms / 1000:.2f} s)")
+    # The muzzle flash: its brightest frame, turned to each facing about its back end.
+    key, effect, tiles, n = MUZZLE
+    frames, pivot, ms = frames_of(effect)
+    best = max(frames, key=lambda f: sum(p[3] for p in f.getdata()))
+    box = best.getbbox()
+    best = best.crop(box)
+    side = 2 * best.width + 2
+    turned = []
+    for i in range(n):
+        sq = Image.new("RGBA", (side, side))
+        sq.paste(best, (side // 2, side // 2 - best.height // 2))
+        turned.append(sq.rotate(-360 * i / n, resample=Image.NEAREST, center=(side / 2, side / 2)))
+    strip(turned).save(PROPS / f"{key}.png", optimize=True)
+    index[key] = {"file": f"props/{key}.png", "frames": n, "w": side, "h": side, "anchor": [side // 2, side // 2],
+                  "fps": 0, "tiles": tiles, "facings": n}
+    print(f"  effect {key}: {effect} ({n} facings)")
     for did, key in GONE.items():
         if f"dv-{did}" in index:
             index[f"dv-{did}"]["gone"] = key

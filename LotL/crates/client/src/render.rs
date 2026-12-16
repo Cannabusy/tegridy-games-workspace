@@ -463,12 +463,11 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     c.disc(sx as f32, sy as f32, (0.5 + 0.4 * t) * v.tile, col, fade / 3);
                     c.ring(sx as f32, (sy + mid) as f32, (0.3 + 0.9 * t) * v.tile, 2.0, col, fade);
                 }
-                // A status at work (a tincture's, an ability's): a slow pulse in its colour.
-                for (k, st) in [lw_shared::status::DAMAGING, lw_shared::status::ARMORED, lw_shared::status::BERSERK, lw_shared::status::HEALING].into_iter().enumerate() {
-                    let col = lw_shared::status::COLORS[st as usize];
+                // A status at work (a tincture's, an ability's): its effect at your feet, see-through
+                // (S58 review: PVFX art in place of colour rings). Drawn under you.
+                for (st, fx, a) in [(lw_shared::status::DAMAGING, crate::props::SF_POWER, 120), (lw_shared::status::BERSERK, crate::props::SF_BERSERK, 140), (lw_shared::status::HEALING, crate::props::SF_REGEN, 140)] {
                     if lw_shared::status::has(g.smask(), st) {
-                        let pulse = 0.5 + 0.5 * (now * 4.0 + k as f64 * 1.6).sin() as f32;
-                        c.ring(sx as f32, (sy + mid) as f32, (0.55 + 0.08 * pulse) * v.tile, 1.5, col, 90 + (70.0 * pulse) as u32);
+                        art.props.status_fx(c, fx, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, a);
                     }
                 }
                 // You are always drawn solid: the opacity setting only fades other players.
@@ -486,6 +485,9 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let top = art.atlas.draw_pose(c, skin, &p, sx + dx, sy + mid, &Look { white: hurt.max(glow.map_or(0, |_| (60.0 * (1.0 - since / 0.9)) as u32)), tint, glow: 0xFF2A2A, glow_k, ..Look::PLAIN });
                 // Warded: a see-through shield bubble round you; Invisible: a shimmer over you
                 // (only you see it: to everyone else you are gone).
+                if has(lw_shared::status::ARMORED) {
+                    art.props.status_fx(c, crate::props::SF_ARMOR, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, 100);
+                }
                 if has(lw_shared::status::WARDED) {
                     art.props.status_fx(c, crate::props::SF_WARD, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now, 120);
                 }
@@ -532,6 +534,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         }
                     }
                 }
+                // Its statuses (protocol 122 marks), standing at its feet like your own (FX-006).
+                if let Some(&bits) = g.marks.get(id) {
+                    art.props.marks(c, bits, sx, sy + mid + (0.45 * v.tile) as i32, v.tile, now + *id as f64 * 0.37);
+                }
                 let shown = bars >= BARS_ALL || bars >= BARS_FRIENDS && friend;
                 if shown && r.hp31() < 31 {
                     health_bar(c, sx, sy + mid - top - (0.2 * v.tile) as i32, (0.9 * v.tile) as i32, r.hp31(), 0x58D36E);
@@ -570,6 +576,10 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 if let Some(col) = ring {
                     let beat = 1.0 + ((now * 4.0).sin() as f32) * 0.04;
                     c.ring(sx as f32, (sy + mid) as f32 - reach * 0.5, reach * 1.25 * beat, 2.5, col, 200);
+                }
+                // Its statuses (protocol 122 marks), standing at its feet like your own (FX-006).
+                if let Some(&bits) = g.marks.get(id) {
+                    art.props.marks(c, bits, sx, sy + mid + (0.1 * v.tile) as i32, v.tile, now + *id as f64 * 0.37);
                 }
                 if r.stunned() && art.props.status_fx(c, crate::props::SF_STUN, sx, top - 2, v.tile, now + *id as f64 * 0.37, 256) {
                     // Stars circling over its head (PVFX status/stun-stars).
@@ -906,60 +916,25 @@ fn combat_flash(c: &mut Canvas, art: &Art, v: &View, fx: &crate::vfx::Vfx, t: f3
     let tile = v.tile;
     let fade = 1.0 - t;
     match fx.kind {
-        VfxKind::Impact(color) => {
-            // A white-hot core with a four-point glint, a ring opening out, and sparks
-            // streaking away from it and falling.
-            if t < 0.5 {
-                let k = 1.0 - t / 0.5;
-                c.disc(sx, sy, tile * 0.3 * k, color, (170.0 * k) as u32);
-                c.disc(sx, sy, tile * 0.15 * k, 0xFFFFFF, (250.0 * k) as u32);
-                for (dx, dy) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
-                    for j in 1..=4 {
-                        let d = tile * 0.11 * j as f32 * (0.6 + k);
-                        c.disc(sx + dx * d, sy + dy * d, (tile * 0.05 * k * (1.2 - j as f32 * 0.2)).max(0.8), 0xFFFFFF, (230.0 * k) as u32);
-                    }
-                }
-            }
-            c.ring(sx, sy, tile * (0.14 + 0.46 * t), 2.5, color, (220.0 * fade) as u32);
-            let seed = (fx.x * 13.7 + fx.y * 7.3).to_bits();
-            for k in 0..7u32 {
-                let a = (seed.wrapping_mul(2654435761).wrapping_add(k * 40503)) as f32 / u32::MAX as f32 * std::f32::consts::TAU + k as f32 * 0.9;
-                let speed = 0.55 + 0.45 * ((k * 7) % 5) as f32 / 4.0;
-                for j in 0..3 {
-                    // A streak: the spark and two fading points behind it.
-                    let tt = (t - j as f32 * 0.06).max(0.0);
-                    let d = tile * (0.12 + 0.85 * tt * speed);
-                    let (x, y) = (sx + a.cos() * d, sy + a.sin() * d + tile * 0.5 * tt * tt);
-                    let al = (255.0 * fade * (1.0 - j as f32 * 0.3)) as u32;
-                    c.disc(x, y, (tile * 0.045 * fade).max(1.0), if j == 0 { 0xFFFFFF } else { color }, al);
-                }
-            }
-        }
         VfxKind::Muzzle(color, aim) => {
-            // A cone of flame along the shot: hot white at the barrel, the round's colour beyond.
+            // The flash (PVFX scifi/muzzle-flash, turned to the shot) at the weapon's tip.
             let (dx, dy) = screen_dir(aim, v);
             let k = muzzle(dx, dy) / 0.55;
-            let at = |d: f32| (sx + dx * d * k * tile, sy + dy * d * k * tile);
-            let al = (256.0 * fade) as u32;
-            let (x, y) = at(0.75);
-            c.disc(x, y, tile * 0.13, color, al * 3 / 4);
-            let (x, y) = at(0.55);
-            c.disc(x, y, tile * 0.24, color, al);
-            c.disc(x, y, tile * 0.13, 0xFFF6D8, al);
-            let (x, y) = at(0.4);
-            c.disc(x, y, tile * 0.5, color, al / 6);
+            let (x, y) = (sx + dx * 0.5 * k * tile, sy + dy * 0.5 * k * tile);
+            if let Some(m) = &art.props.muzzle {
+                let f = m.facing_frame(dy.atan2(dx));
+                m.draw(c, f, x.round() as i32, y.round() as i32, tile, 1.0, &Look { alpha: (256.0 * fade) as u32, ..Look::PLAIN });
+            } else {
+                c.disc(x, y, tile * 0.2, color, (256.0 * fade) as u32);
+            }
         }
         VfxKind::Burst(k) => {
             // Bursts on a character sit at its feet (a position is the middle of a body); a
             // smite lands where the bolt struck.
-            let foot = if k == crate::props::SMITE { 0.0 } else { 0.4 * tile };
+            let foot = if k == crate::props::SMITE || (crate::props::FX_HIT_0..crate::props::FX_CAST_0).contains(&k) { 0.0 } else { 0.4 * tile };
             if !art.props.burst(c, k, sx, sy + foot, tile, t) {
                 c.ring(sx, sy, tile * (0.3 + 0.6 * t), 2.0, 0xFFF2C0, (200.0 * fade) as u32);
             }
-        }
-        VfxKind::Cast(color) => {
-            c.ring(sx, sy, tile * (0.3 + 0.35 * t), 2.0, color, (200.0 * fade) as u32);
-            c.disc(sx, sy, tile * (0.3 + 0.2 * t), color, (60.0 * fade) as u32);
         }
         _ => {}
     }
@@ -1143,6 +1118,77 @@ mod device_art_tests {
                 std::fs::write(Path::new(dir).join(format!("devices-{sheet:02}.png")), lw_draw::png::encode_rgb(c.w, c.h, &c.px)).unwrap();
                 std::fs::write(Path::new(dir).join(format!("devices-{sheet:02}.txt")), names.join("\n")).unwrap();
             }
+        }
+    }
+
+    /// FX-006: every burst, status loop and mark drawn on a stand-in body (the training dummy)
+    /// at 48 px a tile, on its layer and at the point the game anchors it, five moments across
+    /// its life per row. LOTL_FX_SHOTS=dir saves fx.png and fx.txt (a row's name per line).
+    #[test]
+    fn fx_sheet_draws() {
+        use crate::props::{BURSTS, FX_CAST_0, FX_HIT_0, MARK_FX, SMITE, STATUS_FX};
+        let (_, mut props) = pack();
+        const TILE: f32 = 48.0;
+        props.rescale(TILE as i32);
+        // (name, kind 0 burst / 1 self loop / 2 mark / 3 muzzle, index, under the body)
+        let mut rows: Vec<(String, u8, usize, bool)> = vec![];
+        for (i, (n, _, _)) in BURSTS.iter().enumerate() {
+            rows.push((format!("{n} (burst)"), 0, i, false));
+        }
+        for (i, (n, _)) in STATUS_FX.iter().enumerate() {
+            rows.push((format!("{n} (on you)"), 1, i, matches!(i, crate::props::SF_HASTE | crate::props::SF_POWER | crate::props::SF_BERSERK | crate::props::SF_REGEN)));
+        }
+        for (i, (n, _)) in MARK_FX.iter().enumerate() {
+            rows.push((format!("{n} (mark on others)"), 2, i, false));
+        }
+        rows.push(("fx-muzzle (facing right)".into(), 3, 0, false));
+        let cell = (2.5 * TILE) as i32;
+        let high = (3.0 * TILE) as i32;
+        let mut c = Canvas::new(cell as usize * 5, high as usize * rows.len());
+        c.fill(0, 0, c.w as i32, c.h as i32, 0x3C5A34);
+        for x in (0..c.w as i32).step_by(TILE as usize) {
+            c.fill(x, 0, 1, c.h as i32, 0x46663E);
+        }
+        let body = props.device("decoy").map(|(p, _)| p);
+        for (r, (name, kind, i, under)) in rows.iter().enumerate() {
+            c.fill(0, r as i32 * high, c.w as i32, 1, 0x223322);
+            for k in 0..5 {
+                let t = k as f32 / 5.0 + 0.05;
+                let (x, y) = (k * cell + cell / 2, r as i32 * high + (1.7 * TILE) as i32);
+                let feet = y + (0.4 * TILE) as i32;
+                let draw_body = |c: &mut Canvas| {
+                    if let Some(b) = body {
+                        b.draw(c, 0, x, feet, TILE, 1.0, &Look::PLAIN);
+                    }
+                };
+                if !under {
+                    draw_body(&mut c);
+                }
+                let before = c.px.clone();
+                let ok = match kind {
+                    0 => {
+                        let w = *i as u8;
+                        let foot = if w == SMITE || (FX_HIT_0..FX_CAST_0).contains(&w) { 0.0 } else { 0.4 * TILE };
+                        props.burst(&mut c, w, x as f32, y as f32 + foot, TILE, t)
+                    }
+                    1 if *i == crate::props::SF_STUN => props.status_fx(&mut c, *i, x, y - (0.9 * TILE) as i32, TILE, t as f64 * 1.3, 256),
+                    1 => props.status_fx(&mut c, *i, x, feet + (0.05 * TILE) as i32, TILE, t as f64 * 1.3, 140),
+                    2 => props.marks(&mut c, 1 << i, x, feet + (0.05 * TILE) as i32, TILE, t as f64 * 1.3),
+                    _ => {
+                        let m = props.muzzle.as_ref().unwrap();
+                        m.draw(&mut c, m.facing_frame(0.0), x + (0.5 * 0.9 * TILE) as i32, y, TILE, 1.0, &Look::PLAIN);
+                        true
+                    }
+                };
+                assert!(ok && c.px != before, "{name}: drew nothing");
+                if *under {
+                    draw_body(&mut c);
+                }
+            }
+        }
+        if let Ok(dir) = std::env::var("LOTL_FX_SHOTS") {
+            std::fs::write(Path::new(&dir).join("fx.png"), lw_draw::png::encode_rgb(c.w, c.h, &c.px)).unwrap();
+            std::fs::write(Path::new(&dir).join("fx.txt"), rows.iter().map(|r| r.0.as_str()).collect::<Vec<_>>().join("\n")).unwrap();
         }
     }
 }

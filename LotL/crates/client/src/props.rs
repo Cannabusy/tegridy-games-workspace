@@ -210,24 +210,54 @@ pub struct Props {
     pub gone: Vec<(String, u8)>,
     /// Effects shown while a status lasts, in the order of `STATUS_FX`.
     pub status_fx: Vec<Option<Prop>>,
+    /// A gun's flash, a frame per facing (`tools/import_vfx.py` MUZZLE).
+    pub muzzle: Option<Prop>,
+    /// Statuses seen on monsters and other players (protocol 122 marks), in the order of
+    /// `MARK_FX` (= `lw_shared::status::SHOWN`).
+    pub mark_fx: Vec<Option<Prop>>,
 }
+
+/// A loop per shown status, in `lw_shared::status::SHOWN` order: prop name, height in tiles.
+pub const MARK_FX: [(&str, f32); 17] = [
+    ("sf-slowed", 1.0),
+    ("sf-cursed", 0.9),
+    ("sf-weak", 0.7),
+    ("sf-exposed", 1.0),
+    ("sf-broken", 0.8),
+    ("sf-bleeding", 1.0),
+    ("sf-paralyzed", 1.1),
+    ("sf-poisoned", 1.2),
+    ("sf-stasis", 0.9),
+    ("sf-tslow", 0.9),
+    ("sf-locked", 1.0),
+    ("sf-power", 1.0),
+    ("sf-armor", 1.5),
+    ("sf-berserk", 1.3),
+    ("sf-regen", 1.3),
+    ("sf-haste", 0.8),
+    ("sf-inspired", 1.2),
+];
 
 /// Effects looped on a character while a status lasts (`tools/import_vfx.py` STATUS_FX):
 /// prop name, height in tiles.
-pub const STATUS_FX: [(&str, f32); 4] = [("sf-stun", 0.45), ("sf-haste", 0.8), ("sf-ward", 1.9), ("sf-cloak", 1.7)];
+pub const STATUS_FX: [(&str, f32); 8] = [("sf-stun", 0.45), ("sf-haste", 0.8), ("sf-ward", 1.9), ("sf-cloak", 1.7), ("sf-power", 1.0), ("sf-berserk", 1.3), ("sf-armor", 1.5), ("sf-regen", 1.3)];
 pub const SF_STUN: usize = 0;
 pub const SF_HASTE: usize = 1;
 pub const SF_WARD: usize = 2;
 pub const SF_CLOAK: usize = 3;
+pub const SF_POWER: usize = 4;
+pub const SF_BERSERK: usize = 5;
+pub const SF_ARMOR: usize = 6;
+pub const SF_REGEN: usize = 7;
 
 /// Spell bursts: prop name, height in tiles, seconds it plays.
 /// From `FX_POOF` on: PVFX Foundry effects (`tools/import_vfx.py` BURST_FX, S58 part 3).
-pub const BURSTS: [(&str, f32, f32); 19] = [
+pub const BURSTS: [(&str, f32, f32); 37] = [
     ("holy-nova", 2.6, 0.55),
     ("heal", 1.9, 0.66),
     ("smite", 1.5, 0.5),
     ("holy-shield", 2.0, 0.6),
-    ("dark-burst", 3.2, 0.56),
+    ("dark-burst", 2.6, 0.56),
     ("heavens-fury", 4.0, 0.75),
     ("grenade-blast", 4.2, 1.15),
     ("fx-poof", 0.9, 0.91),
@@ -242,7 +272,31 @@ pub const BURSTS: [(&str, f32, f32); 19] = [
     ("fx-power", 1.4, 0.98),
     ("fx-berserk", 1.5, 1.12),
     ("fx-shift", 1.5, 0.91),
+    // Where a shot strikes (`fxpick::impact`), played quickly so a fight stays readable.
+    ("fx-hit-spark", 0.8, 0.3),
+    ("fx-hit-bullet", 0.7, 0.3),
+    ("fx-hit-fire", 0.9, 0.36),
+    ("fx-hit-ice", 0.9, 0.34),
+    ("fx-hit-water", 0.9, 0.36),
+    ("fx-hit-nature", 0.7, 0.4),
+    ("fx-hit-lightning", 0.9, 0.3),
+    ("fx-hit-holy", 0.9, 0.36),
+    ("fx-hit-arcane", 0.9, 0.34),
+    ("fx-hit-shadow", 0.9, 0.34),
+    // A spell leaving its caster (`fxpick::cast`).
+    ("fx-cast-fire", 1.3, 0.45),
+    ("fx-cast-ice", 1.3, 0.45),
+    ("fx-cast-water", 1.3, 0.45),
+    ("fx-cast-nature", 1.3, 0.45),
+    ("fx-cast-lightning", 1.3, 0.45),
+    ("fx-cast-holy", 1.3, 0.45),
+    ("fx-cast-arcane", 1.3, 0.45),
+    ("fx-cast-shadow", 1.3, 0.45),
 ];
+/// The first impact burst; impacts run to `FX_CAST_0` (drawn centred where they struck).
+pub const FX_HIT_0: u8 = 19;
+/// The first cast burst.
+pub const FX_CAST_0: u8 = 29;
 pub const HOLY_NOVA: u8 = 0;
 pub const HEAL: u8 = 1;
 pub const SMITE: u8 = 2;
@@ -290,6 +344,19 @@ impl Props {
     pub fn status_fx(&self, c: &mut Canvas, which: usize, x: i32, y: i32, tile: f32, t: f64, alpha: u32) -> bool {
         let Some(Some(p)) = self.status_fx.get(which) else { return false };
         p.draw(c, p.frame_at(t), x, y, tile, 1.0, &Look { alpha, ..Look::PLAIN });
+        true
+    }
+
+    /// The statuses in `bits` (a protocol 122 mark) on a body centred at (x, y): one at a time,
+    /// a second each, so several never pile up into noise. False when none has art.
+    pub fn marks(&self, c: &mut Canvas, bits: u32, x: i32, y: i32, tile: f32, t: f64) -> bool {
+        let on: Vec<usize> = (0..MARK_FX.len()).filter(|i| bits & 1 << i != 0 && matches!(self.mark_fx.get(*i), Some(Some(_)))).collect();
+        if on.is_empty() {
+            return false;
+        }
+        let i = on[(t as usize) % on.len()];
+        let Some(Some(p)) = self.mark_fx.get(i) else { return false };
+        p.draw(c, p.frame_at(t), x, y, tile, 1.0, &Look { alpha: 170, ..Look::PLAIN });
         true
     }
 
@@ -345,6 +412,8 @@ impl Props {
             waystone: read("waystone", 2.2),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
             status_fx: STATUS_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
+            mark_fx: MARK_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
+            muzzle: read("fx-muzzle", 0.45),
             gone: match index.as_ref() {
                 Some(Json::Obj(entries)) => entries
                     .iter()
@@ -377,7 +446,7 @@ impl Props {
                 p.rescale(tile_px);
             }
         }
-        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.veins, &mut self.waystone, &mut self.hideout].into_iter().chain(self.keepers.iter_mut()).flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.veins, &mut self.waystone, &mut self.hideout, &mut self.muzzle].into_iter().chain(self.keepers.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
         for (_, p) in self.stations.iter_mut().chain(self.dummies.iter_mut()) {
@@ -386,7 +455,7 @@ impl Props {
         for (_, p, _) in self.devices.iter_mut() {
             p.rescale(tile_px);
         }
-        for p in self.bursts.iter_mut().chain(self.status_fx.iter_mut()).chain(self.portals.iter_mut()).flatten() {
+        for p in self.bursts.iter_mut().chain(self.status_fx.iter_mut()).chain(self.mark_fx.iter_mut()).chain(self.portals.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
     }

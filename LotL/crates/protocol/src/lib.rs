@@ -19,7 +19,26 @@ pub mod ws;
 
 pub use trade::*;
 
-pub const PROTOCOL: u8 = 121;
+pub const PROTOCOL: u8 = 122;
+
+/// Protocol 122 (S58 review, 2026-12-16): after a snapshot's volleys, its marks: a count (u8)
+/// and that many records of `MARK_BYTES`: entity id (u16) and the statuses others see on it
+/// (u32, `lw_shared::status::SHOWN` bits). Every snapshot lists the marks near the player
+/// afresh; an entity not listed shows none.
+pub const MARK_BYTES: usize = 6;
+/// The most marks in one snapshot.
+pub const MARK_CAP: usize = 120;
+
+pub fn write_mark(out: &mut Vec<u8>, id: u16, bits: u32) {
+    out.extend_from_slice(&id.to_le_bytes());
+    out.extend_from_slice(&bits.to_le_bytes());
+}
+
+/// The marks at the end of a snapshot (`rest` starts at the count), as (id, bits).
+pub fn read_marks(rest: &[u8]) -> Vec<(u16, u32)> {
+    let Some(&n) = rest.first() else { return Vec::new() };
+    rest[1..].chunks_exact(MARK_BYTES).take(n as usize).map(|r| (u16::from_le_bytes([r[0], r[1]]), u32::from_le_bytes([r[2], r[3], r[4], r[5]]))).collect()
+}
 
 /// A kernel position (4,096 units a tile) as it goes on the wire in snapshots and volleys:
 /// 1/16 tile in a u16 that wraps every 4,096 tiles (protocol 98). Nothing is sent farther
