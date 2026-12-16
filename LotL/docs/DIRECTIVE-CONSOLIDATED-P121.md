@@ -1,3 +1,13 @@
+> **Note added 2026-12-16 (not part of Austin's text):** Austin's amendment of 2026-12-16 04:34 UTC,
+> `docs/DIRECTIVE-AMENDMENT-P121-A.md`, supplements this directive and wins where priorities or
+> requirements conflict. Its §9 replaces the phase order of §44 below with Priorities 0 to 4:
+> P0 correctness, stability, transaction integrity, requirements reconciliation; P1 ability visual
+> effects, loot rarity progression, gathering production, refining and crafting recipes, upgrade
+> investment, approved resident economy corrections; P2 editor, equipment measurements, Druid and
+> Bard, Convergence and Demon Pit, Abyss; P3 dungeon coins, recurring rewards, membership and pass,
+> item valuations, simulations, market analytics; P4 integration, load tests, real-client
+> validation, release preparation. The permanent register is `docs/requirements-register.md`.
+
 # Land of the Lost - Consolidated Engineering, Economy and Market Development Directive
 
 ## 1. Instructions and authorization

@@ -13,6 +13,16 @@ conflict still hold (content freeze, provisional economy values, experimental co
 payment processing, no Steam, private VPS deploys after regression with backups and rollback).
 Work its phases A to H in order (§44); report per §46.
 
+**Amendment A (2026-12-16 04:34 UTC, `docs/DIRECTIVE-AMENDMENT-P121-A.md`) wins on conflicts and
+replaces the phase order with Priorities 0-4 (its §9).** Austin's playtest on the live build: in
+D1-D10 Legendary and Divine drops are far too common (over 200M guide value in about 5 minutes;
+D14-D20 feels closer); hideout upgrades reach Divine far too easily; ore is far too fast (target
+2-3 h per 999 stack); the new ores, bars and smelting are not used by crafting or upgrade recipes;
+the thrown grenade on the ground is still a plain circle (its explosion has art), and other
+classes have the same gap. Every table in the amendment is a candidate, not an approved value.
+The permanent requirements register `docs/requirements-register.md` is the checklist every session
+keeps current; nothing is marked done without verification evidence.
+
 - **Live on the private VPS:** 8bf5ec9 (Phase A), released 2026-12-16 01:17 UTC, run 49683913729;
   protocol 121. VPS `slow.log` after the release held only the old pre-S49 status+friends
   entries. The audit package and calculator in Austin's files are still from a3bdb64 (same game
