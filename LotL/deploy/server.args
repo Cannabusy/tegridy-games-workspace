@@ -31,3 +31,7 @@
 # REV-014 (2026-12-16): the Legendary to Divine forge step also burns a drop-only Divine Catalyst
 # (10x the Divine gear chance), so crafted Divines stay weeks to months away at danger 1-10.
 --divine-catalyst
+#
+# REV-017 (2026-12-16): Abyss last boss on its own finale row: 0.10 Legendary and 0.015 Divine a
+# clear (e2eaaa4), about 1.5x D20 ordinary farming over a realm's cycle.
+--abyss-finale
