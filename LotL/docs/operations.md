@@ -81,7 +81,8 @@ worlds.cfg, server.args, VERSION) in `~/rollback/<old commit>-<time>/` and every
 `~/backups/pre-release-<time>-<old commit>.tgz`; the five newest of each are kept.
 
 **Rolling back** (DR-02 guard, stream A): dispatch the release workflow with `build_ref` set to
-the earlier commit's full sha. That builds and publishes the older server and client together
+the earlier commit's full sha (only commits from `d41873e` on: older ones have no
+`deploy/update-signing.pub`, so the workflow's linux job fails before anything changes). That builds and publishes the older server and client together
 (an old server lets in only its own client), and before anything changes its **Market rollback
 guard** step runs: when the build being released reads only plain Market codes (no
 `town::listing`, protocol 126 and before) and the live build knows `--rollback-check`, it runs
