@@ -68,8 +68,11 @@ change classes. Move items between sections as work lands, with the date.
   by default (`druid_forms_c`, `inspired_dmg`); piercing re-hit bug on big enemies fixed
   (STAB-013); danger 10-20 dungeons measured (dungeon boss loot an hour is about a tenth of
   open-world farming at the same danger: a decision for the economy thread and Austin); three
-  builds per class measured. Still open: Convergence route-planning controller (DUNG-002),
-  editor overlay step 1 (EDIT-002). docs/class-druid-bard-dr12-2026-12-16.md,
+  builds per class measured. Still open: Convergence route-planning controller (DUNG-002).
+- **Live dungeon editor (EDIT-001)**: step 1 built 2026-12-16 (EDIT-002): layout overlays
+  (`content/layouts/<id>.json`) laid on generated dungeon maps by server and client alike
+  (world.md "Layout overlays"). Next: step 2, editing overlays offline in `lotl-editor`
+  (EDIT-003); step 3, live admin mode with save and revert (EDIT-004). docs/class-druid-bard-dr12-2026-12-16.md,
   docs/dungeon-progression-dr12-2026-12-16.md, docs/class-builds-dr12-2026-12-16.md.
 
 **Stream A, persistence and server authority (2026-12-16, DR-10).** Done and live with protocol 127 (run 49851793512): loot bags saved with their owner (D4, PERSIST-014), wall-clock station and incubator timers (STAB-010), the hand-over (STAB-003), recall rules (STAB-005), death edge cases (STAB-006), client-authority audit (STAB-012), item ids shown to the owner and kept on every path (PERSIST-008), the Market rarity rollback guard in the release workflow, the Market history message. `tools/persist-suite.sh` runs the whole persistence and concurrency suite (PERSIST-009), real sockets included. CLIENT-007 is deferred to the UI polish pass (Austin).

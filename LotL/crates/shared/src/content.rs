@@ -146,6 +146,8 @@ pub struct Files {
     pub enemies: String,
     pub skins: String,
     pub world: String,
+    /// Layout overlays (`layout.rs`): `layouts/<dungeon-id>.json`, as (dungeon id, text).
+    pub layouts: Vec<(String, String)>,
 }
 
 pub const FILE_NAMES: [&str; 4] = ["shots.json", "enemies.json", "skins.json", "world.json"];
@@ -203,6 +205,8 @@ pub struct Content {
     /// `shot::PLAYER_SHOTS` and `CLASS_SKINS`, found in this pack.
     pub player_shots: [u16; PLAYER_SHOTS.len()],
     pub class_skins: [u16; CLASS_SKINS.len()],
+    /// Hand edits laid over generated dungeon maps (`layout.rs`, EDIT-002), in dungeon order.
+    pub layouts: Vec<crate::layout::Overlay>,
     /// Identifies the rules of this pack (shots, enemies, world): a client and a server must
     /// agree on it, since both simulate from it. Art is not part of it.
     pub hash: u64,
@@ -1287,7 +1291,15 @@ impl Content {
                 return Err(format!("world.json: feat \"{}\": a name is at most 40 letters, a title 24", f.id));
             }
         }
-        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, blueprints, feats, pools, pool_rolls, ..Content::default() };
+        let mut layouts = Vec::with_capacity(files.layouts.len());
+        for (name, text) in &files.layouts {
+            let o = crate::layout::Overlay::parse(text).map_err(|e| format!("layouts/{name}.json: {e}"))?;
+            if o.dungeon != *name {
+                return Err(format!("layouts/{name}.json: is for \"{}\"; the file must be named after its dungeon", o.dungeon));
+            }
+            layouts.push(o);
+        }
+        let mut content = Content { items, shots, monsters, rigs, skins, dungeons, tiers, lairs, pois, regions, weapon_fx, devices, forms, sets, blueprints, feats, pools, pool_rolls, layouts, ..Content::default() };
         content.link()?;
         Ok(content)
     }
@@ -1390,8 +1402,29 @@ impl Content {
         for (i, id) in CLASS_SKINS.iter().enumerate() {
             self.class_skins[i] = self.skins.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a skin called \"{id}\""))? as u16;
         }
+        // Layout overlays: one a dungeon, for a dungeon with an ordinary instance (not the
+        // Abyss), kept in dungeon order so the pack hashes the same however they were read.
+        for o in &self.layouts {
+            let d = self.dungeons.iter().find(|d| d.id == o.dungeon).ok_or_else(|| format!("layouts/{}.json: no dungeon \"{}\" in world.json", o.dungeon, o.dungeon))?;
+            if d.legendary {
+                return Err(format!("layouts/{}.json: the Abyss's stages take no overlay yet", o.dungeon));
+            }
+        }
+        let row = |o: &crate::layout::Overlay| self.dungeons.iter().position(|d| d.id == o.dungeon);
+        let mut layouts = std::mem::take(&mut self.layouts);
+        layouts.sort_by_key(|o| row(o));
+        unique(&layouts.iter().map(|o| o.dungeon.as_str()).collect::<Vec<_>>(), "layouts")?;
+        self.layouts = layouts;
         let files = self.to_files();
-        self.hash = fnv(&files.world, fnv(&files.enemies, fnv(&files.shots, 0xCBF2_9CE4_8422_2325)));
+        let mut hash = fnv(&files.world, fnv(&files.enemies, fnv(&files.shots, 0xCBF2_9CE4_8422_2325)));
+        // A pack without overlays (or with only empty ones, which change nothing) hashes as
+        // it always did.
+        for (o, (name, text)) in self.layouts.iter().zip(&files.layouts) {
+            if !o.edits.is_empty() {
+                hash = fnv(text, fnv(name, hash));
+            }
+        }
+        self.hash = hash;
         Ok(())
     }
 
@@ -1399,7 +1432,16 @@ impl Content {
     pub fn load(dir: &FsPath) -> Result<Content, String> {
         let read = |name: &str| crate::pak::read_to_string(dir.join(name)).map_err(|e| format!("{}: {e}", dir.join(name).display()));
         let items = crate::pak::read_to_string(dir.join(ITEMS_FILE)).unwrap_or_default();
-        Content::parse(&Files { items, shots: read(FILE_NAMES[0])?, enemies: read(FILE_NAMES[1])?, skins: read(FILE_NAMES[2])?, world: read(FILE_NAMES[3])? })
+        let mut layouts = Vec::new();
+        let ldir = dir.join(crate::layout::DIR);
+        if crate::pak::is_dir(&ldir) {
+            for path in crate::pak::read_dir(&ldir).map_err(|e| format!("{}: {e}", ldir.display()))? {
+                let Some(name) = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".json")) else { continue };
+                let text = crate::pak::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                layouts.push((name.to_string(), text));
+            }
+        }
+        Content::parse(&Files { items, shots: read(FILE_NAMES[0])?, enemies: read(FILE_NAMES[1])?, skins: read(FILE_NAMES[2])?, world: read(FILE_NAMES[3])?, layouts })
     }
 
     /// Write a pack to a folder. Each file is written beside the old one and then swapped in,
@@ -1409,6 +1451,16 @@ impl Content {
         for (name, text) in FILE_NAMES.iter().chain([&ITEMS_FILE]).zip([&files.shots, &files.enemies, &files.skins, &files.world, &files.items]) {
             let (path, tmp) = (dir.join(name), dir.join(format!("{name}.tmp")));
             std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        // Overlays the pack holds. A file whose overlay was taken out of the pack is left for
+        // the editor to remove on purpose (`layouts/` is never swept here).
+        if !files.layouts.is_empty() {
+            let ldir = dir.join(crate::layout::DIR);
+            std::fs::create_dir_all(&ldir).map_err(|e| format!("{}: {e}", ldir.display()))?;
+            for (name, text) in &files.layouts {
+                let (path, tmp) = (ldir.join(format!("{name}.json")), ldir.join(format!("{name}.json.tmp")));
+                std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
         }
         Ok(())
     }
@@ -1489,6 +1541,12 @@ impl Content {
     #[inline]
     pub fn dungeon(&self, kind: u8) -> &DungeonDef {
         &self.dungeons[kind as usize % self.dungeons.len().max(1)]
+    }
+
+    /// Dungeon `kind`'s layout overlay, if it has one (`layout.rs`).
+    pub fn layout(&self, kind: u8) -> Option<&crate::layout::Overlay> {
+        let id = &self.dungeons.get(kind as usize)?.id;
+        self.layouts.iter().find(|o| o.dungeon == *id)
     }
 
     /// What roams a spot of danger ring `tier` in region `theme`: one of the region's own
@@ -1972,13 +2030,46 @@ impl Content {
         }
         let world = obj(world_fields);
 
-        Files { items: self.items.write(), shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write() }
+        let layouts = self.layouts.iter().map(|o| (o.dungeon.clone(), o.to_json().write())).collect();
+        Files { items: self.items.write(), shots: shots.write(), enemies: enemies.write(), skins: skins.write(), world: world.write(), layouts }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Layout overlays (EDIT-002): a pack without any hashes exactly as before they existed;
+    /// one with an overlay reads, writes back the same and hashes differently; overlays for no
+    /// dungeon, under the wrong file name, twice, or for the Abyss are refused.
+    #[test]
+    fn layout_overlays_read_write_and_hash() {
+        let a = Content::shipped();
+        let files = a.to_files();
+        assert!(files.layouts.is_empty(), "no overlays are shipped yet");
+        assert_eq!(a.hash, fnv(&files.world, fnv(&files.enemies, fnv(&files.shots, 0xCBF2_9CE4_8422_2325))), "without overlays the hash is the old one");
+        let d = a.dungeons.iter().position(|d| !d.legendary).unwrap();
+        let id = a.dungeons[d].id.clone();
+        let text = format!(r#"{{ "dungeon": "{id}", "edits": [{{ "op": "tile", "kind": "rubble", "from": "entrance", "x": -1, "y": -1, "w": 3, "h": 3 }}] }}"#);
+        let with = Files { layouts: vec![(id.clone(), text.clone())], ..files.clone() };
+        let b = Content::parse(&with).expect("an overlay reads");
+        assert_eq!(b.layout(d as u8).map(|o| o.edits.len()), Some(1));
+        assert_ne!(b.hash, a.hash, "the overlay is part of the rules both sides must share");
+        assert_eq!(Content::parse(&b.to_files()).unwrap(), b);
+        // Saved to a folder and loaded back, the overlay comes too.
+        let dir = std::env::temp_dir().join(format!("lotl-layout-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        b.save(&dir).unwrap();
+        assert!(dir.join("layouts").join(format!("{id}.json")).is_file());
+        assert_eq!(Content::load(&dir).unwrap().hash, b.hash);
+        let _ = std::fs::remove_dir_all(&dir);
+        let refused = |layouts: Vec<(String, String)>| Content::parse(&Files { layouts, ..files.clone() }).is_err();
+        assert!(refused(vec![("elsewhere".into(), text.clone())]), "file named after another dungeon");
+        assert!(refused(vec![("no-such".into(), text.replace(&id, "no-such"))]), "no such dungeon");
+        if let Some(abyss) = a.dungeons.iter().find(|d| d.legendary) {
+            assert!(refused(vec![(abyss.id.clone(), text.replace(&id, &abyss.id))]), "the Abyss takes none yet");
+        }
+    }
 
     #[test]
     fn the_shipped_pack_reads_and_writes_back_the_same() {

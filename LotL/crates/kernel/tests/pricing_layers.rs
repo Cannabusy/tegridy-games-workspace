@@ -12,7 +12,7 @@ use std::sync::Arc;
 fn a_rows_guide_moves_only_the_guide() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
     let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap();
-    let files = |items: String| Files { items, shots: read(FILE_NAMES[0]), enemies: read(FILE_NAMES[1]), skins: read(FILE_NAMES[2]), world: read(FILE_NAMES[3]) };
+    let files = |items: String| Files { items, shots: read(FILE_NAMES[0]), enemies: read(FILE_NAMES[1]), skins: read(FILE_NAMES[2]), world: read(FILE_NAMES[3]), layouts: Vec::new() };
     let shipped = read("items.json");
     let c = Content::parse(&files(shipped.clone())).unwrap();
     let sword = item::weapon_in(item::SWORD, 3);

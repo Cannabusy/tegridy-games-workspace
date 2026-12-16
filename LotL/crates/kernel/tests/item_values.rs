@@ -8,7 +8,7 @@ use lw_kernel::{item, town};
 fn a_rows_value_sets_what_the_item_is_worth() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
     let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap();
-    let files = |items: String| Files { items, shots: read(FILE_NAMES[0]), enemies: read(FILE_NAMES[1]), skins: read(FILE_NAMES[2]), world: read(FILE_NAMES[3]) };
+    let files = |items: String| Files { items, shots: read(FILE_NAMES[0]), enemies: read(FILE_NAMES[1]), skins: read(FILE_NAMES[2]), world: read(FILE_NAMES[3]), layouts: Vec::new() };
     let shipped = read("items.json");
     Content::parse(&files(shipped.clone())).unwrap();
     let sword = item::weapon_in(item::SWORD, 3);

@@ -246,7 +246,7 @@ fn fixed_and_random_aim_and_bullet_budgets() {
     println!("bullet budgets: the heaviest shipped enemies are {:?}", &peaks[..5]);
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
     let read = |n: usize| std::fs::read_to_string(dir.join(lw_kernel::content::FILE_NAMES[n])).unwrap();
-    let tight = lw_kernel::content::Files { items: String::new(), shots: read(0), enemies: read(1).replacen("\"id\": \"the-bruiser\",", "\"id\": \"the-bruiser\", \"bullet_budget\": 2,", 1), skins: read(2), world: read(3) };
+    let tight = lw_kernel::content::Files { items: String::new(), shots: read(0), enemies: read(1).replacen("\"id\": \"the-bruiser\",", "\"id\": \"the-bruiser\", \"bullet_budget\": 2,", 1), skins: read(2), world: read(3), layouts: Vec::new() };
     let err = Content::parse(&tight).err().expect("a budget of 2 is refused");
     println!("bullet budgets: {err}");
     assert!(err.contains("bullet_budget"));

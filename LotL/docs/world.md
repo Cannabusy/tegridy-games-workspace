@@ -187,6 +187,20 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Overgrown dungeons**: 2 per realm at world creation, in the outer rings (9 and out), portal
   never runs out, a fresh instance reopens behind it. No key or drop leads there. The portal
   shows its stage (overgrown, torn, torn and crackling) by tier and whether someone is inside.
+- **Layout overlays** (EDIT-002, 2026-12-16; `shared/src/layout.rs`): a dungeon may have
+  `content/layouts/<dungeon-id>.json`, hand edits laid on every opening's generated map in
+  order: `tile` (ground kind over a rectangle: a texture swap, or wall/lava to block), `prop`
+  (one decor prop by name on a tile, or `"remove": true` to clear a rectangle of scenery; looks
+  only, never blocks) and `spawn` (move minion home 0-11). Positions count from an anchor of
+  the generated map (`corner`, `entrance`, `boss`, `home-N`) so they follow their room when the
+  seed changes. Edits stay inside the slot's rock ring. After the edits the map must still
+  work (entrance, boss and homes open, boss reachable, the residents' way through clear); a
+  seed whose map cannot take the overlay gets the plain generated map: whole or nothing, the
+  same on server (`World::open_pocket`) and client (`Game` stepping in), both via
+  `Terrain::carve_with`. Overlays are part of the content hash (a pack without any, or with
+  only empty ones, hashes as before). Limits: 4,096 edits, 512 placed props. Not yet: `grow`
+  (bigger maps need a bigger instance slot, DUNG-001), overlays on the Abyss stages, the
+  editor (EDIT-003) and live admin mode (EDIT-004). No dungeon ships an overlay yet.
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
   [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
 

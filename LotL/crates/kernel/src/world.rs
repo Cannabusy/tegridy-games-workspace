@@ -4960,7 +4960,8 @@ impl World {
         let (first, count) = (self.instances[i].first as usize, self.instances[i].count as usize);
         // A map of its own, generated for this opening and no other.
         let layout = (roll(self.cfg.seed ^ 0xD0_0D, tick, i as u32) >> 16) as u32;
-        self.terrain.carve_styled(i, layout as u64, self.content.dungeon(kind).style);
+        // Then its hand edits, if it has a layout overlay (EDIT-002): the client lays the same.
+        self.terrain.carve_with(i, layout as u64, self.content.dungeon(kind).style, self.content.layout(kind));
         let life = if legendary { self.tune.get(tn::ABYSS_SECS) as u32 } else { self.tune.get(tn::DUNGEON_SECS) as u32 };
         self.instances[i] = Instance { open: true, dungeon: kind, close_at: tick + secs(life), first: first as u32, count: count as u32, seed: layout, opened: tick };
         // Stage by stage: the Abyss's stages are the legendary chain's dungeons in turn.

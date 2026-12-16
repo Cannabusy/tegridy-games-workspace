@@ -106,6 +106,8 @@ impl Sim {
             enemies: include_str!("../../../../content/enemies.json").to_string(),
             skins: include_str!("../../../../content/skins.json").to_string(),
             world: include_str!("../../../../content/world.json").to_string(),
+            // Loot does not read dungeon layout overlays (EDIT-002).
+            layouts: Vec::new(),
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);

@@ -293,11 +293,16 @@ pub struct Pocket {
     pub gates: Vec<(i32, i32, i32, i32)>,
     /// How it was laid out (`dens::DEN`, ...): which scenery the client scatters in it.
     pub style: u8,
+    /// From its dungeon's layout overlay (`layout.rs`), in map tiles: props placed by hand
+    /// (x, y, name in the decor index), sorted by (y, x), and rectangles (x0, y0, x1, y1,
+    /// inclusive) where no scenery is scattered. Looks only.
+    pub props: Vec<(i32, i32, String)>,
+    pub bare: Vec<(i32, i32, i32, i32)>,
 }
 
 impl Pocket {
     fn empty() -> Pocket {
-        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new(), elites: Vec::new(), gates: Vec::new(), style: 0 }
+        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new(), elites: Vec::new(), gates: Vec::new(), style: 0, props: Vec::new(), bare: Vec::new() }
     }
 
     pub fn contains_tile(&self, x: i32, y: i32) -> bool {
@@ -692,6 +697,50 @@ impl Terrain {
         self.carve_styled(slot, seed, crate::dens::CAVE)
     }
 
+    /// Carve dungeon instance `slot` in `style`, then lay its dungeon's overlay on it
+    /// (`layout.rs`, EDIT-002). The overlay applies whole or not at all: when this seed's map
+    /// cannot take it (an edit would block the way through), the plain generated map stays and
+    /// this says false. The server (opening an instance) and the client (stepping in) both
+    /// call this with the same content, so both get the same map.
+    pub fn carve_with(&mut self, slot: usize, seed: u64, style: u8, overlay: Option<&crate::layout::Overlay>) -> bool {
+        self.carve_styled(slot, seed, style);
+        let Some(o) = overlay.filter(|o| !o.edits.is_empty()) else { return true };
+        if slot < REALMS || slot >= self.pockets.len() || slot == self.hideout_slot() {
+            return false;
+        }
+        let Some(base) = self.layout_base(slot) else { return false };
+        let Ok(laid) = o.apply(&base) else { return false };
+        let p = &self.pockets[slot];
+        let (px, py) = p.corner;
+        let centre = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
+        let homes: Vec<V2> = laid.homes.iter().map(|&h| centre(h)).collect();
+        for y in 0..POCKET {
+            for x in 0..POCKET {
+                self.set_tile(px + x, py + y, laid.tiles[(y * POCKET + x) as usize]);
+            }
+        }
+        let p = &mut self.pockets[slot];
+        p.homes = homes;
+        p.props = laid.props.into_iter().map(|(x, y, n)| (px + x, py + y, n)).collect();
+        p.bare = laid.bare.into_iter().map(|(x0, y0, x1, y1)| (px + x0, py + y0, px + x1, py + y1)).collect();
+        true
+    }
+
+    /// Dungeon instance `slot`'s generated map in its local tiles, as an overlay is laid on it
+    /// (`layout::Base`). None for the Abyss and the hideout, or a slot not carved.
+    pub fn layout_base(&self, slot: usize) -> Option<crate::layout::Base> {
+        let p = self.pockets.get(slot).filter(|p| slot >= REALMS && p.size == (POCKET, POCKET))?;
+        let (px, py) = p.corner;
+        let local = |v: V2| ((v.x >> FX_SHIFT) - px, (v.y >> FX_SHIFT) - py);
+        let mut tiles = Vec::with_capacity((POCKET * POCKET) as usize);
+        for y in 0..POCKET {
+            for x in 0..POCKET {
+                tiles.push(self.tile(px + x, py + y));
+            }
+        }
+        Some(crate::layout::Base { tiles, entrance: local(p.entrance), boss: local(p.boss), homes: p.homes.iter().map(|&h| local(h)).collect(), path: p.path.iter().map(|&q| local(q)).collect() })
+    }
+
     /// Carve a dungeon laid out in `style` (`dens`): a den, a warren, a stronghold... The
     /// server and the client both carve with the style of the dungeon the portal leads to.
     pub fn carve_styled(&mut self, slot: usize, seed: u64, style: u8) {
@@ -792,6 +841,7 @@ impl Terrain {
             path: l.path.iter().map(|&p| at(p)).collect(),
             elites: l.elites,
             gates: l.gates.iter().map(|&(x0, y0, x1, y1)| (px + x0, py + y0, px + x1, py + y1)).collect(),
+            ..Pocket::empty()
         };
     }
 
@@ -1720,6 +1770,61 @@ mod tests {
 
     /// Every dungeon style carved into a real map can be walked from the entrance to the
     /// boss, and the bigger lairs still fit in every ring of a full-sized realm.
+    /// Layout overlays (EDIT-002) on real generated dungeons of every style: none, or an
+    /// empty one, leaves the map exactly as generated; one that keeps the map working applies
+    /// on every seed; one that blocks the way in is refused whole and the plain map stays.
+    #[test]
+    fn layout_overlays_apply_whole_or_not_at_all() {
+        use crate::layout::{Anchor, At, Edit, Overlay};
+        let mut t = Terrain::generate(7, 1920, &[]);
+        let slot = REALMS + 1;
+        let at = |from, x, y| At { from, x, y };
+        let empty = Overlay { dungeon: "x".into(), edits: Vec::new() };
+        let dress = Overlay {
+            dungeon: "x".into(),
+            edits: vec![
+                Edit::Tile { at: at(Anchor::Entrance, -1, -1), w: 3, h: 3, kind: RUBBLE },
+                Edit::Bare { at: at(Anchor::Boss, -3, -3), w: 7, h: 7 },
+                Edit::Prop { at: at(Anchor::Entrance, 0, -1), sprite: "skull".into() },
+                Edit::Spawn { home: 0, at: at(Anchor::Home(1), 0, 0) },
+            ],
+        };
+        let block = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: at(Anchor::Entrance, 0, 0), w: 1, h: 1, kind: WALL }] };
+        // The slot as it stands: its tiles and places (the rest of the map is never touched:
+        // every write goes through the slot's own grid), and the overlay's scenery.
+        let state = |t: &Terrain| {
+            let p = &t.pockets[slot];
+            (t.layout_base(slot).unwrap(), p.props.clone(), p.bare.clone(), p.homes.clone())
+        };
+        let outside = |t: &Terrain| (t.tile(t.pockets[slot].corner.0 - 1, t.pockets[slot].corner.1 + 3), t.tile(t.pockets[slot].corner.0 + POCKET, t.pockets[slot].corner.1 + 3));
+        let around = outside(&{
+            let mut u = t.clone();
+            u.carve_styled(slot, 0, 0);
+            u
+        });
+        for style in 0..crate::dens::STYLES as u8 {
+            for seed in 0..8 {
+                t.carve_styled(slot, seed, style);
+                let plain = state(&t);
+                for o in [None, Some(&empty)] {
+                    assert!(t.carve_with(slot, seed, style, o));
+                    assert_eq!(state(&t), plain, "style {style} seed {seed}");
+                }
+                assert!(!t.carve_with(slot, seed, style, Some(&block)), "style {style} seed {seed}: a walled entrance is refused");
+                assert_eq!(state(&t), plain);
+                assert!(t.carve_with(slot, seed, style, Some(&dress)), "style {style} seed {seed}");
+                let p = t.pockets[slot].clone();
+                let (ex, ey) = (p.entrance.x >> FX_SHIFT, p.entrance.y >> FX_SHIFT);
+                assert_eq!(t.tile(ex, ey), RUBBLE);
+                assert_eq!(p.props, vec![(ex, ey - 1, "skull".to_string())]);
+                assert_eq!(p.homes[0], plain.3[1]);
+                assert_eq!(p.bare.len(), 1);
+                assert_eq!(outside(&t), around, "nothing outside the slot changes");
+                walks_through(&t, &p);
+            }
+        }
+    }
+
     #[test]
     fn styled_dungeons_walk_through_and_lairs_fit() {
         let mut a = Terrain::generate(42, 1920, &crate::content::Content::shipped().pois);

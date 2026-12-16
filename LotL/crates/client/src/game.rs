@@ -1152,7 +1152,7 @@ impl Game {
         if let Some(slot) = self.map.pocket_at(p) {
             let route = self.routes.get(&(slot as u8)).copied();
             if let Some((seed, kind)) = route.filter(|&(seed, _)| self.carved != Some((slot as u8, seed))) {
-                self.map.carve_styled(slot, seed as u64, self.content.dungeon(kind).style);
+                self.map.carve_with(slot, seed as u64, self.content.dungeon(kind).style, self.content.layout(kind));
                 (self.carved, self.dungeon) = (Some((slot as u8, seed)), Some(kind));
             }
         }

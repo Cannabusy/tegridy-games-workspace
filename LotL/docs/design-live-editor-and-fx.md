@@ -52,7 +52,13 @@ layout decision he wants to make with this editor, not a generator change made f
 ### Build order (estimate: 2-3 working sessions)
 
 1. Overlay format, apply-after-generation in `shared`, tests that an empty overlay changes no
-   generated map and seeded hashes stay equal.
+   generated map and seeded hashes stay equal. **Built 2026-12-16 (EDIT-002)**:
+   `shared/src/layout.rs`, `Terrain::carve_with`, `Content::layouts`; ops `tile`, `prop`
+   (place or remove, looks only) and `spawn` (move a home). Left for later: `grow` (needs a
+   larger instance slot), blocking props (use a wall or lava `tile`), adding spawn points
+   (an instance's monster count is fixed), the Abyss. Format in world.md "Layout overlays".
+   Note for step 3: the release workflow `rsync --delete`s `content/`, so a layout saved live
+   on the server is overwritten by the next release unless it is exported to the repo first.
 2. Editor (`lotl-editor`) support first, offline: open a dungeon, edit the overlay, preview.
    This alone lets Austin improve layouts and textures without the live mode.
 3. Live admin mode: wire messages (protocol bump), server validation, live apply, save and

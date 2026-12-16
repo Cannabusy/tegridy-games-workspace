@@ -5473,3 +5473,48 @@ Not done: Convergence route-planning controller (DUNG-002); editor overlay step 
 spans shared + client + server, better as its own batch); Bear form close-range control (needs
 a form on-hit status rule); a designed third build per class. Rollback: revert the commit; the
 knobs are 0 by default and tuning.cfg ignores unknown keys.
+
+## 2026-12-16: Live dungeon editor step 1, layout overlays (EDIT-002, "Build the live world and dungeon editor")
+
+What changed and why: Austin's continuation directive §6 asks to continue the approved live
+world/dungeon editor work. The approved plan (docs/design-live-editor-and-fx.md Part A) builds
+it in three steps; this batch is step 1 only (EDIT-002), the narrowest reading of the row.
+
+- **`crates/shared/src/layout.rs` (new)**: the overlay format and its one implementation.
+  `content/layouts/<dungeon-id>.json` holds edits laid in order on every opening's generated
+  map: `tile` (ground kind over a rectangle; 14 allowed kinds, wall and lava block), `prop`
+  (one decor prop by name, or `"remove": true` over a rectangle; looks only), `spawn` (move
+  minion home 0-11). Positions count from `corner`, `entrance`, `boss` or `home-N` of the
+  generated map, so edits follow their room across seeds. Rectangles are clipped inside the
+  slot's rock ring. `Overlay::apply` then checks the map still works (entrance, boss, homes
+  open; boss reachable; `Pocket::path` clear) and otherwise refuses the whole overlay for that
+  seed. Limits 4,096 edits, 512 props. `grow` is refused with a message (needs a larger
+  instance slot: DUNG-001 stays open).
+- **`Terrain::carve_with`** (terrain.rs): carve as before, then lay the overlay; on refusal the
+  plain map stays. `Terrain::layout_base` gives a slot's map in local tiles (for the editor
+  steps). `Pocket` gains `props` and `bare` (scenery only).
+- **Content** (content.rs): `Files.layouts`, `Content.layouts`, `Content::layout(kind)`;
+  `load` reads `layouts/*.json` (folder or content.pak), `save` writes them, `link` refuses an
+  overlay for a missing dungeon, under the wrong file name, twice, or for an Abyss stage. The
+  hash folds in non-empty overlays only, so the shipped pack (none) hashes exactly as before.
+  The client already refuses a server with another content hash (`S_WELCOME`), so no protocol
+  bump: no wire or save change.
+- **Callers (rule 2, small changes in systems owned by Rebuild classes and gear)**:
+  `World::open_pocket` and the client's carve on stepping in call `carve_with` with
+  `content.layout(kind)`; the client's `Decor::at` draws placed props and skips scattered
+  scenery on bare rectangles. kernel re-exports `layout`.
+
+Tests: `layout::tests` (4: empty overlay changes nothing, anchors and round trip, broken maps
+refused, bad files refused), `terrain::tests::layout_overlays_apply_whole_or_not_at_all`
+(every style x 8 seeds: none/empty identical to generated, a walled entrance refused with the
+plain map kept, a dressing overlay applied, nothing outside the slot touched, still walkable),
+`content::tests::layout_overlays_read_write_and_hash` (old hash unchanged, save/load, refusals),
+kernel `tests/layout_overlay.rs` (an instance opens with its overlay; monsters at moved homes;
+an empty overlay opens the identical instance and hash). Full `cargo test --release`: see the
+register row for the run. Persistence suite not run: no save or protocol change.
+
+Not done (next steps, already in the register): EDIT-003 offline editing in `lotl-editor`,
+EDIT-004 live admin mode (protocol bump, validation, save/revert, audit log). Note for
+EDIT-004: the release workflow `rsync --delete`s `content/`, so live-saved layouts must be
+exported to the repo before the next release. No dungeon ships an overlay. Rollback: revert
+the commit (no data written anywhere).

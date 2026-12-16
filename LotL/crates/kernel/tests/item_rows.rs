@@ -14,7 +14,7 @@ use std::sync::Arc;
 fn an_edited_row_changes_the_worn_item_in_the_world() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
     let read = |n: &str| std::fs::read_to_string(dir.join(n)).unwrap();
-    let files = |items: String| Files { items, shots: read(FILE_NAMES[0]), enemies: read(FILE_NAMES[1]), skins: read(FILE_NAMES[2]), world: read(FILE_NAMES[3]) };
+    let files = |items: String| Files { items, shots: read(FILE_NAMES[0]), enemies: read(FILE_NAMES[1]), skins: read(FILE_NAMES[2]), world: read(FILE_NAMES[3]), layouts: Vec::new() };
     let shipped = Content::parse(&files(read("items.json"))).unwrap();
     // As shipped, every tiered row agrees with the code. Only Untiered rows differ: each
     // has its own strength since protocol 86 (`tools/ut_budgets.py`).

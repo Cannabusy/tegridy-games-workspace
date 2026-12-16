@@ -15,6 +15,8 @@ use std::path::Path;
 #[derive(Default)]
 pub struct Decor {
     props: Vec<Prop>,
+    /// Each prop's name in the index, for props a layout overlay places by name.
+    names: Vec<String>,
     /// For each region: one prop per this many open tiles, and which props.
     themes: Vec<(u32, Vec<usize>)>,
     /// The same for each dungeon layout style (`dens::STYLE_IDS`, themes `dungeon-<style>`).
@@ -44,7 +46,7 @@ impl Decor {
         };
         let dungeons = lw_shared::dens::STYLE_IDS.iter().map(|s| theme(&format!("dungeon-{s}"))).collect();
         let themes = (0..THEMES).map(|t| theme(THEME_IDS[t])).collect();
-        Decor { props, themes, dungeons }
+        Decor { props, names, themes, dungeons }
     }
 
     pub fn rescale(&mut self, tile_px: i32) {
@@ -60,6 +62,13 @@ impl Decor {
         } else {
             // In a dungeon: its style's scenery (bones in a bear's den...), on any open ground.
             let p = map.pockets.iter().find(|p| p.contains_tile(x, y))?;
+            // Its layout overlay first (EDIT-002): props placed by hand, then bare ground.
+            if let Ok(i) = p.props.binary_search_by_key(&(y, x), |(px, py, _)| (*py, *px)) {
+                return self.names.iter().position(|n| *n == p.props[i].2).map(|k| (k, 0.5, 0.5));
+            }
+            if p.bare.iter().any(|&(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+                return None;
+            }
             let (every, list) = self.dungeons.get(p.style as usize)?;
             if *every == 0 || list.is_empty() || (y - 1..=y + 1).any(|yy| (x - 1..=x + 1).any(|xx| matches!(map.tile(xx, yy), WALL | LAVA))) {
                 return None;
