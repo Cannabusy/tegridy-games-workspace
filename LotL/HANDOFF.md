@@ -4514,3 +4514,8 @@ window lists only the eggs the Pet Sitter sells and the pass shows the capped eg
   (`Mode::Kind`); Back from the item list returns to it.
 - Item names in title case in rewards and missions (`journey::describe`, `mission_text`).
 - Not deployed.
+
+## 2026-12-16: REV-013, UI batch 3 approved; private release
+
+UI batch 3/3e approved for the private server under Austin's delegation (PROC-015); release
+dispatched with the approved economy (server.args) and effects work. UI-005 stays Partial.
