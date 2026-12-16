@@ -68,6 +68,9 @@ pub fn build(world: &World) -> PetFrame {
         let w = world.workshop(c.id);
         let from = f.bytes.len();
         w.encode(S_WORKSHOP, world.workshop_secs(c.id), &mut f.bytes);
+        // The world's crafting switches, so the client shows what the server will charge
+        // (`EconConfig::craft_bits`; older clients stop reading before it).
+        f.bytes.push(world.econ_cfg.craft_bits());
         f.shops[c.id as usize] = (w.rev, from as u32, (f.bytes.len() - from) as u32);
     }
     for (id, book) in world.pets.iter().enumerate() {
