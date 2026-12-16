@@ -35,3 +35,7 @@
 # REV-017 (2026-12-16): Abyss last boss on its own finale row: 0.10 Legendary and 0.015 Divine a
 # clear (e2eaaa4), about 1.5x D20 ordinary farming over a realm's cycle.
 --abyss-finale
+#
+# REV-019 (2026-12-16): the 95 Untiered items the acquisition review marked exclusive drop only from
+# their home rows and recipes, never from the general pool (9001fa9).
+--ut-exclusive
