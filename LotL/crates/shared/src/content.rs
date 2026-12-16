@@ -956,6 +956,17 @@ fn read_device(o: &Json, shots: &[&str], skins: &[&str], earlier: &[&str]) -> Re
             }
             None => None,
         },
+        look: match part("look_of") {
+            Some(_) => {
+                let of = find(earlier, o, "look_of", "device").map_err(|e| format!("look_of: {e} (a look is of a row above its own)"))? as u16;
+                let items: Vec<String> = o.get("look_items").map(Json::items).unwrap_or(&[]).iter().filter_map(|k| k.str().map(str::to_string)).collect();
+                if items.is_empty() {
+                    return Err("a \"look_of\" row needs \"look_items\": the items whose holders get it".into());
+                }
+                Some((of, items))
+            }
+            None => None,
+        },
         src: o.write(),
         id,
     };
@@ -1356,6 +1367,26 @@ impl Content {
                 return Err(format!("world.json: weapon_fx {}: shot \"{}\" must fly like {:?} (speed, life_ticks, radius, path, pierce)", i + 1, self.shot(fx.shot).id, names));
             }
         }
+        // A look of a device is that device in everything but its name, colour and art.
+        for d in &self.devices {
+            if let Some((of, items)) = &d.look {
+                let base = self.device(*of);
+                let strip = |src: &str| -> String {
+                    match Json::parse(src) {
+                        Ok(Json::Obj(kv)) => Json::Obj(kv.into_iter().filter(|(k, _)| !["id", "name", "color", "look_of", "look_items"].contains(&k.as_str())).collect()).write(),
+                        _ => String::new(),
+                    }
+                };
+                if base.look.is_some() || strip(&d.src) != strip(&base.src) {
+                    return Err(format!("world.json: device \"{}\" is a look of \"{}\": it must match it in everything but id, name and color", d.id, base.id));
+                }
+                for k in items {
+                    if !crate::item::all_defs().into_iter().any(|g| crate::item::def_key(g).as_deref() == Some(k.as_str())) {
+                        return Err(format!("world.json: device \"{}\": no item \"{k}\"", d.id));
+                    }
+                }
+            }
+        }
         for (i, id) in CLASS_SKINS.iter().enumerate() {
             self.class_skins[i] = self.skins.iter().position(|s| s.id == *id).ok_or_else(|| format!("the player classes need a skin called \"{id}\""))? as u16;
         }
@@ -1435,6 +1466,16 @@ impl Content {
 
     pub fn device(&self, kind: u16) -> &crate::device::DeviceDef {
         &self.devices[kind as usize % self.devices.len().max(1)]
+    }
+
+    /// The kind a device is placed as by whoever holds `gear` (an item definition): a look of
+    /// it (`DeviceDef::look`) when one names that item, else itself. Cosmetic only.
+    pub fn device_look(&self, kind: u16, gear: crate::item::DefId) -> u16 {
+        if gear == 0 || !self.devices.iter().any(|d| d.look.as_ref().is_some_and(|l| l.0 == kind)) {
+            return kind;
+        }
+        let Some(key) = crate::item::def_key(gear) else { return kind };
+        self.devices.iter().position(|d| d.look.as_ref().is_some_and(|(of, items)| *of == kind && items.iter().any(|k| *k == key))).map_or(kind, |i| i as u16)
     }
 
     pub fn device_id(&self, id: &str) -> Option<u16> {
@@ -2066,5 +2107,21 @@ mod weapon_fx_tests {
         // Round trip.
         let again = Content::parse(&c.to_files()).unwrap();
         assert_eq!(again.weapon_fx, c.weapon_fx);
+    }
+
+    /// A device's look (Austin's turret sheet) may change only its name, colour and art.
+    #[test]
+    fn a_device_look_must_match_its_device() {
+        let c = Content::shipped();
+        let mut f = c.to_files();
+        assert!(f.world.contains("\"turret-plasma\""));
+        assert!(Content::parse(&f).is_ok());
+        let row = f.world.lines().find(|l| l.contains("\"id\":\"turret-plasma\"") || l.contains("\"id\": \"turret-plasma\"")).map(str::to_string);
+        // Wherever the row is written, a stronger look is refused.
+        let i = f.world.find("turret-plasma").unwrap();
+        let j = i + f.world[i..].find("\"damage_pct\"").unwrap();
+        f.world.replace_range(j..j + "\"damage_pct\"".len(), "\"damage_pct\":90,\"x\"");
+        let e = Content::parse(&f).err().unwrap_or_default();
+        assert!(e.contains("look of"), "{e} {row:?}");
     }
 }

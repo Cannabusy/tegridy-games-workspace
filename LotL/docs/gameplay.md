@@ -511,6 +511,7 @@ directive). A device is a content row made of optional parts:
 | `pulse` | `every_ticks`, `radius`, `heal_pct`, `damage_pct`, `ally`, `enemy`, `cleanse` | Heals, hurts, gives effects or removes harmful effects in a radius |
 | `trigger` | `arm_ticks`, `radius` | Once armed, an enemy stepping near sets it off |
 | `burst` + `fuse` | as `fire`, without timing | The volley when set off, or when its time runs out |
+| `look_of` + `look_items` | `look_of`: a row above this one; `look_items`: items.json keys | A look of that device: whoever places it holding one of those items gets this row instead. `Content::link` refuses it unless it matches its device in everything but `id`, `name` and `color`, so it is art only. The Sentry wears a turret per Grenade (2026-12-16) |
 | `leaves` | `device` (a row above this one), `count` 1-8, `scatter` tiles, `power_pct` | What it leaves when it goes off: bomblets thrown out round it, fire on the ground (protocol 59) |
 
 Percentages are of the power it was placed with: the ability's damage (or its heal when it
