@@ -4458,3 +4458,14 @@ The live findings are listed in [docs/econ-loops-upg006-2026-12-16.md](docs/econ
   keep Austin's OSRS stack rule (`item::coin_label`, tested).
 - Headless `--clicks x,y@frame;...` clicks canvas points on given frames (UI fixtures).
 - Not deployed.
+
+## 2026-12-16: UI batch 3c, Trade, Report, auto-fire chip
+
+- Player trade window: the status line sits under the offers (was a hint drawn over your
+  empty slots); Decline and Accept are `ACTION_W` footer buttons, Accept (primary) right.
+  The request card's buttons are one size. "Trade with the other player cancelled" reads
+  right when the name is unknown.
+- Bug report: `window_at`, footer with the character count and an `ACTION_W` Send.
+- HUD: "T  auto-attack on" (a key hint, which Austin rules out) is now an "Auto-fire" status
+  chip with the key on hover. Headless `--autofire` starts with it on.
+- Not deployed.

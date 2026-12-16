@@ -1715,8 +1715,16 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
 
     // The ability has no bar here (it hid the loot bag's slots; Austin): its key is listed in
     // Esc > Settings > Controls. Auto-attack shows over the world, bottom left.
+    // A status chip, not a key hint (Austin: no on-screen control hints); the key shows on hover.
     if autofire {
-        c.label(small, 18, h - 74, "T  auto-attack on", HAZE);
+        let t = "Auto-fire";
+        let (cx, cy, cw, ch) = (10, h - 74, small.width(t) + 20, small.line + 6);
+        crate::skin::boxed(c, cx, cy, cw, ch);
+        c.disc((cx + 8) as f32, (cy + ch / 2) as f32, 2.5, HAZE, 256);
+        c.text(small, cx + 14, cy + 3, t, HAZE);
+        if inside(ev, cx, cy, cw, ch) {
+            text_tip(c, art, cx, cy - ch - 8, "Auto-fire is on (T)");
+        }
     }
 
     // Over the world: only what the moment needs.

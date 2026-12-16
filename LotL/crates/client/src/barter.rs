@@ -181,11 +181,11 @@ impl Barter {
                 let left = (ASK_SECS - (now - at)).ceil() as i32;
                 let secs = format!("{left}s");
                 c.text(small, x + w - small.width(&secs) - 12, y + 12, &secs, MUTE);
-                if button(c, small, ev, x + 14, y + 40, 110, 28, "Trade", true) {
+                if button(c, small, ev, x + 14, y + 40, 100, 28, "Trade", true) {
                     out.push(req(TR_P_ASK, 0, id as u64, 0, 0));
                     self.dismissed.push((id, now));
                 }
-                if button(c, small, ev, x + 132, y + 40, 90, 28, "Decline", true) {
+                if button(c, small, ev, x + 122, y + 40, 100, 28, "Decline", true) {
                     self.dismissed.push((id, now));
                 }
                 self.busy |= inside(ev, x, y, w, 78);
@@ -205,7 +205,7 @@ impl Barter {
 
     #[allow(clippy::too_many_arguments)]
     fn window(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, st: &BarterState, view_w: i32, now: f64, out: &mut Vec<TradeReq>) {
-        let (small, body) = (&art.small, &art.body);
+        let small = &art.small;
         let them = g.names.get(&st.partner).cloned().unwrap_or_else(|| "them".into());
         // When their offer changes, Accept waits a moment.
         if st.offer_rev != self.seen_rev {
@@ -218,7 +218,7 @@ impl Barter {
 
         let grid_w = COLS * PITCH - (PITCH - S);
         let rows = (BARTER_SLOTS as i32 + COLS - 1) / COLS;
-        let (w, h) = (16 + grid_w + 28 + grid_w + 16, 44 + 22 + rows * PITCH + 8 + 26 + 40);
+        let (w, h) = (16 + grid_w + 28 + grid_w + 16, 44 + 22 + rows * PITCH + 8 + 22 + 20 + crate::ui::ACTION_H + 14);
         let (x, y) = ((view_w - w) / 2, ((c.h as i32 - h) / 2 - 30).max(40));
         if crate::ui::window(c, art, ev, x, y, w, h, &format!("Trading with {them}"), ACCENT) {
             out.push(req(TR_P_CANCEL, 0, 0, 0, 0));
@@ -276,14 +276,13 @@ impl Barter {
                     red(c, sx, sy, S, S);
                 }
             }
-            if mine && offer.items.iter().all(|&i| i == 0) {
-                let hint = "Click items in your pack";
-                c.text(small, gx + (grid_w - small.width(hint)) / 2, gy + rows * PITCH / 2 - 10, hint, 0x3D4E5E);
-            }
         }
 
-        // What is going on, then the buttons.
+        // What is going on, one line under the offers; Decline and Accept (primary, right) in the footer.
+        use crate::ui::{ACTION_H, ACTION_W};
         let sy = top + 22 + rows * PITCH + 8;
+        let by = sy + 22 + 20;
+        c.fill(x + 10, by - 10, w - 20, 1, LINE);
         let wait = ACCEPT_WAIT - (now - self.theirs_at);
         let (line, col) = match st.note {
             BARTER_NOTE_YOUR_ROOM => ("You don't have enough pack space.".to_string(), EMBER),
@@ -291,16 +290,17 @@ impl Barter {
             _ if st.theirs.changed != 0 => (format!("{them} took something back. Check the red slots."), 0xFF6A5A),
             _ if st.theirs.accepted && !st.mine.accepted => (format!("{them} has accepted."), 0x58E86E),
             _ if st.mine.accepted => (format!("Waiting for {them}..."), SOFT),
+            _ if st.mine.items.iter().all(|&i| i == 0) => ("Click items in your pack to offer them.".to_string(), MUTE),
             _ => (String::new(), MUTE),
         };
-        c.text(small, x + (w - small.width(&line)) / 2, sy, &line, col);
-        let by = sy + 26;
+        let line = crate::ui::clip_text(small, &line, w - 32);
+        c.text(small, x + (w - small.width(&line)) / 2, sy + 2, &line, col);
         let ready = wait <= 0.0 && !st.mine.accepted;
         let label = if wait > 0.0 && !st.mine.accepted { format!("Accept ({:.0})", wait.ceil()) } else { "Accept".to_string() };
-        if button(c, body, ev, x + w / 2 - 136, by, 128, 32, &label, ready) {
+        if button(c, small, ev, x + w - 16 - ACTION_W, by, ACTION_W, ACTION_H, &label, ready) {
             out.push(req(TR_P_ACCEPT, 0, 0, st.offer_rev, 0));
         }
-        if button(c, body, ev, x + w / 2 + 8, by, 128, 32, "Decline", true) {
+        if button(c, small, ev, x + w - 16 - 2 * ACTION_W - 8, by, ACTION_W, ACTION_H, "Decline", true) {
             out.push(req(TR_P_CANCEL, 0, 0, 0, 0));
         }
         let _ = PANEL_2;
@@ -323,10 +323,11 @@ impl Barter {
     /// The line that says how a trade ended, once.
     pub fn ended_text(g: &Game) -> Option<String> {
         let (why, partner, _) = g.barter_ended?;
-        let them = g.names.get(&partner).cloned().unwrap_or_else(|| "The other player".into());
+        let named = g.names.get(&partner).cloned();
+        let them = named.clone().unwrap_or_else(|| "the other player".into());
         Some(match why {
             BARTER_DONE => format!("Trade with {them} complete."),
-            BARTER_THEY_CANCELLED => format!("{them} declined the trade."),
+            BARTER_THEY_CANCELLED => format!("{} declined the trade.", named.unwrap_or_else(|| "The other player".into())),
             BARTER_YOU_CANCELLED => "You declined the trade.".to_string(),
             BARTER_FAR => format!("Trade cancelled: you and {them} walked too far apart."),
             _ => format!("Trade with {them} cancelled."),

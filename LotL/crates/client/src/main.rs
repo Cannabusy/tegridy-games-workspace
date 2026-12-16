@@ -110,6 +110,8 @@ struct Args {
     mouse_at: Option<(i32, i32)>,
     /// Headless UI fixture: clicks at canvas points on given frames (`--clicks x,y@f;...`).
     clicks: Vec<(i32, i32, u64)>,
+    /// Headless UI fixture: start with auto-fire on (`--autofire`).
+    autofire: bool,
     /// Headless: say this in chat once in the world.
     say: Option<String>,
     /// Headless: open this side-panel tab (inventory, equipment, stats, social).
@@ -134,7 +136,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, mouse_at: None, clicks: Vec::new(), say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, mouse_at: None, clicks: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -155,6 +157,7 @@ fn args() -> Args {
             "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
             "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
+            "--autofire" => a.autofire = true,
             "--clicks" => {
                 a.clicks = it.next().unwrap_or_default().split(';').filter_map(|c| {
                     let (p, f) = c.split_once('@')?;
@@ -589,7 +592,7 @@ fn main() {
     let (mut lag_seen, mut lag_lines) = (0u64, 0u32);
     let _ = std::fs::write(beside("lag.log"), if cfg!(debug_assertions) { "built without --release (fine for testing, use cargo run --release to play)\n" } else { "" });
     let (mut acc, mut last) = (0.0f64, 0.0f64);
-    let mut autofire = false;
+    let mut autofire = args.autofire;
     // Drinks asked for since the last tick, per quick slot.
     let mut drink = [false; QUICK_SLOTS];
     let mut hud = ui::Hud::default();

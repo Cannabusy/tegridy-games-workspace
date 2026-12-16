@@ -20,16 +20,27 @@ Binding rules for this phase:
 - Push to `main` in small batches (no PRs); docs, HANDOFF.md and register in each commit.
 - A build is not verification: render it with the headless client.
 
-## State (2026-12-16, batch 1)
+## State (2026-12-16, batch 3)
 
-Baseline `main` 2aca1b8. Done: Phase 0 docs; UX-001 (class panel), UX-002 mostly (shared
-requirements component on the Hideout stations), UX-003 (toggle), UX-004 (scrap confirm).
+On main: batch 1 (05e3192), batch 2 (stations grid, buffs, 7eaeba5 Rewards hub), batch 3
+(c8c40a3 Settings/Esc menu/word space; 4d342f6 Market, Shop, Bank, Prestige, Character mode,
+Pets, HUD gold; then Trade, Report, auto-fire chip). Shots of every touched window:
+project files `previews/ui-overhaul-batch3/`. Nothing deployed: the reviewer holds Austin's
+UI OK while he is away (PROC-015) and releases a batch that passes.
+
+Every window now uses `ui::window`/`window_at`, a footer rule with fixed `ACTION_W` buttons
+(primary right, Back left), the reason an action is off beside it, `ui::toggle` tabs of equal
+width, sentence-case section labels and centred empty states.
 
 Next, in order:
-1. UX-002 remainder: Cook and Smelt rows, then Shop/Market buy.
-2. UX-006 window shell + UX-011 scroll region; migrate the Market first (before/after shots).
-3. UX-005 shared helpers.
-4. UX-014: render every Unseen screen in the inventory and log defects.
-5. UX-101: watch a Soldier throw a grenade in a render and confirm the sprite (FX thread owns art).
+1. Reviewer findings on batch 3.
+2. UX-005 shared helpers (wrap/clock duplicates), UX-011 textbox thumb drag, UX-010
+   `--stop login`, UX-012 workshop dead space.
+3. UX-014: render every Unseen screen in UI_INVENTORY (Admin needs a staff account).
+4. UX-101: watch a Soldier grenade in a render.
+5. UX-013 transaction audit of server replies (Market/Shop/Bank pending and error states).
 
-UX-009 settled: Austin removed the Purchase Gold badges (06:37 UTC).
+Headless UI fixtures: `--menu general|interface|camera|controls|sound|accessibility|main|pass|
+calendar|shop`, `--station ...`, `--fixture-status a,b`, `--mouse x,y`, `--clicks x,y@frame;...`,
+`--autofire`. Render script used for batch 3: see HANDOFF.md "UI batch 3".
+

@@ -97,8 +97,7 @@ impl Reporter {
             return (None, hot);
         }
 
-        let (w, h) = (440.min(view_w - 20), 230);
-        let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 40);
+        let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 440, 236);
         let over = inside(ev, x, y, w, h) || hot;
         if crate::ui::window(c, art, ev, x, y, w, h, "Report a bug", ACCENT) {
             self.open = false;
@@ -116,13 +115,16 @@ impl Reporter {
         for (i, l) in lines.iter().rev().take(4).rev().enumerate() {
             c.text(small, tx + 8, ty + 6 + i as i32 * 17, l, FROST);
         }
+        use crate::ui::{ACTION_H, ACTION_W};
+        let fy = y + h - 14 - ACTION_H;
+        c.fill(x + 10, fy - 10, w - 20, 1, crate::ui::LINE);
         let count = format!("{}/{REPORT_MAX}", self.text.len());
-        c.text(small, x + 14, y + h - 40, &count, MUTE);
+        c.text(small, x + 14, fy + (ACTION_H - small.line) / 2, &count, MUTE);
         let wait = self.wait(now);
         let ready = wait == 0 && !lw_protocol::chat::clean(&self.text).is_empty();
         let label = if wait > 0 { format!("Wait {wait} s") } else { "Send".to_string() };
         let mut out = None;
-        if button(c, small, ev, x + w - 120, y + h - 44, 106, 30, &label, ready) || (enter && ready) {
+        if button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, &label, ready) || (enter && ready) {
             out = Some(Report { fps: stats.0.round().clamp(0.0, 255.0) as u8, frame_ms: stats.1.round().clamp(0.0, 255.0) as u8, kbps: stats.2.round().clamp(0.0, 65535.0) as u16, text: std::mem::take(&mut self.text) });
             self.sent_at = Some(now);
             self.open = false;
