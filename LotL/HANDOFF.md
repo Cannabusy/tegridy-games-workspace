@@ -4532,6 +4532,13 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: register, candidates live since release 49757691317
+
+Rows whose flags are in deploy/server.args and went out in release runs 49736316012 (REV-002) and
+49757691317 (eb7cf3e, REV-007/012) are now Done/live: LOOT-001/004/005/021, PET-002/006/007,
+GATH-001/002/009, CRAFT-002/008/009, UPG-001. UPG-005 (--divine-catalyst) and LOOT-022
+(--abyss-finale) are switched on and go out with the next release. Summary recounted (239 rows).
+
 ## 2026-12-16: S67 GATH-006, fishing value re-evaluated
 
 Realistic T6 fishing is ~1.37M reference value an hour (route-limited; the 3.75M was continuous),
