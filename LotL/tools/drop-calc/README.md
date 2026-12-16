@@ -44,6 +44,11 @@ panel: per clear live against the row, and per hour against danger-20 ordinary f
 over the clear alone and over a realm's whole collapse cycle (clear minutes, cycle minutes and
 danger-20 kill rate are inputs; defaults are the measured 3.4 min and 50 min, 2,600 kills an hour).
 
+Added for LOOT-011/014 (S68, 2026-12-16): a **LOOT-011 Untiered exclusives** switch
+(`--ut-exclusive`): the 95 items the acquisition review recommends for a class roll a blank in the
+general Untiered pool (world event bosses, the Abyss), and the exact panel's Untiered line scales by
+the share kept (mean over looter classes).
+
 ## Build or refresh it
 
 From `LotL/`:

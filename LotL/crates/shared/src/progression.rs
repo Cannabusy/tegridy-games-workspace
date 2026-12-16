@@ -379,6 +379,11 @@ pub struct EconConfig {
     /// `FINALE_OWN` (their own piece) and `FINALE_OTHER` (the other two) instead of the chained
     /// `loot::Q_FINAL_*` odds, which give about 0.69 Legendary and 0.16 Divine a clear.
     pub finale: bool,
+    /// LOOT-011/014 candidate (`--ut-exclusive`): the Untiered items the acquisition review
+    /// recommends for a class (batches A, B, C, E, F: 95 items with their own dungeon rows or
+    /// recipe) roll a blank when the general pool picks them, instead of dropping. Nothing is
+    /// redistributed: every other item keeps its chance; the pool just drops less often.
+    pub ut_exclusive: bool,
 }
 
 /// REV-012 finale row, the player's own piece: at least Rare, Legendary 5%, Divine 0.75%.
@@ -414,10 +419,10 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -439,6 +444,7 @@ impl EconConfig {
             kill_ore_pct: on("--kill-ore-candidate").then_some(KILL_ORE_PCT),
             catalyst_x: if on("--divine-catalyst") { CATALYST_X } else { 0 },
             finale: on("--abyss-finale"),
+            ut_exclusive: on("--ut-exclusive"),
         }
     }
 
@@ -470,6 +476,9 @@ impl EconConfig {
         }
         if self.finale {
             v.push("abyss finale row".to_string());
+        }
+        if self.ut_exclusive {
+            v.push("untiered exclusives off the general pool".to_string());
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
@@ -595,7 +604,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 9] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale"];
+    pub const FLAGS: [&'static str; 10] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive"];
 }
 
 #[cfg(test)]

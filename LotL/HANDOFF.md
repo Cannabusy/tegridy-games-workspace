@@ -4532,6 +4532,21 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S68 CRAFT-004/005, recipe inputs on the Market; blueprints against drops
+
+All 18 deployed recipe inputs trade on the Market (`kernel/tests/crafting_trade.rs`): CRAFT-004
+Done. Blueprints vs their home-dungeon drop: 0.6-1.8x, both 1.4-7 h; Untiered home rows give a
+piece in hours (raised with the reviewer). More plan-only recipes wait on the content freeze.
+Doc: [docs/crafting-craft004-005-2026-12-16.md](docs/crafting-craft004-005-2026-12-16.md).
+
+## 2026-12-16: S68 LOOT-011/014, Untiered exclusives off the general pool (candidate `--ut-exclusive`, off)
+
+The acquisition review's batches A+B+C+E+F (95 items with their own rows or recipes,
+`sources::exclusive_candidates`) roll a blank when the general Untiered pool picks them
+(`World::general_untiered`, all three pool paths); nothing is redistributed. Event boss Untiered
+1 in 400 -> 1 in 713, Abyss 1 in 1,000 -> 1 in 1,782. Tests `kernel/tests/ut_exclusive.rs`; drop
+calculator switch. Doc: [docs/ut-exclusive-loot011-2026-12-16.md](docs/ut-exclusive-loot011-2026-12-16.md).
+
 ## 2026-12-16: register, candidates live since release 49757691317
 
 Rows whose flags are in deploy/server.args and went out in release runs 49736316012 (REV-002) and

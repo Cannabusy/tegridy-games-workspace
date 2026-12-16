@@ -1257,6 +1257,9 @@ pub struct World {
     /// S59 candidates (rarity by danger, gathering scale, forge upgrades in bars), all off by
     /// default (`progression::EconConfig::LIVE`); set by the server's `--*-candidate` flags.
     pub econ_cfg: crate::progression::EconConfig,
+    /// `--ut-exclusive`: the items that roll a blank in the general Untiered pool, worked out
+    /// once from the content on first use (`sources::exclusive_candidates`).
+    ut_blank: Option<std::sync::Arc<std::collections::BTreeSet<crate::item::DefId>>>,
     /// LOOT-003 measurement only (None in play): every kill's loot before the mode multiplier,
     /// as (source, danger, looter's loot percent, resident, item); `LOOT_SRC_*` name the sources.
     pub loot_log: Option<Vec<(u8, u8, u32, bool, item::Gear)>>,
@@ -1730,6 +1733,7 @@ impl World {
             loot: &crate::loot::LIVE,
             egg_cfg: crate::pet::EGG_LIVE,
             econ_cfg: crate::progression::EconConfig::LIVE,
+            ut_blank: None,
             loot_log: None,
             map_rev: 0,
             cfg,
@@ -4609,7 +4613,7 @@ impl World {
             let [a, b, c] = item::drop_final_boss_with(Some(class), self.econ_cfg.finale, mix(g));
             (drops[0], drops[1], drops[2]) = (a, b, c);
             if below(mix(g ^ 0x07A0), item::UT_FINAL_ODDS) == 0 {
-                drops[4] = item::drop_untiered(Some(class), mix(g ^ 0x07A4));
+                drops[4] = self.general_untiered(class, mix(g ^ 0x07A4));
             }
         } else if k.boss {
             // S61 candidate (`--rarity-b`, off by default): a boss's equipment rarity (the boss
@@ -4641,7 +4645,7 @@ impl World {
                 }
                 // The rarest gear in the game: an Untiered piece, now and then.
                 if below(mix(g ^ 0x07A0), item::UT_EVENT_ODDS / k.event as u32) == 0 {
-                    drops[4] = item::drop_untiered(Some(c.class), mix(g ^ 0x07A4));
+                    drops[4] = keep_untiered(&self.econ_cfg, &mut self.ut_blank, &self.content, item::drop_untiered(Some(c.class), mix(g ^ 0x07A4)));
                 }
                 let egg = below(mix(g ^ 9), 100);
                 if egg < if k.event == 2 { 60 } else { 35 } {
@@ -4934,12 +4938,22 @@ impl World {
             // Once in a long while, an Untiered piece.
             let rr = mix(g ^ (k as u64 + 1) << 24 ^ 0x07A0);
             if below(rr, item::UT_FINAL_ODDS) == 0 {
-                self.drop_item(id, at, item::drop_untiered(Some(class), mix(rr)));
+                let ut = self.general_untiered(class, mix(rr));
+                if ut != 0 {
+                    self.drop_item(id, at, ut);
+                }
             }
         }
         if slot < REALMS {
             self.closed_until[slot] = self.closed_until[slot].min(tick + secs(self.tune.get(tn::CLEARED_SECS) as u32));
         }
+    }
+
+    /// A general-pool Untiered piece for a looter of `class` (`item::drop_untiered`), or 0 when
+    /// `--ut-exclusive` is on and the pick is one of the review's exclusives: a blank where it
+    /// stood, so no other item's chance changes (LOOT-011/014 candidate).
+    pub fn general_untiered(&mut self, class: u8, r: u64) -> item::Gear {
+        keep_untiered(&self.econ_cfg, &mut self.ut_blank, &self.content, item::drop_untiered(Some(class), r))
     }
 
     /// The first stage of the legendary dungeon: legendary, and no stage leads to it.
@@ -6937,4 +6951,14 @@ fn reach_waystones(terrain: &Terrain, c: &mut Character) {
             c.waystones[k].1 |= 1 << i;
         }
     }
+}
+
+/// `g`, a general-pool Untiered pick, or 0 when `--ut-exclusive` blanks it (`World::general_untiered`;
+/// a free function so `roll_loot` can call it while it holds a character).
+fn keep_untiered(cfg: &crate::progression::EconConfig, cache: &mut Option<std::sync::Arc<std::collections::BTreeSet<item::DefId>>>, content: &crate::content::Content, g: item::Gear) -> item::Gear {
+    if !cfg.ut_exclusive {
+        return g;
+    }
+    let blank = cache.get_or_insert_with(|| std::sync::Arc::new(crate::sources::exclusive_candidates(content)));
+    if blank.contains(&item::def_id(g)) { 0 } else { g }
 }
