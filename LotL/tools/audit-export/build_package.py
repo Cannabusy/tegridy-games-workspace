@@ -44,12 +44,25 @@ NAME = "LotL_Economy_Audit_Package"
 # The test server's build, read from the last "LotL release" workflow run on GitHub (it cannot
 # be read from the cloud: play.tegridy.games is not reachable from there). Update when it moves.
 TEST_SERVER = {
-    "commit": "bc14a3f",
-    "protocol": 121,
-    "deployed_at": "2026-12-15T23:29:45Z",
-    "source": "GitHub Actions run 49665939781 of the 'LotL release' workflow (the last one before this export); the server's /status page could not be reached from the build machine",
-    "title": "S55: regression totals in the client smoothness doc and HANDOFF",
+    "commit": "df28be3",
+    "protocol": 124,
+    "deployed_at": "2026-12-16T10:14:36Z",
+    "source": "GitHub Actions run 49767484756 of the 'LotL release' workflow, the last successful one before this export (later runs failed on SSH to the VPS, DEPLOY-008); the server's /status page could not be reached from the build machine",
+    "title": "Register: candidates live since release 49757691317 marked Done/live; summary recounted",
 }
+
+
+def server_flags(text):
+    """The candidate switches in a deploy/server.args text (comments and blanks skipped)."""
+    return [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith("#")]
+
+
+def econ_flags():
+    """Every economy candidate flag the server knows (`EconConfig::FLAGS`)."""
+    import re
+    src = (LOTL / "crates" / "shared" / "src" / "progression.rs").read_text(encoding="utf-8")
+    m = re.search(r"pub const FLAGS: \[&'static str; \d+\] = \[(.*?)\];", src, re.S)
+    return re.findall(r'"([^"]+)"', m.group(1))
 
 
 def sh(cmd, cwd=LOTL, check=True):
@@ -495,7 +508,7 @@ def main():
     for f in ("market-normalization-review.md", "gold-generation-model.md", "monetization-architecture.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)
     # Economy reports (S69, 2026-12-16): ECON-002/005/010/013/018, MKT-009.
-    for f in ("guides-econ002-2026-12-16.md", "profitability-econ005-2026-12-16.md", "dungeon-coins-econ010-2026-12-16.md", "economy-simulation-econ013-2026-12-16.md", "economy-simulation-econ013-report.md", "research-references-econ018-2026-12-16.md", "market-api-mkt009-2026-12-16.md"):
+    for f in ("crafting-graph-2026-12-16.md", "upgrade-paths-upg002-2026-12-16.md", "guides-econ002-2026-12-16.md", "profitability-econ005-2026-12-16.md", "dungeon-coins-econ010-2026-12-16.md", "economy-simulation-econ013-2026-12-16.md", "economy-simulation-econ013-report.md", "research-references-econ018-2026-12-16.md", "market-api-mkt009-2026-12-16.md"):
         shutil.copy(LOTL / "docs" / f, rep / f)
     # Stability, networking and benchmark method (S49, S51, S53; 2026-12-15).
     for f in ("server-pause-investigation.md", "network-latency-report.md", "benchmark-method-and-encounters.md", "live-bugfixes-2026-12-15.md", "client-smoothness-2026-12-15.md", "design-live-editor-and-fx.md"):
@@ -617,12 +630,25 @@ def main():
             h.update(p.read_bytes())
         return h.hexdigest()[:16]
 
+    # Approved (switched on in deploy/server.args by a reviewer verdict) versus experimental
+    # (built, off): at this commit and on the test server.
+    on_main = server_flags((LOTL / "deploy" / "server.args").read_text(encoding="utf-8"))
+    on_live = server_flags(sh(["git", "show", f"{TEST_SERVER['commit']}:LotL/deploy/server.args"]))
+    known = econ_flags() + ["--loot-candidate"]
+    candidates = {
+        "approved_on_main": on_main, "approved_on_test_server": on_live,
+        "experimental_off": [f for f in known if not any(o == f or o.startswith(f + "=") for o in on_main)],
+        "source": "deploy/server.args (each line names its REV verdict); EconConfig::FLAGS in crates/shared/src/progression.rs",
+    }
+    shutil.copy(LOTL / "deploy" / "server.args", pkg / "deployed_server_args.txt")
+
     content_files = sorted(CONTENT.glob("*.json"))
     build_info = {
         "game": "Land of the Lost (LotL)", "repository": "Cannabusy/tegridy-games-workspace (folder LotL)",
         "export": {"commit": commit, "commit_short": commit_short, "commit_date": commit_date, "commit_title": commit_title, "working_tree_clean_for_crates_and_content": dirty == "", "exported_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "exporter": "tools/audit-export (build_package.py + exporter/)"},
         "protocol_version": C["code_versions"]["protocol"], "content_hash_in_code": C["code_versions"]["content_hash"], "content_json_sha256_16": tree_hash(content_files),
-        "development_status": "main branch, content frozen for the consolidated balancing and economic audit (no new items, classes or dungeons until the audit ends); candidate loot and egg Formula C are built but off by default",
+        "development_status": "main branch, content frozen for the consolidated balancing and economic audit (no new items, classes or dungeons until the audit ends); every economy change is a candidate flag, off unless deploy/server.args turns it on after a reviewer verdict (see candidates below)",
+        "candidates": candidates,
         "deployment_status": {"test_server": TEST_SERVER, "main_vs_test_server": (f"The private test server runs {TEST_SERVER['commit']} (protocol {TEST_SERVER['protocol']}); its crates/ and content/ are identical to this export ({commit_short}), which adds only docs and audit tooling." if same_game else f"main ({commit_short}, protocol {C['code_versions']['protocol']}) differs from the test server ({TEST_SERVER['commit']}, protocol {TEST_SERVER['protocol']}) in crates/ or content/."), "production": "no public release; the private test server is the only deployment"},
         "configuration_versions": {"item_registry": "content/items.json (row version per item)", "tuning_defaults": "crates/shared/src/tune.rs KNOBS (a server's tuning.cfg may override; the live file was not readable)", "content_pack": "content/*.json", "drop_calculator": "tools/drop-calc (rebuilt for this export; exact-match tests pass)"},
         "counts": C["code_versions"],
@@ -801,6 +827,49 @@ def main():
     readme = (HERE / "README_package.md").read_text(encoding="utf-8")
     readme = readme.replace("{COMMIT}", commit_short).replace("{PROTOCOL}", str(C["code_versions"]["protocol"])).replace("{DATE}", build_info["export"]["exported_at"]).replace("{PASSED}", f"{passed} of {len(checks)}")
     (pkg / "README.md").write_text(readme, encoding="utf-8")
+
+    # ---- P121 §40: where each part of the comprehensive economic audit is (ECON-015) -------
+    W = "WAITING ON AUSTIN"
+    audit = [
+        ("Current build identity and configuration", ["build_info.json", "tuning_knobs.json", "deployed_server_args.txt"], ""),
+        ("Approved versus experimental changes", ["build_info.json", "deployed_server_args.txt", "loot_candidate_comparison.md", "loot_live_vs_candidate_exact.json"], "build_info.json `candidates`: approved = switched on by a reviewer verdict (REV) in server.args; experimental = built, off"),
+        ("Remaining correctness findings", ["validation_report.md", "integrity_test_results.md"], ""),
+        ("Complete obtainable item registry", ["items.json", "item_availability.json", "econ-dashboard.html"], ""),
+        ("Individual proposed guide prices", ["items.json", "econ-dashboard.html", "reports/guides-econ002-2026-12-16.md"], W + " (ECON-006): items.json carries the live reference prices; the dashboard takes proposed prices and exports them, but Austin sets them"),
+        ("Acquisition probabilities", ["loot_tables.json", "untiered_source_register.csv", "named_item_acquisition_paths.csv", "drop-calc.html"], ""),
+        ("Acquisition-time distributions", ["econ-dashboard.html", "drop-calc.html"], "Dashboard: median, 90% and 99% waits for every item with an exact chance; drop calculator Economy panel: mean and median waits by rarity and danger"),
+        ("Equipment utility measurements", ["item_utility_benchmarks.csv", "reports/equipment-measurements.md", "reports/unique-utility.md"], ""),
+        ("Farming profitability by encounter", ["reports/profitability-econ005-2026-12-16.md", "econ-dashboard.html"], ""),
+        ("Gathering profitability", ["econ-dashboard.html", "resources.json", "drop-calc.html"], ""),
+        ("Crafting profitability", ["econ-dashboard.html", "reports/upgrade-paths-upg002-2026-12-16.md", "reports/crafting-graph-2026-12-16.md"], ""),
+        ("Dungeon coin issuance", ["reports/dungeon-coins-econ010-2026-12-16.md", "econ-dashboard.html"], "ECON-010 is built and off; switching it on waits on Austin's ECON-025"),
+        ("Recurring reward issuance", ["reports/economy-simulation-econ013-2026-12-16.md", "reports/gold-generation-model.md", "missions.json", "battlepass.json"], "Monthly vs seasonal 15M/30M budgets compared (P121 §19); the choice is Austin's"),
+        ("Membership scenarios", ["reports/economy-simulation-econ013-2026-12-16.md", "econ-dashboard.html"], "Modeled; membership is not built"),
+        ("Premium battle pass scenarios", ["reports/economy-simulation-econ013-2026-12-16.md", "econ-dashboard.html", "battlepass.json"], "Modeled"),
+        ("Resident economy impact", ["reports/gold-generation-model.md", "reports/economy-simulation-econ013-2026-12-16.md", "economic_telemetry.json"], "Live columns: economy-residents.tsv (RES-004) and currency.tsv (ECON-011) on the server"),
+        ("Market liquidity", ["reports/market-normalization-review.md", "market_config.json"], "No live market-stats.tsv collected yet; tools/market-report reads it when there is one (MKT-005-008)"),
+        ("Currency supply simulations", ["reports/economy-simulation-econ013-2026-12-16.md", "reports/economy-simulation-econ013-report.md"], "Modeled"),
+        ("Item supply simulations", ["reports/economy-simulation-econ013-2026-12-16.md"], "Modeled (gear generated, kept, destroyed, consumables)"),
+        ("Long-term inflation scenarios", ["reports/economy-simulation-econ013-2026-12-16.md", "reports/economy-simulation-econ013-report.md"], "Modeled, 30 days to 10 years; prices not assumed proportional to supply"),
+        ("Revenue and infrastructure scenarios", ["reports/economy-simulation-econ013-2026-12-16.md", "infrastructure.json", "reports/performance-1000-report.md"], ""),
+        ("Exploit and abuse review", ["integrity_test_results.md", "reports/economy-config.md", "validation_report.md"], "Integrity tests (economic_integrity, asset_paths with currency flows, stress); abuse telemetry (abuse.tsv) in economy-config"),
+        ("Unresolved decisions", ["unresolved_decisions.md"], ""),
+        ("Recommended initial economy configuration", ["deployed_server_args.txt", "build_info.json"], W + ": the reviewer-approved candidates are the current recommendation for drops, crafting and gathering; prices (ECON-006), currency budgets (§19, ECON-025) and dungeon coins are his"),
+        ("Rollback and migration considerations", ["proposed_changes_and_migrations.md", "deployed_server_args.txt"], "Every candidate is a flag: delete its server.args line and release to turn it off, no wipe; the release keeps a rollback copy and save backups"),
+    ]
+    md = ["# Comprehensive economic audit: index (P121 §40, ECON-015)", "",
+          f"Package from commit {commit_short} (protocol {C['code_versions']['protocol']}). Each part of §40, where it is in this package, and what is missing. "
+          "Modeled results are labelled as such in their files; no price here carries more confidence than its acquisition and utility data supports.", "",
+          "| # | §40 part | Files | Status | Note |", "|---:|---|---|---|---|"]
+    missing_files = []
+    for k, (what, files, note) in enumerate(audit, 1):
+        miss = [f for f in files if not (pkg / f).exists()]
+        missing_files += miss
+        status = "waiting on Austin" if note.startswith(W) else ("files missing: " + ", ".join(miss) if miss else "in package")
+        md.append(f"| {k} | {what} | {', '.join('`' + f + '`' for f in files)} | {status} | {note.replace(W + ': ', '').replace(W + ' ', '')} |")
+    (pkg / "economic_audit_index.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    if missing_files:
+        print("  audit index: files missing:", ", ".join(missing_files))
 
     # ---- zip ------------------------------------------------------------------------------
     zpath = out_root / f"{NAME}.zip"

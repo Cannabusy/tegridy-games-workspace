@@ -99,6 +99,11 @@ tools/econ-sim models populations from 10 to 10,000 players over 30 days to 10 y
 The §19 monthly-vs-seasonal budget decision stays Austin's. The research references (ECON-018) are
 in [research-references-econ018-2026-12-16.md](research-references-econ018-2026-12-16.md).
 
+**Economic audit rebuilt (S69, 2026-12-16, ECON-015 partial):** the audit package was rebuilt at
+0c114af (validation 21/21, 574 tests passed). It now has a §40 index (`economic_audit_index.md`),
+approved vs experimental candidates, the dashboard and the S69 reports. Guide prices and the
+recommended configuration wait on Austin.
+
 **Currency accounting (S69, 2026-12-16, ECON-011 / RES-004):** every gold the ledger mints
 or burns is counted under a named flow, and `currency.tsv` shows where the gold is (human,
 active, resident, tester, ground) with a reconciliation column. economy-residents.tsv now has

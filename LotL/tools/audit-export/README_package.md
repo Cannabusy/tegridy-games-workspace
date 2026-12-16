@@ -9,6 +9,8 @@ Machine-readable exports of the game's items, loot, enemies, classes, crafting, 
 1. **build_info.json**: what build this is and which build the private test server runs.
 2. **validation_report.md**: what passed, what is missing, and findings for review.
 3. **data_dictionary.md**: units, roll types and every file.
+4. **economic_audit_index.md**: each of the 25 parts of the comprehensive economic audit (P121 §40), the files that hold it, and what waits on a decision.
+5. **econ-dashboard.html**: the offline economy dashboard (item registry, proposed prices, profitability, simulators, export); it complements `drop-calc.html`.
 
 ## Honesty rules followed
 - Systems that do not exist are marked **unimplemented**; nothing is invented (store_config.json).

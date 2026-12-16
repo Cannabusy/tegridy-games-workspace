@@ -4831,3 +4831,20 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
 - Register: ECON-011 and RES-004 are Done. Docs: economy-config.md "Currency accounting" and the
   resident columns; operations.md log table.
 
+## 2026-12-16: S69 ECON-015 economic audit rebuilt at the current commit
+
+- build_package.py changes:
+  - TEST_SERVER is now df28be3 (protocol 124, run 49767484756, the last successful release;
+    later runs failed on SSH, DEPLOY-008).
+  - build_info.json `candidates` lists the approved flags (deploy/server.args on main and on the
+    test server) and the experimental ones (EconConfig::FLAGS not switched on).
+  - The package now includes deployed_server_args.txt, the crafting-graph and upgrade-path
+    reports, and `economic_audit_index.md`, which maps the 25 P121 §40 parts to files with their
+    status.
+- Built with `--tests` from a fresh full regression (574 passed, 0 failed, 73 ignored).
+  Validation passes 21/21. The zip is in project files audit/LotL_Economy_Audit_Package-0c114af.zip.
+- Register:
+  - ECON-015 is Partial. §40 parts 5 (guide prices) and 24 (recommended configuration) wait on
+    Austin.
+  - ECON-017 evidence updated.
+
