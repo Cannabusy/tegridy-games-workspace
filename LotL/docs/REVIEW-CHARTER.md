@@ -83,6 +83,8 @@ of people on release." UI work passes only as a whole-client design system, not 
 - Battle Pass, Login Calendar, Missions and Shop live in one tabbed hub window, opened by a small
   icon button (e.g. a star). The Esc menu does not carry a button for each.
 - The Settings window meets a professional standard: categories, consistent controls, alignment.
+- Nothing on the HUD blocks play or dodging. Buffs and statuses are icons only, with the name
+  (and time left) on hover, sitting no higher than the chat's bottom line (Austin 07:11 UTC).
 - The right-side HUD (inventory, gear, etc.) is the quality reference. Every window must reach it.
 - Evidence: 2560x1369 screenshots of every window a batch touches. Release only with Austin's OK.
 
