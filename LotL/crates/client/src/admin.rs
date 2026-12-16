@@ -6,7 +6,8 @@
 
 use crate::assets::{Art, CLASS_COLOR};
 use crate::game::Game;
-use crate::report::{type_into, wrap};
+use crate::report::type_into;
+use crate::ui::wrap;
 use crate::ui::{button, clip_text, inside, ACCENT, EMBER, FROST, HAZE, LINE, MUTE, PANEL_2, RESIN, SOFT};
 use lw_draw::gfx::Canvas;
 use lw_draw::platform::Events;
@@ -343,7 +344,7 @@ impl Admin {
                 c.text(small, rx, by, "Give gold (to their bank)", MUTE);
                 by += 20;
                 let gw = (rw - 18) / 4;
-                for (k, (label, n)) in [("+100", 100), ("+1k", 1_000), ("+10k", 10_000), ("+100k", 100_000)].into_iter().enumerate() {
+                for (k, (label, n)) in [("+100", 100), ("+1K", 1_000), ("+10K", 10_000), ("+100K", 100_000)].into_iter().enumerate() {
                     if button(c, small, ev, rx + k as i32 * (gw + 6), by, gw, 26, label, true) {
                         out.push(req(AD_GOLD, p.ch, n, ""));
                     }

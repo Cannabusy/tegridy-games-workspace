@@ -41,6 +41,27 @@ pub fn coin_amount(c: &mut Canvas, font: &Font, x: i32, y: i32, g: Gear) {
     }
 }
 
+/// `s` broken into lines no wider than `w` (UX-005: the one word-wrap every window uses).
+pub fn wrap(font: &Font, s: &str, w: i32) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in s.split(' ') {
+        let last = lines.last_mut().unwrap();
+        let joined = if last.is_empty() { word.to_string() } else { format!("{last} {word}") };
+        if font.width(&joined) <= w || last.is_empty() {
+            *last = joined;
+        } else {
+            lines.push(word.to_string());
+        }
+    }
+    lines
+}
+
+/// A time left as a clock (UX-005: one format everywhere): "m:ss", or "h:mm:ss" from an hour.
+pub fn clock(secs: f64) -> String {
+    let s = secs.max(0.0) as u64;
+    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+}
+
 pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
     ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h
 }
@@ -843,7 +864,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     acts.push(Act::Say(format!("/tp {name}")));
                 }
             }
-            map_tip = Some(Tip { name, name_col: if friend { 0x9DFF7A } else { CLAN_TAG }, band: None, lines });
+            map_tip = Some(Tip { name, name_col: if friend { 0x9DFF7A } else { CLAN_TAG }, band: None, lines , ..Tip::default() });
         }
     }
     // Waystones (Austin, 2026-12-14): a tiny crystal each, bright once you have reached it in
@@ -870,7 +891,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     } else {
                         lines.push(("Not reached yet".to_string(), SOFT));
                     }
-                    map_tip = Some(Tip { name: w.name().to_string(), name_col: col, band: None, lines });
+                    map_tip = Some(Tip { name: w.name().to_string(), name_col: col, band: None, lines , ..Tip::default() });
                 }
             }
         }
@@ -934,7 +955,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             mini_icon(c, px, py, pat, col);
             if (ev.mouse.0 - px).abs() <= 5 && (ev.mouse.1 - py).abs() <= 5 && st.drag.is_none() {
                 let lines = if what.is_empty() { Vec::new() } else { vec![(what.to_string(), SOFT)] };
-                map_tip = Some(Tip { name, name_col: col, band: None, lines });
+                map_tip = Some(Tip { name, name_col: col, band: None, lines , ..Tip::default() });
             }
         }
     }
@@ -1736,7 +1757,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         c.label(&art.title, (vw - art.title.width(head)) / 2, vh / 2 - 60, head, EMBER);
         if g.fell_for_good {
             // A permadeath: the gear is on the ground, the character rests in the Graveyard.
-            for (k, msg) in ["It rests in the Graveyard. Its gear lies where it fell, for anyone to take.", "Prestige and elixirs are gone. It wakes in Pocket Dim at level 1..."].iter().enumerate() {
+            for (k, msg) in ["Your gear lies where you fell. Prestige and elixirs are lost", "Waking in Pocket Dim at level 1..."].iter().enumerate() {
                 c.label(body, (vw - body.width(msg)) / 2, vh / 2 + 30 * k as i32, msg, FROST);
             }
         } else {
@@ -1868,6 +1889,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             _ => None,
         };
         if let Some(how) = how {
+            tip.lines.push((TIP_RULE.to_string(), 0));
             tip.lines.push((how.to_string(), MUTE));
         }
         Some(tip)
@@ -1922,14 +1944,21 @@ pub fn quick_move(g: &Game, at: u8) -> Option<Act> {
 }
 
 /// An item's tooltip: its name, then lines.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Tip {
     pub name: String,
     pub name_col: u32,
     /// The rarity colour band along the top, if any.
     pub band: Option<u32>,
     pub lines: Vec<(String, u32)>,
+    /// The item shown in a framed cell left of the name (0: none), and the short line under
+    /// the name (rarity, kind, tier).
+    pub icon: Gear,
+    pub sub: String,
 }
+
+/// A tooltip line that is a divider between sections, not text.
+pub const TIP_RULE: &str = "\u{1}";
 
 /// The tooltip for an item code (gear, or a bank stack or egg): what it is, what it does,
 /// who can use it and what it is worth.
@@ -1979,27 +2008,33 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     // Coins: the exact amount.
     if let Some(n) = item::coins_of(code) {
         let lines = vec![(format!("{} gold", item::short_gold(n as i64)), 0xE8C060), (item::item(code).map(|it| it.describe()).unwrap_or_default(), SOFT)];
-        return Some(Tip { name: "Coins".to_string(), name_col: 0xFFD24A, band: None, lines });
+        return Some(Tip { name: "Coins".to_string(), name_col: 0xFFD24A, band: None, lines , ..Tip::default() });
     }
     let price = town::price_in(code, &g.content.dungeons).max(0);
     let price_line = (format!("Base price: {} gold", crate::trade::gold_text(price as u64)), 0xE8C060);
     let Some(it) = item::item(code).filter(|_| code & town::STACKABLE == 0 && town::egg_of(code).is_none()) else {
         // Bank stacks and eggs: a name and a price.
         let what = if town::egg_of(code).is_some() { "Hatch it in your hideout's incubator" } else { "Crafting material; sells at the Market" };
-        return Some(Tip { name: crate::trade::code_name(g, code), name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT), price_line] });
+        return Some(Tip { name: crate::trade::code_name(g, code), name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT), price_line] , ..Tip::default() });
     };
     let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
-    let mut lines: Vec<(String, u32)> = Vec::new();
+    let gear_slot = it.slot <= item::RING;
+    let rarity = (it.mods.rarity as usize).min(item::RARITY_NAMES.len() - 1);
+    // Under the name: rarity, kind and tier ("Rare Sword, Tier 2"), for gear.
+    let sub = if gear_slot {
+        let tier = if it.untiered() { "Untiered".to_string() } else { format!("Tier {}", it.tier) };
+        format!("{} {}, {tier}", item::RARITY_NAMES[rarity], it.kind_name())
+    } else {
+        String::new()
+    };
+    // Sections, each a list of lines; a rule goes between the ones that are not empty.
+    let mut attack: Vec<(String, u32)> = Vec::new();
+    let mut stats: Vec<(String, u32)> = Vec::new();
+    let mut enchants: Vec<(String, u32)> = Vec::new();
+    let mut who_lines: Vec<(String, u32)> = Vec::new();
+    let mut compare: Vec<(String, u32)> = Vec::new();
     let who = if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) { it.wearers() } else { Vec::new() };
     let device_name = |id: &str| g.content.devices.iter().find(|d| d.id == id).map_or(id.to_string(), |d| d.name.clone());
-    // A set piece: its set, and how many of it are worn.
-    if let Some((set, set_name, of)) = lw_shared::set::of(item::def_id(code)) {
-        let worn = lw_shared::set::bonus(&g.equip).worn.iter().find(|w| w.0 == set).map_or(0, |w| w.1);
-        lines.push((format!("{set_name} {worn}/{of}"), item::UNIQUE_COLOR));
-        for (n, text) in lw_shared::set::set_lines(set, &device_name) {
-            lines.push((format!("{n}: {text}"), if worn >= n { FROST } else { MUTE }));
-        }
-    }
     // What it does, from the class that uses it.
     if let Some(&c0) = who.first() {
         match it.slot {
@@ -2010,7 +2045,7 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
                 let (w, spec) = (class::wielded(c0, code), item::fire_spec(c0, item::plain_gear(code)));
                 let shots = if spec.shots == 1 { "1 shot".to_string() } else { format!("{} shots", spec.shots) };
                 let k = spec.dmg_pct as i32;
-                lines.push((format!("{}: fires {} of {}-{} damage, plus the tier bonus", it.kind_name(), shots, w.dmg.0 * k / 100, w.dmg.1 * k / 100), FROST));
+                attack.push((format!("{shots} of {}-{} damage", w.dmg.0 * k / 100, w.dmg.1 * k / 100), FROST));
                 if let Some(p) = lw_shared::itemdef::pattern_of(code) {
                     let mut own = Vec::new();
                     if let Some(s) = p.shot {
@@ -2023,46 +2058,103 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
                         own.push("pierces".to_string());
                     }
                     if !own.is_empty() {
-                        lines.push((own.join(", "), item::UNIQUE_COLOR));
+                        attack.push((own.join(", "), item::UNIQUE_COLOR));
                     }
                 }
             }
             item::ABILITY => {
                 let a = class::ability_style(c0, it.mods.variant);
-                lines.push((format!("{}: {}", a.name, a.what), FROST));
-                lines.push((format!("Costs {} mana", a.cost), SOFT));
+                attack.push((format!("{}: {}", a.name, a.what), FROST));
+                attack.push((format!("Costs {} mana", a.cost), SOFT));
             }
-            item::ARMOR => lines.push((format!("{} armour: worn for Defence and stats", it.kind_name()), FROST)),
             _ => {}
         }
     }
-    lines.push((it.describe(), SOFT));
+    // The base: the tier bonus (its tier is under the name already) or the stats it adds.
+    let base = it.describe();
+    let base = if matches!(it.slot, item::WEAPON | item::ABILITY) { base.split_once(". ").map_or(base.clone(), |(_, rest)| rest.to_string()) } else { base };
+    if !base.is_empty() {
+        stats.push((base, if gear_slot { FROST } else { SOFT }));
+    }
+    // A set piece: its set, and how many of it are worn.
+    if let Some((set, set_name, of)) = lw_shared::set::of(item::def_id(code)) {
+        let worn = lw_shared::set::bonus(&g.equip).worn.iter().find(|w| w.0 == set).map_or(0, |w| w.1);
+        stats.push((format!("{set_name} {worn}/{of}"), item::UNIQUE_COLOR));
+        for (n, text) in lw_shared::set::set_lines(set, &device_name) {
+            stats.push((format!("{n}: {text}"), if worn >= n { FROST } else { MUTE }));
+        }
+    }
     // Its own effect (an Untiered piece's, a ring's), in a line or two.
-    if it.slot <= item::RING {
-        lines.extend(lw_shared::set::effect_lines(it.design(), &device_name).into_iter().map(|l| (l, item::UNIQUE_COLOR)));
+    if gear_slot {
+        stats.extend(lw_shared::set::effect_lines(it.design(), &device_name).into_iter().map(|l| (l, item::UNIQUE_COLOR)));
     }
     if it.slot == item::ELIXIR && it.kind != item::FORTUNE_KIND {
         let k = it.kind as usize % class::STAT_COUNT;
         let (n, cap) = (g.elixirs[k], class::elixir_cap(g.class, k));
         let (line, col) = if n >= cap { (format!("Your {} has drunk all {cap} it can", class::class(g.class).name), EMBER) } else { (format!("Drunk {n} / {cap} for your {}", class::class(g.class).name), 0x7FE0C8) };
-        lines.push((line, col));
+        stats.push((line, col));
     }
-    let uniques: Vec<bool> = it.mods.iter().map(|e| e.def().unique()).collect();
-    for (i, l) in it.enchant_lines().into_iter().enumerate() {
-        let col = if i == 0 { it.rarity_color() } else if uniques.get(i - 1) == Some(&true) { item::UNIQUE_COLOR } else { 0xB8E0FF };
-        lines.push((l, col));
+    // Enchantments, under their own rule; empty slots say so.
+    if gear_slot && rarity > 0 {
+        let uniques: Vec<bool> = it.mods.iter().map(|e| e.def().unique()).collect();
+        for (i, l) in it.enchant_lines().into_iter().skip(1).enumerate() {
+            enchants.push((l, if uniques.get(i) == Some(&true) { item::UNIQUE_COLOR } else { 0xB8E0FF }));
+        }
+        let free = rarity.saturating_sub(enchants.len());
+        if free > 0 {
+            enchants.push((format!("{free} empty enchant slot{}", if free == 1 { "" } else { "s" }), MUTE));
+        }
     }
     // Who can use it: gear families are shared (all plate wearers share plate).
     if !who.is_empty() {
         let names = who.iter().map(|&c| class::class(c).name).collect::<Vec<_>>().join(", ");
         let col = if it.fits(g.class, it.slot) { 0x9DFF7A } else { EMBER };
-        lines.push((format!("Class: {names}"), col));
+        who_lines.push((names, col));
     } else if it.slot == item::RING {
-        lines.push(("Class: any".to_string(), 0x9DFF7A));
+        who_lines.push(("Any class".to_string(), 0x9DFF7A));
     }
-    lines.push(price_line);
+    // Against what is worn in that slot: what changes if it goes on (green better, red worse).
+    let worn = g.equip.get(it.slot as usize).copied().unwrap_or(0);
+    if gear_slot && worn == 0 && it.fits(g.class, it.slot) {
+        compare.push(("Nothing worn there".to_string(), MUTE));
+    }
+    if gear_slot && worn != 0 && worn != code && it.fits(g.class, it.slot) {
+        if let Some(w) = item::item(worn) {
+            let mut diffs: Vec<(String, u32)> = Vec::new();
+            if matches!(it.slot, item::WEAPON | item::ABILITY) {
+                let per = if it.slot == item::WEAPON { 35 } else { 20 };
+                let d = per * (it.power() as i32 - w.power() as i32);
+                if d != 0 {
+                    let what = if it.slot == item::WEAPON { "damage" } else { "power" };
+                    diffs.push((format!("{d:+}% {what}"), if d > 0 { 0x9DFF7A } else { EMBER }));
+                }
+            }
+            let (a, b) = (it.bonus(), w.bonus());
+            for k in 0..class::STAT_COUNT {
+                let d = a[k] as i32 - b[k] as i32;
+                if d != 0 {
+                    diffs.push((format!("{d:+} {}", class::STAT_NAMES[k]), if d > 0 { 0x9DFF7A } else { EMBER }));
+                }
+            }
+            compare.push((format!("Against your {}", w.name()), MUTE));
+            if diffs.is_empty() {
+                compare.push(("No change".to_string(), SOFT));
+            }
+            compare.extend(diffs);
+        }
+    }
+    let mut lines: Vec<(String, u32)> = Vec::new();
+    for sec in [attack, stats, enchants, who_lines, vec![price_line], compare] {
+        if sec.is_empty() {
+            continue;
+        }
+        if !lines.is_empty() {
+            lines.push((TIP_RULE.to_string(), 0));
+        }
+        lines.extend(sec);
+    }
     let band = (it.mods.rarity > 0).then(|| it.rarity_color());
-    Some(Tip { name, name_col: band.unwrap_or(FROST), band, lines })
+    Some(Tip { name, name_col: if gear_slot { it.rarity_color() } else { FROST }, band, lines, icon: code, sub })
 }
 
 /// The tooltips of this frame (the sidebar's, or a window's), over everything else. Called
@@ -2075,8 +2167,14 @@ pub fn draw_tips(c: &mut Canvas, art: &Art, ev: &Events, tips: &[Option<&Tip>]) 
 /// One tooltip, as if the mouse were at `mouse`.
 pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     let (small, body) = (&art.small, &art.body);
-    let tw = t.lines.iter().map(|(l, _)| small.width(l)).max().unwrap_or(0).max(body.width(&t.name)) + 24;
-    let th = 34 + t.lines.len() as i32 * 18;
+    const CELL: i32 = 40;
+    let icon = if t.icon != 0 { art.icon(t.icon) } else { None };
+    // The head: an icon cell when there is an item, the name, and the line under it.
+    let lead = if icon.is_some() { CELL + 10 } else { 0 };
+    let head_h = if icon.is_some() { CELL + 10 } else if t.sub.is_empty() { 28 } else { 46 };
+    let line_h = |l: &str| if l == TIP_RULE { 11 } else { 18 };
+    let tw = t.lines.iter().filter(|(l, _)| l != TIP_RULE).map(|(l, _)| small.width(l)).max().unwrap_or(0).max(lead + body.width(&t.name)).max(lead + small.width(&t.sub)) + 24;
+    let th = 6 + head_h + t.lines.iter().map(|(l, _)| line_h(l)).sum::<i32>() + 6;
     let h = c.h as i32;
     // Left of the mouse when there is room (the sidebar is on the right), else right of it.
     let tx = if mouse.0 - tw - 14 >= 4 { mouse.0 - tw - 14 } else { (mouse.0 + 18).min(c.w as i32 - tw - 4) };
@@ -2085,9 +2183,30 @@ pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     if let Some(col) = t.band {
         c.fill(tx + 5, ty + 3, tw - 10, 2, col);
     }
-    c.text(body, tx + 12, ty + 6, &t.name, t.name_col);
-    for (i, (l, col)) in t.lines.iter().enumerate() {
-        c.text(small, tx + 12, ty + 30 + i as i32 * 18, l, *col);
+    if let Some(sprite) = icon {
+        let (ix, iy) = (tx + 10, ty + 8);
+        skin::slot(c, ix, iy, CELL, CELL, false);
+        if let Some(col) = t.band {
+            c.outline(ix, iy, CELL, CELL, col);
+        }
+        c.blit_scaled(sprite, ix + CELL / 2, iy + CELL / 2, 32.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
+    }
+    let nx = tx + 12 + lead;
+    if t.sub.is_empty() {
+        let ny = if icon.is_some() { ty + 8 + (CELL - body.line) / 2 } else { ty + 6 };
+        c.text(body, nx, ny, &t.name, t.name_col);
+    } else {
+        c.text(body, nx, ty + 6, &t.name, t.name_col);
+        c.text(small, nx, ty + 30, &t.sub, MUTE);
+    }
+    let mut y = ty + 6 + head_h;
+    for (l, col) in &t.lines {
+        if l == TIP_RULE {
+            c.fill(tx + 10, y + 4, tw - 20, 1, LINE);
+        } else {
+            c.text(small, tx + 12, y, l, *col);
+        }
+        y += line_h(l);
     }
 }
 

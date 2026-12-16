@@ -107,6 +107,8 @@ struct Args {
     /// UI fixtures for screenshots: statuses shown as if on (`--fixture-status 1,5,12`) and a
     /// fixed mouse position in canvas pixels (`--mouse 640,650`). Display only.
     fixture_status: u64,
+    /// Headless: states to fake for screenshots (`dead`, `fallen`, `bag`, `event`, `reconnect`).
+    fixture: String,
     mouse_at: Option<(i32, i32)>,
     /// Headless UI fixture: clicks at canvas points on given frames (`--clicks x,y@f;...`).
     clicks: Vec<(i32, i32, u64)>,
@@ -136,7 +138,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, mouse_at: None, clicks: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), mouse_at: None, clicks: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -156,6 +158,7 @@ fn args() -> Args {
             "--station" => a.station = it.next(),
             "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
+            "--fixture" => a.fixture = it.next().unwrap_or_default(),
             "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
             "--autofire" => a.autofire = true,
             "--clicks" => {
@@ -737,7 +740,7 @@ fn main() {
         }
         let t0 = Instant::now();
 
-        let mut lost = false;
+        let mut lost = args.headless && args.fixture.split(',').any(|f| f == "reconnect") && frames + 3 == args.frames;
         if let Some((g, link)) = &mut session {
             loop {
                 match link.rx.try_recv() {
@@ -837,6 +840,29 @@ fn main() {
                     last_said = now;
                 }
                 g.fixture_status = args.fixture_status;
+                let fixture = args.fixture.clone();
+                let fx = |n: &str| fixture.split(',').any(|f| f == n);
+                if fx("dead") || fx("fallen") {
+                    g.me.flags |= lw_protocol::SELF_DEAD;
+                    g.fell_for_good = fx("fallen");
+                }
+                if fx("bag") && g.bag_here().is_none() {
+                    use lw_shared::item::{def_gear, Mods};
+                    let pick = |key: &str, rarity: u8| g.content.items.by_key(key).and_then(|d| lw_shared::item::item(def_gear(d.def))).map_or(0, |mut it| {
+                        it.mods = Mods { rarity, ..it.mods };
+                        it.gear()
+                    });
+                    let items = [pick("sword-longsword", 2), pick("shield-steel-buckler", 1), pick("ring-signet-ring-of-vit", 0), pick("robe-cope", 3), 0, 0, 0, 0];
+                    let (x, y) = (g.pos.x as f32 / game::UNITS, g.pos.y as f32 / game::UNITS);
+                    g.bags.push(game::Bag { x, y, items });
+                    args.fixture = args.fixture.replace("bag", "");
+                }
+                if fx("event") && !g.journal.event.active {
+                    let boss = g.content.regions.iter().find_map(|r| r.boss).unwrap_or(0);
+                    let realm = g.map.realm_of(g.pos).unwrap_or(0) as u8;
+                    g.journal.event = lw_shared::journey::EventView { active: true, boss, realm, secs_left: 1059, hp_pct: 64, season: 1, ..Default::default() };
+                    g.journal.got_at = now;
+                }
                 if args.chat_open && args.say.is_none() && !talk.typing {
                     talk.start("");
                 }
@@ -1238,7 +1264,13 @@ fn main() {
             if let (true, Some(keys)) = (args.headless, &args.tip) {
                 let across = keys.split(',').count().max(1) as i32;
                 for (n, key) in keys.split(',').enumerate() {
-                    let tip = g.content.items.by_key(key).and_then(|d| ui::item_tip(g, lw_shared::item::def_gear(d.def)));
+                    // `key@R` shows it at rarity R (0 Common .. 4 Divine), enchantment slots empty.
+                    let (key, rarity) = key.split_once('@').map_or((key, 0), |(k, r)| (k, r.parse::<u8>().unwrap_or(0)));
+                    let tip = g.content.items.by_key(key).and_then(|d| {
+                        let mut it = lw_shared::item::item(lw_shared::item::def_gear(d.def))?;
+                        it.mods.rarity = rarity.min(4);
+                        ui::item_tip(g, it.gear())
+                    });
                     if let Some(t) = tip {
                         let x = canvas.w as i32 * (n as i32 + 1) / across - 20;
                         ui::draw_tip_at(&mut canvas, &art, &t, (x, 60 + 150 * (n as i32 % 2)));

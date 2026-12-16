@@ -60,17 +60,14 @@ impl Window {
         let (small, body) = (&art.small, &art.body);
         let (w, h) = (640, 476);
         let (x, y) = ((view_w - w) / 2, (c.h as i32 - h) / 2 - 10);
-        if frame(c, art, ev, x, y, w, h, "Record", GOLD) {
+        if frame(c, art, ev, x, y, w, h, "Record", crate::ui::ACCENT) {
             self.open = false;
         }
-        let tw = 92;
+        // Equal-width tabs in the title bar, after the title and before the close box.
+        let tw = 88;
         for (k, name) in TABS.iter().enumerate() {
-            let tx = x + w - 60 - (TABS.len() - k) as i32 * (tw + 6);
-            let on = self.tab == k;
-            c.fill(tx, y + 10, tw, 24, if on { 0x1A2A38 } else { PANEL_2 });
-            c.outline(tx, y + 10, tw, 24, if on { GOLD } else { LINE });
-            c.text(small, tx + (tw - small.width(name)) / 2, y + 14, name, if on { FROST } else { MUTE });
-            if ev.click && inside(ev, tx, y + 10, tw, 24) {
+            let tx = x + w - 52 - (TABS.len() - k) as i32 * (tw + 6);
+            if crate::ui::toggle(c, small, ev, tx, y + 8, tw, crate::ui::ROW_H, name, self.tab == k, true) {
                 (self.tab, self.page) = (k, 0);
             }
         }
@@ -101,6 +98,10 @@ impl Window {
                 let pages = shown.len().div_ceil(per).max(1);
                 self.page = self.page.min(pages - 1);
                 let (cell, gx, gy) = (50, x + 20, top + 30);
+                if shown.is_empty() {
+                    let t = if made { "Nothing made yet" } else { "No gear collected yet" };
+                    c.text(body, x + (w - body.width(t)) / 2, y + h / 2 - 10, t, MUTE);
+                }
                 let mut hover = None;
                 for (k, (&d, &n)) in shown.iter().skip(self.page * per).take(per).enumerate() {
                     let (cx, cy) = (gx + (k % COLS) as i32 * cell, gy + (k / COLS) as i32 * cell);
@@ -128,6 +129,10 @@ impl Window {
                 let bosses: Vec<(String, u32)> = l.bosses.iter().map(|(&k, &n)| (g.content.monster(k).name.clone(), n)).collect();
                 let dungeons: Vec<(String, u32)> = l.dungeons.iter().filter_map(|(&k, &n)| Some((g.content.dungeons.get(k as usize)?.name.clone(), n))).collect();
                 let pages = bosses.len().max(dungeons.len()).div_ceil(LINES).max(1);
+                if bosses.is_empty() && dungeons.is_empty() {
+                    let t = "No bosses slain yet";
+                    c.text(body, x + (w - body.width(t)) / 2, y + h / 2 - 10, t, MUTE);
+                }
                 self.page = self.page.min(pages - 1);
                 for (col, (title, rows)) in [("Bosses slain", &bosses), ("Dungeons cleared", &dungeons)].into_iter().enumerate() {
                     let cx = x + 14 + col as i32 * (half + 12);
@@ -163,7 +168,7 @@ impl Window {
                     let (ry, rw) = (top + 30 + row as i32 * 38, w - 28);
                     let (have, is_done) = (f.progress(l), f.done(l));
                     c.fill(x + 14, ry, rw, 34, PANEL_2);
-                    c.outline(x + 14, ry, rw, 34, if is_done { GOLD } else { LINE });
+                    c.outline(x + 14, ry, rw, 34, if is_done { crate::ui::ACCENT } else { LINE });
                     c.text(small, x + 22, ry + 3, &clip_text(small, &f.name, 300), if is_done { FROST } else { MUTE });
                     let t = format!("{} / {}", item::short_gold(have as i64), item::short_gold(f.count as i64));
                     c.text(small, x + 330, ry + 3, &t, if is_done { GOLD } else { HAZE });
@@ -171,7 +176,7 @@ impl Window {
                     if !f.title.is_empty() {
                         let worn = l.title as usize == k + 1;
                         c.text(small, x + 434, ry + 9, &clip_text(small, &f.title, 110), if is_done { GOLD } else { MUTE });
-                        if button(c, small, ev, x + w - 86, ry + 5, 62, 24, if worn { "Worn" } else { "Wear" }, is_done) {
+                        if button(c, small, ev, x + w - 22 - crate::ui::ROW_W, ry + 5, crate::ui::ROW_W, crate::ui::ROW_H, if worn { "Worn" } else { "Wear" }, is_done) {
                             self.wear = Some(if worn { 0 } else { k as u8 + 1 });
                         }
                     }
@@ -185,7 +190,7 @@ impl Window {
                     let points = l.mastery[id as usize % class::CLASS_COUNT];
                     let rank = mastery_rank(points) as usize;
                     c.fill(cx, ry, half, 32, PANEL_2);
-                    c.outline(cx, ry, half, 32, if rank == MASTERY_RANKS.len() { GOLD } else { LINE });
+                    c.outline(cx, ry, half, 32, if rank == MASTERY_RANKS.len() { crate::ui::ACCENT } else { LINE });
                     c.text(small, cx + 8, ry + 2, &clip_text(small, class::class(id).name, 120), if points > 0 { FROST } else { MUTE });
                     let t = format!("Rank {rank}");
                     c.text(small, cx + half - small.width(&t) - 8, ry + 2, &t, if rank > 0 { GOLD } else { MUTE });
@@ -206,11 +211,14 @@ impl Window {
         };
         if pages > 1 {
             let t = format!("{} / {pages}", self.page + 1);
-            c.text(small, x + w - 150 - small.width(&t) / 2, foot + 6, &t, SOFT);
-            if button(c, small, ev, x + w - 230, foot, 44, 26, "<", self.page > 0) {
+            let (bw, bh) = (crate::ui::ROW_W, crate::ui::ROW_H);
+            let right = x + w - 14 - bw;
+            let left = right - 64 - bw;
+            c.text(small, left + bw + 32 - small.width(&t) / 2, foot + 4, &t, SOFT);
+            if button(c, small, ev, left, foot, bw, bh, "<", self.page > 0) {
                 self.page -= 1;
             }
-            if button(c, small, ev, x + w - 114, foot, 44, 26, ">", self.page + 1 < pages) {
+            if button(c, small, ev, right, foot, bw, bh, ">", self.page + 1 < pages) {
                 self.page += 1;
             }
         }

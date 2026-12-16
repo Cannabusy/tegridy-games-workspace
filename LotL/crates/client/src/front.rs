@@ -393,18 +393,19 @@ impl Front {
             }
         }
         let (w, h) = (c.w as i32, c.h as i32);
-        let (pw, ph) = (420, 170);
+        let (pw, ph) = (420, crate::ui::TITLE_H + 96 + crate::ui::ACTION_H);
         let (x, y) = ((w - pw) / 2, (h - ph) / 2);
-        c.panel(x, y, pw, ph, PANEL, LINE);
-        let title = "Connection lost";
-        c.text(&art.body, x + (pw - art.body.width(title)) / 2, y + 20, title, RESIN);
+        let close = crate::ui::window(c, art, ev, x, y, pw, ph, "Connection lost", crate::ui::ACCENT);
+        let top = y + crate::ui::TITLE_H;
         let dots = ".".repeat(1 + (now * 2.0) as usize % 3);
         let line = format!("Reconnecting{dots}");
-        c.text(&art.body, x + (pw - art.body.width("Reconnecting...")) / 2, y + 52, &line, SOFT);
+        c.text(&art.body, x + (pw - art.body.width("Reconnecting...")) / 2, top + 14, &line, FROST);
         let left = (REJOIN_SECS - waited).max(0.0).ceil() as u32;
-        let sub = format!("Trying for {left} more seconds");
-        c.text(&art.body, x + (pw - art.body.width(&sub)) / 2, y + 80, &sub, MUTE);
-        if button(c, &art.body, ev, x + (pw - 160) / 2, y + ph - 56, 160, 38, "Cancel", true) || ev.hit(KEY_ESC) {
+        let sub = format!("{left} s left");
+        c.text(&art.small, x + (pw - art.small.width(&sub)) / 2, top + 44, &sub, MUTE);
+        let fy = y + ph - crate::ui::ACTION_H - 12;
+        c.fill(x + 10, fy - 10, pw - 20, 1, LINE);
+        if button(c, &art.small, ev, x + (pw - crate::ui::ACTION_W) / 2, fy, crate::ui::ACTION_W, crate::ui::ACTION_H, "Cancel", true) || close || ev.hit(KEY_ESC) {
             self.rejoin = None;
             self.logout();
         }
@@ -944,7 +945,7 @@ impl Front {
         if button(c, &art.body, ev, w / 2 - CTA_W / 2, h - 80, CTA_W, CTA_H, "Enter world", ready) {
             enter = Some(self.world);
         }
-        if button(c, &art.small, ev, w / 2 + CTA_W / 2 + 16, h - 80 + (CTA_H - NAV_H) / 2, NAV_W, NAV_H, "Refresh", true) {
+        if button(c, &art.body, ev, w / 2 + CTA_W / 2 + SIDE_GAP, h - 80, NAV_W, CTA_H, "Refresh", true) {
             self.polled = -100.0;
         }
         if let (Some(i), true) = (enter, ready) {
@@ -1052,8 +1053,9 @@ impl Front {
         // Deleting takes two clicks, the second within four seconds.
         let armed = self.delete_armed.filter(|&(s, t)| s == self.picked && now - t < 4.0).is_some();
         let label = if armed { "Confirm delete" } else { "Delete" };
-        let dx = w / 2 + CTA_W / 2 + 16;
-        if button(c, &art.small, ev, dx, by + (CTA_H - NAV_H) / 2, NAV_W, NAV_H, label, some) {
+        // Same height, font and baseline as Play, set well apart from it (REV-015).
+        let dx = w / 2 + CTA_W / 2 + SIDE_GAP;
+        if button(c, &art.body, ev, dx, by, NAV_W, CTA_H, label, some) {
             if armed {
                 let ce = self.chars[self.picked].clone();
                 let mut b = Vec::new();
@@ -1068,9 +1070,9 @@ impl Front {
             }
         }
         if armed {
-            c.outline(dx, by + (CTA_H - NAV_H) / 2, NAV_W, NAV_H, EMBER);
+            c.outline(dx, by, NAV_W, CTA_H, EMBER);
             let t = "Click again to delete";
-            c.text(&art.small, dx + (NAV_W - art.small.width(t)) / 2, by + (CTA_H - NAV_H) / 2 + NAV_H + 4, t, EMBER);
+            c.text(&art.small, dx + (NAV_W - art.small.width(t)) / 2, by + CTA_H + 4, t, EMBER);
         }
         if let Some(slot) = play.filter(|_| self.waiting.is_none()) {
             if let Some(ce) = self.chars.get(slot).cloned() {
@@ -1086,15 +1088,11 @@ impl Front {
         let (w, h) = (c.w as i32, c.h as i32);
         let (pw, ph) = (720.min(w - 40), (h - 200).max(240));
         let (px, py) = ((w - pw) / 2, 100);
-        c.panel(px, py, pw, ph, PANEL, LINE);
-        let title = "GRAVEYARD";
-        c.text(&art.body, px + (pw - art.body.width(title)) / 2, py + 14, title, EMBER);
-        let sub = "Characters that fell. Their gear was left for anyone to take.";
-        c.text(&art.small, px + (pw - art.small.width(sub)) / 2, py + 44, &clip(art, sub, pw - 24), SOFT);
+        let close = crate::ui::window(c, art, ev, px, py, pw, ph, "Graveyard", EMBER);
         let row_h = 34;
-        let mut y = py + 78;
+        let mut y = py + crate::ui::TITLE_H + 14;
         if self.fallen.is_empty() {
-            let t = "Nobody rests here yet.";
+            let t = "Nobody rests here yet";
             c.text(&art.body, px + (pw - art.body.width(t)) / 2, py + ph / 2 - 10, t, MUTE);
         }
         let cols = [16, 190, 270, 370, 470, 560];
@@ -1115,7 +1113,7 @@ impl Front {
             c.text(&art.small, px + cols[5], y + 6, &clip(art, &format!("{}, {when}", f.place), pw - cols[5] - 16), SOFT);
             y += row_h;
         }
-        if button(c, &art.small, ev, px + pw / 2 - 60, py + ph - 46, 120, 34, "Close", true) || ev.hit(KEY_ESC) {
+        if close || ev.hit(KEY_ESC) {
             self.graveyard_open = false;
         }
     }
@@ -1176,6 +1174,8 @@ const NAV_W: i32 = 150;
 const NAV_H: i32 = 34;
 const CTA_W: i32 = 260;
 const CTA_H: i32 = 46;
+/// The space between the primary action and a secondary one beside it.
+const SIDE_GAP: i32 = 48;
 
 /// Ask a world's `/status` how many players it has, and time the answer.
 pub fn probe(addr: &str) -> Status {

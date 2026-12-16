@@ -4550,3 +4550,35 @@ rarity B's Divine chance (`catalyst_chance`, `World::roll_loot`); the forge's Di
 one (`EconConfig::forge_catalysts`); craft byte bit 3 tells the client (protocol 124). Tests
 `kernel/tests/divine_catalyst.rs`; measurement and screenshot:
 [docs/divine-catalyst-rev010-2026-12-16.md](docs/divine-catalyst-rev010-2026-12-16.md).
+## 2026-12-16: UI batch 4b (REV-013: UX-005, UX-011, UX-013, UX-014)
+
+- UX-005: one `ui::wrap` and one `ui::clock` ("m:ss" / "h:mm:ss"); the copies in report,
+  missions, pets and workshop are gone (admin imports `ui::wrap`).
+- UX-011: text boxes take a drag on the scroll bar (`textbox::DRAG`; a press on the bar strip
+  starts it and is not passed on as a click). Test `dragging_the_bar_scrolls`.
+- UX-013: Market/Shop/Bank spends (shop buy, offer, abort, collect, coins out, bank upgrade)
+  are pending until the trade state, gold or pack changes: "Sending..." shows, a second spend
+  is held until the first is answered (no double buy on a double click), and no answer in
+  `trade::PENDING_SECS` (3 s) says "That did not go through". The protocol has no error reply,
+  so the client cannot say why; disabled actions already say why before sending.
+- UX-014: rendered login, graveyard, insurance, record, dummies, open chat, item tooltips and
+  the admin panel. Graveyard is a `ui::window` (X/Esc, no footer Close, no subtitle). Record
+  uses the accent frame, equal `ui::toggle` tabs, empty states and fixed `ROW_W/H` page and
+  Wear buttons. Admin gold buttons read +1K/+10K/+100K. Admin shots need a staff account in
+  `data/admins.txt` and `--say /admin --admin-tab T`.
+- No gameplay, price or drop values changed. Not deployed.
+
+## 2026-12-16: UI batch 5 (REV-015)
+
+- Item tooltips (UX-021): an icon cell, the name in its rarity colour, "Rare Sword, Tier 2"
+  under it, then sections split by thin rules (attack, stats/set/effect, enchantments with
+  empty slots counted, classes, price, then a comparison with what is worn in that slot:
+  damage/power % and stat differences, green better and red worse; "Nothing worn there").
+  `ui::Tip` has `icon` and `sub`; a line equal to `ui::TIP_RULE` draws a rule.
+- Characters/worlds (UX-022): Delete and Refresh are as tall as Play, in the same font,
+  48 px (`front::SIDE_GAP`) away from it.
+- Death screen: two short lines. Reconnect card: `ui::window` with a fixed Cancel. World
+  event banner: a plate with the boss name, time left and a health bar in the season colour.
+- Headless `--fixture dead|fallen|bag|event|reconnect` and `--tip key@rarity` for shots.
+- Refused-spend reasons need a server error reply (protocol bump); not done, owned with the
+  economy thread if wanted. No gameplay, price or drop values changed. Not deployed.
