@@ -32,6 +32,7 @@ are in the project files folder.
 |---|---|---|---|
 | UX-101 | Grenade and every class ability: thrown objects must be real sprites, telegraphs stay. The FX thread's matrix test already fails on a thrown object drawn as a plain circle; Frag Grenade uses `dv-frag-grenade.png`. Matrix: 88 abilities, 40 PLACEHOLDER, 90 PROCEDURAL stages ([../fx-coverage-matrix.md](../fx-coverage-matrix.md)). UI side: confirm in a live render | Replace ability shapes with real sprites (`lotl-techart`); REV-001 | Verify in render (Phase 1) |
 | UX-102 | Enemy statuses (Slowed, Cursed, Weak, Exposed ...) not shown: not on the wire (protocol 121) | Rebuild classes and gear / server | Open there (FX-002) |
+| UX-103 | Requirement rows read recipe costs from `lw_shared::workshop` in the client. If a recipe candidate is switched on by a server flag only (deploy/server.args), the client would show the old costs. Recipe candidates were returned in REV-002, so nothing is wrong today; before any recipe candidate goes on, the server must send the active costs (or the flag) to the client | Reconcile progression, loot and crafting economy / server | Open, flagged |
 | GP-1 | Legendary/Divine drops too common in D1-D10 | Reconcile progression, loot and crafting economy | Protected: no UI change to values |
 | GP-2 | Early loot valuations over 200M in five minutes | same | Protected |
 | GP-3 | Hideout Divine upgrades too easy | same | Protected |
