@@ -179,6 +179,10 @@ BURST_FX = [
     ("fx-shift", "nature/nature-cast", 1.5),
     # Austin 2026-12-16: Invisible = you at 20% with dust kicked up behind you as you move.
     ("fx-dust", "smoke/dust-puff", 0.55),
+    # FX-008: the warp beam and the potion/heal sparkle were drawn in code (make_props.py
+    # make_warp, make_sparkle); now PVFX. Same keys, so make_props.py must run before this.
+    ("warp", "scifi/teleport-beam", 2.9),
+    ("sparkle", "holy/holy-heal", 2.0),
     # S58 review (2026-12-16): no drawn sparks or rings. Where a shot strikes, by what it is
     # (`fxpick.rs`): a blade's spark, a bullet's, or a spell's own impact by its colour. The
     # projectile impacts start with the bolt flying in; only the burst after it is kept
@@ -416,6 +420,10 @@ def main():
         objects(only)
         if "effects" in only:
             effects()
+        if "rounds" in only:
+            rounds()
+        if "uniques" in only:
+            uniques(sys.argv[sys.argv.index("--from") + 1] if "--from" in sys.argv else None)
         return
     if "--from" in sys.argv:
         src = Path(sys.argv[sys.argv.index("--from") + 1])
@@ -460,7 +468,162 @@ def main():
 
 
 # Loops recoloured on import: key -> (tint, strength).
-TINT = {"sf-weak": ("#F0A030", 0.85)}
+TINT = {"sf-weak": ("#F0A030", 0.85),
+        # Drawn tinted by the client (a potion's colour, the warp colour): made white first.
+        "warp": ("#FFFFFF", 1.0), "sparkle": ("#FFFFFF", 1.0)}
+
+
+# FX-008 (2026-12-16): the gun rounds, the frag shard and the musket ball were strips drawn in code
+# (tools/make_props.py make_tracer etc.). They are now PVFX scifi/bullet-tracer (CC0), tinted to
+# each weapon's old colour (None: as drawn), written over the same fx/<name>.png; every shot using
+# that file keeps its own drawn length. `--only rounds`. make_props.py no longer writes them.
+ROUNDS = {
+    "RifleRound": None,
+    "FragShard": ("#C8B8A0", 0.7),
+    "BrassRound": ("#C8A040", 0.6),
+    "GreenTracer": ("#4AE06A", 0.8),
+    "HeavyRound": ("#FF6A3A", 0.5),
+    "FullAutoRound": ("#FFC020", 0.6),
+    "FrostRound": ("#7AE0FF", 0.85),
+    "HexRound": ("#B070FF", 0.85),
+    "RendRound": ("#E03A3A", 0.8),
+    "MagnumRound": ("#FFA040", 0.5),
+    "DeadEyeRound": ("#FF3A5A", 0.8),
+    "BallRound": ("#B8B4AC", 0.85),
+    "KarRound": ("#D8C8A8", 0.7),
+    "FamasRound": ("#4A8AFF", 0.85),
+    "ScarRound": ("#E0C060", 0.6),
+    "HkRound": ("#E8E8E8", 0.8),
+    "AwpRound": ("#5AE0E0", 0.85),
+    "FlareRound": ("#FF5A2A", 0.6),
+    "Ap9Round": ("#3AE0C0", 0.85),
+    "GoldRound": ("#FFD040", 0.7),
+}
+
+
+# FX-009 (2026-12-16): each special unique (untiered weapon) gets a look of its own. A unique
+# with a pattern shot of its own (ut-*) has that shot's sprite set; one that fires its family's
+# shot gets a copy of that shot (same flight, so no balance change) under a new id, with its own
+# sprite and colour, and a world.json weapon_fx rule naming the item. `--only uniques`.
+# (item key, shot it fires now, new shot id or None to restyle that shot, effect, tint,
+#  "pivot" for a projectile or "center" for a swing, drawn length in tiles, colour)
+UNIQUES = [
+    ("sword-crownbreaker", "ut-crown-wave", None, "melee/spin-slash", ("#FFD040", 0.7), "center", 1.6, "#FFD040"),
+    ("rifle-worldsplitter", "ut-split-round", None, "projectiles/fireball-flight", None, "pivot", 1.8, "#FF9A3A"),
+    ("pistol-paradox", "ut-paradox-round", None, "scifi/plasma-bolt-flight", ("#B070FF", 0.8), "pivot", 1.1, "#B070FF"),
+    ("greatsword-riftreaver", "ut-rift-cleave", None, "melee/greatsword-sweep", ("#9A50E0", 0.75), "center", 1.8, "#9A50E0"),
+    ("staff-staff-of-the-shattered-veil", "ut-veil-wave", None, "projectiles/arcane-bolt-flight", ("#FF80E0", 0.8), "pivot", 1.3, "#C080FF"),
+    ("dagger-riftfang", "ut-fang", None, "melee/shadow-claw", ("#8A60E0", 0.7), "center", 1.3, "#8A60E0"),
+    ("wand-wand-of-the-last-word", "ut-last-word", None, "projectiles/holy-lance-flight", None, "pivot", 1.4, "#FFE890"),
+    ("bow-shattered-sky", "arrow", "ut-shattered-sky", "projectiles/ice-shard-flight", None, "pivot", 1.1, "#9AE0FF"),
+    ("sword-legionbreaker", "sword-slash", "ut-legionbreaker", "melee/spin-slash", ("#E05040", 0.6), "center", 1.6, "#E05040"),
+    ("rifle-final-directive", "rifle-round", "ut-final-directive-round", "scifi/plasma-bolt-flight", None, "pivot", 1.1, "#5AE0FF"),
+    ("bow-final-verse", "arrow", "ut-final-verse", "projectiles/arrow-flight", ("#B090FF", 0.85), "pivot", 1.1, "#B090FF"),
+    ("pistol-frontier-justice", "pistol-round", "ut-frontier-justice-round", "scifi/bullet-tracer", ("#FFF4D0", 0.9), "pivot", 1.3, "#FFF4D0"),
+    ("greatsword-kingsbane", "great-cleave", "ut-kingsbane", "melee/greatsword-sweep", ("#E03A3A", 0.75), "center", 1.8, "#E03A3A"),
+    ("staff-dead-star", "staff-wave", "ut-dead-star", "projectiles/acid-glob-flight", ("#5A2A90", 0.9), "pivot", 1.3, "#6A3AA0"),
+    ("katana-moonless-blade", "katana-slash", "ut-moonless", "melee/quickdraw-slash", ("#4A5AA0", 0.85), "center", 1.6, "#4A5AA0"),
+    ("dagger-silence", "dagger-stab", "ut-silence", "melee/dagger-slash", ("#E8ECF4", 0.9), "center", 1.0, "#E8ECF4"),
+    ("wand-benediction", "wand-bolt", "ut-benediction", "projectiles/arcane-bolt-flight", ("#FFE070", 0.8), "pivot", 1.3, "#FFE070"),
+    ("sword-oathkeeper", "sword-slash", "ut-oathkeeper", "melee/greatsword-sweep", ("#5AA8FF", 0.75), "center", 1.6, "#5AA8FF"),
+    ("bow-huntsman-s-oath", "arrow", "ut-huntsmans-oath", "projectiles/arrow-flight", None, "pivot", 1.1, "#C8A070"),
+    ("greatsword-realitybreaker", "great-cleave", "ut-realitybreaker", "wind/wind-slash-wave", ("#C060FF", 0.8), "center", 1.8, "#C060FF"),
+    ("staff-shepherd-s-crook", "staff-wave", "ut-shepherds-crook", "projectiles/acid-glob-flight", ("#C8E080", 0.7), "pivot", 1.2, "#C8E080"),
+    ("katana-dishonor", "katana-slash", "ut-dishonor", "melee/quickdraw-slash", ("#E02A3A", 0.85), "center", 1.6, "#E02A3A"),
+    ("dagger-patient-zero", "dagger-stab", "ut-patient-zero", "melee/dagger-slash", ("#7AE03A", 0.85), "center", 1.0, "#7AE03A"),
+    ("wand-thunderstrike", "wand-bolt", "ut-thunderstrike", "projectiles/lightning-bolt-flight", ("#FFF080", 0.6), "pivot", 1.4, "#FFF080"),
+    ("sword-sacred-flame", "sword-slash", "ut-sacred-flame", "melee/axe-smear", ("#FF7A2A", 0.75), "center", 1.6, "#FF7A2A"),
+    ("staff-yesterday", "staff-wave", "ut-yesterday", "projectiles/bone-spear-flight", ("#A8C8FF", 0.85), "pivot", 1.3, "#A8C8FF"),
+    ("dagger-witching-hour", "dagger-stab", "ut-witching-hour", "melee/uppercut", ("#A040E0", 0.8), "center", 1.1, "#A040E0"),
+    ("wand-covenant", "wand-bolt", "ut-covenant", "projectiles/fireball-flight", ("#FFF0A0", 0.85), "pivot", 1.2, "#FFD060"),
+    ("wand-ancient-root", "wand-bolt", "ut-ancient-root", "projectiles/thorn-shot-flight", ("#A08A40", 0.6), "pivot", 1.2, "#8AA040"),
+]
+
+
+def uniques(src=None):
+    """Retired items (a retired family, e.g. Baton) are left out: they no longer drop."""
+    shots_text = open(ROOT / "content" / "shots.json").read()
+    shots = {x["id"]: x for x in json.loads(shots_text)}
+    world_text = open(ROOT / "content" / "world.json").read()
+    doc = json.load(open(ROOT / "content" / "items.json"))
+    items = {x["key"]: x for x in (doc if isinstance(doc, list) else doc["items"]) if isinstance(x, dict) and "key" in x}
+    rules = []
+    for key, base, new, effect, tint, anchor, length, colour in UNIQUES:
+        if not (SRC / effect / "manifest.json").exists():
+            (SRC / effect).mkdir(parents=True, exist_ok=True)
+            for f in ("sprite-sheet.png", "manifest.json"):
+                shutil.copy(Path(src) / effect / "lit" / "grid" / f, SRC / effect / f)
+        frames, pivot, ms = frames_of(effect)
+        if tint:
+            frames = [recolour(f.copy(), tint[0], tint[1], 1.0) for f in frames]
+        while len(frames) > 1 and frames[-1].getchannel("A").getextrema()[1] < 20:
+            frames.pop()
+        if anchor == "center":
+            # A swing: only its strong frames (the build-up and fade read as nothing at speed).
+            mass = [sum(i * n for i, n in enumerate(f.getchannel("A").histogram())) for f in frames]
+            keep = [i for i, m in enumerate(mass) if m >= 0.35 * max(mass)]
+            frames = frames[keep[0]:keep[-1] + 1]
+        frames, pivot = trim(frames, pivot)
+        w, h = frames[0].size
+        k = max(1, FX_PX // max(w, h))
+        frames = [f.resize((w * k, h * k), Image.NEAREST) for f in frames]
+        sid = new or base
+        name = "Ut" + "".join(p.capitalize() for p in sid.split("-")[1:])
+        strip(frames).save(FX / f"{name}.png", optimize=True)
+        ax, ay = (pivot[0] * k, pivot[1] * k) if anchor == "pivot" else (w * k // 2, h * k // 2)
+        sp = {"file": f"fx/{name}.png", "frames": len(frames), "anchor": [round(ax), round(ay)], "length": length,
+              "fps": round(1000 / ms)}
+        if new:
+            if new not in shots:
+                row = dict(shots[base])
+                row.update({"id": new, "name": items[key]["name"], "color": colour, "sprite": sp})
+                line = "  " + json.dumps(row, ensure_ascii=False)
+                shots_text = shots_text.rstrip().rstrip("]").rstrip() + ",\n" + line + "\n]\n"
+                shots[new] = row
+            else:
+                shots_text = set_shot_sprite(shots_text, new, sp)
+            rules.append(f'    {{ "weapon": "{items[key]["family"]}", "item": "{key}", "shot": "{new}" }},')
+        else:
+            shots_text = set_shot_sprite(shots_text, base, sp)
+        print(f"  unique {key}: {sid} <- {effect}" + (f" tinted {tint[0]}" if tint else ""))
+    json.loads(shots_text)
+    open(ROOT / "content" / "shots.json", "w").write(shots_text)
+    # The item rules go first (the first rule that matches wins), replacing any earlier set.
+    head = '  "weapon_fx": [\n'
+    at = world_text.index(head) + len(head)
+    body = world_text[at:]
+    body = "".join(l + "\n" for l in body.split("\n")[:-1] if '"item": "' not in l or '"weapon"' not in l) + body.split("\n")[-1]
+    world_text = world_text[:at] + "\n".join(rules) + "\n" + body
+    json.loads(world_text)
+    open(ROOT / "content" / "world.json", "w").write(world_text)
+
+
+def grown(sp):
+    """The tracer's bright core is a smaller share of its frame than the old strips': drawn 1.4
+    times as long so it reads as well (once: a shot already on the tracer keeps its length)."""
+    return sp["length"] if sp["frames"] == 8 and sp["anchor"][0] > 60 else round(sp["length"] * 1.4, 2)
+
+
+def rounds():
+    shots = json.loads(open(ROOT / "content" / "shots.json").read())
+    text = open(ROOT / "content" / "shots.json").read()
+    for name, tint in ROUNDS.items():
+        frames, pivot, ms = frames_of("scifi/bullet-tracer")
+        if tint:
+            frames = [recolour(f.copy(), tint[0], tint[1], 1.0) for f in frames]
+        frames, pivot = trim(frames, pivot)
+        w, h = frames[0].size
+        k = max(1, FX_PX // max(w, h))
+        frames = [f.resize((w * k, h * k), Image.NEAREST) for f in frames]
+        strip(frames).save(FX / f"{name}.png", optimize=True)
+        users = [x for x in shots if x.get("sprite", {}).get("file") == f"fx/{name}.png"]
+        for x in users:
+            sp = {"file": f"fx/{name}.png", "frames": len(frames), "anchor": [round(pivot[0] * k), round(pivot[1] * k)],
+                  "length": grown(x["sprite"]), "fps": round(1000 / ms)}
+            text = set_shot_sprite(text, x["id"], sp)
+        print(f"  round {name}: scifi/bullet-tracer" + (f" tinted {tint[0]}" if tint else "") + f", {len(users)} shots")
+    json.loads(text)
+    open(ROOT / "content" / "shots.json", "w").write(text)
 
 
 def effects():

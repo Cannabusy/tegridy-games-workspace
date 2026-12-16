@@ -15,6 +15,7 @@
 //!     ... --angle 40                   turn the camera this many degrees
 //!     ... --idle                       stand still;  --busiest  keep the busiest frame
 //!     ... --fx-storm                   keep the screen full of bursts and status marks (FX-006)
+//!     ... --device-shots DIR           save frames while a device is in sight (BUG-005)
 //!     ... --relog                      once in: switch character, come back in, quit (timed in startup.log)
 //!     ... --say TEXT                   say it in chat;  --tab inventory|equipment|stats|social
 //!     ... --menu main|settings|shop    open the Esc menu on that page (for screenshots)
@@ -86,6 +87,9 @@ struct Args {
     busiest: bool,
     /// Headless only (FX-006 perf and readability): keep the screen full of effects.
     fx_storm: bool,
+    /// Headless only (BUG-005): while any device (a grenade, a trap, a turret) is in sight, save
+    /// every 4th frame to this folder as device-NNN.png (at most 60), for its whole life.
+    device_shots: Option<String>,
     /// Headless: once in, switch character, come back in, then quit (times each step).
     relog: bool,
     dungeon: bool,
@@ -142,7 +146,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), keys: Vec::new(), autofire: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -154,6 +158,7 @@ fn args() -> Args {
             "--map-zoom" => a.map_zoom = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
             "--busiest" => a.busiest = true,
             "--fx-storm" => a.fx_storm = true,
+            "--device-shots" => a.device_shots = it.next(),
             "--relog" => a.relog = true,
             "--zoom-sweep" => a.zoom_sweep = true,
             "--dungeon" => a.dungeon = true,
@@ -666,6 +671,7 @@ fn main() {
     let mut meter = ui::Meter { fps: 0.0, frame_ms: 0.0, worst_ms: 0.0, kbps: 0.0, sprites: 0, bullets: 0 };
     let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy, mut bytes_before) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64, 0u64);
     let (mut busiest, mut busiest_px) = (0usize, Vec::new());
+    let mut device_saved = 0u32;
     let (mut keyed, mut last_act, mut seen) = (false, 0.0f64, [false; 3]);
     let mut dps_said = false;
     // --relog: frames since entering the world, and switches done.
@@ -1374,6 +1380,12 @@ fn main() {
             }
             window_bytes = link.bytes_in.load(std::sync::atomic::Ordering::Relaxed);
             seen = [seen[0] || g.in_lobby(), seen[1] || !g.in_lobby() && !g.in_dungeon(), seen[2] || g.in_dungeon()];
+            if let (true, Some(dir)) = (args.headless, &args.device_shots) {
+                if !g.devices.is_empty() && frames % 4 == 0 && device_saved < 60 {
+                    let _ = std::fs::write(format!("{dir}/device-{device_saved:03}.png"), png::encode_rgb(canvas.w, canvas.h, &canvas.px));
+                    device_saved += 1;
+                }
+            }
             if args.busiest {
                 // Monsters near the middle of the view, bosses most of all, bullets in the air and flashes.
                 let past = g.past_tick(now);

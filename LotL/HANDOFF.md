@@ -4136,6 +4136,38 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
 
+## 2026-12-16: Tech art stream (Austin's directive §11: BUG-005, FX-008/009/010/013/014)
+
+- BUG-005: the grenade already used its sprite for its whole life since S58 part 1. Proof from
+  the real game: `lotl --headless --dungeon --device-shots DIR` (new flag, testing-and-tools.md)
+  as the Soldier. The frames show it in flight, lying on its fuse ring, then the blast. Audit:
+  every device has art (test) and every shot in `shots.json` has a sprite.
+- FX-008: the gun rounds and frag shard were drawn in code (`make_props.py make_tracer`
+  etc.). They are now PVFX `scifi/bullet-tracer`, tinted per weapon, 1.4x the old drawn length
+  (`import_vfx.py --only rounds`, ROUNDS). The warp beam and heal sparkle are PVFX
+  (`teleport-beam`, `holy-heal`, whitened, since the client tints them). `make_props.py` no
+  longer writes any of these. Note: `make_props.py` rewrites `props/index.json` whole, so run
+  `import_vfx.py --only effects` after it.
+- FX-009: 29 of the 30 untiered weapons have a look of their own; the Baton one is retired.
+  Seven `ut-*` pattern shots were restyled. 22 got a copy of their family's shot: same flight
+  and stats (`Content::link` enforces `flies_like`), new sprite and colour. They are picked by
+  a new `weapon_fx` field, `"item": "<items.json key>"` (`WeaponFx::item`,
+  `Content::weapon_shot`, written back by `to_files`, checked in `link`). New shots are
+  appended to `shots.json`, so no index moves. Gun copies end in `-round` so `fxpick` still
+  treats them as bullets. Tool: `import_vfx.py --only uniques` (UNIQUES). Swings keep only
+  their strong frames.
+- Evidence (project files `previews/fx-006/`):
+  - `fx008-009-shots-in-game.png`: all rounds and unique shots in flight, drawn by the
+    renderer. New test `render.rs shot_sheet_draws`; set `LOTL_FX_SHOTS` to save it.
+  - `fx008-rounds-before-after.png`, `fx009-uniques.png`, `fx014-before-after.png`.
+  - `bug005-grenade-lifecycle-headless.png`.
+- FX-010/FX-014: the wooden chest from 2D Fantasy Dungeon and the pack grenade for the
+  cluster bomb were tried and rejected: isometric and harder to read than the current art.
+- FX-013: new `docs/missing-art-register.md` lists every art kind with real, stand-in, code or
+  missing, and its evidence.
+- Content hash changes (new shots, rules). There is no PROTOCOL bump: the change is cosmetic,
+  and client and server ship together.
+
 ## 2026-12-16: Requirements register (amendment A §1)
 
 - New `docs/requirements-register.md`: the permanent traceability register Austin asked for in
