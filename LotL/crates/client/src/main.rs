@@ -1540,7 +1540,8 @@ fn main() {
         // `--shot-on-mark`: end a few frames after an enemy first shows a status mark, so the
         // shot catches it (UX-102: statuses on live enemies).
         if args.headless && args.shot_on_mark {
-            if render::ENEMY_MARK_DRAWN.load(std::sync::atomic::Ordering::Relaxed) && frames + 1 < args.frames {
+            let nudge = args.fixture.split(',').any(|f| f == "nudge") && render::PLATE_NUDGED.load(std::sync::atomic::Ordering::Relaxed);
+            if (render::ENEMY_MARK_DRAWN.load(std::sync::atomic::Ordering::Relaxed) && !args.fixture.split(',').any(|f| f == "nudge") || nudge) && frames + 1 < args.frames {
                 args.frames = frames + 1;
                 args.shot_on_mark = false;
                 let at = render::ENEMY_MARK_AT.load(std::sync::atomic::Ordering::Relaxed);

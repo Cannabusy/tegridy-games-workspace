@@ -8,6 +8,15 @@ pub static ENEMY_MARK_AT: std::sync::atomic::AtomicU64 = std::sync::atomic::Atom
 /// Headless `--fixture marks+S,S`: statuses added to an enemy that already shows a live mark,
 /// to check the icon row with several at once (shown bits; never sent).
 pub static EXTRA_MARKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// A nameplate was moved up this run (headless `--shot-on-nudge`, REV-059).
+pub static PLATE_NUDGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+thread_local! {
+    /// Enemy nameplates placed this frame (x, y, w, h), so close enemies' names don't stack
+    /// (REV-059): a name that would cover one moves up a line.
+    static PLATES: std::cell::RefCell<Vec<(i32, i32, i32, i32)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// How many statuses at once that enemy must show (`--shot-on-marks N`).
 pub static MARKS_WANTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
 
@@ -245,6 +254,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     // Everything that stands up, back to front as the camera sees it.
     let me = g.me_at(alpha);
     let mut order: Vec<(f32, f32, Draw)> = Vec::with_capacity(g.ents.len() + 8);
+    PLATES.with(|p| p.borrow_mut().clear());
     for (&id, e) in &g.ents {
         let (x, y) = e.at(past);
         if v.sees(x, y) {
@@ -582,7 +592,17 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 let barred = r.hp31() < 31 && !def.boss;
                 if barred {
                     health_bar(c, sx, top, (reach * 1.6) as i32, r.hp31(), 0xE0483C);
-                    art.tag(c, sx, top - art.tag.line - 1, &def.name, 0xFFFFFF);
+                    // The name over the bar; nudged up past any nameplate it would cover.
+                    let (nw, nh) = (art.tag.width(&def.name), art.tag.line);
+                    let ny = PLATES.with(|p| {
+                        let ny = plate_y(&p.borrow(), sx, nw, nh, top - nh - 1);
+                        if ny != top - nh - 1 && sx > 40 && sx < c.w as i32 - crate::ui::SIDEBAR - 40 && ny > 60 {
+                            PLATE_NUDGED.store(true, std::sync::atomic::Ordering::Relaxed);
+                        }
+                        p.borrow_mut().push((sx - nw / 2, ny, nw, nh));
+                        ny
+                    });
+                    art.tag(c, sx, ny, &def.name, 0xFFFFFF);
                 }
                 // Its statuses as small icons (REV-055: the sigil at its feet alone reads as
                 // spell specks at 1x): beside the health bar, or over its head with no bar.
@@ -991,6 +1011,29 @@ pub(crate) fn device_art(c: &mut Canvas, props: &crate::props::Props, def: &lw_s
     let f = if p.facings > 0 { p.facing_frame(aim.unwrap_or(std::f32::consts::FRAC_PI_2)) } else if t < 0.0 { 0 } else { p.frame_at(t) };
     p.draw(c, f, x, y, tile, grow, &look);
     Some(y - (p.rise() * grow * tile) as i32)
+}
+
+/// Where a nameplate `w` x `h` centred on `cx` goes: at `y`, or a line higher for each plate
+/// already placed that it would cover (at most four lines up).
+fn plate_y(plates: &[(i32, i32, i32, i32)], cx: i32, w: i32, h: i32, y: i32) -> i32 {
+    let mut ny = y;
+    for _ in 0..4 {
+        if !plates.iter().any(|&(px, py, pw, ph)| cx - w / 2 < px + pw && px < cx + w / 2 && ny < py + ph && py < ny + h) {
+            break;
+        }
+        ny -= h;
+    }
+    ny
+}
+
+#[test]
+fn close_nameplates_do_not_stack() {
+    // Two enemies a few pixels apart: the second name moves up a line; a far one stays.
+    let placed = [(100 - 40, 50, 80, 12)];
+    assert_eq!(plate_y(&placed, 110, 90, 12, 52), 28);
+    assert_eq!(plate_y(&placed, 400, 90, 12, 52), 52);
+    let two = [(60, 50, 80, 12), (60, 38, 80, 12)];
+    assert_eq!(plate_y(&two, 100, 80, 12, 50), 26);
 }
 
 /// Size of an enemy status icon cell (canvas pixels).

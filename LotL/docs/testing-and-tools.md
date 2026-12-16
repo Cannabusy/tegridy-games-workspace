@@ -204,3 +204,4 @@ release that changes persistence, save fields or the protocol (REV-053).
 - `--shot-on-marks N` waits for an enemy showing at least N statuses at once. `--fixture
   marks+9,16,18` adds those status ids to any enemy that already shows a live mark (drawn only,
   never sent), to check the enemy status icon row with several statuses.
+- `--shot-on-mark --fixture nudge` ends the run when two enemy nameplates would overlap and one is moved up.

@@ -5427,3 +5427,10 @@ owners. Nothing activated. Live: 5d91bc5 (Market rarity and Table B coins on).
   ones, then "+N") beside an enemy's health bar, or over its head when no bar shows. The feet
   sigil stays. Headless aids: `--shot-on-marks N`, `--fixture marks+S,S`; the shot is now taken
   on the next frame after the mark. Live shots are in project files previews/s7/ux102-icons-*.
+
+## 2026-12-16: close enemies' nameplates no longer stack (REV-059, stream C)
+
+- render.rs `plate_y`: an enemy name that would cover one already placed this frame moves up
+  a line (at most four). Test close_nameplates_do_not_stack. Headless `--fixture nudge` with
+  `--shot-on-mark` ends the run when that happens. Live shot: project files
+  previews/s7/rev059-nameplates*.png (Bramble Bear over Ashpelt Wolf).
