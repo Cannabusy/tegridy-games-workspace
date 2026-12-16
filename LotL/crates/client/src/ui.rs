@@ -2389,8 +2389,8 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
             }
             settings_window(c, art, ev, page, s, view_w, h);
         }
-        // Page::Shop opens the Rewards hub's Shop tab in main.rs before the menu draws.
-        Page::Shop => *page = Page::Closed,
+        // Page::Shop opens the Rewards hub's Shop tab (main.rs, after this call).
+        Page::Shop => {}
         Page::Closed | Page::Pass | Page::Calendar | Page::Record => {}
     }
     act

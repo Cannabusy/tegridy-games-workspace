@@ -25,7 +25,7 @@ Binding rules for this phase:
 On main: batch 1 (05e3192), batch 2 (stations grid, buffs, 7eaeba5 Rewards hub), batch 3
 (c8c40a3 Settings/Esc menu/word space; 4d342f6 Market, Shop, Bank, Prestige, Character mode,
 Pets, HUD gold; then Trade, Report, auto-fire chip). Shots of every touched window:
-project files `previews/ui-overhaul-batch3/`. Nothing deployed: the reviewer holds Austin's
+project files `previews/ui-overhaul-batch3/` (2560x1369 window, drawn at 1280x684). Nothing deployed: the reviewer holds Austin's
 UI OK while he is away (PROC-015) and releases a batch that passes.
 
 Every window now uses `ui::window`/`window_at`, a footer rule with fixed `ACTION_W` buttons

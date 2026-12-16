@@ -261,7 +261,7 @@ impl Windows {
         let body = (x, top, w, y + h - top);
         match self.tab {
             TAB_MISSIONS => self.missions_tab(c, art, g, ev, body, out),
-            TAB_CALENDAR => self.calendar_tab(c, art, g, body),
+            TAB_CALENDAR => self.calendar_tab(c, art, g, ev, body),
             TAB_SHOP => self.shop_rect = Some((x + 14, top, w - 28, y + h - top - 14)),
             _ => self.pass_tab(c, art, g, ev, body, out),
         }
@@ -324,13 +324,14 @@ impl Windows {
         }
     }
 
-    fn calendar_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, (x, top, w, _h): (i32, i32, i32, i32)) {
+    fn calendar_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, top, w, _h): (i32, i32, i32, i32)) {
         let small = &art.small;
         let j = &g.journal.state;
         let days = if j.cal_month == jn::month_index(today()) { j.cal_days as usize } else { 0 };
         let note = format!("{days} / {} taken", jn::CALENDAR_DAYS);
         c.text(small, x + 14, top, &clip_text(small, &note, w - 28), SOFT);
         let (cols, cw, ch) = (7, (w - 28 - 6 * 6) / 7, 88);
+        let mut tip = None;
         for d in 1..=jn::CALENDAR_DAYS {
             let k = d as i32 - 1;
             let (cx, cy) = (x + 14 + (k % cols) * (cw + 6), top + 24 + (k / cols) * (ch + 6));
@@ -344,15 +345,24 @@ impl Windows {
             c.text(small, cx + 6, ly, &format!("{} gold", item::short_gold(r.gold)), RESIN);
             ly += 16;
             if r.item != 0 || r.mats.iter().any(|&n| n > 0) {
+                // Two lines in the cell at most; the whole reward on hover.
                 let extra = jn::describe(&jn::Reward { gold: 0, points: 0, ..r });
-                for part in wrap(small, &extra.replace(", ", " "), cw - 10).iter().take(3) {
-                    c.text(small, cx + 6, ly, part, SOFT);
+                let lines = wrap(small, &extra.replace(", ", " "), cw - 10);
+                for (i, part) in lines.iter().take(2).enumerate() {
+                    let part = if i == 1 && lines.len() > 2 { clip_text(small, &format!("{part} ..."), cw - 10) } else { part.clone() };
+                    c.text(small, cx + 6, ly, &part, SOFT);
                     ly += 16;
+                }
+                if inside(ev, cx, cy, cw, ch) {
+                    tip = Some(format!("Day {d}: {}", jn::describe(&jn::Reward { points: 0, ..r })));
                 }
             }
             if taken {
                 crate::ui::need_mark(c, cx + cw - 14, cy + 6, true);
             }
+        }
+        if let Some(t) = tip {
+            crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
         }
     }
 
@@ -381,6 +391,7 @@ impl Windows {
         c.text(small, col_free, ly0, "Free", SOFT);
         c.text(small, col_prem, ly0, "Premium", PREMIUM);
         let per = 10;
+        let mut tip = None;
         let pages = jn::PASS_TIERS.div_ceil(per);
         self.page = self.page.min(pages - 1);
         for row in 0..per {
@@ -398,12 +409,19 @@ impl Windows {
                 c.outline(cx, ry, colw, 28, LINE);
                 let text = jn::describe(&jn::Reward { points: 0, ..r });
                 c.text(small, cx + 8, ry + 6, &clip_text(small, &text, colw - ROW_W - 20), if premium && !j.premium { MUTE } else { SOFT });
+                // A reward cut short shows whole on hover.
+                if small.width(&text) > colw - ROW_W - 20 && inside(ev, cx, ry, colw - ROW_W - 8, 28) {
+                    tip = Some(text.clone());
+                }
                 if taken {
                     crate::ui::need_mark(c, cx + colw - ROW_W / 2 - 8, ry + 10, true);
                 } else if button(c, small, ev, cx + colw - ROW_W - 2, ry + 2, ROW_W, ROW_H, "Claim", reached && (!premium || j.premium)) {
                     out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                 }
             }
+        }
+        if let Some(t) = tip {
+            crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
         }
         let fy = top + h - 40;
         if button(c, small, ev, x + 14, fy, 90, ROW_H + 2, "< Tiers", self.page > 0) {

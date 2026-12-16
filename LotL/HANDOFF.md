@@ -4477,3 +4477,6 @@ bosses on the boss profile) were two-thirds of live guide value. Report:
 - HUD: "T  auto-attack on" (a key hint, which Austin rules out) is now an "Auto-fire" status
   chip with the key on hover. Headless `--autofire` starts with it on.
 - Not deployed.
+- Rewards hub: `--menu shop` opens the Shop tab again (the menu no longer closes the page
+  before main.rs turns it into the hub). Calendar cells show two reward lines at most and the
+  whole reward on hover; battle pass rewards cut short show whole on hover.
