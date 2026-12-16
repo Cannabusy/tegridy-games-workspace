@@ -841,17 +841,27 @@ impl Trade {
             let hot = inside(ev, bx, by, cw, ch);
             crate::skin::slot(c, bx, by, cw, ch, hot);
             c.text(&art.body, bx + (cw - art.body.width(p.name)) / 2, by + 12, p.name, 0xFFD24A);
-            // Each pack its own picture from the game's art (REV-040): the gold pouch, a coin pile,
-            // the open chest full of gold, the big pile, then two kinds of tall stacks.
+            // Each pack its own picture from the game's art, growing with the amount (REV-040,
+            // REV-043): the gold pouch, a coin pile, the open chest of gold (brightened, the
+            // prop is dark on a card), tall stacks, the wide hoard pile, then the chest with
+            // the hoard pile spilling in front of it.
             let (cx, cy) = (bx + cw / 2, by + 66);
             let fit = |c: &mut Canvas, sp: &lw_draw::gfx::Sprite, px: i32| c.blit_scaled(sp, cx, cy, px as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN);
+            let bright = Look { tint: [330, 315, 300], ..Look::PLAIN };
             let drawn = match i {
-                0 => art.named_icon("pouch").map(|sp| fit(c, sp, 76)).is_some(),
-                1 => art.icon(lw_shared::item::coins(10_000)).map(|sp| fit(c, sp, 50)).is_some(),
-                2 => art.props.chest.as_ref().map(|p| p.draw(c, 1, cx, cy + 24, 52.0, 1.0, &Look::PLAIN)).is_some(),
-                3 => art.icon(lw_shared::item::coins(1_000_000)).map(|sp| fit(c, sp, 56)).is_some(),
-                4 => art.props.coins.as_ref().map(|p| p.draw(c, 3, cx, cy + 26, 60.0, 1.0, &Look::PLAIN)).is_some(),
-                _ => art.props.coins.as_ref().map(|p| p.draw(c, 4, cx, cy + 26, 60.0, 1.0, &Look::PLAIN)).is_some(),
+                0 => art.named_icon("pouch").map(|sp| fit(c, sp, 58)).is_some(),
+                1 => art.icon(lw_shared::item::coins(10_000)).map(|sp| fit(c, sp, 64)).is_some(),
+                2 => art.props.chest.as_ref().map(|p| p.draw(c, 1, cx, cy + 22, 56.0, 1.0, &bright)).is_some(),
+                3 => art.icon(lw_shared::item::coins(1_000_000)).map(|sp| fit(c, sp, 60)).is_some(),
+                4 => art.props.coins.as_ref().map(|p| p.draw(c, 4, cx, cy + 28, 62.0, 1.0, &Look::PLAIN)).is_some(),
+                _ => match (&art.props.chest, &art.props.coins) {
+                    (Some(chest), Some(pile)) => {
+                        chest.draw(c, 1, cx + 24, cy + 14, 46.0, 1.0, &bright);
+                        pile.draw(c, 4, cx - 8, cy + 30, 64.0, 1.0, &Look::PLAIN);
+                        true
+                    }
+                    _ => false,
+                },
             };
             if !drawn {
                 coin_at(c, art, cx, cy, 1.9 + 0.2 * i as f32);
