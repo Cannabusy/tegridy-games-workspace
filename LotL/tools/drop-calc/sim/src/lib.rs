@@ -70,6 +70,9 @@ pub struct Sim {
     pub rarity: Option<&'static lw_shared::progression::RarityTable>,
     /// REV-012 Abyss finale row (`World::econ_cfg.finale`, `--abyss-finale`): off, live.
     pub finale: bool,
+    /// LOOT-011/014 candidate (`--ut-exclusive`): these Untiered items roll a blank in the
+    /// general pool (`sources::exclusive_candidates`); None off, live.
+    pub ut_blank: Option<std::collections::BTreeSet<lw_shared::item::DefId>>,
 }
 
 /// One looter's settings.
@@ -104,7 +107,7 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None }
     }
 
     /// One kill of `p` (at realm ring `ring` where it stands in the realm), rolled by one
@@ -114,6 +117,23 @@ impl Sim {
     /// with those the rolls are the game's own, bit for bit (`roll(key, tick, P_GEAR)` and so
     /// on). Mirrors `World::roll_loot` (salt 0, the killer), the egg of `World::pets_on_kill`
     /// and the portal rolls of `World::hurt_monster`.
+    /// The share of general-pool picks that still drop (1 off; mean over looter classes).
+    fn ut_keep(&self) -> f64 {
+        match &self.ut_blank {
+            None => 1.0,
+            Some(b) => 1.0 - lw_kernel::sources::general_shares(&lw_kernel::sources::pool_now).iter().filter(|(d, _)| b.contains(d)).map(|(_, v)| v).sum::<f64>(),
+        }
+    }
+
+    /// `World::general_untiered`: the pool's pick, or a blank under `--ut-exclusive`.
+    fn general_untiered(&self, class: u8, r: u64) -> Gear {
+        let g = item::drop_untiered(Some(class), r);
+        match &self.ut_blank {
+            Some(b) if b.contains(&item::def_id(g)) => 0,
+            _ => g,
+        }
+    }
+
     pub fn one_kill(&self, p: &Place, ring: u8, who: Looter, key: u64, tick: u32, out: &mut Vec<Gear>) -> Extra {
         let tune = self.tune;
         let g = roll(key, tick, P_GEAR);
@@ -162,7 +182,7 @@ impl Sim {
             let [a, b, c] = item::drop_final_boss_with(Some(who.class), self.finale, mix(g));
             (drops[0], drops[1], drops[2]) = (a, b, c);
             if below(mix(g ^ 0x07A0), item::UT_FINAL_ODDS) == 0 {
-                drops[4] = item::drop_untiered(Some(who.class), mix(g ^ 0x07A4));
+                drops[4] = self.general_untiered(who.class, mix(g ^ 0x07A4));
             }
         } else if p.boss {
             drops[0] = item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, mix(g));
@@ -182,7 +202,7 @@ impl Sim {
                     drops[1] = item::forge_rarity(drops[1], mix(g ^ 8));
                 }
                 if below(mix(g ^ 0x07A0), item::UT_EVENT_ODDS / p.event as u32) == 0 {
-                    drops[4] = item::drop_untiered(Some(who.class), mix(g ^ 0x07A4));
+                    drops[4] = self.general_untiered(who.class, mix(g ^ 0x07A4));
                 }
                 let egg = below(mix(g ^ 9), 100);
                 if egg < if p.event == 2 { 60 } else { 35 } {
@@ -519,7 +539,7 @@ impl Sim {
             };
             add("  Legendary pieces (expected of the 3)", l, "per kill", "own piece + two others");
             add("  Divine pieces (expected of the 3)", d, "per kill", "own piece + two others");
-            add("untiered piece", 1.0 / item::UT_FINAL_ODDS as f64, "per kill", "");
+            add("untiered piece", self.ut_keep() / item::UT_FINAL_ODDS as f64, "per kill", if self.ut_blank.is_some() { "--ut-exclusive: the review's exclusives roll a blank" } else { "" });
         } else if p.boss {
             add("gear piece 1", 1.0, "per kill", &format!("item::drop_for_q(danger {}, boss, {})", rules.gear_danger, quality_note(rules.gear)));
             let second = if p.event > 0 { 1.0 } else { (50 * lucky / 100).min(100) as f64 / 100.0 };
@@ -528,7 +548,7 @@ impl Sim {
             add("Elixir of Fortune (instead of the potion)", fortune, "per kill", "");
             add("potion", 1.0 - fortune, "per kill", "");
             if p.event > 0 {
-                add("untiered piece", 1.0 / (item::UT_EVENT_ODDS / p.event as u32) as f64, "per kill", "");
+                add("untiered piece", self.ut_keep() / (item::UT_EVENT_ODDS / p.event as u32) as f64, "per kill", if self.ut_blank.is_some() { "--ut-exclusive: the review's exclusives roll a blank" } else { "" });
                 add("event egg", if p.event == 2 { 0.60 } else { 0.35 }, "per kill", "Legendary 5%, Rare 25%, Uncommon 70%");
             }
         } else {
@@ -887,6 +907,12 @@ mod wasm {
     #[no_mangle]
     pub extern "C" fn set_finale(on: u32) {
         with(|s| s.finale = on != 0);
+    }
+
+    /// The LOOT-011/014 candidate (`--ut-exclusive`): 0 off (live), 1 on.
+    #[no_mangle]
+    pub extern "C" fn set_ut_exclusive(on: u32) {
+        with(|s| s.ut_blank = (on != 0).then(|| lw_kernel::sources::exclusive_candidates(&s.content)));
     }
 
     /// The Economy panel's data (`Sim::economy_json`).

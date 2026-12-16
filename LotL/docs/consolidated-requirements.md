@@ -234,3 +234,6 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S66 | REV-012 Abyss finale row | `--abyss-finale`: the last boss's three pieces on their own rows, 0.10 Legendary / 0.015 Divine a clear (live 0.69 / 0.16; REV-017), measured on the real clear and collapse cycle; drop calculator panel ([abyss-finale-rev012-2026-12-16.md](abyss-finale-rev012-2026-12-16.md)) |
 | S67 | GATH-004 optimized gathering | Reachable optimized mining 1.32-1.44x ordinary; gear share guarded at 1.5x ([gathering-gath004-2026-12-16.md](gathering-gath004-2026-12-16.md)) |
 | S67 | GATH-006 fishing value | Route-limited T6 ~1.37M/h; below mining from T1 tools; no change ([fishing-value-gath006-2026-12-16.md](fishing-value-gath006-2026-12-16.md)) |
+| S68 | LOOT-011/014 Untiered exclusives | `--ut-exclusive`: 95 review-recommended exclusives roll a blank in the general pool, no redistribution ([ut-exclusive-loot011-2026-12-16.md](ut-exclusive-loot011-2026-12-16.md)) |
+| S68 | CRAFT-004/005 | Every recipe input trades on the Market; blueprints vs home drops 0.6-1.8x, both hours ([crafting-craft004-005-2026-12-16.md](crafting-craft004-005-2026-12-16.md)) |
+| S68 | ECON-001 resource flow | One source-to-sink table per resource under the deployed flags ([resource-flow-econ001-2026-12-16.md](resource-flow-econ001-2026-12-16.md)) |

@@ -522,6 +522,13 @@ fn row_words(c: &Content, r: &(u8, u16, bool, u16)) -> String {
     format!("{} {} 1 in {:.0}", c.monster(r.1).name, if r.2 { "(boss)" } else { "(miniboss)" }, 1000.0 / r.3.max(1) as f64)
 }
 
+/// LOOT-011/014 candidate (`--ut-exclusive`): every item the review recommends for a class
+/// (batches A, B, C, E, F), which then rolls a blank in the general pool.
+pub fn exclusive_candidates(c: &Content) -> BTreeSet<DefId> {
+    let rows = untiered_register(c);
+    acquisition_review(c, &rows).into_iter().filter(|r| r.rec != Rec::KeepGeneral).map(|r| r.row.def).collect()
+}
+
 /// Every flagged item of `rows`, reviewed, in register order.
 pub fn acquisition_review(c: &Content, rows: &[Row]) -> Vec<Reviewed> {
     let sets = lw_shared::set::all();
