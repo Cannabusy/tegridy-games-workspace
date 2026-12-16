@@ -43,3 +43,11 @@
 # REV-021 (2026-12-16): named Untiered pieces take tens of hours: home rows 25x rarer, plan rows 20x
 # rarer, a blueprint uses up its own drop-only plan (17258e4).
 --ut-rare
+#
+# REV-050 (2026-12-16): Austin approved activation at 17:01 UTC. DR-02: the Market keeps rarity on
+# listed equipment (search, list, buy and sell by rarity; protocol 127; enchantments still stripped).
+# DR-05: dungeon clears pay Table B coin stacks (2-3% of clears, 1K-280K by danger; 21c3f5a); no
+# kill or overworld coins, no luck, residents none, old pouches kept. Loot bags with coins are saved
+# and picked up exactly once (PERSIST-014, live since 1f35045).
+--market-rarity
+--dungeon-coins
