@@ -392,26 +392,31 @@ mod tests {
         assert!(m.notes.iter().all(|n| n.contains("playing")), "{:?}", m.notes);
     }
 
+    /// A mixer with the lobby track already read, so the music starts on the first fill
+    /// whatever the machine's load (no reader thread, no wall clock).
+    fn mixer_with_lobby() -> Mixer {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music/Lobby1.mp3");
+        let mut m = mixer();
+        m.files.insert(path.clone(), Arc::from(lw_shared::pak::read(&path).expect("lobby track")));
+        m.music(Some(Track { path, gain: 1.0 }), 0.1);
+        m
+    }
+
     #[test]
     fn voice_lines_duck_the_music_and_can_be_cut_off() {
-        // Deterministic (REV-020): the music file is read on another thread, so wait until its
-        // deck is playing at full level before measuring, and measure the duck gain itself
-        // rather than the loudness of whichever passage of the track happens to be playing.
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
-        let mut m = mixer();
+        // Two mixers play the same samples of the same track; only one hears a (silent) voice,
+        // so any difference in level is the duck alone, not the music getting louder or quieter.
+        let (mut plain, mut m) = (mixer_with_lobby(), mixer_with_lobby());
         m.sounds.insert("voice/hello".into(), Arc::from(vec![0.0f32; RATE as usize * 3]));
-        m.music(Some(Track { path: dir.join("Lobby1.mp3"), gain: 1.0 }), 0.1);
-        let start = std::time::Instant::now();
-        while !m.decks.iter().any(|d| d.level >= 1.0) {
-            assert!(start.elapsed().as_secs() < 30, "the track never started: {:?}", m.notes);
-            run(&mut m, 0.1);
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert!((m.duck - 1.0).abs() < 1e-6, "no duck before a voice");
+        run(&mut plain, 4.0);
+        run(&mut m, 4.0);
         m.play("voice/hello", "", Channel::Voice, 1.0, false);
+        run(&mut plain, 0.5);
         run(&mut m, 0.5);
-        assert!((m.duck - DUCK).abs() < 1e-6, "music dips under a voice: duck {}", m.duck);
-        assert!(DUCK < 0.6);
+        let before = rms(&run(&mut plain, 1.0));
+        let ducked = rms(&run(&mut m, 1.0));
+        assert!(before > 1000.0, "lobby music is playing: rms {before}");
+        assert!((ducked / before - DUCK as f64).abs() < 0.02, "music dips to {DUCK} under a voice: {before} -> {ducked}");
         m.stop("voice/hello");
         assert_eq!(m.playing(), 0);
         run(&mut m, 1.0);

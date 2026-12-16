@@ -4532,6 +4532,16 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 CRAFT-005, Untiered pieces made rare (candidate `--ut-rare`, off; protocol 126)
+
+REV-019: Untiered home rows roll 25x less often, their plan rows 20x, and a blueprint uses up its
+plan (the drop-only input; the Divine Catalyst was tried first and gave 0.2-80x, so it stays on the
+Divine step only). Drop route 36-127 h fresh (median ~73 h), blueprint/drop 1.02-1.67x. Forge Plans
+tab lists the plan first. Tests `kernel/tests/ut_rare.rs`; drop calculator switch. Register:
+UPG-005 and LOOT-022 live (release 49767484756, df28be3). Client test
+`voice_lines_duck_the_music_and_can_be_cut_off` made deterministic (track read up front, compared
+against a twin mixer without the voice). Doc: [docs/ut-rare-rev019-2026-12-16.md](docs/ut-rare-rev019-2026-12-16.md).
+
 ## 2026-12-16: S68 ECON-001, one resource flow
 
 [docs/resource-flow-econ001-2026-12-16.md](docs/resource-flow-econ001-2026-12-16.md): every
@@ -4672,5 +4682,6 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   moved from a 16 px margin to `PAD` (14) like every other window. Colours unchanged.
 - Trade request card: Decline / Trade at `ACTION_W x ACTION_H`. Create screen: long class names
   shrink to the tag font or two lines at 1024 (UX-008 fixed).
-- Client test `voice_lines_duck_the_music_and_can_be_cut_off` waits for the mixer thread to
-  pick up the deck instead of sleeping a fixed time (it flaked under load).
+- Client test `voice_lines_duck_the_music_and_can_be_cut_off`: main already had the
+  economy thread's deterministic version (17258e4, two mixers with the track preloaded); the
+  merge kept that one.

@@ -675,7 +675,12 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
             c.blit_scaled(s, x + 34, ry + 20, 32.0 / s.w.max(s.h).max(1) as f32, &Look::PLAIN);
         }
         let slain = g.record.bosses.get(&bp.boss).copied().unwrap_or(0);
-        let known = g.records > 0 && bp.known(&g.record);
+        // REV-019 candidate (`--ut-rare`): each forging uses up a copy of the plan, and holding
+        // one is as good as knowing the blueprint.
+        let takes_plan = g.workshop.econ.blueprint_takes_plan();
+        let plan_code = item::plan(k as u8).filter(|_| takes_plan);
+        let plans_held = plan_code.map_or(0, |p| g.pack.iter().filter(|&&q| q != 0 && item::def_id(q) == item::def_id(p)).count());
+        let known = g.records > 0 && bp.known(&g.record) || plans_held > 0;
         let name = item::item(made).map_or(String::new(), |it| it.name());
         c.text(small, x + 58, ry + 4, &crate::ui::clip_text(small, &name, w - 170), if known { FROST } else { MUTE });
         let part = bp.component.map(|d| item::item(item::def_gear(d)).map_or(String::new(), |it| it.name()));
@@ -699,10 +704,16 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
                 if let Some(p) = &part {
                     needs.push(Need::flag(p.clone(), holds));
                 }
+                // First, so the row never clips it away.
+                if let Some(p) = plan_code {
+                    let name = item::item(p).map_or("Plan".to_string(), |it| it.name());
+                    needs.insert(0, Need::new(Some(p), &name, plans_held as u64, 1));
+                }
                 needs_inline(c, small, x + 58, ry + 21, w - 170, &needs);
             }
         }
-        let ok = known && bp.tier <= tier && room && holds && affords(have, [0, 0, bp_essence]) && has_ingots(g, Some((bp.metal, bp_ingots)));
+        let plan_ok = plan_code.is_none() || plans_held > 0;
+        let ok = known && bp.tier <= tier && room && holds && plan_ok && affords(have, [0, 0, bp_essence]) && has_ingots(g, Some((bp.metal, bp_ingots)));
         if button(c, small, ev, x + w - 24 - crate::ui::ROW_W, ry + 8, crate::ui::ROW_W, crate::ui::ROW_H, "Forge", ok) {
             out = Some((ws::OP_BLUEPRINT, k as u8, 0));
         }

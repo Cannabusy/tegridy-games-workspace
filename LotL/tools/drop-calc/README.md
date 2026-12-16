@@ -49,6 +49,10 @@ Added for LOOT-011/014 (S68, 2026-12-16): a **LOOT-011 Untiered exclusives** swi
 general Untiered pool (world event bosses, the Abyss), and the exact panel's Untiered line scales by
 the share kept (mean over looter classes).
 
+Added for CRAFT-005 (S69, REV-019): a **REV-019 Untiered rows /25** switch (`--ut-rare`): the
+dungeon tables' Untiered item rows roll 25 times less often and plan rows 20 times; the row roll
+and the exact panel both use `EconConfig::table_scale`.
+
 ## Build or refresh it
 
 From `LotL/`:

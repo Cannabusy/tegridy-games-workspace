@@ -73,6 +73,8 @@ pub struct Sim {
     /// LOOT-011/014 candidate (`--ut-exclusive`): these Untiered items roll a blank in the
     /// general pool (`sources::exclusive_candidates`); None off, live.
     pub ut_blank: Option<std::collections::BTreeSet<lw_shared::item::DefId>>,
+    /// REV-019 candidate (`--ut-rare`): Untiered table rows `UT_ROW_DIV` times rarer.
+    pub ut_rare: bool,
 }
 
 /// One looter's settings.
@@ -107,7 +109,7 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None, ut_rare: false }
     }
 
     /// One kill of `p` (at realm ring `ring` where it stands in the realm), rolled by one
@@ -229,7 +231,8 @@ impl Sim {
         if let Some(d) = p.dungeon {
             let table = &self.content.dungeon(d).loot;
             for (n, l) in table.iter().enumerate().filter(|(_, l)| l.from == p.kind) {
-                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < loot::table_per_1000(l.per_1000, lucky, luck) {
+                let scale = if l.pool.is_none() && self.ut_rare { lw_shared::progression::EconConfig { ut_rare: true, ..lw_shared::progression::EconConfig::LIVE }.table_scale(l.def) } else { 1000 };
+                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), scale as u32) < loot::table_per_1000(l.per_1000, lucky, luck) {
                     own.push(dungeon_row_item(&self.content, self.cfg, d, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
@@ -565,7 +568,8 @@ impl Sim {
                     Some(pool) => (format!("pool {}", self.content.pools[pool as usize].id), finish_note(if l.finish == loot::Finish::Auto { self.content.pools[pool as usize].finish } else { l.finish })),
                     None => (item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name()), finish_note(self.cfg.row_finish(dd, l, None, l.def))),
                 };
-                add(&format!("table: {name}"), c as f64 / 1000.0, "per kill", &format!("own row; {finish}"));
+                let scale = if l.pool.is_none() && self.ut_rare { lw_shared::progression::EconConfig { ut_rare: true, ..lw_shared::progression::EconConfig::LIVE }.table_scale(l.def) } else { 1000 };
+                add(&format!("table: {name}"), c as f64 / scale as f64, "per kill", &format!("own row; {finish}{}", if scale > 1000 { "; --ut-rare: /25" } else { "" }));
             }
         }
         let egg = (pet::egg_chance(tier, p.boss) * (100 + who.forager) / 100).min(10_000);
@@ -909,6 +913,12 @@ mod wasm {
         with(|s| s.finale = on != 0);
     }
 
+    /// The REV-019 candidate (`--ut-rare`): 0 off (live), 1 on.
+    #[no_mangle]
+    pub extern "C" fn set_ut_rare(on: u32) {
+        with(|s| s.ut_rare = on != 0);
+    }
+
     /// The LOOT-011/014 candidate (`--ut-exclusive`): 0 off (live), 1 on.
     #[no_mangle]
     pub extern "C" fn set_ut_exclusive(on: u32) {
@@ -1155,8 +1165,18 @@ mod tests {
         }
     }
 
+    /// REV-019: with `--ut-rare` on both sides, every dungeon kill still matches.
+    #[test]
+    fn exact_match_dungeons_ut_rare() {
+        exact_match_dungeons_with(&loot::LIVE, true);
+    }
+
     fn exact_match_dungeons_in(cfg: &'static loot::LootConfig) {
-        let sim = Sim { cfg, ..Sim::new() };
+        exact_match_dungeons_with(cfg, false);
+    }
+
+    fn exact_match_dungeons_with(cfg: &'static loot::LootConfig, ut_rare: bool) {
+        let sim = Sim { cfg, ut_rare, ..Sim::new() };
         let mut n = 0;
         for (d, dd) in sim.content.dungeons.iter().enumerate() {
             if dd.legendary {
@@ -1164,6 +1184,7 @@ mod tests {
             }
             let (mut w, id) = world();
             w.loot = cfg;
+            w.econ_cfg.ut_rare = ut_rare;
             w.chars[id as usize].luck = u32::MAX / 2;
             let at = lw_kernel::fx::V2::new(w.terrain.realm().x, w.terrain.realm().y);
             if !w.open_instance(d as u8, at, 600, 0) {

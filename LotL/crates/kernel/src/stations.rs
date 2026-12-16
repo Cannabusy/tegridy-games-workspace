@@ -316,8 +316,15 @@ impl World {
             ws::OP_BLUEPRINT => {
                 let content = self.content.clone();
                 let Some(bp) = content.blueprints.get(a as usize).filter(|r| r.tier <= tier) else { return };
+                // REV-019 candidate (`--ut-rare`): the blueprint uses up a copy of its plan, and
+                // holding one is as good as knowing it.
+                let plan_code = item::plan(a).filter(|_| self.econ_cfg.blueprint_takes_plan());
+                let plan_at = plan_code.and_then(|p| c.pack.iter().position(|&g| g != 0 && item::def_id(g) == item::def_id(p)));
+                if plan_code.is_some() && plan_at.is_none() {
+                    return;
+                }
                 // Known to the account: its record holds the kills.
-                if !bp.known(&self.legacy(id)) {
+                if !bp.known(&self.legacy(id)) && plan_at.is_none() {
                     return;
                 }
                 let ingot = item::base(item::ingot(bp.metal, 1));
@@ -330,6 +337,9 @@ impl World {
                 // What it burns leaves the pack first, so the room that makes counts.
                 let mut pack = c.pack;
                 item::id_out(&mut pack, ingot, bp_ingots);
+                if let Some(p) = plan_at {
+                    pack[p] = 0;
+                }
                 if let Some(p) = part {
                     pack[p] = 0;
                 }
@@ -340,6 +350,9 @@ impl World {
                 self.burn_materials(id, [0, 0, bp_essence]);
                 let ch = &mut self.chars[i];
                 item::id_out(&mut ch.pack, ingot, bp_ingots);
+                if let Some(p) = plan_at {
+                    ch.pack[p] = 0;
+                }
                 if let Some(p) = part {
                     ch.pack[p] = 0;
                 }

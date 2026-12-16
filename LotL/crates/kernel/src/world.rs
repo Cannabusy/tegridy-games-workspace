@@ -4686,7 +4686,9 @@ impl World {
         let mut own: Vec<item::Gear> = Vec::new();
         if let Some(d) = dungeon {
             for (n, l) in content.dungeon(d).loot.iter().enumerate().filter(|(_, l)| l.from == k.kind) {
-                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), 1000) < crate::loot::table_per_1000(l.per_1000, lucky, luck) {
+                // REV-019 candidate (`--ut-rare`, off): an Untiered row rolls on a finer scale.
+                let scale = if l.pool.is_none() { self.econ_cfg.table_scale(l.def) } else { 1000 };
+                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), scale as u32) < crate::loot::table_per_1000(l.per_1000, lucky, luck) {
                     own.push(dungeon_row_item(&content, cfg, d, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
@@ -5839,6 +5841,10 @@ impl World {
                 // A plan is read: the account knows its blueprint from now on, and the paper is
                 // gone. One the account already knows (by a plan or by the kills) stays in the pack.
                 if let Some(item::Item { slot: item::PLAN, kind, .. }) = held {
+                    // REV-019 candidate (`--ut-rare`): a plan is a Forge input, not read.
+                    if self.econ_cfg.blueprint_takes_plan() {
+                        return;
+                    }
                     let content = self.content.clone();
                     let Some(bp) = content.blueprints.get(kind as usize) else { return };
                     if bp.known(&self.legacy(id)) {

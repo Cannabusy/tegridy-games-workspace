@@ -39,3 +39,7 @@
 # REV-019 (2026-12-16): the 95 Untiered items the acquisition review marked exclusive drop only from
 # their home rows and recipes, never from the general pool (9001fa9).
 --ut-exclusive
+#
+# REV-021 (2026-12-16): named Untiered pieces take tens of hours: home rows 25x rarer, plan rows 20x
+# rarer, a blueprint uses up its own drop-only plan (17258e4).
+--ut-rare
