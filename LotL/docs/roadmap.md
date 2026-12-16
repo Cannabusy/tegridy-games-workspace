@@ -173,7 +173,13 @@ and what is consumed, destroyed or listed plain. See [economy-config.md](economy
 above P121 §17 at guide prices; gathering near it. See
 [profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md).
 
-**Dungeon coin stacks (S69, 2026-12-16, ECON-010, candidate `--dungeon-coins`, off):** P121 §16's
+**Continuation directive, stream B (2026-12-16, CD-02 to CD-05):** candidate homes for the 49
+event-pool-only Untiered pieces, the forge rarity factors with targeted candidates (F1
+recommended), the registry revalued with those homes, and live coin telemetry in economy.tsv. All
+of it waits on Austin except the telemetry. See
+[continuation-stream-b-2026-12-16.md](continuation-stream-b-2026-12-16.md).
+
+**Dungeon coin stacks (S69, 2026-12-16, ECON-010, `--dungeon-coins`, on since 5d91bc5 with Table B):** P121 §16's
 clear coin rolls instead of kill pouches. 2026-12-16 17:01 UTC: Austin approved Table B (2-3% jackpot
 stacks, inside every stage's gold band with 5 min between clears) and coin drops may be enabled;
 `DUNGEON_COINS` now holds Table B; the reviewer switches the flag on in the bundled release. See

@@ -171,6 +171,9 @@ function icon(x) {
   return `<span class="ico" style="background-size:${cols*c*sc}px auto;background-position:-${(i%cols)*c*sc}px -${Math.floor(i/cols)*c*sc}px"></span>`;
 }
 const hoursFor = (p, q, kph) => { if (!p || !kph) return Infinity; const n = Math.log(1 - q) / Math.log(1 - Math.min(p, 0.999999)); return n / kph; };
+// CD-04: stackable rows (ores, bars, essence, herbs, potions, the catalyst) show one unit's price;
+// a stack is that times its count (the Market and the bank price stacks the same way).
+const UNIT_SLOTS = ['resource', 'material', 'potion', 'elixir', 'food'];
 const render = {};
 render.items = () => {
   const q = $('#q').value.trim().toLowerCase(), fs = $('#fs').value, ft = $('#ft').value, fc = $('#fc').value, fx = $('#fx').value;
@@ -186,8 +189,8 @@ render.items = () => {
     const best = x.ch.slice().sort((a, b) => b.p - a.p)[0];
     const h = q => best ? fmt(hoursFor(best.p, q, kph)) : '';
     return `<tr><td>${icon(x)}</td><td class="n">${x.d}</td><td>${x.n}${x.set ? ' <span class="src">(' + x.set + ')</span>' : ''}<div class="src">${x.k}</div></td><td>${x.s}</td><td>${x.t}</td><td class="src">${x.c.length > 4 ? x.c.length + ' classes' : x.c.join(', ')}</td>`
-      + `<td class="n">${fmt(x.p)}</td><td class="n"><input class="pr${S.prop[x.d] !== undefined ? ' chg' : ''}" data-d="${x.d}" value="${S.prop[x.d] !== undefined ? S.prop[x.d] : ''}" placeholder="${x.p}"></td>`
-      + (() => { const cv = (DATA.cand || {})[x.d], rk = ['Common','Uncommon','Rare','Legendary','Divine'][Number($('#fr').value)], c = cv && (cv[rk] || cv.unit); return `<td class="n" title="${c ? c[2] : ''}">${c ? fmt(c[0]) : ''}</td><td class="src">${c ? c[1] : ''}</td>`; })()
+      + `<td class="n">${fmt(x.p)}${UNIT_SLOTS.includes(x.s) ? '<div class="src">each</div>' : ''}</td><td class="n"><input class="pr${S.prop[x.d] !== undefined ? ' chg' : ''}" data-d="${x.d}" value="${S.prop[x.d] !== undefined ? S.prop[x.d] : ''}" placeholder="${x.p}"></td>`
+      + (() => { const cv = (DATA.cand || {})[x.d], rk = ['Common','Uncommon','Rare','Legendary','Divine'][Number($('#fr').value)], c = cv && (cv[rk] || cv.unit); return `<td class="n" title="${c ? c[2] : ''}">${c ? fmt(c[0]) : ''}${c && cv.unit ? '<div class="src">each</div>' : ''}</td><td class="src">${c ? c[1] : ''}</td>`; })()
       + `<td class="n">$${(g / gpd).toFixed(g / gpd < 1 ? 3 : 2)}</td><td class="src">${best ? `1 in ${fmt(1/best.p)} (${best.where})` : ''}</td><td class="n">${h(0.5)}</td><td class="n">${h(0.9)}</td><td class="n">${h(0.99)}</td><td class="src">${x.a}</td></tr>`;
   }).join('');
   document.querySelectorAll('#itemrows input.pr').forEach(inp => inp.onchange = () => {

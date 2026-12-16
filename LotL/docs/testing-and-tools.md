@@ -127,6 +127,8 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 
 `python3 tools/valuation/valuation.py --test` checks the candidate valuation (DR-03), and
 `python3 tools/econ-sim/seasonal_dr04.py --test` checks the DR-04 seasonal grid,
+`python3 tools/valuation/ut_sources.py --test` and `forge_candidates.py --test` check the CD-02
+Untiered source candidates and the CD-03 forge candidates ([continuation-stream-b-2026-12-16.md](continuation-stream-b-2026-12-16.md)).
 `python3 tools/valuation/acquisition.py --test` checks the specific-item acquisition times
 (DR-08). Its
 inputs come from the ignored tests in kernel/tests/valuation.rs, and the audit package builds

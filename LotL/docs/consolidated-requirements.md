@@ -241,6 +241,7 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | ECON-002 guide prices | Recomputed against the forge and workbench routes: gear ladder vs material guides on different scales; rarity guides reach only insurance ([guides-econ002-2026-12-16.md](guides-econ002-2026-12-16.md)) |
 | S69 | ECON-003 calculator | Economy panel: old live vs deployed rarity B, ore/bars, forge bars + essence + catalyst wait, finale |
 | S69 | ECON-010 dungeon coins | `--dungeon-coins` (off): clear coin stacks instead of kill pouches; table is DR-05 Table B since 2026-12-16 (Austin approved, 2-3% a clear, 2.0K-37.4K gold/h with 5 min between clears, inside each stage band); §16's old table paid 1.4-5x the targets ([dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md)) |
+| CD | Continuation directive, stream B | CD-02 Untiered homes, CD-03 forge factors and candidates, CD-04 revalued registry, CD-05 coin telemetry ([continuation-stream-b-2026-12-16.md](continuation-stream-b-2026-12-16.md)); candidates off |
 | S69 | ECON-005 profitability | Combat vs §17 in band only at D1-2, 9-730x over from D4; gathering 0.5-1.2x ([profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md)) |
 | S69 | ECON-012 item lifecycle | economy.tsv gains held carried/bank/escrow, consumed, destroyed, normalized; old-layout file rotated to `.1` |
 | S69 | MKT-003 trade records | market-trades.tsv carries every P121 §29 field (run-unique trade id, def key, net, orders and times, taker, participant kind, world, build, economy flags) |

@@ -684,6 +684,21 @@ def main():
         print(r.stdout, r.stderr)
         sys.exit("acquisition times failed")
 
+    # CD-02 / CD-03 (continuation directive 2026-12-16): candidate home rows for the 49 Untiered
+    # pieces only the event pool gave, then the valuation registry again with those rows (so no
+    # value rests on an effectively unobtainable piece), acquisition times with them (cd02/),
+    # and the forge rarity factors and targeted candidates. Candidates: nothing reads them in play.
+    for cmd, what in (
+        (["ut_sources.py", "--out", str(pkg)], "UT source candidates"),
+        (["valuation.py", "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg), "--ut-sources", str(pkg / "cd02_ut_source_candidates.csv")], "valuation with CD-02 sources"),
+        (["acquisition.py", "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg / "cd02"), "--ut-sources", str(pkg / "cd02_ut_source_candidates.csv")], "acquisition with CD-02 sources"),
+        (["forge_candidates.py", "--craft", str(scratch / "craft.csv"), "--dr08", str(pkg / "dr08_specific_item_acquisition.csv"), "--out", str(pkg)], "forge candidates"),
+    ):
+        r = subprocess.run([sys.executable, str(LOTL / "tools" / "valuation" / cmd[0])] + cmd[1:], cwd=LOTL, capture_output=True, text=True)
+        if r.returncode != 0:
+            print(r.stdout, r.stderr)
+            sys.exit(what + " failed")
+
     # ECON-016: the offline economy dashboard, built from this package's own files.
     r = subprocess.run([sys.executable, str(LOTL / "tools" / "econ-dashboard" / "build.py"), "--package", str(pkg), "--out", str(pkg / "econ-dashboard.html")], cwd=LOTL)
     if r.returncode != 0:
