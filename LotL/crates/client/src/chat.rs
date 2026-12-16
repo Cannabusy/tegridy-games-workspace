@@ -231,6 +231,14 @@ pub const MARGIN: i32 = 10;
 thread_local! {
     /// The chat box's right edge and top, as last drawn: the Space prompts keep clear of it.
     static BOX: std::cell::Cell<(i32, i32)> = const { std::cell::Cell::new((0, i32::MAX)) };
+    /// Height of the buff row at the bottom middle, as last drawn (0 when none): a Space
+    /// prompt in the middle sits just above it.
+    static BUFFS: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+}
+
+/// The HUD says how tall the buff row is (0 when it shows none).
+pub fn set_buff_row(h: i32) {
+    BUFFS.set(h);
 }
 
 /// Where a Space prompt `w` x `h` goes: at the bottom middle of a view `view_w` wide, as far
@@ -240,7 +248,7 @@ pub fn prompt_at(view_w: i32, view_h: i32, w: i32, h: i32) -> (i32, i32) {
     let (right, top) = BOX.get();
     let (x, y) = ((view_w - w) / 2, view_h - MARGIN - h);
     if x >= right + MARGIN {
-        (x, y)
+        (x, y - BUFFS.get())
     } else if right + MARGIN + w <= view_w - MARGIN {
         (right + MARGIN, y)
     } else {

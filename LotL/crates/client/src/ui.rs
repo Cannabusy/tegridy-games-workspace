@@ -1714,6 +1714,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // Over the world: only what the moment needs.
     let (vw, vh) = (x0, h);
     if !g.alive() {
+        crate::chat::set_buff_row(0);
         c.shade(0, 0, vw, vh, 0x200404, 110);
         let head = if g.fell_for_good { "FALLEN FOR GOOD" } else { "YOU FELL" };
         c.label(&art.title, (vw - art.title.width(head)) / 2, vh / 2 - 60, head, EMBER);
@@ -1744,36 +1745,55 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             skin::boxed(c, px, py, tw, 36);
             c.text(body, px + 14, py + 6, &text, FROST);
         }
-        // Status effects on you: a chip each in a row at the bottom middle of the view, good
-        // ones first, debuffs red-edged.
+        // Status effects on you (UX-019, Austin 07:11 UTC): icons only, on the chat box's
+        // bottom line in the middle so they never sit in the play area; the name, what it
+        // does and the time left show on hover. Good ones first, debuffs red-edged.
+        // Each: (icon item or none, name, detail, colour, debuff).
         let m = g.smask();
-        let mut on: Vec<(String, u32, bool)> = (0..lw_shared::status::COUNT as u8)
+        let mut on: Vec<(Option<Gear>, String, String, u32, bool)> = (0..lw_shared::status::COUNT as u8)
             .filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE)
-            .map(|s| (lw_shared::status::NAMES[s as usize].to_string(), lw_shared::status::COLORS[s as usize], !lw_shared::status::positive(s)))
+            .map(|s| {
+                let bad = !lw_shared::status::positive(s);
+                (None, lw_shared::status::NAMES[s as usize].to_string(), if bad { "Harmful".to_string() } else { "Helpful".to_string() }, lw_shared::status::COLORS[s as usize], bad)
+            })
             .collect();
-        // An Elixir of Fortune: its minutes left, first.
         let luck = g.luck_left(now);
         if luck > 0 {
-            on.insert(0, (format!("Fortune {}m", luck.div_ceil(60)), 0x22C08A, false));
+            on.insert(0, (Some(item::FORTUNE_ELIXIR as Gear), "Elixir of Fortune".to_string(), format!("{} min left", luck.div_ceil(60)), 0x22C08A, false));
         }
-        // Food: what it gives and its minutes left.
         if let Some((f, left)) = g.fed(now) {
             let what: Vec<String> = f.stats.iter().filter(|s| s.1 != 0).map(|&(st, v)| format!("+{v} {}", lw_shared::class::STAT_NAMES[st])).collect();
-            on.insert(0, (format!("{} {}m", what.join(" "), left.div_ceil(60)), 0xE0A050, false));
+            let code = item::FOODS.iter().position(|x| std::ptr::eq(x, f)).map(|k| item::food(k as u8, 1));
+            on.insert(0, (code, f.name.to_string(), format!("{}, {} min left", what.join(" "), left.div_ceil(60)), 0xE0A050, false));
         }
-        if !on.is_empty() {
-            let ws: Vec<i32> = on.iter().map(|(n, _, _)| small.width(n) + 18).collect();
-            let total: i32 = ws.iter().sum::<i32>() + 6 * (ws.len() as i32 - 1);
-            // Just above where the Space prompts sit.
-            let (mut sx, sy) = ((vw - total) / 2, vh - crate::chat::MARGIN - 36 - 6 - 22);
-            for ((name, col, bad), &tw) in on.iter().zip(&ws) {
-                let (name, col, bad) = (name.as_str(), *col, *bad);
-                c.shade(sx, sy, tw, 22, 0x0A0E14, 190);
-                c.outline(sx, sy, tw, 22, if bad { 0xC83A2E } else { 0x3A6A4A });
-                c.fill(sx + 2, sy + 2, 3, 18, col);
-                c.label(small, sx + 10, sy + 2, name, col);
-                sx += tw + 6;
+        let (cell, gap) = (28, 4);
+        let total = on.len() as i32 * (cell + gap) - gap;
+        let (mut sx, sy) = ((vw - total) / 2, vh - crate::chat::MARGIN - cell);
+        crate::chat::set_buff_row(if on.is_empty() { 0 } else { cell + gap });
+        let mut tip = None;
+        for (icon, name, detail, col, bad) in &on {
+            c.shade(sx, sy, cell, cell, 0x0A0E14, 200);
+            c.outline(sx, sy, cell, cell, if *bad { 0xC83A2E } else { 0x3A6A4A });
+            match icon.and_then(|g| art.icon(g)) {
+                Some(sp) => c.blit_scaled(sp, sx + cell / 2, sy + cell / 2, (cell - 6) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+                None => {
+                    // No status art yet (UX-104): the status colour and its first two letters.
+                    c.fill(sx + 3, sy + 3, cell - 6, cell - 6, lw_draw::paint::darken(*col, 120));
+                    let ab: String = name.chars().filter(|ch| ch.is_alphanumeric()).take(2).collect();
+                    c.label(small, sx + (cell - small.width(&ab)) / 2, sy + (cell - small.line) / 2, &ab, *col);
+                }
             }
+            if inside(ev, sx, sy, cell, cell) {
+                tip = Some((name.clone(), detail.clone(), *col));
+            }
+            sx += cell + gap;
+        }
+        if let Some((name, detail, col)) = tip {
+            let tw = small.width(&name).max(small.width(&detail)) + 20;
+            let (tx, ty) = ((ev.mouse.0 - tw / 2).clamp(4, vw - tw - 4), sy - 8 - 2 * small.line - 10);
+            skin::boxed(c, tx, ty, tw, 2 * small.line + 10);
+            c.text(small, tx + 10, ty + 5, &name, col);
+            c.text(small, tx + 10, ty + 5 + small.line, &detail, MUTE);
         }
         // R is listed under Esc > Settings > Controls; the view only says so while it waits.
         if now - st.denied_at < 1.6 && g.teleport_wait() > 0 {
