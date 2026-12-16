@@ -2147,19 +2147,40 @@ fn roll_mods_for(family: Option<u8>, slot: u8, tier: u8, odds: [u32; 4], least: 
 /// Rarity by `q`, then enchantments for the rarity's slots as `e` allows (`loot::Enchants`).
 /// With `Enchants::Full` this is the game's one roll for every dropped piece.
 fn roll_mods_q(family: Option<u8>, slot: u8, tier: u8, q: crate::loot::Quality, e: crate::loot::Enchants, r: u64) -> Mods {
+    roll_mods_with(family, slot, tier, Rarity::Chain(q), e, r)
+}
+
+/// How a piece's rarity is drawn: the game's chained odds (`loot::Quality`), or an absolute
+/// table in parts per million, Common to Divine (`progression::RarityTable`, S59 candidate,
+/// off by default). Enchantments are rolled the same way after either.
+#[derive(Clone, Copy, Debug)]
+enum Rarity {
+    Chain(crate::loot::Quality),
+    Ppm([u32; 5]),
+}
+
+fn roll_mods_with(family: Option<u8>, slot: u8, tier: u8, pick: Rarity, e: crate::loot::Enchants, r: u64) -> Mods {
     use crate::loot::Enchants;
     let mut m = Mods::default();
     if slot > RING {
         return m;
     }
-    m.rarity = q.least.min(MAX_RARITY);
     let mut rr = r;
-    for &o in &q.odds[m.rarity as usize..] {
-        rr = mix(rr);
-        if below(rr, 100) >= o {
-            break;
+    match pick {
+        Rarity::Chain(q) => {
+            m.rarity = q.least.min(MAX_RARITY);
+            for &o in &q.odds[m.rarity as usize..] {
+                rr = mix(rr);
+                if below(rr, 100) >= o {
+                    break;
+                }
+                m.rarity += 1;
+            }
         }
-        m.rarity += 1;
+        Rarity::Ppm(p) => {
+            rr = mix(rr);
+            m.rarity = crate::progression::pick_ppm(&p, rr).min(MAX_RARITY);
+        }
     }
     if e == Enchants::None {
         return m;
@@ -2412,6 +2433,18 @@ pub fn drop_for(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, r: u64) 
 /// ordinary profile (the boss profile for a boss) and full enchantments it is `drop_for`, bit
 /// for bit.
 pub fn drop_for_q(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, gear: crate::loot::GearFinish, r: u64) -> Gear {
+    drop_for_with(tier, boss, for_class, theme, Rarity::Chain(gear.q), gear.e, r)
+}
+
+/// `drop_for_q` with the rarity from an absolute table row (parts per million, Common to
+/// Divine: `progression::RarityTable::row`) instead of chained odds: the S59 candidate for
+/// ordinary equipment, off by default. Tier, slot, class, variant and enchantments are drawn
+/// exactly as `drop_for_q` draws them from the same `r`.
+pub fn drop_for_ppm(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, ppm: [u32; 5], e: crate::loot::Enchants, r: u64) -> Gear {
+    drop_for_with(tier, boss, for_class, theme, Rarity::Ppm(ppm), e, r)
+}
+
+fn drop_for_with(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, pick: Rarity, e: crate::loot::Enchants, r: u64) -> Gear {
     let base_t = gear_tier_for(tier);
     let roll = below(mix(r ^ 0x71E2), 100);
     let t = match roll {
@@ -2431,7 +2464,7 @@ pub fn drop_for_q(tier: u8, boss: bool, for_class: Option<u8>, theme: u8, gear: 
     let base = piece(class, t, bias.slots, r);
     let it = item(base).expect("dropped items exist");
     let family = (it.slot == WEAPON).then_some(it.kind);
-    let mut m = roll_mods_q(family, it.slot, it.tier, gear.q, gear.e, mix(r ^ 0x00D5));
+    let mut m = roll_mods_with(family, it.slot, it.tier, pick, e, mix(r ^ 0x00D5));
     // Now and then a weapon drops as another gun of its kind and tier.
     if let Some(f) = family {
         let vs: Vec<u8> = variants_at(f, it.tier).collect();

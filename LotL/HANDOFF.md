@@ -4109,3 +4109,45 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   out on grass (a green tint was tried and vanished into it). Presentation only: the kernel never
   reads a form's skin. Hawk has no fitting bird sheet yet (`sky-predator` lacks its Flight clip)
   and stays a PLACEHOLDER.
+## 2026-12-16: S59 loot, gathering and upgrade measurements and candidates (off)
+
+- Amendment P121-A §2-7, §10 (Austin's playtest: Legendary and Divine far too common at
+  danger 1-10, forge reaches Divine too easily, ore far too fast, bars unused by recipes).
+  New `crates/shared/src/progression.rs`: `EconConfig` (all off, `LIVE`), the §3 rarity table
+  (`RARITY_P121A`), the gathering scale and the bar upgrade recipe. Server flags
+  `--rarity-candidate`, `--gather-candidate`, `--upgrade-candidate` (passed to child worlds);
+  `World::econ_cfg`. Every candidate number is a candidate, not approved.
+- Kernel: `item::drop_for_ppm` (rarity from an absolute row, everything else drawn as
+  `drop_for_q` from the same roll), `world.rs` `roll_loot` (ordinary profile only),
+  `gather.rs` (yield percent), `stations.rs` `OP_FORGE` (bars and essence).
+- Tests `crates/kernel/tests/econ_progression.rs`: with every switch off the world hash and a
+  fold of every live loot, gathering and forge roll equal main 6a56d85 (pinned there, checked
+  there again); the switches on do what they say. `#[ignore]` measurements print the tables.
+- Findings, part 1: live ordinary rarity is 60 / 26 / 10.5 / 3.43 / 0.07% at every danger
+  (no danger term); danger 10 at 2,600 kills/h is 10 Legendary an hour and 1.93B guide value
+  an hour (160M per five minutes; 248M with the max loot build). Supply and the x20 / x100
+  rarity price multipliers both cause it. The §3 table cuts danger 10 Legendary 7x but guide
+  value only 45%, and raises danger 17-20 Divine 4.5x. Bosses (flat 11.5% / 0.735%) evaluated,
+  proposal only.
+- Part 3, gathering: live 4,000-13,000 ore an active hour per metal (999 in 5-15 minutes),
+  travel-bound (hundreds of veins per metal, a 600 s per-player respawn never binds; 3 s
+  working; 5-25 ore; no skill; tool tier only gates). Candidate `--gather-candidate`: working
+  20-36 s by metal (`GATHER_SECS_P121A`) and 16-21% yield (`GATHER_P121A`): the advanced miner
+  (Prospector 2) measures inside every §4 band, 999 in 2.1-3.9 h. Fishing unchanged.
+- Part 4, upgrades: new docs/crafting-graph-2026-12-16.md (every producer and recipe; copper
+  ingots unused, cobalt and silver barely; the forge's rarity upgrade obsolete: iron ore only).
+  Live Common to Divine is 300 x (tier + 2) iron ore, 5-32 minutes of mining, guide x100.
+  Candidate `--upgrade-candidate`: bars of the tier's metal (copper T0-T2 ... riftsteel T9+)
+  plus essence, shape 10/30/120/350, sized to §6 (T1-T3 2.5-3.5 h ... T10 37.5 h); scrapping
+  returns 15% of those bars under it. No loop (`no_profitable_forge_and_scrap_loop`); no
+  implementation defect found in forge, scrap, smelt, bench or blueprint.
+- Part 5: resource flow table (live against candidate times) in the economy doc; the drop
+  calculator (`tools/drop-calc`) gains an S59 rarity box (mirrored in `one_kill`, checked kill
+  for kill against `World` with the candidate on in `exact_match_realm`) and an Economy panel
+  (rarity per hour and waits by danger, guide value, ore rates and hours to 999, ore a bar,
+  upgrade bars and hours, Legendary/Divine price multipliers, all editable); `--test` passes.
+  Built copy for Austin: project files `tools/lotl-drop-calc.html`.
+- Docs: docs/economy-progression-2026-12-16.md, docs/crafting-graph-2026-12-16.md,
+  tools/drop-calc/README.md, consolidated-requirements.md (S59), roadmap.md. Protocol
+  unchanged (121): no wire or save type changed (with `--upgrade-candidate` on, the client
+  still shows the live forge cost). Not deployed; every flag off. Protocol unchanged (121). Not deployed.

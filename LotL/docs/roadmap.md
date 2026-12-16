@@ -103,6 +103,11 @@ a thread of their own; a player entering or changing world no longer costs every
 a slow disk, and ownership stays in one place. See
 [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Loot, gathering and upgrade economy (S59, 2026-12-16, branch `p121a/econ`, protocol 121
+unchanged):** measured live and built Austin's amendment P121-A candidates (rarity by danger,
+ore rates, upgrades in bars) behind server flags that are off by default. See
+[economy-progression-2026-12-16.md](economy-progression-2026-12-16.md). Not deployed.
+
 **Directives of 2026-12-15, section 5 (remaining correctness issues), S47:** approved live
 corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26), and a rod
 lands the fish its tier allows (it always landed Perch; the same defect)

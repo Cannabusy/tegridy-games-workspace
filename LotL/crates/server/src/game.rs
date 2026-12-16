@@ -128,6 +128,9 @@ pub struct Config {
     /// `--guide-unbounded`: the Market's guide prices drift without their band of a quarter to
     /// four times the initial guide (`Exchange::guide_unbounded`, S48 candidate). Off by default.
     pub guide_unbounded: bool,
+    /// `--rarity-candidate`, `--gather-candidate`, `--upgrade-candidate`: the S59 candidates
+    /// (`progression::EconConfig`). Live by default; for balancing tests on a test server only.
+    pub econ: lw_kernel::progression::EconConfig,
     pub data: std::path::PathBuf,
     /// The world list players are shown, and which entry this server is.
     pub worlds: Vec<WorldEntry>,
@@ -202,6 +205,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     h.world.egg_cfg = cfg.eggs;
     if !cfg.eggs.is_live() {
         println!("  eggs: {} (--egg-*: experimental, not for a public world)", cfg.eggs.describe());
+    }
+    h.world.econ_cfg = cfg.econ;
+    if !cfg.econ.is_live() {
+        println!("  economy: {} (S59 candidates: experimental, not for a public world)", cfg.econ.describe());
     }
     if cfg.guide_unbounded {
         h.world.exchange.guide_unbounded = true;

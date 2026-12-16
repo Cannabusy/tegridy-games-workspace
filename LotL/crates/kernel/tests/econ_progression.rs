@@ -1,0 +1,493 @@
+//! S59 (amendment P121-A §2-7, 2026-12-16): loot, gathering and upgrade measurements, and the
+//! candidate switches (rarity by danger, gathering scale, bar upgrade recipes), all off by
+//! default. The fast tests prove the switches off are today's game, byte for byte; the
+//! `#[ignore]` ones print the tables of `docs/economy-progression-2026-12-16.md`:
+//!
+//!     cargo test --release -p lw-kernel --test econ_progression -- --ignored --nocapture
+
+use lw_kernel::config::*;
+use lw_kernel::harness::Harness;
+
+fn pack() -> std::sync::Arc<lw_kernel::content::Content> {
+    std::sync::Arc::new(lw_kernel::content::Content::shipped())
+}
+
+/// A matured world of residents fighting for two minutes: every kill's loot (gear rarity,
+/// enchantments, materials) and every gathering is in the hash.
+fn world_hash() -> u64 {
+    let mut h = Harness::new(WorldConfig::for_seats(48, 60), pack(), 0);
+    h.mature();
+    for _ in 0..secs(120) {
+        h.step();
+    }
+    h.state_hash()
+}
+
+/// The world's state with every S59 switch off, pinned on main 6a56d85 before S59 changed a
+/// line: live loot, gathering and forging are byte for byte what they were.
+const LIVE_HASH: u64 = 0x3f25_2798_7b8d_ebae;
+
+#[test]
+fn switches_off_are_the_live_game() {
+    let got = world_hash();
+    println!("world hash {got:#x}");
+    assert_eq!(got, LIVE_HASH, "with every S59 switch off the world must be today's");
+}
+
+/// Every live roll S59 sits beside, folded: ordinary and boss gear at every danger, ore and
+/// fish workings, forging and its ore. Pinned before S59 changed a line.
+fn rolls_hash() -> u64 {
+    use lw_kernel::loot::{Enchants, GearFinish, Q_BOSS, Q_ORDINARY};
+    use lw_kernel::rng::mix;
+    use lw_kernel::{gather as ga, item, workshop as ws};
+    let mut h = 0u64;
+    let mut put = |x: u64| h = mix(h ^ x);
+    for i in 0..60_000u64 {
+        let r = mix(i ^ 0x5959);
+        let danger = (i % 20) as u8 + 1;
+        for (boss, q) in [(false, Q_ORDINARY), (true, Q_BOSS)] {
+            let g = item::drop_for_q(danger, boss, Some((i % 8) as u8), (i % 7) as u8, GearFinish { q, e: Enchants::Full }, r);
+            put(g as u64);
+            put(item::forge_rarity(g, mix(r ^ 1)) as u64);
+        }
+        let (thing, n) = ga::roll((i % ga::KINDS as u64) as u8, (i % 7) as u8, r);
+        put(thing as u64 ^ (n as u64) << 48);
+    }
+    for t in 0..=11u8 {
+        for to in 1..=4u8 {
+            put(ws::forge_ore(t, to) as u64);
+        }
+    }
+    h
+}
+
+const LIVE_ROLLS: u64 = 0x026a_6b7c_df89_2ded;
+
+#[test]
+fn live_rolls_are_unchanged() {
+    let got = rolls_hash();
+    println!("rolls hash {got:#x}");
+    assert_eq!(got, LIVE_ROLLS);
+}
+
+// ---- Switches on: each does what it says ------------------------------------------------------
+
+/// With the rarity candidate, ordinary pieces come out in the table's shares at each danger,
+/// and everything but the rarity (tier, slot, design) is drawn as live from the same roll.
+#[test]
+fn rarity_candidate_follows_its_table() {
+    use lw_kernel::progression::{RARITY_P121A, chain_ppm};
+    use lw_kernel::loot::{Enchants, GearFinish, Q_ORDINARY};
+    use lw_kernel::{item, rng::mix};
+    let n = 200_000u64;
+    for d in [1u8, 10, 20] {
+        let mut got = [0u64; 5];
+        for i in 0..n {
+            let r = mix(i ^ 0xC0FE ^ (d as u64) << 40);
+            let live = item::drop_for_q(d, false, Some((i % 8) as u8), (i % 7) as u8, GearFinish { q: Q_ORDINARY, e: Enchants::Full }, r);
+            let cand = item::drop_for_ppm(d, false, Some((i % 8) as u8), (i % 7) as u8, RARITY_P121A.row(d), Enchants::Full, r);
+            let (a, b) = (item::item(live).unwrap(), item::item(cand).unwrap());
+            assert_eq!((a.id, a.tier, a.slot), (b.id, b.tier, b.slot), "same piece, danger {d}");
+            got[b.mods.rarity as usize] += 1;
+        }
+        let row = RARITY_P121A.row(d);
+        for k in 0..5 {
+            let want = row[k] as f64 / 1e6 * n as f64;
+            let sd = (want.max(1.0)).sqrt();
+            assert!((got[k] as f64 - want).abs() < 5.0 * sd + 3.0, "danger {d} rarity {k}: {} vs {want:.1}", got[k]);
+        }
+        let _ = chain_ppm(Q_ORDINARY);
+    }
+}
+
+/// With the upgrade candidate, the forge takes bars of the tier's metal and essence and no
+/// iron ore; without the bars it does nothing.
+#[test]
+fn upgrade_candidate_takes_bars() {
+    use lw_kernel::progression::{upgrade_bars, upgrade_essence, upgrade_metal};
+    for t in 0..=11u8 {
+        let total: u32 = (1..=4).map(|to| upgrade_bars(t, to)).sum();
+        assert!(total > 0 && upgrade_metal(t) < lw_kernel::item::METALS as u8);
+        assert!((1..=4).all(|to| upgrade_essence(t, to) >= 1));
+        // Strictly more each step: Divine costs the most.
+        assert!((2..=4).all(|to| upgrade_bars(t, to) > upgrade_bars(t, to - 1)), "tier {t}");
+    }
+}
+
+// ---- Measurements (#[ignore]) -------------------------------------------------------------------
+
+fn pct_of(n: u64, of: u64) -> f64 {
+    n as f64 * 100.0 / of.max(1) as f64
+}
+
+/// Hours to the first one at `per_h` an hour (Poisson): mean, median, 90th and 99th percentile.
+fn waits(per_h: f64) -> String {
+    if per_h <= 0.0 {
+        return "never | never | never".to_string();
+    }
+    let f = |h: f64| if h < 1.0 { format!("{:.0} min", h * 60.0) } else { format!("{h:.1} h") };
+    format!("{} | {} | {} / {}", f(1.0 / per_h), f(std::f64::consts::LN_2 / per_h), f(10f64.ln() / per_h), f(100f64.ln() / per_h))
+}
+
+/// Part 1-2: ordinary equipment by danger, live and with the rarity candidate: the rarity
+/// shares as the code rolls them, guide value (`pricing::initial_guide`) per piece, and per
+/// active hour at two kill rates.
+#[test]
+#[ignore]
+fn measure_loot_by_danger() {
+    use lw_kernel::loot::{self, Enchants, GearFinish, Q_BOSS, Q_ORDINARY};
+    use lw_kernel::progression::{RARITY_P121A, chain_ppm};
+    use lw_kernel::{item, pricing, rng::mix};
+    let content = pack();
+    let dun = &content.dungeons;
+    let n: u64 = std::env::var("LOTL_ECON_N").ok().and_then(|s| s.parse().ok()).unwrap_or(200_000);
+    // Kill rates: 700 an hour (residents' measured 611-814 at rings 1-11, gold-generation-model.md)
+    // for a fresh character; 2,600 for an endgame character at low danger (S42 back-to-back
+    // Archer at danger 10; 13,500 at danger 1 is the upper bound).
+    let rates = [("fresh 700 kills/h", 700.0), ("endgame 2,600 kills/h", 2600.0)];
+    println!("live ordinary chain ppm {:?}, boss {:?}", chain_ppm(Q_ORDINARY), chain_ppm(Q_BOSS));
+    println!("\n| Danger | Gear/kill | Tier range | Live C/U/R/L/D % | Cand C/U/R/L/D % | Guide/piece live (mean / median) | Guide/piece cand (mean) | Legendary guide (mean) | Divine guide (mean) |");
+    println!("|---:|---:|---|---|---|---|---|---:|---:|");
+    let mut rows = Vec::new();
+    for d in 1..=20u8 {
+        let (gear_bp, _) = loot::LIVE.ring_bp(d);
+        let mut cnt = [[0u64; 5]; 3];
+        let mut val = [0f64; 3];
+        let mut vals_live = Vec::with_capacity(n as usize);
+        let mut by_r = [[0f64; 5]; 1];
+        let (mut tlo, mut thi) = (99u8, 0u8);
+        for i in 0..n {
+            let r = mix(i ^ 0xD4A6 ^ (d as u64) << 44);
+            let class = Some((i % 8) as u8);
+            let theme = (i % 7) as u8;
+            let live = item::drop_for_q(d, false, class, theme, GearFinish { q: Q_ORDINARY, e: Enchants::Full }, r);
+            let cand = item::drop_for_ppm(d, false, class, theme, RARITY_P121A.row(d), Enchants::Full, r);
+            let boss = item::drop_for_q(d, true, class, theme, GearFinish { q: Q_BOSS, e: Enchants::Full }, r);
+            for (k, g) in [live, cand, boss].into_iter().enumerate() {
+                let it = item::item(g).unwrap();
+                cnt[k][it.mods.rarity as usize] += 1;
+                let v = pricing::initial_guide(g, dun) as f64;
+                val[k] += v;
+                if k == 0 {
+                    vals_live.push(v);
+                    by_r[0][it.mods.rarity as usize] += v;
+                    tlo = tlo.min(it.tier);
+                    thi = thi.max(it.tier);
+                }
+            }
+        }
+        vals_live.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let sh = |c: &[u64; 5]| c.iter().map(|&x| format!("{:.3}", pct_of(x, n))).collect::<Vec<_>>().join(" / ");
+        let mean = |k: usize| val[k] / n as f64;
+        println!(
+            "| {d} | {:.1}% | T{tlo}-T{thi} | {} | {} | {:.0} / {:.0} | {:.0} | {:.0} | {:.0} |",
+            gear_bp as f64 / 100.0,
+            sh(&cnt[0]),
+            sh(&cnt[1]),
+            mean(0),
+            vals_live[vals_live.len() / 2],
+            mean(1),
+            by_r[0][3] / cnt[0][3].max(1) as f64,
+            by_r[0][4] / cnt[0][4].max(1) as f64
+        );
+        rows.push((d, gear_bp as f64 / 10_000.0, cnt, [mean(0), mean(1), mean(2)]));
+    }
+    for (name, kph) in rates {
+        println!("\n### Per active hour, {name}, plain build, permadeath (live / candidate)\n");
+        println!("| Danger | Pieces/h | Legendary/h | Divine/h | Guide value/h | Legendary wait, live: mean | median | p90 / p99 | Divine wait, live: mean | median | p90 / p99 | Divine wait, cand: mean | median | p90 / p99 |");
+        println!("|---:|---:|---|---|---|---|---|---|---|---|---|---|---|---|");
+        for (d, p, cnt, m) in &rows {
+            let pieces = kph * p;
+            let rate = |k: usize, r: usize| pieces * cnt[k][r] as f64 / n as f64;
+            println!(
+                "| {d} | {:.0} | {:.1} / {:.2} | {:.2} / {:.4} | {:.1}M / {:.1}M | {} | {} | {} |",
+                pieces,
+                rate(0, 3),
+                rate(1, 3),
+                rate(0, 4),
+                rate(1, 4),
+                pieces * m[0] / 1e6,
+                pieces * m[1] / 1e6,
+                waits(rate(0, 3)),
+                waits(rate(0, 4)),
+                waits(rate(1, 4))
+            );
+        }
+    }
+    println!("\n### Bosses (one piece a kill, a second half the time with luck; live Q_BOSS, report only)\n");
+    println!("| Danger | Boss C/U/R/L/D % | Guide/piece | Ordinary candidate L+D % at this danger |");
+    println!("|---:|---|---:|---:|");
+    for (d, _, cnt, m) in &rows {
+        let sh = cnt[2].iter().map(|&x| format!("{:.2}", pct_of(x, n))).collect::<Vec<_>>().join(" / ");
+        println!("| {d} | {sh} | {:.0} | {:.3} |", m[2], pct_of(cnt[1][3] + cnt[1][4], n));
+    }
+}
+
+// ---- Part 3: gathering ---------------------------------------------------------------------------
+
+/// One miner's hour on the veins of one kind in one realm, greedy: always the next vein it
+/// can finish soonest (walk at `tps` tiles a second along a straight line times `detour`, wait
+/// for it to be back if spent, work `work_s`). Ore per working is the game's own roll
+/// (`gather::roll`, 5-25) times `mult` percent and, with `cand`, the candidate percent, each
+/// with its fraction rolled for. Returns (ore, workings).
+fn route(nodes: &[(f64, f64)], kind: u8, tps: f64, detour: f64, work_s: f64, mult: u32, cand: Option<u32>, seed: u64) -> (u64, u32) {
+    use lw_kernel::{gather as ga, rng::{below, mix}};
+    if nodes.is_empty() {
+        return (0, 0);
+    }
+    let respawn = ga::RESPAWN_SECS as f64;
+    let mut ready = vec![0f64; nodes.len()];
+    let (mut t, mut at, mut ore, mut n) = (0f64, nodes[0], 0u64, 0u32);
+    let mut r = mix(seed);
+    while t < 3600.0 {
+        let (best, done) = (0..nodes.len())
+            .map(|i| {
+                let d = ((nodes[i].0 - at.0).powi(2) + (nodes[i].1 - at.1).powi(2)).sqrt() * detour / tps;
+                (i, (t + d).max(ready[i]) + work_s)
+            })
+            .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
+            .unwrap();
+        if done > 3600.0 {
+            break;
+        }
+        t = done;
+        at = nodes[best];
+        ready[best] = t + respawn;
+        r = mix(r ^ n as u64);
+        let (_, mut k) = ga::roll(kind, 6, r);
+        if let Some(p) = cand {
+            let s = k * p;
+            k = (s / 100 + (below(mix(r ^ 0x5959_6A7E), 100) < s % 100) as u32).max(1);
+        }
+        let s = k * mult;
+        ore += (s / 100 + (below(mix(r ^ 0x6A7E), 100) < s % 100) as u32).max(1) as u64;
+        n += 1;
+    }
+    (ore, n)
+}
+
+/// The three miners of `measure_gathering`: (name, tiles a second, detour, yield percent,
+/// speed percent). Ordinary: SPD 25, no Prospector, a winding path. Advanced: SPD 50,
+/// Prospector 2 pieces (+15% yield, measured S36). Optimized: SPD 75, the 4-piece Prospector
+/// (+41.5% yield, +15% speed: projected in S36, cannot be worn today), a tight route.
+pub const MINERS: [(&str, f64, f64, u32, u32); 3] = [("ordinary", 5.87, 1.6, 100, 0), ("advanced", 7.73, 1.4, 115, 0), ("optimized", 9.6, 1.25, 142, 15)];
+
+fn vein_coords(w: &lw_kernel::world::World, realm: usize, kind: u8) -> Vec<(f64, f64)> {
+    let (ox, oy) = lw_kernel::terrain::realm_origin(w.terrain.island, realm);
+    let n = w.terrain.island;
+    (oy..oy + n)
+        .flat_map(|y| (ox..ox + n).map(move |x| (x, y)))
+        .filter_map(|(x, y)| lw_kernel::gather::node_at(&w.terrain, x, y))
+        .filter(|nd| nd.kind == kind)
+        .map(|nd| (nd.x as f64, nd.y as f64))
+        .collect()
+}
+
+/// Part 3: veins of every kind, live and with the gathering candidate, per active hour by the
+/// three miners, averaged over the five realms of a 210-seat world (the live default).
+#[test]
+#[ignore]
+fn measure_gathering() {
+    use lw_kernel::progression::{GATHER_P121A, GATHER_SECS_P121A, ORE_TARGETS};
+    use lw_kernel::{gather as ga, item, world::World};
+    let w = World::new(WorldConfig::for_seats(48, 210), pack());
+    println!("island {} tiles; vein 1 open tile in {}, fishing 1 shore tile in {}; work {} s; respawn {} s per player; ore {:?} a working, fish {:?}", w.terrain.island, ga::VEIN_EVERY, ga::FISH_EVERY, ga::GATHER_SECS, ga::RESPAWN_SECS, ga::ORE_YIELD, ga::FISH_YIELD);
+    println!("mode gathering percent: permadeath {}, softcore {}", w.tune.mode_pct(false, lw_kernel::tune::M_GATHER), w.tune.mode_pct(true, lw_kernel::tune::M_GATHER));
+    let names: Vec<String> = (0..ga::KINDS as u8).map(|k| ga::Node { kind: k, x: 0, y: 0 }.name()).collect();
+    println!("\n| Node | Per realm (mean of 5) | Pickaxe/rod tier | Rings | Live ore/h ordinary / advanced / optimized | Hours to 999, advanced | Candidate s / % | Candidate ore/h ordinary / advanced / optimized | Hours to 999, advanced | Target (advanced) |");
+    println!("|---|---:|---|---|---|---:|---:|---|---:|---|");
+    for kind in 0..ga::KINDS as u8 {
+        let mut count = 0usize;
+        let mut live = [0f64; 3];
+        let mut cand = [0f64; 3];
+        for realm in 0..lw_kernel::terrain::REALMS {
+            let v = vein_coords(&w, realm, kind);
+            count += v.len();
+            for (m, &(_, tps, detour, y, sp)) in MINERS.iter().enumerate() {
+                let work = ga::GATHER_SECS as f64 * 100.0 / (100.0 + sp as f64);
+                live[m] += route(&v, kind, tps, detour, work, y, None, realm as u64).0 as f64 / 5.0;
+                let cwork = GATHER_SECS_P121A[kind as usize] as f64 * 100.0 / (100.0 + sp as f64);
+                let (o, n) = route(&v, kind, tps, detour, cwork, y, Some(GATHER_P121A[kind as usize]), realm as u64);
+                cand[m] += o as f64 / 5.0;
+                if m == 1 && realm == 0 {
+                    print!("[{} cand workings/h {n}] ", names[kind as usize]);
+                }
+            }
+        }
+        let node = ga::Node { kind, x: 0, y: 0 };
+        let (tool, tier) = node.tool();
+        let rings = if kind < ga::COAL_SEAM { format!("{}-{}", 3 * kind as u32 + 1, (3 * kind as u32 + 9).min(20)) } else if kind == ga::COAL_SEAM { "9-20".into() } else { "shore".into() };
+        let target = if (kind as usize) < item::METALS { format!("{}-{}", ORE_TARGETS[kind as usize].0, ORE_TARGETS[kind as usize].1) } else { "-".into() };
+        let f = |a: [f64; 3]| format!("{:.0} / {:.0} / {:.0}", a[0], a[1], a[2]);
+        println!(
+            "| {} | {:.0} | {} T{} | {} | {} | {:.1} | {} | {} | {:.1} | {} |",
+            names[kind as usize],
+            count as f64 / 5.0,
+            if tool == item::ROD { "rod" } else { "pickaxe" },
+            tier,
+            rings,
+            f(live),
+            999.0 / live[1].max(1.0),
+            format!("{} s / {}%", GATHER_SECS_P121A[kind as usize], GATHER_P121A[kind as usize]),
+            f(cand),
+            999.0 / cand[1].max(1.0),
+            target
+        );
+    }
+}
+
+/// With the gathering candidate on, a real working through the world takes the candidate's
+/// time and gives the candidate's share (several copper veins, every count within 1 to
+/// ceil(25 x 19%) and the mean near 15 x 19%); off, the live 3 s and 5-25.
+#[test]
+fn gather_candidate_through_the_world() {
+    use lw_kernel::fx::*;
+    use lw_kernel::gather::{self as ga, Node};
+    use lw_kernel::item;
+    use lw_kernel::progression::{EconConfig, GATHER_P121A, GATHER_SECS_P121A};
+    use lw_kernel::world::{Command, Kind, World};
+    for on in [false, true] {
+        let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+        if on {
+            w.econ_cfg = EconConfig { gather_pct: Some(GATHER_P121A), ..EconConfig::LIVE };
+        }
+        let id = w.add_character(Kind::Visitor, 22, lw_kernel::class::KNIGHT);
+        w.set_online(id, true);
+        let i = id as usize;
+        w.monsters.iter_mut().for_each(|m| m.stun_until = u32::MAX);
+        w.chars[i].pack = [0; item::PACK_SLOTS];
+        w.chars[i].pack[0] = item::tool(item::PICKAXE, item::METALS as u8 - 1);
+        let veins: Vec<Node> = vein_coords(&w, 0, 0).into_iter().take(12).map(|(x, y)| Node { kind: 0, x: x as i32, y: y as i32 }).collect();
+        let want = if on { GATHER_SECS_P121A[0] } else { ga::GATHER_SECS };
+        let (mut sum, mut n) = (0u32, 0u32);
+        for v in veins {
+            let p = v.pos();
+            let Some(at) = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().map(|&(dx, dy)| V2::new(p.x + dx * ONE, p.y + dy * ONE)).find(|&q| !lw_kernel::terrain::blocked(w.terrain.at(q)) && ga::node_at(&w.terrain, q.x.div_euclid(ONE), q.y.div_euclid(ONE)).is_none()) else { continue };
+            w.chars[i].pos = at;
+            w.command(id, Command::Gather);
+            w.chars[i].pos = at;
+            w.step();
+            let started = w.gather_view(id).1;
+            if started.state != ga::WORKING || started.kind != 0 {
+                continue;
+            }
+            assert_eq!(started.secs as u32, want, "working time, candidate {on}");
+            for _ in 0..secs(want) + 5 {
+                w.chars[i].pos = at;
+                w.chars[i].hp = w.chars[i].stats[0] as i32;
+                w.step();
+            }
+            let v = w.gather_view(id).1;
+            assert_eq!(v.state, ga::DONE);
+            let hi = if on { (25 * GATHER_P121A[0]).div_ceil(100) } else { 25 };
+            assert!((1..=hi as u16).contains(&v.count), "count {} candidate {on}", v.count);
+            sum += v.count as u32;
+            n += 1;
+        }
+        assert!(n >= 6, "worked {n} veins");
+        let mean = sum as f64 / n as f64;
+        println!("candidate {on}: {n} workings, mean {mean:.2}");
+        if on {
+            assert!(mean < 5.0, "mean {mean}");
+        } else {
+            assert!(mean >= 5.0);
+        }
+    }
+}
+
+/// With the upgrade candidate on, the forge takes the tier's bars and essence and no iron ore;
+/// short of bars it does nothing; the ledger audit still balances.
+#[test]
+fn forge_candidate_through_the_world() {
+    use lw_kernel::item::{self, Ench, Mods};
+    use lw_kernel::progression::{upgrade_bars, upgrade_essence, upgrade_metal, EconConfig};
+    use lw_kernel::workshop::{self as ws, FORGE};
+    use lw_kernel::world::{Command, Kind, World};
+    let mut w = World::new(WorldConfig::for_seats(5, 16), pack());
+    w.econ_cfg = EconConfig { upgrade_bars: true, ..EconConfig::LIVE };
+    let id = w.add_character(Kind::Visitor, 21, lw_kernel::class::KNIGHT);
+    w.set_online(id, true);
+    let i = id as usize;
+    let m = Mods { variant: 0, rarity: 1, ench: [Ench { kind: 1, grade: 1 }, Ench::default(), Ench::default(), Ench::default()], ext: 0 };
+    let start = item::weapon(lw_kernel::class::KNIGHT, 3) | m.pack();
+    w.chars[i].equip[0] = start;
+    w.chars[i].pos = ws::spot(&w.terrain, FORGE);
+    let give = |w: &mut World, k: usize, n: u32| {
+        let g = w.chars[i].give_stock(k, n);
+        w.ledger.minted[k] += g as u64;
+    };
+    give(&mut w, ORE, 5_000);
+    give(&mut w, ESSENCE, 500);
+    let job = |w: &mut World| {
+        w.command(id, Command::Workshop { op: ws::OP_FORGE, a: 0, b: 0 });
+        w.step();
+    };
+    let (metal, bars, ess) = (upgrade_metal(3), upgrade_bars(3, 2), upgrade_essence(3, 2));
+    // Iron ore alone no longer forges.
+    job(&mut w);
+    assert_eq!(w.chars[i].equip[0], start, "no bars, no upgrade");
+    let ingot = item::base(item::ingot(metal, 1));
+    let free = w.chars[i].pack.iter().position(|&g| g == 0).expect("a free slot");
+    w.chars[i].pack[free] = item::ingot(metal, bars + 3);
+    job(&mut w);
+    let it = item::item(w.chars[i].equip[0]).unwrap();
+    assert_eq!((it.tier, it.mods.rarity), (3, 2));
+    assert_eq!(item::id_total(&w.chars[i].pack, ingot), 3, "{bars} bars burned");
+    assert_eq!(w.chars[i].inv[ESSENCE], 500 - ess);
+    assert_eq!(w.chars[i].inv[ORE], 5_000, "no iron ore burned");
+    w.audit().expect("essence burned through the ledger");
+}
+
+/// Part 4: every forge path, Common to Divine, live and candidate, with self-farmed hours and
+/// what the guide price gains.
+#[test]
+#[ignore]
+fn measure_upgrades() {
+    use lw_kernel::progression::{live_upgrade_hours, upgrade_bars, upgrade_essence, upgrade_hours, upgrade_metal, CANDIDATE_ORE_H};
+    use lw_kernel::{item, town, workshop as ws};
+    println!("| Item tier | Live iron ore C>U / U>R / R>L / L>D (total) | Live hours (advanced miner) | Guide of a weapon, Common > Divine | Candidate metal | Candidate bars C>U / U>R / R>L / L>D (total) | Essence (total) | Candidate hours | Ore for it |");
+    println!("|---|---|---:|---|---|---|---:|---:|---:|");
+    for t in 0..=10u8 {
+        let live: Vec<u32> = (1..=4).map(|to| ws::forge_ore(t, to)).collect();
+        let bars: Vec<u32> = (1..=4).map(|to| upgrade_bars(t, to)).collect();
+        let ess: u32 = (1..=4).map(|to| upgrade_essence(t, to)).sum();
+        let m = upgrade_metal(t) as usize;
+        let price = town::WEAPON_PRICES[t as usize];
+        let _ = CANDIDATE_ORE_H;
+        println!(
+            "| T{t} | {} ({}) | {:.2} | {}M > {}M | {} | {} ({}) | {ess} | {:.1} | {} |",
+            live.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" / "),
+            live.iter().sum::<u32>(),
+            live_upgrade_hours(t),
+            price as f64 / 1e6,
+            price as f64 * 100.0 / 1e6,
+            item::METAL_NAMES[m],
+            bars.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" / "),
+            bars.iter().sum::<u32>(),
+            upgrade_hours(t),
+            bars.iter().sum::<u32>() * ws::SMELT_ORE
+        );
+    }
+}
+
+/// §6: no upgrade loop. For every tier and rarity, scrapping gives back less of every input
+/// than making and forging the piece took, live (iron ore) and under the candidate (bars);
+/// and each forge step costs more than the one before.
+#[test]
+fn no_profitable_forge_and_scrap_loop() {
+    use lw_kernel::progression::upgrade_bars;
+    use lw_kernel::workshop as ws;
+    for t in 0..=11u8 {
+        for r in 1..=4u8 {
+            let made = ws::bench_cost(t);
+            let forged: u32 = (1..=r).map(|to| ws::forge_ore(t, to)).sum();
+            let back = ws::scrap_yield(lw_kernel::item::weapon(0, t.min(10)) | lw_kernel::item::Mods { rarity: r, ..Default::default() }.pack()).unwrap();
+            assert!(back[1] < made[1] + forged, "live T{t} r{r}");
+            let bars: u32 = (1..=r).map(|to| upgrade_bars(t, to)).sum();
+            assert!((bars * ws::SCRAP_PCT + 50) / 100 < bars, "candidate T{t} r{r}");
+            if r > 1 {
+                assert!(ws::forge_ore(t, r) > ws::forge_ore(t, r - 1) && upgrade_bars(t, r) > upgrade_bars(t, r - 1));
+            }
+        }
+    }
+}

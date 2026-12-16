@@ -114,6 +114,7 @@
     <div><label>Seed (blank: random)</label><input type="text" id="seed" placeholder="random"></div>
   </div>
   <label class="check" id="eliteBox"><input type="checkbox" id="elites" checked> Realm bosses guard a lair (elite portal rolls)</label>
+  <label class="check" title="S59 candidate, off on live servers: ordinary equipment rarity from amendment P121-A §3's table by danger"><input type="checkbox" id="rarityCand"> S59 rarity by danger (--rarity-candidate)</label>
 
   <label>Kills</label>
   <input type="number" id="kills" value="1000" min="1" max="2000000">
@@ -158,6 +159,19 @@
   </div>
   <div class="legend" id="legend"></div>
   <details id="exactBox" open><summary>Exact chances a kill (the game's own arithmetic, before the character mode's copies)</summary><div id="exact" class="info"></div></details>
+  <details id="econBox"><summary>Economy (S59, amendment P121-A): rarity, ore, refining and upgrades, live against candidate</summary>
+    <div class="info">Every candidate number is a candidate, not approved; all are off on live servers (<code>--rarity-candidate</code>, <code>--gather-candidate</code>, <code>--upgrade-candidate</code>). Guide = the Market's initial guide price. Ore rates are the measured active-hour rates of <code>econ_progression.rs measure_gathering</code> (no travel to bank, no monsters). Change any input and the tables follow.</div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin:6px 0">
+      <div><label>Danger</label><input type="number" id="eDanger" value="10" min="1" max="20"></div>
+      <div><label>Kills an hour</label><input type="number" id="eKph" value="700" min="1" max="60000" step="100"></div>
+      <div><label>Gear chance x (luck build)</label><input type="number" id="eLuck" value="1" min="0" max="5" step="0.05"></div>
+      <div><label>Guide multiplier Legendary / Divine (x Common)</label><input type="text" id="eMult" value="20/100"></div>
+      <div><label>Ore rate: live x / candidate x (%)</label><input type="text" id="eOre" value="100/100"></div>
+      <div><label>Ore a bar</label><input type="number" id="eSmelt" value="2" min="1" max="10"></div>
+      <div><label>Candidate bars x (%)</label><input type="number" id="eBars" value="100" min="1" max="1000" step="5"></div>
+    </div>
+    <div id="econ" class="info">Open to compute (a second or two).</div>
+  </details>
   <div class="grid" id="grid"><div class="empty">Pick an enemy and press Simulate.</div></div>
 </section>
 </main>
@@ -180,6 +194,8 @@ async function boot() {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   W = instance.exports;
   CAT = JSON.parse(str(W.catalogue()));
+  $("econBox").addEventListener("toggle", () => { if ($("econBox").open) econ(); });
+  for (const id of ["eDanger", "eKph", "eLuck", "eMult", "eOre", "eSmelt", "eBars"]) $(id).addEventListener("input", () => { if (ECON) econ(); });
   // Enemies, grouped by where they die.
   const groups = new Map();
   CAT.places.forEach((p, i) => { if (!groups.has(p.group)) groups.set(p.group, []); groups.get(p.group).push([i, p]); });
@@ -257,7 +273,7 @@ function looterArgs() { return [+$("cls").value, fortunate(), $("fortune").check
 function exactFor(place, ring) { return JSON.parse(str(W.exact(place, ring, ...looterArgs()))); }
 function cfgName(i) { return CAT.configs[i].id; }
 function settings() {
-  return { loot_config: cfgMode === 2 ? "live and candidate, side by side" : cfgName(cfgMode), place: CAT.places[+$("place").value].label, ring: +$("ring").value, class: $("cls").selectedOptions[0].textContent, fortunate_total: fortunate(), fortune_elixir: $("fortune").checked, mode: mode ? "softcore" : "permadeath", pet_forager_pct: +$("forager").value || 0, server_loot_boost_pct: +$("lootBoost").value, materials_boost_pct: +$("matsBoost").value, realm_bosses_are_lair_elites: $("elites").checked, knobs: Object.fromEntries(CAT.knobs.map(k => [k.key + " (" + k.tab + ")", +$("k" + k.i).value])) };
+  return { loot_config: cfgMode === 2 ? "live and candidate, side by side" : cfgName(cfgMode), place: CAT.places[+$("place").value].label, ring: +$("ring").value, class: $("cls").selectedOptions[0].textContent, fortunate_total: fortunate(), fortune_elixir: $("fortune").checked, mode: mode ? "softcore" : "permadeath", pet_forager_pct: +$("forager").value || 0, server_loot_boost_pct: +$("lootBoost").value, materials_boost_pct: +$("matsBoost").value, realm_bosses_are_lair_elites: $("elites").checked, s59_rarity_candidate: $("rarityCand").checked, knobs: Object.fromEntries(CAT.knobs.map(k => [k.key + " (" + k.tab + ")", +$("k" + k.i).value])) };
 }
 
 function runOnce(kills, seed, place) {
@@ -268,7 +284,7 @@ function runOnce(kills, seed, place) {
 function pickSeed() { const v = $("seed").value.trim(); return v === "" ? (Math.random() * 4294967296) >>> 0 : (parseInt(v, 10) >>> 0); }
 
 function settingsKey() {
-  return [cfgMode === 1 ? 1 : 0, $("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, $("matsBoost").value, $("elites").checked, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
+  return [cfgMode === 1 ? 1 : 0, $("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, $("matsBoost").value, $("elites").checked, $("rarityCand").checked, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
 }
 
 function simulate() {
@@ -285,6 +301,7 @@ function simulate() {
       const rc = runOnce(kills, seed);
       cmp = { r: rc, map: new Map(rc.items.map(e => [key(e), e])), exact: exactFor(+$("place").value, +$("ring").value) };
     }
+    W.set_rarity($("rarityCand").checked ? 1 : 0);
     W.set_config(cfgMode === 1 ? 1 : 0);
     const r = runOnce(kills, seed);
     r.seed_given = seed;
@@ -419,6 +436,51 @@ function batch() {
     $("busy").textContent = "";
     save("lotl-drops-batch.json", JSON.stringify({ build: document.querySelector(".stamp").textContent, seed, kills_each: kills, settings: settings(), results: out }), "application/json");
   }, 20);
+}
+// ---- Economy panel (S59) ----
+let ECON = null;
+function econ() {
+  if (!ECON) ECON = JSON.parse(str(W.economy()));
+  const E = ECON, num = (id, d) => { const v = parseFloat($(id).value); return isFinite(v) ? v : d; };
+  const d = Math.min(20, Math.max(1, Math.round(num("eDanger", 10)))), kph = num("eKph", 700), luck = num("eLuck", 1);
+  const [mL, mD] = ($("eMult").value || "20/100").split("/").map(Number);
+  const [oL, oC] = ($("eOre").value || "100/100").split("/").map(x => (+x || 100) / 100);
+  const smelt = num("eSmelt", 2), barsX = num("eBars", 100) / 100;
+  const R = ["Common", "Uncommon", "Rare", "Legendary", "Divine"];
+  // The guide of a piece of each rarity, rescaled if the Legendary or Divine multiplier is changed (code: x20, x100).
+  const guide = (row) => row.guide.map((g, k) => k === 3 ? g * (mL || 20) / 20 : k === 4 ? g * (mD || 100) / 100 : g);
+  const t = (h) => !isFinite(h) || h <= 0 ? "never" : h < 1 / 60 ? Math.max(1, Math.round(h * 3600)) + " s" : h < 1 ? (h * 60).toFixed(0) + " min" : h.toFixed(1) + " h";
+  const per = (row, ppm) => kph * luck * row.gear_bp / 10000 * ppm / 1e6;
+  const row = E.dangers[d - 1], g = guide(row);
+  let h = `<h4>Danger ${d}: ${kph} kills an hour, gear ${(row.gear_bp / 100 * luck).toFixed(2)}% a kill (${(kph * luck * row.gear_bp / 10000).toFixed(0)} pieces an hour)</h4>`;
+  h += `<table><tr><th>Rarity</th><th>Guide a piece</th><th>Share live / cand</th><th>Per hour live / cand</th><th>Mean wait live / cand</th><th>Median wait live / cand</th><th>Guide/h live / cand</th></tr>`;
+  let gl = 0, gc = 0;
+  for (let k = 0; k < 5; k++) {
+    const a = per(row, row.live[k]), b = per(row, row.cand[k]); gl += a * g[k]; gc += b * g[k];
+    h += `<tr><td>${R[k]}</td><td>${fmt(Math.round(g[k]))}</td><td>${(row.live[k] / 1e4).toFixed(3)}% / ${(row.cand[k] / 1e4).toFixed(3)}%</td><td>${a.toFixed(3)} / ${b.toFixed(3)}</td><td>${t(1 / a)} / ${t(1 / b)}</td><td>${t(Math.LN2 / a)} / ${t(Math.LN2 / b)}</td><td>${fmt(Math.round(a * g[k]))} / ${fmt(Math.round(b * g[k]))}</td></tr>`;
+  }
+  h += `<tr><td><b>All</b></td><td></td><td></td><td></td><td></td><td></td><td><b>${fmt(Math.round(gl))} / ${fmt(Math.round(gc))}</b> (${fmt(Math.round(gl / 12))} / ${fmt(Math.round(gc / 12))} per 5 min)</td></tr></table>`;
+  h += `<h4>Every danger at ${kph} kills an hour</h4><table><tr><th>Danger</th><th>Legendary/h live / cand</th><th>Divine/h live / cand</th><th>Guide/h live / cand</th><th>Boss piece L / D %</th></tr>`;
+  for (const r of E.dangers) {
+    const gg = guide(r); let a = 0, b = 0; for (let k = 0; k < 5; k++) { a += per(r, r.live[k]) * gg[k]; b += per(r, r.cand[k]) * gg[k]; }
+    h += `<tr><td>${r.danger}</td><td>${per(r, r.live[3]).toFixed(2)} / ${per(r, r.cand[3]).toFixed(3)}</td><td>${per(r, r.live[4]).toFixed(3)} / ${per(r, r.cand[4]).toFixed(4)}</td><td>${fmt(Math.round(a))} / ${fmt(Math.round(b))}</td><td>${(r.boss[3] / 1e4).toFixed(2)} / ${(r.boss[4] / 1e4).toFixed(3)}</td></tr>`;
+  }
+  h += `</table><h4>Gathering (advanced miner: Prospector 2 pieces), and refining at ${smelt} ore a bar</h4><table><tr><th>Ore</th><th>Live ore/h</th><th>Candidate ore/h (working s, yield %)</th><th>Target</th><th>999 ore live / cand</th><th>Bars/h live / cand</th><th>Ore guide each</th></tr>`;
+  const coalL = E.ore_live[7] * oL, coalC = E.ore_cand[7] * oC;
+  E.metals.forEach((m, i) => {
+    const a = E.ore_live[i] * oL, b = E.ore_cand[i] * oC;
+    h += `<tr><td>${m}</td><td>${fmt(Math.round(a))}</td><td>${fmt(Math.round(b))} (${E.gather_secs[i]} s, ${E.gather_pct[i]}%)</td><td>${E.targets[i][0]}-${E.targets[i][1]}</td><td>${t(999 / a)} / ${t(999 / b)}</td><td>${(a / smelt).toFixed(0)} / ${(b / smelt).toFixed(0)}</td><td>${E.ore_price[i]}</td></tr>`;
+  });
+  h += `<tr><td>Coal</td><td>${fmt(Math.round(coalL))}</td><td>${fmt(Math.round(coalC))} (${E.gather_secs[7]} s, ${E.gather_pct[7]}%)</td><td>-</td><td>${t(999 / coalL)} / ${t(999 / coalC)}</td><td></td><td></td></tr></table>`;
+  h += `<h4>Upgrading Common to Divine, self-farmed (live: iron ore at the forge; candidate: bars of the tier's metal x ${(barsX * 100).toFixed(0)}%, a coal a bar from cobalt)</h4><table><tr><th>Tier</th><th>Live iron ore</th><th>Live hours</th><th>Candidate bars (C>U / U>R / R>L / L>D)</th><th>Essence</th><th>Candidate hours</th><th>Weapon guide Common > Divine</th><th>Guide gained per hour of upgrading, live / cand</th></tr>`;
+  for (const r of E.tiers) {
+    const lo = r.forge_ore.reduce((x, y) => x + y, 0), lh = lo / (E.ore_live[1] * oL);
+    const bars = r.bars.map(x => Math.round(x * barsX)), tb = bars.reduce((x, y) => x + y, 0);
+    const ch = tb * (smelt / (E.ore_cand[r.metal] * oC) + (r.metal >= 4 ? 1 / coalC : 0));
+    const gain = r.weapon * ((mD || 100) - 1);
+    h += `<tr><td>T${r.tier}</td><td>${lo}</td><td>${t(lh)}</td><td>${E.metals[r.metal]}: ${bars.join(" / ")} (${tb})</td><td>${r.essence.reduce((x, y) => x + y, 0)}</td><td>${t(ch)}</td><td>${fmt(r.weapon)} > ${fmt(r.weapon * (mD || 100))}</td><td>${fmt(Math.round(gain / lh))} / ${fmt(Math.round(gain / ch))}</td></tr>`;
+  }
+  $("econ").innerHTML = h + `</table>`;
 }
 boot().catch(err => { document.body.insertAdjacentHTML("afterbegin", `<pre style="color:#f77;padding:16px">Could not start: ${esc(err && err.stack || err)}</pre>`); });
 </script>

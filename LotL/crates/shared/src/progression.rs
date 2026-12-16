@@ -1,0 +1,270 @@
+//! S59 candidate progression switches (Austin's amendment P121-A §3, §4 and §6, 2026-12-16):
+//! danger-dependent rarity for ordinary equipment, a per-resource gathering scale, and forge
+//! upgrades paid in refined bars. **Every value here is a candidate, not approved.** Each
+//! switch is off by default (`EconConfig::LIVE`), and with all of them off the game is today's,
+//! byte for byte (`kernel/tests/econ_progression.rs` pins it against main 6a56d85).
+//!
+//! Server flags (test servers only): `--rarity-candidate`, `--gather-candidate`,
+//! `--upgrade-candidate`. Measurements: `docs/economy-progression-2026-12-16.md`.
+
+use crate::item;
+
+/// Rarity, Common to Divine, in parts per million.
+pub type Ppm = [u32; 5];
+
+/// Draw a rarity (0 Common .. 4 Divine) from a parts-per-million row with roll `r`.
+pub fn pick_ppm(p: &Ppm, r: u64) -> u8 {
+    let x = crate::rng::below(r, 1_000_000);
+    let mut acc = 0;
+    for (i, &v) in p.iter().enumerate() {
+        acc += v;
+        if x < acc {
+            return i as u8;
+        }
+    }
+    4
+}
+
+/// An absolute rarity table for ordinary equipment (a monster that is not a boss, realm or
+/// dungeon), by encounter danger 1-20, conditional on a piece dropping at all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RarityTable {
+    pub id: &'static str,
+    pub rows: [Ppm; 20],
+}
+
+impl RarityTable {
+    /// The row of danger `danger` (clamped to 1-20).
+    pub const fn row(&self, danger: u8) -> Ppm {
+        let d = if danger == 0 { 1 } else if danger > 20 { 20 } else { danger };
+        self.rows[d as usize - 1]
+    }
+}
+
+const fn two(p: Ppm) -> [Ppm; 2] {
+    [p, p]
+}
+
+/// Austin's §3 table, as written (85% / 13% / 1.95% / 0.049% / 0.001% at danger 1-2, ...,
+/// 35% / 38% / 23.2% / 3.5% / 0.3% at danger 20). Every row sums to 1,000,000.
+pub const RARITY_P121A: RarityTable = RarityTable {
+    id: "p121a",
+    rows: {
+        let b: [[Ppm; 2]; 9] = [
+            two([850_000, 130_000, 19_500, 490, 10]),
+            two([800_000, 170_000, 29_000, 980, 20]),
+            two([750_000, 200_000, 48_000, 1_950, 50]),
+            two([700_000, 230_000, 66_500, 3_400, 100]),
+            two([650_000, 260_000, 84_500, 5_300, 200]),
+            two([600_000, 280_000, 112_000, 7_700, 300]),
+            two([550_000, 300_000, 138_000, 11_500, 500]),
+            two([500_000, 320_000, 162_000, 17_200, 800]),
+            two([450_000, 340_000, 185_000, 23_800, 1_200]),
+        ];
+        let mut rows = [[0; 5]; 20];
+        let mut i = 0;
+        while i < 9 {
+            rows[2 * i] = b[i][0];
+            rows[2 * i + 1] = b[i][1];
+            i += 1;
+        }
+        rows[18] = [400_000, 360_000, 210_000, 28_000, 2_000];
+        rows[19] = [350_000, 380_000, 232_000, 35_000, 3_000];
+        rows
+    },
+};
+
+/// The live ordinary and boss rarity distributions written as parts per million (exact from
+/// `loot::Q_ORDINARY` [40, 35, 25, 2] and `loot::Q_BOSS` [70, 50, 35, 6], chained), for tables
+/// and tools. The game rolls the chain itself; these are its exact outcome.
+pub fn chain_ppm(q: crate::loot::Quality) -> Ppm {
+    let mut out = [0u32; 5];
+    let mut reach = 1_000_000u64; // ppm reaching rarity `least`
+    let least = q.least.min(4) as usize;
+    for i in least..5 {
+        let up = if i < 4 { q.odds[i] as u64 } else { 0 };
+        let stay = reach * (100 - up.min(100)) / 100;
+        out[i] = stay as u32;
+        reach -= stay;
+    }
+    out[4] += reach as u32;
+    out
+}
+
+// ---- Gathering ------------------------------------------------------------------------------
+
+/// The S59 gathering candidate: percent of each node kind's yield (`gather::KINDS`: copper,
+/// iron, silver, gold, cobalt, crimsonite, riftstone, coal, fishing), applied to the working's
+/// count before the character mode and the worn Prospector yield, with the fraction rolled
+/// for. Chosen from the measured live route rates so an advanced miner (Prospector 2 pieces)
+/// lands inside Austin's §4 target band per metal. Coal follows the metals it is burnt with;
+/// fishing is unchanged (report only).
+pub const GATHER_P121A: [u32; crate::gather::KINDS] = [19, 20, 21, 21, 20, 20, 18, 16, 100];
+
+/// The S59 gathering candidate's working time in seconds by node kind (live: 3 for every
+/// kind, `gather::GATHER_SECS`): longer for the better metals, so the miner's time, not only
+/// the count, is the investment. Fishing unchanged.
+pub const GATHER_SECS_P121A: [u32; crate::gather::KINDS] = [20, 22, 24, 26, 28, 32, 36, 24, 3];
+
+/// Austin's §4 targets, ore an active hour (low, high), by metal.
+pub const ORE_TARGETS: [(u32, u32); item::METALS] = [(450, 500), (425, 475), (400, 450), (375, 425), (350, 400), (275, 350), (200, 300)];
+
+// ---- Forge upgrades in bars -----------------------------------------------------------------
+
+/// The bar (ingot) metal a forge upgrade of an item of `item_tier` takes under the candidate:
+/// copper to T2, iron T3, silver T4, gold T5, cobalt T6, crimsonite T7-T8, riftsteel T9 and up
+/// (the workbench's ingot ladder, `workshop::bench_ingots`).
+pub const fn upgrade_metal(item_tier: u8) -> u8 {
+    match item_tier {
+        0..=2 => 0,
+        3 => 1,
+        4 => 2,
+        5 => 3,
+        6 => 4,
+        7 | 8 => 5,
+        _ => 6,
+    }
+}
+
+/// Austin's §6 shape (10 / 30 / 120 / 350 bars from Common to Divine), as shares of 510.
+pub const UPGRADE_SHAPE: [u32; 4] = [10, 30, 120, 350];
+
+/// The candidate's total bars, Common to Divine, by item tier T0-T10 (Untiered and anything
+/// above T10 as T10, to be set one by one): sized so that self-farming them at the candidate's
+/// measured advanced gathering rate of the tier's metal (`CANDIDATE_ORE_H`), two ore a bar
+/// (live smelting) and a coal a bar from cobalt up, takes Austin's §6 hours: T0 2 h, T1 2.5,
+/// T2 3, T3 3.5 (T1-T3 2-4 h), T4 5, T5 6, T6 7 (4-8 h), T7 10, T8 13 (8-15 h), T9 20 (15-25 h),
+/// T10 37.5 (25-50 h). `upgrade_hours` gives the hours; a test holds them in the bands.
+pub const UPGRADE_TOTAL_BARS: [u32; 11] = [480, 600, 720, 780, 1_070, 1_200, 800, 1_040, 1_360, 1_800, 3_380];
+
+/// Ore an active hour for the advanced miner (Prospector 2 pieces) with `--gather-candidate`,
+/// measured by `econ_progression.rs` `measure_gathering` (2026-12-16): copper .. riftstone, coal.
+pub const CANDIDATE_ORE_H: [u32; item::METALS + 1] = [486, 448, 430, 400, 368, 318, 255, 307];
+
+/// The same miner, live (no candidate): iron ore an hour is what the live forge burns.
+pub const LIVE_ORE_H: [u32; item::METALS + 1] = [8_387, 6_741, 6_621, 6_107, 6_326, 6_177, 5_444, 5_043];
+
+/// Self-farmed hours for the candidate's whole Common-to-Divine upgrade of an `item_tier`
+/// piece: its bars' ore and coal at `CANDIDATE_ORE_H` (essence, a kill material, apart).
+pub fn upgrade_hours(item_tier: u8) -> f64 {
+    let m = upgrade_metal(item_tier) as usize;
+    let bars: u32 = (1..=4).map(|to| upgrade_bars(item_tier, to)).sum();
+    let per_bar = crate::workshop::SMELT_ORE as f64 / CANDIDATE_ORE_H[m] as f64 + crate::workshop::smelt_coal(m as u8) as f64 / CANDIDATE_ORE_H[item::METALS] as f64;
+    bars as f64 * per_bar
+}
+
+/// The live forge's Common-to-Divine hours for the same piece: `workshop::forge_ore` iron ore
+/// at the live advanced iron rate.
+pub fn live_upgrade_hours(item_tier: u8) -> f64 {
+    (1..=4).map(|to| crate::workshop::forge_ore(item_tier, to)).sum::<u32>() as f64 / LIVE_ORE_H[1] as f64
+}
+
+/// Bars of `upgrade_metal(item_tier)` to raise an item to rarity `to` (1-4) under the
+/// candidate: the tier's total split by `UPGRADE_SHAPE`, rounded.
+pub fn upgrade_bars(item_tier: u8, to: u8) -> u32 {
+    let total = UPGRADE_TOTAL_BARS[(item_tier as usize).min(10)];
+    let step = UPGRADE_SHAPE[(to.clamp(1, 4) - 1) as usize];
+    (total * step + 255) / 510
+}
+
+/// Essence beside the bars (secondary material, from kills): a fifth of the bars, at least 1.
+pub fn upgrade_essence(item_tier: u8, to: u8) -> u32 {
+    (upgrade_bars(item_tier, to) / 5).max(1)
+}
+
+// ---- The switches ---------------------------------------------------------------------------
+
+/// Which S59 candidates a world runs. `LIVE`: none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EconConfig {
+    /// Ordinary equipment rarity by danger instead of `loot::Q_ORDINARY` (`--rarity-candidate`).
+    pub rarity: Option<&'static RarityTable>,
+    /// Gathering yield percent per node kind (`--gather-candidate`).
+    pub gather_pct: Option<[u32; crate::gather::KINDS]>,
+    /// Forge upgrades paid in bars and essence instead of iron ore (`--upgrade-candidate`).
+    pub upgrade_bars: bool,
+}
+
+impl EconConfig {
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true };
+
+    pub fn is_live(&self) -> bool {
+        *self == Self::LIVE
+    }
+
+    /// From server arguments: `--rarity-candidate`, `--gather-candidate`, `--upgrade-candidate`.
+    pub fn from_args(args: &[String]) -> EconConfig {
+        let on = |f: &str| args.iter().any(|a| a == f);
+        EconConfig {
+            rarity: on("--rarity-candidate").then_some(&RARITY_P121A),
+            gather_pct: on("--gather-candidate").then_some(GATHER_P121A),
+            upgrade_bars: on("--upgrade-candidate"),
+        }
+    }
+
+    pub fn describe(&self) -> String {
+        let mut v = Vec::new();
+        if let Some(t) = self.rarity {
+            v.push(format!("rarity table {}", t.id));
+        }
+        if self.gather_pct.is_some() {
+            v.push("gathering scale p121a".to_string());
+        }
+        if self.upgrade_bars {
+            v.push("forge upgrades in bars".to_string());
+        }
+        if v.is_empty() { "live".to_string() } else { v.join(", ") }
+    }
+
+    /// The flags that select this configuration, for a world server's children.
+    pub const FLAGS: [&'static str; 3] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate"];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_sum_to_a_million_and_rarity_climbs_with_danger() {
+        for d in 1..=20u8 {
+            let r = RARITY_P121A.row(d);
+            assert_eq!(r.iter().sum::<u32>(), 1_000_000, "danger {d}");
+            if d > 1 {
+                let p = RARITY_P121A.row(d - 1);
+                assert!(r[3] >= p[3] && r[4] >= p[4] && r[0] <= p[0], "danger {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn live_chains_as_ppm() {
+        assert_eq!(chain_ppm(crate::loot::Q_ORDINARY), [600_000, 260_000, 105_000, 34_300, 700]);
+        assert_eq!(chain_ppm(crate::loot::Q_BOSS), [300_000, 350_000, 227_500, 115_150, 7_350]);
+        assert_eq!(chain_ppm(crate::loot::Q_ORDINARY).iter().sum::<u32>(), 1_000_000);
+    }
+
+    #[test]
+    fn upgrade_hours_are_in_austins_bands() {
+        let bands = [(1.5, 4.0), (2.0, 4.0), (2.0, 4.0), (2.0, 4.0), (4.0, 8.0), (4.0, 8.0), (4.0, 8.0), (8.0, 15.0), (8.0, 15.0), (15.0, 25.0), (25.0, 50.0)];
+        for t in 0..=10u8 {
+            let h = upgrade_hours(t);
+            let (lo, hi) = bands[t as usize];
+            assert!(h >= lo && h <= hi, "T{t}: {h:.1} h outside {lo}-{hi}");
+            assert!(live_upgrade_hours(t) < 1.0, "live T{t} is under an hour of mining");
+        }
+    }
+
+    #[test]
+    fn pick_ppm_matches_its_row() {
+        let row = RARITY_P121A.row(20);
+        let mut n = [0u32; 5];
+        for i in 0..1_000_000u64 {
+            n[pick_ppm(&row, crate::rng::mix(i)) as usize] += 1;
+        }
+        for k in 0..5 {
+            let diff = (n[k] as i64 - row[k] as i64).abs();
+            assert!(diff < 2_000 + row[k] as i64 / 50, "rarity {k}: {} vs {}", n[k], row[k]);
+        }
+    }
+}
