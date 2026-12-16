@@ -161,3 +161,56 @@ Observed issuance needs the deployed server's logs, which this thread can't reac
 reviewer's next log pull runs `econ_report.py --economy economy.tsv --currency currency.tsv`.
 Coins are 2-3% jackpots, so a few hundred clears are needed before the won/expected ratio means
 much.
+
+## Update 2026-12-16 20:00 UTC: measured clear rates and the boss loot gap (with DR-12)
+
+The gameplay thread's DR-12 (docs/dungeon-progression-dr12-2026-12-16.md) measured danger
+10-20 clears after the piercing re-hit fix, which had inflated Archer and Bard group damage on
+bosses about 3x.
+
+**CD-02 resized.** `ut_sources.py` now sizes each home row with that dungeon's measured clear
+rate:
+
+- Danger 10+ uses DR-12, mixed eight, human-like dodge.
+- Lower dungeons use the ECON-010 clear times where they were measured, and 9 clears an hour
+  otherwise.
+- A mixed four's time is reported beside each row.
+
+Categories and homes are unchanged. Changes worth knowing:
+
+- **Riftreaver (Convergence):** eights clear it only 2.9 times an hour, so its row rises from 4
+  to 11 per 1,000 to stay at about 1,500 h for them. A mixed four never clears Convergence
+  today, so for a four it has no source except the event pool.
+- **Pieces in Reflection, Hollow Prison and Broken Hour** take a four 1.2-2.6x the eight's time.
+  For example, Riftfang is 672 h for an eight and 1,736 h for a four.
+- **The existing 125 home-row pieces** now measure 240-2,874 h (median 926 h). The question
+  for Austin is unchanged.
+
+The earlier clear times below danger 10 (ECON-010) were measured before the piercing fix, so
+Archer and Bard parties there may clear somewhat slower. With 5 minutes between runs that is a
+few percent of clears an hour. Table B coins stay inside their stage bands either way.
+
+**Boss gear against open-world farming.** At danger 10-20 a dungeon boss pays about a tenth of
+the open world's Legendaries an hour (Convergence a 37th). Three options:
+
+| Option | Boss rows (Legendary / Divine) | Open world D10-20 | Generic Legendary supply, 50/50 player |
+|---|---|---|---|
+| (a) keep; dungeons pay through their own rows (CD-02 homes, plans) | x1 | x1 | unchanged |
+| (b) parity boost | x10-12 (D10-19), x37 (D20) | x1 | +105-119% |
+| **(b+c) supply-neutral, recommended** | Legendary x6.2-7.3 and Divine x4.1-5.0 (D10-19); x21 / x14 at Convergence | Legendary and Divine x0.48 | unchanged |
+
+**Recommended: (b+c) together with CD-02's homes.**
+
+- A dungeon hour then pays 1.25x an open-world hour at the same danger, so harder content pays
+  more.
+- The supply of Legendary and Divine gear is unchanged. Austin wants scarcity, and this keeps it.
+- Convergence pays the most to a party that can clear it.
+- Nothing about forge costs, gathering or prices changes.
+- The forge still sets the time to one named piece (CD-03), so (b+c) moves the generic supply
+  and the Market. It does not change how long a named piece takes.
+- Interaction with F1: the Divine Catalyst's chance is pinned to rarity B's Divine chance. If
+  the open-world Divine rows halve, so do catalysts. Under (b+c), set `CATALYST_X` to 6 instead
+  of 3 to keep F1's times.
+
+It would ship as one off-by-default flag scaling the two rarity rows by danger. That is a
+shared-rule change, so it needs a protocol bump. It gets built once Austin picks an option.

@@ -5265,6 +5265,13 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   unchanged): list, abort, collect, buy, collect, rarity books valued apart. Flag off renders
   as before. Shots: project files previews/dr02/. lw-client tests 40 passed.
 
+## 2026-12-16: CD-02 sized from DR-12's measured clear rates; boss-loot recommendation
+
+`ut_sources.py` now sizes each home row from the dungeon's measured clear rate (DR-12 after the
+piercing fix, mixed eight) and reports a mixed four beside it. docs/continuation-stream-b
+"Update 20:00 UTC" gives the combined recommendation for the boss-gear gap: (b+c), supply-neutral.
+Nothing live changes.
+
 ## 2026-12-16: Stream B, continuation directive CD-02 to CD-05 (candidates; telemetry ships)
 
 See docs/continuation-stream-b-2026-12-16.md.
@@ -5473,6 +5480,21 @@ Not done: Convergence route-planning controller (DUNG-002); editor overlay step 
 spans shared + client + server, better as its own batch); Bear form close-range control (needs
 a form on-hit status rule); a designed third build per class. Rollback: revert the commit; the
 knobs are 0 by default and tuning.cfg ignores unknown keys.
+
+## 2026-12-16: Convergence route-planning controller (DUNG-002, CD-06)
+
+- **What**: a party controller in `crates/kernel/tests/combat_investigation.rs` (`Route`,
+  `enc_run_ctl(.., route: true)`, tests `dr12_route` and `dr12_route_probe`) that plays a dungeon
+  as an organised group: regroup and heal, pick a lone near enemy, walk to it round walls
+  (whole-dungeon distance field), pull from range, fall back along the cleared path, focus the
+  weakest engaged enemy, set sealed-boss controls right, fight the boss and its guarded adds.
+  `skilled` became `skilled_focus` (focus target + routing round walls); with no focus it is
+  unchanged (fast tests pass).
+- **Result**: Convergence 26-28 of 30 (brain 2/30); the three other end dungeons 27/27/30
+  (brain 26/30/26). Convergence trash is not too hard for an organised party; no trash
+  candidate needed; nothing in the game changed. Report: docs/dungeon-progression-dr12-2026-12-16.md §1b.
+- **Open**: final Convergence difficulty is Austin's; no human playtest. Test code only: no
+  protocol, save or config change.
 
 ## 2026-12-16: Live dungeon editor step 1, layout overlays (EDIT-002, "Build the live world and dungeon editor")
 

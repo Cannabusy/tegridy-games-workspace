@@ -58,8 +58,69 @@ CSV `dr12_dungeons.csv` (project files `dr12/`).
   (15; 2/6 brain alone) and Hollow Prison and Uncreation (17, 19; 5/6).
 - **Convergence (20) stays the pinnacle**: the four never clears it without perfect dodging
   (0/6 brain, 0/6 human-like, 5/6 perfect), the eight 1-2/6 (6/6 perfect). Same picture as
-  S53; the Architect was not touched. A route-planning human-like controller (DUNG-002) is
-  still not built: the figure that would decide whether its trash is too hard for real parties.
+  S53; the Architect was not touched. **Superseded by §1b**: with a route-planning controller
+  (DUNG-002) parties of two or more clear it 26-28 of 30 times.
+
+## 1b. Convergence with a route-planning controller (DUNG-002)
+
+The resident brain walks at whatever it sees, so it pulls Convergence's packs together and dies
+to the trash (S53: about 75% of deaths). `combat_investigation.rs` now has a party controller
+that plays the way an organised group does (`Route`, test `dr12_route`):
+
+- Between fights the party closes up behind its sturdiest member and waits to heal (at most 15 s).
+- It picks the next enemy: near, and alone rather than in a pack (distance + 10 tiles for each
+  other enemy within that one's sight + 3 tiles). It walks there round walls (a distance field
+  over the whole dungeon; the kernel's own `Nav` for short hops) and pulls it, shooting from the
+  longest reach anyone has.
+- When something turns on the party it falls back along the way it came (6 tiles behind the
+  pull, at most 4 s, again if three or more enemies are on it), so the pull follows it out of
+  the others' sight. Then everyone fights the weakest engaged enemy with the skilled controller's
+  dodge, abilities and potions at the chosen skill.
+- With the trash down it sets a sealed boss's controls right (Crownless Keep), then fights the
+  boss, switching to the boss's guarded adds while the boss can't be hurt.
+- No exploits: fall-backs stay on the path already cleared and are far shorter than any leash,
+  so nothing resets. It never shoots into a boss room from outside. Dead members stay out
+  (they respawn outside the dungeon). An enemy it can't reach in 60 s is skipped.
+
+Level 20, T10 endgame kit, the six standard parties, 5 worlds each, 900 s (the dungeon itself
+closes at 600 s, `dungeon_secs`). The other three end dungeons are the check that the controller
+isn't just good at Convergence: on them it does as well as the brain or better.
+
+| Dungeon | Controller | Cleared /30 | Median clear s | Deaths per run | Trash killed | Potions per run | Clears by party (solo / K+P / mixed 4 / ranged 4 / melee 4 / mixed 8) |
+|---|---|---|---|---|---|---|---|
+| convergence (20) | brain + human-like dodge | 2 | 124 | 3.40 | 47% | 19.3 | 0 0 0 0 0 2 |
+| convergence (20) | route + average | **28** | 215 | 0.40 | 80% | 7.7 | 3 5 5 5 5 5 |
+| convergence (20) | route + human-like | **26** | 262 | 0.10 | 92% | 1.3 | 1 5 5 5 5 5 |
+| convergence (20) | route + perfect dodge | 27 | 204 | 0.10 | 88% | 0.5 | 3 4 5 5 5 5 |
+| primordial-grove (11) | brain + human-like dodge | 26 | 44 | 0.73 | 94% | 6.3 | 2 4 5 5 5 5 |
+| primordial-grove (11) | route + human-like | 27 | 54 | 0.53 | 98% | 1.0 | 4 5 5 3 5 5 |
+| dead-observatory (12) | brain + human-like dodge | 30 | 85 | 0.40 | 92% | 7.5 | 5 5 5 5 5 5 |
+| dead-observatory (12) | route + human-like | 27 | 87 | 0.07 | 100% | 2.1 | 4 4 5 5 4 5 |
+| crownless-keep (13) | brain + human-like dodge | 26 | 60 | 0.60 | 88% | 8.5 | 2 4 5 5 5 5 |
+| crownless-keep (13) | route + human-like | 30 | 95 | 0.00 | 96% | 1.6 | 5 5 5 5 5 5 |
+
+What it says:
+
+- **Convergence's trash is not too hard for an organised party.** Pulled one at a time, every
+  party of two or more clears it 4-5 of 5 times, even with the average player's dodge, and
+  hardly anyone dies (0.1-0.4 deaths a run). The 0-3% figures were the brain walking into
+  packs. Option (b) of S53 D2 (lowering the trash's danger or count) is not needed; nothing was
+  changed.
+- **It is still the longest end dungeon**: median 204-262 s against 54-95 s for the other three
+  with the same controller, 3-4 times as long, and it is the only one where the solo knight
+  mostly fails (1-3 of 5, mostly out of time). The boss is now the main killer (Architect
+  arc-orb, great-orb and ember-star sprays), as the S53 perfect-dodge rows already showed.
+- Whether that is "hard enough" for the top of the game is Austin's call (DUNG-002's final
+  difficulty). For human play it is an upper bound on discipline: the controller knows where
+  every enemy stands and never over-pulls by mistake.
+- Loot per hour with these rates (same boss row, 5 min between runs): about 6-8 clears an hour,
+  **0.011-0.015 boss Legendary an hour and 0.0025-0.0032 Divine** for a party of four or eight.
+  That is the best of any danger 10-20 dungeon (§2), but still about a fourteenth of the
+  open-world 0.20 at danger 20, so §2's finding and its options stand.
+
+Data: `/mnt/project-files/dr12/dr12_route.csv` (300 runs, 45 s on 4 cores). Probe one run with
+`dr12_route_probe` (`LOTL_ROUTE_DUNGEON`, `LOTL_ROUTE_PARTY`, `LOTL_ROUTE_SALT`,
+`LOTL_ROUTE_TRACE` prints the plan every 10 s).
 
 ## 2. Loot per hour: dungeon bosses against open-world farming at the same danger
 
@@ -104,8 +165,8 @@ Findings:
   route for gear at every danger 10-20. That inverts "harder content pays more"
   (project instructions §10): the open world at the same danger is lower risk, has no key, and
   pays roughly ten times as much an hour.
-- **Convergence pays the least of all danger 10-20 dungeons per hour** for a party that can
-  clear it at all (eight: 0.005 Legendary an hour), because it is rarely cleared.
+- ~~Convergence pays the least of all danger 10-20 dungeons per hour~~ (brain rates). With the
+  route controller (§1b) it pays the most: 0.011-0.015 Legendary an hour.
 - The open-world figure is a model input (2,600 kills an hour, from S59 resident runs), not a
   human measurement; a person kills fewer. If real endgame players kill a third as fast, the gap
   is about 3x, still the wrong way round.

@@ -148,6 +148,9 @@ What this says:
   danger 13, and the parties kill on average only 39% of it before wiping.
 - **Not measured: a human-like controller with route planning through the trash.** That is
   the figure that would decide whether Convergence's trash is too hard for real parties.
+  *Measured 2026-12-16 (DR-12, DUNG-002):* the route controller clears it 26-28 of 30 (every
+  party of two or more 4-5 of 5, 0.1-0.4 deaths a run); see
+  [dungeon-progression-dr12-2026-12-16.md](dungeon-progression-dr12-2026-12-16.md) §1b.
 
 ## 4. Demon Pit: what kills parties
 
