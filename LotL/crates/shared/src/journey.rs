@@ -390,6 +390,15 @@ pub fn mission_reward(m: &Mission, band: u8) -> Reward {
 /// All three missions done: a key that fits your level, more gold and pass points.
 pub const BONUS: Reward = Reward { gold: 4 * crate::town::GOLD_SCALE, mats: [0; 3], item: KEY_FOR_LEVEL, count: 1, xp_pct: 0, points: PASS_BONUS };
 
+/// A guaranteed reward with its egg no rarer than `top` (REV-011, `pet::EggConfig::guaranteed_top`):
+/// a rarer egg comes as a `top` egg; everything else is unchanged.
+pub fn cap_egg(r: Reward, top: u8) -> Reward {
+    match item::item(r.item).and_then(|it| it.egg_rarity()) {
+        Some(e) if e > top => Reward { item: item::egg_item(top), ..r },
+        _ => r,
+    }
+}
+
 /// A battle pass tier's reward (`tier` 1-30) on the free or the premium track. Gold over a
 /// month (Austin, 2026-12-13: 1M for the pass): 400K on the free track, 600K on premium.
 pub fn pass_reward(tier: usize, premium: bool) -> Reward {

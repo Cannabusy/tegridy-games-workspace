@@ -945,6 +945,7 @@ impl Game {
                     let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
                     self.floats.push(Float { x, y, text, color: 0x9DFF7A, at: arrival, small: false });
                 }
+                self.journal.egg_top = Some(self.workshop.eggs.guaranteed_top);
             }
             Some(&S_DPS) => self.dummies.on_message(b, arrival),
             Some(&S_LEGACY) => {

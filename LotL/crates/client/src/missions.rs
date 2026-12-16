@@ -29,6 +29,8 @@ const PREMIUM: u32 = 0xFFB347;
 /// What the client knows: the account's journey and the world event, and when it arrived.
 #[derive(Default)]
 pub struct Journal {
+    /// The rarest egg a guaranteed reward gives in this world (from the pet book, REV-011).
+    pub egg_top: Option<u8>,
     pub state: Journey,
     pub event: EventView,
     pub got_at: f64,
@@ -40,7 +42,7 @@ impl Journal {
     pub fn on_message(&mut self, b: &[u8], now: f64) -> Option<String> {
         let (j, used) = Journey::decode(b.get(1..)?)?;
         let event = EventView::decode(b.get(1 + used..)?).unwrap_or_default();
-        let note = (self.have && j.cal_last != self.state.cal_last && j.cal_days > 0).then(|| format!("Login reward, day {}: {}", j.cal_days, jn::describe(&jn::calendar_reward(j.cal_days as usize))));
+        let note = (self.have && j.cal_last != self.state.cal_last && j.cal_days > 0).then(|| format!("Login reward, day {}: {}", j.cal_days, jn::describe(&jn::cap_egg(jn::calendar_reward(j.cal_days as usize), self.egg_top.unwrap_or(4)))));
         let first = !self.have && j.cal_last == today() && j.cal_days > 0;
         (self.state, self.event, self.got_at, self.have) = (j, event, now, true);
         note.or_else(|| first.then(|| format!("Login reward, day {} taken", j.cal_days)))
@@ -389,7 +391,7 @@ impl Windows {
             c.fill(cx, cy, cw, ch, if taken { 0x14261A } else { PANEL_2 });
             c.outline(cx, cy, cw, ch, if next { GOLD } else if taken { 0x3E7A4A } else { LINE });
             c.text(small, cx + 6, cy + 4, &format!("Day {d}"), if taken { HAZE } else { FROST });
-            let r = jn::calendar_reward(d);
+            let r = jn::cap_egg(jn::calendar_reward(d), g.workshop.eggs.guaranteed_top);
             // The day's reward as icons with amounts, two a row, names on hover.
             let cells = reward_cells(&jn::Reward { points: 0, ..r });
             let per = ((cw - 8 + 3) / 29).max(1) as usize;
@@ -446,7 +448,7 @@ impl Windows {
             c.text(small, x + 16, ry + 6, &format!("{t:>2}"), if reached { GOLD } else { MUTE });
             for (premium, cx, bits) in [(false, col_free, j.free), (true, col_prem, j.prem)] {
                 let taken = bits & (1 << (t - 1)) != 0;
-                let r = jn::pass_reward(t, premium);
+                let r = jn::cap_egg(jn::pass_reward(t, premium), g.workshop.eggs.guaranteed_top);
                 // Three states, each with its own word or control, not colour alone (REV-011):
                 // claimed (tick + "Claimed"), claimable (gold edge + Claim), locked (faded + why).
                 let claimable = !taken && reached && (!premium || j.premium);
