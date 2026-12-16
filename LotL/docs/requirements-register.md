@@ -40,11 +40,11 @@ Recount with the script in note 2 of DOC when rows change.
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 65 | 3 | 0 | 0 | 1 | 0 | 69 |
-| P1 | 59 | 6 | 3 | 1 | 0 | 0 | 69 |
+| P1 | 58 | 7 | 3 | 1 | 0 | 0 | 69 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 24 | 14 | 10 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **164** | **35** | **36** | **3** | **3** | **1** | **242** |
+| **All** | **163** | **36** | **36** | **3** | **3** | **1** | **242** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
