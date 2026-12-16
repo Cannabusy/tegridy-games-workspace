@@ -5646,3 +5646,6 @@ file is simply ignored by an older server.
 - REV-066 follow-ups: `item::describe` leaves out a zero tier bonus (no "Damage +0%" on T0/T1
   gear) and the tooltip no longer repeats the tier; the Battle Pass tab uses the star button's
   orange dot instead of "!"; the Rewards hub's Shop balance has the coin icon (`trade::coin`).
+- REV-067: the loot panel (beside the sidebar) hides while any centred window is open
+  (`SideState::window_open`, set from main's `window_open`), so it never draws under a window.
+  Close the window to take loot; it reappears at once.

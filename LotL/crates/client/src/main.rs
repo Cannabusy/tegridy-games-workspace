@@ -774,6 +774,7 @@ fn main() {
         let window_open = session.as_ref().is_some_and(|(g, _)| {
             page != ui::Page::Closed || stations.open.is_some() || g.workshop.open.is_some() || ascend.open || insure.open || journeys.any() || g.pets.open || admin.open
         });
+        hud.window_open = window_open;
         ui::focus_begin(&mut ev, window_open && !talk.typing && !reporter.open && !stations.typing() && !admin.typing());
         let before = settings;
         if args.zoom_sweep && session.is_some() {

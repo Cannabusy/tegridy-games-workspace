@@ -676,6 +676,8 @@ pub struct Hud {
     pub market_open: bool,
     /// A player trade is open: clicking a pack item puts it on the trade (or takes it off).
     pub barter_open: bool,
+    /// A centred window is open: the loot panel hides so nothing draws under it (REV-067).
+    pub window_open: bool,
     /// Pack slots on the open trade (a bit each): drawn dimmed.
     pub offered: u32,
     was_down: bool,
@@ -1216,6 +1218,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         st.tab = Tab::Inventory;
     }
     st.on_bag = bag;
+    // The loot panel sits beside the sidebar, where a centred window can reach: hide it while
+    // one is open (windows never overlap). Close the window to pick up loot.
+    let bag = bag && !st.window_open;
     // Tabs across the panel's width, each an icon; the open one is underlined.
     let (tw, th) = (w / Tab::ALL.len() as i32, 34);
     for (k, tab) in Tab::ALL.iter().enumerate() {
