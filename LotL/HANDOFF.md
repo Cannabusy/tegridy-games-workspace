@@ -4618,3 +4618,16 @@ one (`EconConfig::forge_catalysts`); craft byte bit 3 tells the client (protocol
 - Headless `--send-trade op:a:b:code:qty:price;...` sends raw trade requests near the end of a
   run (refusal shots). Kernel test `hideout_bank_shop_and_exchange` checks the reasons.
 - Economy thread confirmed no clash. Not deployed.
+
+## 2026-12-16: full-client checklist pass (REV-016)
+
+- Every window checked against docs/UI-REVIEW-CHECKLIST.md, one line per window and check:
+  [docs/ui/UI_CHECKLIST_PASS.md](docs/ui/UI_CHECKLIST_PASS.md). Shots at 1024x768 in project
+  files previews/ui-overhaul-pass/.
+- Fixed during the pass: front-screen title falls back to the body font where it would run under
+  the top-bar buttons (1024 wide); create-screen mode note on a dark plate; Missions rewards are
+  icon cells (gold edge for ready rows now accent); the Rewards hub frame uses the accent; the
+  event banner hides while the hub or the Esc menu is open; buttons and toggles have a pressed
+  state; Controls says when a rebind swapped two keys or hit a fixed key.
+- Open (listed in the pass): spacing sweep, station identity colours, keyboard focus ring, trade
+  request card button size, UX-008.
