@@ -182,6 +182,11 @@ fabricated demand. Findings:
 - Resident pricing finding (docs/market-normalization-review.md): residents list enchanted
   gear at a rarity-inflated guide, so their listings overstate prices for rare items.
 
+## Value per active hour by activity (ECON-005)
+
+Gold-equivalent value at guide prices against P121 §17's activity targets (different from the
+newly created gold above): [profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md).
+
 ## Decisions only Austin can make
 
 - Whether time-gated issuance should scale with stage (today it is flat, which is above the

@@ -922,3 +922,39 @@ fn measure_guides_against_acquisition() {
         );
     }
 }
+
+/// ECON-005: ordinary combat's value per active hour by danger, at guide prices, against P121
+/// §17's activity targets. Gear is valued two ways: as the Market sells it (plain: rarity and
+/// enchantments wiped, `town::plain`) and at its full guide (rarity multipliers on). Materials
+/// at their guides (kill ore at the deployed fifth), catalysts at their provisional 25M.
+/// Report only.
+#[test]
+#[ignore]
+fn measure_combat_value_per_hour() {
+    use lw_kernel::progression::*;
+    use lw_kernel::{item, loot, pricing, town};
+    let c = pack();
+    let m = |v: f64| if v >= 1e6 { format!("{:.2}M", v / 1e6) } else { format!("{:.0}K", v / 1e3) };
+    println!("| Danger | Gear a kill | Mean piece: Market (plain) / full guide | Materials a kill | Catalyst a kill | Value/h fresh 700 kills: Market / full | Value/h endgame 2,600: Market / full | Share from catalysts (Market, endgame) |");
+    println!("|---:|---:|---|---:|---:|---|---|---:|");
+    for d in [1u8, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20] {
+        let n = 4000u64;
+        let (mut plain, mut full) = (0f64, 0f64);
+        for i in 0..n {
+            let g = item::drop_for_ppm(d, false, Some((i % 8) as u8), (i % 7) as u8, RARITY_B.row(d), loot::Enchants::Full, lw_kernel::rng::mix(i ^ 0xEC05 ^ (d as u64) << 40));
+            plain += pricing::initial_guide(town::plain(g), &c.dungeons) as f64;
+            full += pricing::initial_guide(g, &c.dungeons) as f64;
+        }
+        let (plain, full) = (plain / n as f64, full / n as f64);
+        let gear = loot::LIVE.ring_bp(d).0 as f64 / 10_000.0;
+        let (h, o, e) = loot::MATERIALS[d as usize - 1];
+        let mats = h as f64 / 100.0 * town::STACK_PRICES[0] as f64 + o as f64 / 100.0 * KILL_ORE_PCT as f64 / 100.0 * town::STACK_PRICES[1] as f64 + e as f64 / 100.0 * town::STACK_PRICES[2] as f64;
+        let cat = catalyst_chance(d, false, loot::LIVE.ring_bp(d).0, CATALYST_X) as f64 / 1e10 * town::CATALYST_PRICE as f64;
+        let per = |k: f64, v: f64| k * (gear * v + mats + cat);
+        println!(
+            "| {d} | {:.1}% | {} / {} | {:.0} | {:.0} | {} / {} | {} / {} | {:.0}% |",
+            gear * 100.0, m(plain), m(full), mats, cat, m(per(700.0, plain)), m(per(700.0, full)), m(per(2600.0, plain)), m(per(2600.0, full)),
+            100.0 * 2600.0 * cat / per(2600.0, plain)
+        );
+    }
+}

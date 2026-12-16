@@ -241,3 +241,4 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | ECON-002 guide prices | Recomputed against the forge and workbench routes: gear ladder vs material guides on different scales; rarity guides reach only insurance ([guides-econ002-2026-12-16.md](guides-econ002-2026-12-16.md)) |
 | S69 | ECON-003 calculator | Economy panel: old live vs deployed rarity B, ore/bars, forge bars + essence + catalyst wait, finale |
 | S69 | ECON-010 dungeon coins | `--dungeon-coins` (off): clear coin stacks per §16 instead of kill pouches; pays 1.4-5x stage gold targets from D7 ([dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md)) |
+| S69 | ECON-005 profitability | Combat vs §17 in band only at D1-2, 9-730x over from D4; gathering 0.5-1.2x ([profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md)) |

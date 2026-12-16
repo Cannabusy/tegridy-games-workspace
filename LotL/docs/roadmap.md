@@ -92,6 +92,10 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Profitability by activity (S69, 2026-12-16, ECON-005, report):** combat past danger 4 is far
+above P121 §17 at guide prices; gathering near it. See
+[profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md).
+
 **Dungeon coin stacks (S69, 2026-12-16, ECON-010, candidate `--dungeon-coins`, off):** P121 §16's
 clear coin rolls instead of kill pouches; pays several times the gold targets, so it stays off. See
 [dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md).

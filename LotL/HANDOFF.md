@@ -4532,6 +4532,13 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 ECON-005, value per active hour by activity (report)
+
+[docs/profitability-econ005-2026-12-16.md](docs/profitability-econ005-2026-12-16.md), from the new
+ignored `econ_progression.rs` `measure_combat_value_per_hour`. Against P121 §17: ordinary combat
+is in band only at danger 1-2 (117K/h) and 9-730x over from danger 4 (the plain gear guide
+ladder); gathering 0.5-1.2x. Crafting, bossing and net costs still open (Partial).
+
 ## 2026-12-16: S69 ECON-010, dungeon clear coin stacks (candidate `--dungeon-coins`, off)
 
 P121 §16 as a disabled candidate: no Gold Pouches from kills; the boss that clears an ordinary
