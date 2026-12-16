@@ -42,6 +42,7 @@ mod props;
 mod decor;
 mod skin;
 mod vfx;
+mod fxpick;
 mod gates;
 mod game;
 mod net;

@@ -210,19 +210,25 @@ pub struct Props {
     pub gone: Vec<(String, u8)>,
     /// Effects shown while a status lasts, in the order of `STATUS_FX`.
     pub status_fx: Vec<Option<Prop>>,
+    /// A gun's flash, a frame per facing (`tools/import_vfx.py` MUZZLE).
+    pub muzzle: Option<Prop>,
 }
 
 /// Effects looped on a character while a status lasts (`tools/import_vfx.py` STATUS_FX):
 /// prop name, height in tiles.
-pub const STATUS_FX: [(&str, f32); 4] = [("sf-stun", 0.45), ("sf-haste", 0.8), ("sf-ward", 1.9), ("sf-cloak", 1.7)];
+pub const STATUS_FX: [(&str, f32); 8] = [("sf-stun", 0.45), ("sf-haste", 0.8), ("sf-ward", 1.9), ("sf-cloak", 1.7), ("sf-power", 1.0), ("sf-berserk", 1.3), ("sf-armor", 1.5), ("sf-regen", 1.3)];
 pub const SF_STUN: usize = 0;
 pub const SF_HASTE: usize = 1;
 pub const SF_WARD: usize = 2;
 pub const SF_CLOAK: usize = 3;
+pub const SF_POWER: usize = 4;
+pub const SF_BERSERK: usize = 5;
+pub const SF_ARMOR: usize = 6;
+pub const SF_REGEN: usize = 7;
 
 /// Spell bursts: prop name, height in tiles, seconds it plays.
 /// From `FX_POOF` on: PVFX Foundry effects (`tools/import_vfx.py` BURST_FX, S58 part 3).
-pub const BURSTS: [(&str, f32, f32); 19] = [
+pub const BURSTS: [(&str, f32, f32); 37] = [
     ("holy-nova", 2.6, 0.55),
     ("heal", 1.9, 0.66),
     ("smite", 1.5, 0.5),
@@ -242,7 +248,31 @@ pub const BURSTS: [(&str, f32, f32); 19] = [
     ("fx-power", 1.4, 0.98),
     ("fx-berserk", 1.5, 1.12),
     ("fx-shift", 1.5, 0.91),
+    // Where a shot strikes (`fxpick::impact`), played quickly so a fight stays readable.
+    ("fx-hit-spark", 0.8, 0.3),
+    ("fx-hit-bullet", 0.7, 0.3),
+    ("fx-hit-fire", 0.9, 0.36),
+    ("fx-hit-ice", 0.9, 0.34),
+    ("fx-hit-water", 0.9, 0.36),
+    ("fx-hit-nature", 0.7, 0.4),
+    ("fx-hit-lightning", 0.9, 0.3),
+    ("fx-hit-holy", 0.9, 0.36),
+    ("fx-hit-arcane", 0.9, 0.34),
+    ("fx-hit-shadow", 0.9, 0.34),
+    // A spell leaving its caster (`fxpick::cast`).
+    ("fx-cast-fire", 1.3, 0.45),
+    ("fx-cast-ice", 1.3, 0.45),
+    ("fx-cast-water", 1.3, 0.45),
+    ("fx-cast-nature", 1.3, 0.45),
+    ("fx-cast-lightning", 1.3, 0.45),
+    ("fx-cast-holy", 1.3, 0.45),
+    ("fx-cast-arcane", 1.3, 0.45),
+    ("fx-cast-shadow", 1.3, 0.45),
 ];
+/// The first impact burst; impacts run to `FX_CAST_0` (drawn centred where they struck).
+pub const FX_HIT_0: u8 = 19;
+/// The first cast burst.
+pub const FX_CAST_0: u8 = 29;
 pub const HOLY_NOVA: u8 = 0;
 pub const HEAL: u8 = 1;
 pub const SMITE: u8 = 2;
@@ -345,6 +375,7 @@ impl Props {
             waystone: read("waystone", 2.2),
             bursts: BURSTS.iter().map(|(name, tiles, _)| read(name, *tiles)).collect(),
             status_fx: STATUS_FX.iter().map(|(name, tiles)| read(name, *tiles)).collect(),
+            muzzle: read("fx-muzzle", 0.45),
             gone: match index.as_ref() {
                 Some(Json::Obj(entries)) => entries
                     .iter()
@@ -377,7 +408,7 @@ impl Props {
                 p.rescale(tile_px);
             }
         }
-        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.veins, &mut self.waystone, &mut self.hideout].into_iter().chain(self.keepers.iter_mut()).flatten() {
+        for p in [&mut self.bags, &mut self.chest, &mut self.warp, &mut self.teleport, &mut self.sparkle, &mut self.coins, &mut self.veins, &mut self.waystone, &mut self.hideout, &mut self.muzzle].into_iter().chain(self.keepers.iter_mut()).flatten() {
             p.rescale(tile_px);
         }
         for (_, p) in self.stations.iter_mut().chain(self.dummies.iter_mut()) {

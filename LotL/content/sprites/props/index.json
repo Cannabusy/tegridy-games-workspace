@@ -2503,5 +2503,304 @@
   "fps": 14,
   "tiles": 1.7,
   "secs": 1.68
+ },
+ "fx-hit-spark": {
+  "file": "props/fx-hit-spark.png",
+  "frames": 8,
+  "w": 54,
+  "h": 62,
+  "anchor": [
+   27,
+   31
+  ],
+  "fps": 12,
+  "tiles": 0.8,
+  "secs": 0.64
+ },
+ "fx-hit-bullet": {
+  "file": "props/fx-hit-bullet.png",
+  "frames": 12,
+  "w": 44,
+  "h": 40,
+  "anchor": [
+   22,
+   20
+  ],
+  "fps": 17,
+  "tiles": 0.7,
+  "secs": 0.72
+ },
+ "fx-hit-fire": {
+  "file": "props/fx-hit-fire.png",
+  "frames": 12,
+  "w": 47,
+  "h": 48,
+  "anchor": [
+   24,
+   24
+  ],
+  "fps": 14,
+  "tiles": 0.9,
+  "secs": 0.84
+ },
+ "fx-hit-ice": {
+  "file": "props/fx-hit-ice.png",
+  "frames": 10,
+  "w": 47,
+  "h": 46,
+  "anchor": [
+   24,
+   23
+  ],
+  "fps": 14,
+  "tiles": 0.9,
+  "secs": 0.7
+ },
+ "fx-hit-water": {
+  "file": "props/fx-hit-water.png",
+  "frames": 13,
+  "w": 56,
+  "h": 49,
+  "anchor": [
+   28,
+   24
+  ],
+  "fps": 14,
+  "tiles": 0.9,
+  "secs": 0.91
+ },
+ "fx-hit-nature": {
+  "file": "props/fx-hit-nature.png",
+  "frames": 17,
+  "w": 73,
+  "h": 34,
+  "anchor": [
+   36,
+   17
+  ],
+  "fps": 14,
+  "tiles": 0.7,
+  "secs": 1.19
+ },
+ "fx-hit-lightning": {
+  "file": "props/fx-hit-lightning.png",
+  "frames": 9,
+  "w": 38,
+  "h": 51,
+  "anchor": [
+   19,
+   26
+  ],
+  "fps": 17,
+  "tiles": 0.9,
+  "secs": 0.54
+ },
+ "fx-hit-holy": {
+  "file": "props/fx-hit-holy.png",
+  "frames": 13,
+  "w": 42,
+  "h": 48,
+  "anchor": [
+   21,
+   24
+  ],
+  "fps": 14,
+  "tiles": 0.9,
+  "secs": 0.91
+ },
+ "fx-hit-arcane": {
+  "file": "props/fx-hit-arcane.png",
+  "frames": 12,
+  "w": 42,
+  "h": 42,
+  "anchor": [
+   21,
+   21
+  ],
+  "fps": 17,
+  "tiles": 0.9,
+  "secs": 0.72
+ },
+ "fx-hit-shadow": {
+  "file": "props/fx-hit-shadow.png",
+  "frames": 11,
+  "w": 43,
+  "h": 42,
+  "anchor": [
+   22,
+   21
+  ],
+  "fps": 14,
+  "tiles": 0.9,
+  "secs": 0.77
+ },
+ "fx-cast-fire": {
+  "file": "props/fx-cast-fire.png",
+  "frames": 15,
+  "w": 58,
+  "h": 61,
+  "anchor": [
+   29,
+   35
+  ],
+  "fps": 17,
+  "tiles": 1.3,
+  "secs": 0.9
+ },
+ "fx-cast-ice": {
+  "file": "props/fx-cast-ice.png",
+  "frames": 16,
+  "w": 62,
+  "h": 58,
+  "anchor": [
+   31,
+   27
+  ],
+  "fps": 17,
+  "tiles": 1.3,
+  "secs": 0.96
+ },
+ "fx-cast-water": {
+  "file": "props/fx-cast-water.png",
+  "frames": 13,
+  "w": 63,
+  "h": 59,
+  "anchor": [
+   31,
+   26
+  ],
+  "fps": 14,
+  "tiles": 1.3,
+  "secs": 0.91
+ },
+ "fx-cast-nature": {
+  "file": "props/fx-cast-nature.png",
+  "frames": 13,
+  "w": 56,
+  "h": 55,
+  "anchor": [
+   28,
+   28
+  ],
+  "fps": 14,
+  "tiles": 1.3,
+  "secs": 0.91
+ },
+ "fx-cast-lightning": {
+  "file": "props/fx-cast-lightning.png",
+  "frames": 15,
+  "w": 56,
+  "h": 56,
+  "anchor": [
+   28,
+   28
+  ],
+  "fps": 17,
+  "tiles": 1.3,
+  "secs": 0.9
+ },
+ "fx-cast-holy": {
+  "file": "props/fx-cast-holy.png",
+  "frames": 16,
+  "w": 56,
+  "h": 53,
+  "anchor": [
+   28,
+   28
+  ],
+  "fps": 17,
+  "tiles": 1.3,
+  "secs": 0.96
+ },
+ "fx-cast-arcane": {
+  "file": "props/fx-cast-arcane.png",
+  "frames": 13,
+  "w": 54,
+  "h": 54,
+  "anchor": [
+   27,
+   27
+  ],
+  "fps": 14,
+  "tiles": 1.3,
+  "secs": 0.91
+ },
+ "fx-cast-shadow": {
+  "file": "props/fx-cast-shadow.png",
+  "frames": 13,
+  "w": 64,
+  "h": 63,
+  "anchor": [
+   32,
+   35
+  ],
+  "fps": 14,
+  "tiles": 1.3,
+  "secs": 0.91
+ },
+ "sf-power": {
+  "file": "props/sf-power.png",
+  "frames": 14,
+  "w": 51,
+  "h": 56,
+  "anchor": [
+   25,
+   50
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "secs": 0.98
+ },
+ "sf-berserk": {
+  "file": "props/sf-berserk.png",
+  "frames": 16,
+  "w": 44,
+  "h": 55,
+  "anchor": [
+   22,
+   53
+  ],
+  "fps": 14,
+  "tiles": 1.3,
+  "secs": 1.12
+ },
+ "sf-armor": {
+  "file": "props/sf-armor.png",
+  "frames": 16,
+  "w": 58,
+  "h": 62,
+  "anchor": [
+   29,
+   59
+  ],
+  "fps": 13,
+  "tiles": 1.5,
+  "secs": 1.2
+ },
+ "sf-regen": {
+  "file": "props/sf-regen.png",
+  "frames": 16,
+  "w": 34,
+  "h": 51,
+  "anchor": [
+   16,
+   45
+  ],
+  "fps": 12,
+  "tiles": 1.3,
+  "secs": 1.28
+ },
+ "fx-muzzle": {
+  "file": "props/fx-muzzle.png",
+  "frames": 16,
+  "w": 50,
+  "h": 50,
+  "anchor": [
+   25,
+   25
+  ],
+  "fps": 0,
+  "tiles": 0.45,
+  "facings": 16
  }
 }

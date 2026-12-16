@@ -1534,19 +1534,22 @@ impl Game {
                     sparks.push(Vfx::new(VfxKind::Burst(crate::props::GRENADE_BLAST), tiles_f(v.origin.x), tiles_f(v.origin.y), now));
                 }
             }
-            // The attack leaving its owner: a muzzle flash for guns, a ring for the rest.
+            // The attack leaving its owner: a muzzle flash for guns, a spell's cast for spells.
             if !v.flashed {
                 v.flashed = true;
                 // Other players' attacks only flash at a gun's muzzle, to keep crowds readable.
                 if !hostile && age < 3.0 && (!v.other || def.id.ends_with("-round")) {
                     let (ox, oy) = (tiles_f(v.origin.x), tiles_f(v.origin.y));
                     let kind = match def.id.as_str() {
-                        id if id.ends_with("-round") => VfxKind::Muzzle(def.color, v.base),
-                        "shield-wave" => VfxKind::Burst(crate::props::HOLY_SHIELD),
-                        "spell-spark" => VfxKind::Burst(crate::props::DARK_BURST),
-                        _ => VfxKind::Cast(def.color),
+                        id if id.ends_with("-round") => Some(VfxKind::Muzzle(def.color, v.base)),
+                        "shield-wave" => Some(VfxKind::Burst(crate::props::HOLY_SHIELD)),
+                        "spell-spark" => Some(VfxKind::Burst(crate::props::DARK_BURST)),
+                        // A spell's cast by its element; a swing or an arrow is its own art.
+                        _ => crate::fxpick::cast(def).map(VfxKind::Burst),
                     };
-                    sparks.push(Vfx::new(kind, ox, oy, now));
+                    if let Some(kind) = kind {
+                        sparks.push(Vfx::new(kind, ox, oy, now));
+                    }
                 }
             }
             // A beam is a line, not bullets: nothing to stop. It stays for its life.
@@ -1571,7 +1574,7 @@ impl Game {
                         v.live &= !(1 << i);
                     } else if v.struck & 1 << i == 0 && !v.other {
                         v.struck |= 1 << i;
-                        sparks.push(Vfx::new(VfxKind::Impact(def.color), bx, by, now));
+                        sparks.push(Vfx::new(VfxKind::Burst(crate::fxpick::impact(def)), bx, by, now));
                     }
                 } else if let Some(&(k, dx, dy)) = dummies.iter().find(|d| v.mine && v.flags & VF_HEAL == 0 && (bx - d.1).hypot(by - d.2) < radius + dummy_r) {
                     v.live &= !(1 << i);
@@ -1591,7 +1594,7 @@ impl Game {
                 // spark on you, so a screen full of them stays readable.
                 if v.live != was && (if hostile { (bx - me.0).hypot(by - me.1) < 1.5 } else { !v.other }) {
                     // Holy bolts land as a smite: a cross of light.
-                    let kind = if def.id == "wand-bolt" { VfxKind::Burst(crate::props::SMITE) } else { VfxKind::Impact(def.color) };
+                    let kind = if def.id == "wand-bolt" { VfxKind::Burst(crate::props::SMITE) } else { VfxKind::Burst(crate::fxpick::impact(def)) };
                     sparks.push(Vfx::new(kind, bx, by, now));
                 }
             }

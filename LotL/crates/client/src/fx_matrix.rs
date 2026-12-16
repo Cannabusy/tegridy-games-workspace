@@ -42,18 +42,22 @@ fn shot_art(p: &Pack, sid: u16) -> String {
 
 /// The flash where an attack leaves its owner (`game.rs`, the volley's first frame).
 fn cast_art(p: &Pack, sid: u16) -> String {
-    let id = p.content.shot(sid).id.as_str();
-    match id {
-        _ if id.ends_with("-round") => format!("{PROC}: muzzle flash"),
+    let s = p.content.shot(sid);
+    match s.id.as_str() {
+        id if id.ends_with("-round") => "fx-muzzle (scifi/muzzle-flash, turned to the shot)".into(),
         "shield-wave" => "holy-shield effect".into(),
         "spell-spark" => "dark-burst effect".into(),
-        _ => format!("{PROC}: cast ring in the shot's colour"),
+        _ => match crate::fxpick::cast(s) {
+            Some(b) => crate::props::BURSTS[b as usize].0.to_string(),
+            None => "none: the swing or arrow is its own art".into(),
+        },
     }
 }
 
 /// Where a shot strikes.
 fn impact_art(p: &Pack, sid: u16) -> String {
-    if p.content.shot(sid).id == "wand-bolt" { "smite effect".into() } else { format!("{PROC}: impact sparks") }
+    let s = p.content.shot(sid);
+    if s.id == "wand-bolt" { "smite effect".into() } else { crate::props::BURSTS[crate::fxpick::impact(s) as usize].0.to_string() }
 }
 
 fn device_art(p: &Pack, d: &DeviceDef) -> String {
@@ -122,7 +126,10 @@ fn statuses(a: &Ability) -> String {
         }
         let name = status::NAMES[s as usize];
         out.push(match (s, who) {
-            (status::DAMAGING | status::ARMORED | status::BERSERK | status::HEALING, _) => format!("{name} on {who}: {PROC} colour pulse ring"),
+            (status::DAMAGING, "self") => format!("{name} on self: sf-power (status/power-up-aura) at your feet"),
+            (status::BERSERK, "self") => format!("{name} on self: sf-berserk (status/berserk) at your feet"),
+            (status::HEALING, "self") => format!("{name} on self: sf-regen (holy/regen-aura) at your feet"),
+            (status::ARMORED, "self") => format!("{name} on self: sf-armor (ice/frost-armor) round you"),
             (status::SPEEDY, "self") => format!("{name} on self: sf-haste (status/haste) at your feet, seen by you"),
             (status::INVISIBLE, "self") => format!("{name} on self: sf-cloak (scifi/cloak-shimmer), seen by you only"),
             _ => format!("{name} on {who}: {PH} (other players' statuses are not sent by protocol 121)"),
