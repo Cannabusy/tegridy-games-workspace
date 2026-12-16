@@ -5643,3 +5643,6 @@ file is simply ignored by an older server.
 - Lessons in `.claude/skills/lotl-senior-ui-ux/SKILL.md` ("Austin's production rules") and
   `.claude/agents/lotl-ui.md`. Shots: project files previews/ui-austin-1222/.
 - No prices, drops, recipes or monetization changed.
+- REV-066 follow-ups: `item::describe` leaves out a zero tier bonus (no "Damage +0%" on T0/T1
+  gear) and the tooltip no longer repeats the tier; the Battle Pass tab uses the star button's
+  orange dot instead of "!"; the Rewards hub's Shop balance has the coin icon (`trade::coin`).

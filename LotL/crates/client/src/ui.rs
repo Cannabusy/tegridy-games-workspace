@@ -2234,7 +2234,7 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     }
     // The base: the tier bonus (its tier is under the name already) or the stats it adds.
     let base = it.describe();
-    let base = if matches!(it.slot, item::WEAPON | item::ABILITY) { base.split_once(". ").map_or(base.clone(), |(_, rest)| rest.to_string()) } else { base };
+    let base = if matches!(it.slot, item::WEAPON | item::ABILITY) { base.split_once(". ").map_or(String::new(), |(_, rest)| rest.to_string()) } else { base };
     if !base.is_empty() {
         stats.push((base, if gear_slot { FROST } else { SOFT }));
     }

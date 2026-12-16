@@ -301,14 +301,22 @@ impl Windows {
             TAB_SHOP => format!("{} gold", item::short_gold(g.me.gold as i64)),
             _ => (if j.season != 0 { jn::month_name(j.season) } else { jn::month_name(jn::month_index(today())) }).to_string(),
         };
+        if self.tab == TAB_SHOP {
+            // The same coin beside the balance as the Shop and Market windows.
+            crate::trade::coin(c, art, x + w - 44 - small.width(&note) - 14, y + 14 + small.line / 2);
+        }
         crate::ui::title_note(c, art, x, y, w, &note, if self.tab == TAB_SHOP { RESIN } else { MUTE });
         // Tabs, equal widths across the window.
         let ty = y + crate::ui::TITLE_H;
         let tw = (w - 2 * crate::ui::PAD - 6 * (TABS.len() as i32 - 1)) / TABS.len() as i32;
         for (k, name) in TABS.iter().enumerate() {
-            let label = if k as u8 == TAB_PASS && pass_waiting(g) { format!("{name} !") } else { name.to_string() };
-            if crate::ui::toggle(c, small, ev, x + crate::ui::PAD + k as i32 * (tw + 6), ty, tw, crate::ui::ROW_H, &label, self.tab == k as u8, true) {
+            let tx = x + crate::ui::PAD + k as i32 * (tw + 6);
+            if crate::ui::toggle(c, small, ev, tx, ty, tw, crate::ui::ROW_H, name, self.tab == k as u8, true) {
                 self.tab = k as u8;
+            }
+            // The same notification dot as the star button while a pass reward waits.
+            if k as u8 == TAB_PASS && pass_waiting(g) {
+                c.fill(tx + tw - 9, ty + 4, 5, 5, 0xFF5A2A);
             }
         }
         let top = ty + crate::ui::ROW_H + 12;

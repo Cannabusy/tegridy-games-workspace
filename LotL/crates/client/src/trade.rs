@@ -328,7 +328,7 @@ fn coin_at(c: &mut Canvas, art: &Art, x: i32, y: i32, k: f32) {
     }
 }
 
-fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
+pub(crate) fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     match art.named_icon("coin") {
         Some(s) => c.blit_scaled(s, x, y, COIN_K, &Look::PLAIN),
         None => {

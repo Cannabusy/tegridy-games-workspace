@@ -2058,10 +2058,12 @@ impl Item {
     /// What its base does, for a tooltip's first line.
     pub fn describe(&self) -> String {
         match self.slot {
-            WEAPON if self.untiered() => format!("Untiered. Damage +{}%", 35 * self.power() as u32),
-            ABILITY if self.untiered() => format!("Untiered. Power +{}%", 20 * self.power() as u32),
-            WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.power() as u32),
-            ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.power() as u32),
+            // A zero bonus is left out ("Damage +0%" reads as a defect).
+            WEAPON | ABILITY => {
+                let head = if self.untiered() { "Untiered".to_string() } else { format!("Tier {}", self.tier) };
+                let (what, pct) = if self.slot == WEAPON { ("Damage", 35 * self.power() as u32) } else { ("Power", 20 * self.power() as u32) };
+                if pct == 0 { head } else { format!("{head}. {what} +{pct}%") }
+            }
             KEY => "Double-click to open a portal".to_string(),
             TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
             COIN => "Gold".to_string(),
