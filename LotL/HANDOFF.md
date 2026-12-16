@@ -5062,3 +5062,11 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
 - Measured by `a_handover_between_running_worlds_takes_a_few_ticks` at 30 Hz: the request is
   seen at tick 3 and the account arrives at tick 5, about 166 ms, in 5 of 5 rounds. Before,
   each side could wait up to 15 ticks.
+- Real-socket check (PERSIST-009), with this build on one 4-core container:
+  - Ran the server plus 60 bot clients for 45 s with `--drops 120`. 79 connections were cut and
+    78 came back (p50 2.09 s). Tick p99 was 1.50 ms and nobody was dropped.
+  - Killed the server with `kill -9`, then ran `--scan-items`: 191 ids, none claimed twice. 35
+    of 62 accounts had saved loot bags.
+  - Restarted the server: 60 bots got back in, 0 refused.
+- CLIENT-007 is still blocked: it needs a Windows launch and its startup.log, which the cloud
+  container cannot produce.
