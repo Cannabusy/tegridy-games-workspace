@@ -4400,6 +4400,22 @@ sent) and `--mouse X,Y`. Not deployed.
 - Buff row uses the sprite thread's status icons (`Art::status_icons`, `sprites/ui/status.png`).
 - Not deployed.
 
+## 2026-12-16: UX-018 Settings redesign; Esc menu window; word space
+
+- Settings is one window (680x470, `ui::settings_window`): a category rail (General,
+  Interface, Camera, Controls, Sound, Accessibility; `ui::CATS`, open one in `SET_CAT`), rows
+  with labels in one column and controls in one fixed 200 px column, section headers, a hover
+  band with a one-line hint in the footer, Defaults (this category only) under the rail and
+  Back on the right. Controls: `switch` (pill + On/Off word), `stepper` (< value >), `slider`,
+  `key_cell` (rebind), `key_cap` (fixed key). The old Sound and Controls pages are the Sound
+  and Controls categories; every setting keeps its old range, step and save field.
+  Headless `--menu general|interface|camera|controls|sound|accessibility`.
+- Esc menu uses `ui::window` with the leaving actions (Switch character, Log out, Quit) set
+  apart by a rule. The dead "Coming soon" cosmetics page is gone (`Page::Shop` opens the hub).
+- UX-007: fonts of text size get one more pixel of word space (`draw::gfx::Font::new`), so
+  "36 tiles" no longer reads "36tiles".
+- Not deployed.
+
 ## 2026-12-16: S62 crafting in bars and essence (REV-004 return; candidates, off)
 
 - Austin 07:04 UTC: "crafting cost still says iron ore instead of ingots ... upgrading tier should
