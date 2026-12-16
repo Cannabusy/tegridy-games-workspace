@@ -381,12 +381,12 @@ pub struct EconConfig {
     pub finale: bool,
 }
 
-/// REV-012 finale row, the player's own piece: at least Rare, Legendary 6%, Divine 0.9%.
-pub const FINALE_OWN: Ppm = [0, 0, 931_000, 60_000, 9_000];
-/// REV-012 finale row, each of the other two pieces: at least Uncommon, Legendary 3%,
-/// Divine 0.45%. All three: 0.12 Legendary and 0.018 Divine a clear (one Divine in about 56
-/// clears). Measured against the real clear and collapse in docs/abyss-finale-rev012-2026-12-16.md.
-pub const FINALE_OTHER: Ppm = [0, 600_000, 365_500, 30_000, 4_500];
+/// REV-012 finale row, the player's own piece: at least Rare, Legendary 5%, Divine 0.75%.
+pub const FINALE_OWN: Ppm = [0, 0, 942_500, 50_000, 7_500];
+/// REV-012 finale row, each of the other two pieces: at least Uncommon, Legendary 2.5%,
+/// Divine 0.375%. All three: 0.10 Legendary and 0.015 Divine a clear (one Divine in about 67
+/// clears; REV-017 took it down from 0.12 / 0.018). Measured against the real clear and collapse in docs/abyss-finale-rev012-2026-12-16.md.
+pub const FINALE_OTHER: Ppm = [0, 600_000, 371_250, 25_000, 3_750];
 
 /// The finale's expected Legendary and Divine pieces per clear per player: (own, other, other).
 pub fn finale_per_clear() -> (f64, f64) {

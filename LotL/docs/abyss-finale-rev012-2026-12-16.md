@@ -14,9 +14,9 @@ the finale should beat danger-20 endgame ordinary farming by no more than 2x.
 
 | Part | Where |
 |---|---|
-| Own piece (at least Rare): Legendary 6%, Divine 0.9% | `progression::FINALE_OWN` = `[0, 0, 931000, 60000, 9000]` ppm |
-| Each of the other two (at least Uncommon): Legendary 3%, Divine 0.45% | `progression::FINALE_OTHER` = `[0, 600000, 365500, 30000, 4500]` ppm |
-| All three: **0.12 Legendary and 0.018 Divine a clear** (one Divine in 56 clears) | `progression::finale_per_clear` |
+| Own piece (at least Rare): Legendary 5%, Divine 0.75% | `progression::FINALE_OWN` = `[0, 0, 942500, 50000, 7500]` ppm |
+| Each of the other two (at least Uncommon): Legendary 2.5%, Divine 0.375% | `progression::FINALE_OTHER` = `[0, 600000, 371250, 25000, 3750]` ppm |
+| All three: **0.10 Legendary and 0.015 Divine a clear** (one Divine in 67 clears) | `progression::finale_per_clear` |
 | Draw: the same class, slot, tier and enchantments as live from the same roll; only the rarity comes from the row | `item::drop_final_boss_with` |
 | Both throne paths: the killer (`World::roll_loot`) and everyone else in the room (`legendary_stage_cleared`) | `world.rs` |
 | Flag | `--abyss-finale` (`EconConfig::finale`; `EconConfig::FLAGS` now has 9) |
@@ -26,7 +26,7 @@ There is no protocol change: the client never rolls loot.
 
 Tests are in `kernel/tests/abyss_finale.rs`:
 - The flag parses, and with it off the throne's pieces are bit-for-bit live.
-- The rows sum to a million, and 200,000 draws land on 0.12 / 0.018. Live draws stay above
+- The rows sum to a million, and 200,000 draws land on 0.10 / 0.015. Live draws stay above
   0.6 / 0.12, and both give the same pieces apart from rarity.
 - A real collapse and clear through the game, with the row on and off, gives the killer the same
   three pieces with their rarity drawn from the row.
@@ -60,9 +60,9 @@ Danger 20 on rarity B at 2,600 kills an hour gives 0.200 Legendary/h and 0.0286 
 | Per hour | Legendary/h | Divine/h | x D20 ordinary (L / D) |
 |---|---:|---:|---|
 | D20 ordinary farming | 0.200 | 0.0286 | 1.0 / 1.0 |
-| **Finale row, one realm's cycle** (50 min: farm D20 until it collapses, then clear) | **0.331** | **0.0483** | **1.65x / 1.69x** |
-| Finale row, following every collapse in the world (~2.4/h) | ~0.46 | ~0.068 | ~2.3x / ~2.4x |
-| Finale row, the clear minutes alone (3.4 min) | 2.1 | 0.32 | 11x / 11x |
+| **Finale row, one realm's cycle** (50 min: farm D20 until it collapses, then clear) | **0.306** | **0.0447** | **1.53x / 1.56x** |
+| Finale row, following every collapse in the world (~2.4/h) | ~0.41 | ~0.061 | ~2.1x / ~2.1x |
+| Finale row, the clear minutes alone (3.4 min) | 1.8 | 0.26 | 8.8x / 9.3x |
 | Live odds, one realm's cycle | 1.02 | 0.22 | 5.1x / 7.6x |
 
 (Calculator: Economy panel, "Abyss finale"; screenshot
@@ -75,15 +75,16 @@ Legendary and 0.003 Divine a clear, one Divine in about 300 daily clears, which 
 finale pointless. So I measured the finale the way it is played: a realm has to collapse first,
 and that is about 50 minutes of D20 play per clear.
 
-On that cycle, the row is **1.65x for Legendary and 1.69x for Divine**, inside 2x. A player who
-hops to every collapse in the world gets about 2.3x. That needs them in the right realm at each
-collapse, and it is the upper bound at this population. If the reviewer wants that case under 2x
-too, 0.10 / 0.015 a clear (own 5% / 0.75%, others 2.5% / 0.375%) gives about 2.0x. That is a
-two-line change to `FINALE_OWN` and `FINALE_OTHER`.
+On that cycle, the row is **1.53x for Legendary and 1.56x for Divine**, inside 2x.
 
-At a clear a day, the row gives a Legendary about every 8 days and a Divine about every 56 days,
-inside "a month or two". Live gives about 250 Legendary and 58 Divine pieces a year; the row gives
-about 44 and 7.
+**REV-017 (reviewer, 2026-12-16):** approved on the cycle measure, and taken down from the first
+build's 0.12 / 0.018 to **0.10 / 0.015** a clear, because Austin's rule leans rarer. That keeps
+players who chase every collapse in the world near 2x. At this population that is about 2.1x for
+both Legendary and Divine. More players killing elites mean more collapses.
+
+At a clear a day, the row gives a Legendary about every 10 days and a Divine about every 67 days,
+a little past two months. Live gives about 250 Legendary and 58 Divine pieces a year; the row gives
+about 37 and 5.5.
 
 Not changed: the 1-in-1,000 Untiered piece, the throne's materials, the Abyss's other 26 monsters,
 and the stage bosses.
