@@ -950,6 +950,12 @@ fn main() {
                 if let Some(n) = fixture.split(',').find_map(|f| f.strip_prefix("needs")?.parse::<usize>().ok()) {
                     workshop::FIXTURE_NEEDS.with(|k| k.set(n));
                 }
+                if fx("pass") {
+                    // Battle pass shots: tiers 1-5 reached and claimed on both tracks, 6 claimable.
+                    let st = &mut g.journal.state;
+                    st.points = st.points.max(6 * lw_shared::journey::PASS_STEP);
+                    (st.premium, st.free, st.prem) = (true, 0b1_1111, 0b1_1111);
+                }
                 if fx("ask") && g.barter_asks.is_empty() {
                     // A trade request from a made-up player, for shots of the request card.
                     g.barter_asks.push((u16::MAX, "Kestrel".into(), now));

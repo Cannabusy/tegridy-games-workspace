@@ -566,7 +566,7 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         }
     } else {
         if it.mods.rarity == 0 {
-            hint(c, small, x + crate::ui::PAD, by + 6, w - 2 * crate::ui::PAD, "Common items have no enchantments: raise the rarity at the forge.", MUTE);
+            hint(c, small, x + crate::ui::PAD, by + 6, w - 2 * crate::ui::PAD, "Common items have no enchantment slots", MUTE);
             return None;
         }
         let fee = ws::enchant_gold(it.tier);
@@ -620,7 +620,7 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let mut needs = mat_needs(g, have, cost, ingots);
     needs.push(Need::flag("Pack space", room));
     let rh = requires(c, art, ev, x + crate::ui::PAD, by, w - 2 * crate::ui::PAD, &needs);
-    hint(c, small, x + crate::ui::PAD, by + rh + 8, w - 2 * crate::ui::PAD, "Plain (Common) gear for your class. Raise its rarity at the forge.", MUTE);
+    let _ = rh;
     footer_action(c, art, ev, x, fy, w, "Craft", &needs, None, "").then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
 }
 

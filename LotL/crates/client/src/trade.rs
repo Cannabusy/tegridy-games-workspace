@@ -928,30 +928,14 @@ impl Trade {
             let hot = inside(ev, bx, by, cw, ch);
             crate::skin::slot(c, bx, by, cw, ch, hot);
             c.text(&art.body, bx + (cw - art.body.width(p.name)) / 2, by + 12, p.name, 0xFFD24A);
-            // Each pack its own picture from the game's art, growing with the amount (REV-040,
-            // REV-043): the gold pouch, a coin pile, the open chest of gold (brightened, the
-            // prop is dark on a card), tall stacks, the wide hoard pile, then the chest with
-            // the hoard pile spilling in front of it.
+            // One family of coin art for every pack (Austin 2026-12-16: mixed pouch, chest and
+            // prop styles looked odd): the coin-stack pictures, a bigger pile for a bigger pack.
+            const STACKS: [i64; 6] = [1, 100, 10_000, 100_000, 1_000_000, 1_000_000];
+            const SIZE: [i32; 6] = [40, 46, 50, 54, 58, 62];
             let (cx, cy) = (bx + cw / 2, by + 66);
-            let fit = |c: &mut Canvas, sp: &lw_draw::gfx::Sprite, px: i32| c.blit_scaled(sp, cx, cy, px as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN);
-            let bright = Look { tint: [330, 315, 300], ..Look::PLAIN };
-            let drawn = match i {
-                0 => art.named_icon("pouch").map(|sp| fit(c, sp, 58)).is_some(),
-                1 => art.icon(lw_shared::item::coins(10_000)).map(|sp| fit(c, sp, 64)).is_some(),
-                2 => art.props.chest.as_ref().map(|p| p.draw(c, 1, cx, cy + 22, 56.0, 1.0, &bright)).is_some(),
-                3 => art.icon(lw_shared::item::coins(1_000_000)).map(|sp| fit(c, sp, 60)).is_some(),
-                4 => art.props.coins.as_ref().map(|p| p.draw(c, 4, cx, cy + 28, 62.0, 1.0, &Look::PLAIN)).is_some(),
-                _ => match (&art.props.chest, &art.props.coins) {
-                    (Some(chest), Some(pile)) => {
-                        chest.draw(c, 1, cx + 24, cy + 14, 46.0, 1.0, &bright);
-                        pile.draw(c, 4, cx - 8, cy + 30, 64.0, 1.0, &Look::PLAIN);
-                        true
-                    }
-                    _ => false,
-                },
-            };
-            if !drawn {
-                coin_at(c, art, cx, cy, 1.9 + 0.2 * i as f32);
+            match art.icon(lw_shared::item::coins(STACKS[i.min(5)])) {
+                Some(sp) => c.blit_scaled(sp, cx, cy, SIZE[i.min(5)] as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+                None => coin_at(c, art, cx, cy, 1.9 + 0.2 * i as f32),
             }
             let amount = gold_text(p.gold as u64);
             c.text(&art.body, bx + (cw - art.body.width(&amount)) / 2, by + 98, &amount, FROST);
@@ -961,7 +945,7 @@ impl Trade {
                 out.push(TradeReq { op: TR_BUY_GOLD, a: i as u8, ..TradeReq::default() });
             }
         }
-        c.text(&art.small, x, y + h - 18, "Test build: no payment is taken, the gold is simply added to your account.", MUTE);
+        let _ = h;
         out
     }
 
@@ -977,7 +961,7 @@ impl Trade {
         const GAP: i32 = crate::ui::SP_S;
         const SIDE: i32 = 220;
         let small = &art.small;
-        let (w, h) = (700, 456);
+        let (w, h) = (700, 392);
         let (x, y, close) = self.frame_box(c, art, ev, view_w, w, h, "Shop");
         self.shop_rect = Some((x, y, w, h));
         if close {
@@ -1017,7 +1001,6 @@ impl Trade {
         // The list's header row: how many, and the class filter on gear tabs.
         let (gx, gw) = (x + PAD, COLS as i32 * (CARD.0 + GAP) - GAP);
         let hy = ty + 38;
-        c.text(small, gx, hy + (24 - small.line) / 2, &format!("{} item{}", list.len(), if list.len() == 1 { "" } else { "s" }), MUTE);
         if gear_tab && toggle(c, small, ev, gx + gw - 110, hy, 110, 24, "All classes", self.shop_all, true) {
             self.shop_all = !self.shop_all;
             self.shop_top = 0;
@@ -1060,24 +1043,48 @@ impl Trade {
             c.fill(bx, by + (bh - thumb) * self.shop_top as i32 / top_max as i32, 4, thumb, 0x6A7A8E);
         }
         // The chosen item.
-        let (sx, sy, sh) = (x + w - PAD - SIDE, hy, y + h - 60 - hy);
+        let (sx, sy, sh) = (x + w - PAD - SIDE, hy, y + h - PAD - hy);
         c.fill(sx, sy, SIDE, sh, 0x0C151F);
         c.outline(sx, sy, SIDE, sh, LINE);
         match town::shop_cost(self.shop_pick, &g.content.dungeons).filter(|_| list.contains(&self.shop_pick)) {
             Some(each) => {
                 let code = self.shop_pick;
-                skin_slot(c, sx + (SIDE - 72) / 2, sy + 14, 72, 72, false);
+                // The item as its tooltip describes it (Austin 2026-12-16: the pane showed only
+                // a name and a price): picture, name, kind line, price, then what it does.
+                skin_slot(c, sx + (SIDE - 64) / 2, sy + 12, 64, 64, false);
                 if let Some(sprite) = code_icon(art, code) {
-                    c.blit_scaled(sprite, sx + SIDE / 2, sy + 50, fit_k(60), &Look::PLAIN);
+                    c.blit_scaled(sprite, sx + SIDE / 2, sy + 44, fit_k(52), &Look::PLAIN);
                 }
-                let name = clip_text(&art.body, &code_name(g, code), SIDE - 20);
-                c.text(&art.body, sx + (SIDE - art.body.width(&name)) / 2, sy + 96, &name, FROST);
-                let kind = TABS[self.shop_tab as usize];
-                c.text(small, sx + (SIDE - small.width(kind)) / 2, sy + 122, kind, MUTE);
+                let tip = crate::ui::item_tip(g, code);
+                let name = clip_text(&art.body, &tip.as_ref().map_or_else(|| code_name(g, code), |t| t.name.clone()), SIDE - 20);
+                c.text(&art.body, sx + (SIDE - art.body.width(&name)) / 2, sy + 84, &name, tip.as_ref().map_or(FROST, |t| t.name_col));
+                let mut ly = sy + 108;
+                if let Some(sub) = tip.as_ref().map(|t| t.sub.clone()).filter(|t| !t.is_empty()) {
+                    let sub = clip_text(small, &sub, SIDE - 20);
+                    c.text(small, sx + (SIDE - small.width(&sub)) / 2, ly, &sub, MUTE);
+                    ly += small.line + 2;
+                }
                 let price = format!("{} gold", gold_text(each as u64));
                 let pw = small.width(&price) + 16;
-                coin(c, art, sx + (SIDE - pw) / 2 + 6, sy + 152 + small.line / 2);
-                c.text(small, sx + (SIDE - pw) / 2 + 16, sy + 152, &price, RESIN);
+                coin(c, art, sx + (SIDE - pw) / 2 + 6, ly + small.line / 2);
+                c.text(small, sx + (SIDE - pw) / 2 + 16, ly, &price, if bank >= each { RESIN } else { EMBER });
+                ly += small.line + 8;
+                let consumable_rows = if code & STACKABLE != 0 || item::consumable_of(code).is_some() { 2 } else { 1 };
+                let bottom = sy + sh - 12 - consumable_rows * (ACTION_H + 8);
+                c.fill(sx + 12, ly - 4, SIDE - 24, 1, LINE);
+                'lines: for (t, col) in tip.map(|t| t.lines).unwrap_or_default() {
+                    if t == crate::ui::TIP_RULE {
+                        ly += 4;
+                        continue;
+                    }
+                    for l in crate::ui::wrap(small, &t, SIDE - 24) {
+                        if ly + small.line > bottom {
+                            break 'lines;
+                        }
+                        c.text(small, sx + 12, ly, &l, col);
+                        ly += small.line;
+                    }
+                }
                 let consumable = code & STACKABLE != 0 || item::consumable_of(code).is_some();
                 let bx = sx + (SIDE - ACTION_W) / 2;
                 let mut by = sy + sh - 12 - ACTION_H;
@@ -1090,18 +1097,12 @@ impl Trade {
                 if crate::ui::button_why(c, small, ev, bx, by, ACTION_W, ACTION_H, "Buy", (bank < each).then_some("Not enough gold")) {
                     out.push(TradeReq { op: TR_SHOP_BUY, code, qty: 1, ..TradeReq::default() });
                 }
-                if bank < each {
-                    let t = "Not enough gold";
-                    c.text(small, sx + (SIDE - small.width(t)) / 2, by - 22, t, EMBER);
-                }
             }
             None => {
                 let t = "Choose an item";
                 c.text(small, sx + (SIDE - small.width(t)) / 2, sy + sh / 2 - small.line / 2, t, MUTE);
             }
         }
-        c.fill(x + 10, y + h - 52, w - 20, 1, LINE);
-        c.text(small, x + PAD, y + h - 42 + (ACTION_H - small.line) / 2, "The shop doesn't buy. Sell to other players at the Market.", MUTE);
         if let Some(code) = hover {
             self.tip = crate::ui::item_tip(g, code);
         }
@@ -1276,7 +1277,7 @@ impl Trade {
             }
             hx += ACTION_W + crate::ui::SP_L;
         }
-        c.text(small, hx, fy + (ACTION_H - small.line) / 2, &format!("Click an item in your pack to sell it. {}% tax on sales.", g.tune.get(lw_shared::tune::TAX)), MUTE);
+        let _ = hx;
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);
         }
@@ -1295,9 +1296,8 @@ impl Trade {
             let hot = inside(ev, cx, cy, cw, ch);
             c.fill(cx, cy, cw, ch, if hot { PANEL_2 } else { 0x0C151F });
             c.outline(cx, cy, cw, ch, if hot { col } else { LINE });
-            c.fill(cx + 1, cy + 1, cw - 2, 2, col);
-            c.text(&art.body, cx + (cw - art.body.width(title)) / 2, cy + 48, title, if hot { FROST } else { SOFT });
-            c.text(small, cx + (cw - small.width(line)) / 2, cy + 100, line, MUTE);
+            let _ = line;
+            c.text(&art.body, cx + (cw - art.body.width(title)) / 2, cy + (ch - art.body.line) / 2, title, if hot { FROST } else { SOFT });
             if hot && ev.click {
                 crate::audio::ui("click");
                 self.ex = Ex { mode: Mode::Pick { buy }, slot: self.ex.slot, ..Ex::default() };
@@ -1400,7 +1400,7 @@ impl Trade {
         }
         if choices.is_empty() {
             // Empty state: centred in the list area, short.
-            let (a, b) = if buy { ("Nothing here yet", "Nobody is selling this kind right now.") } else { ("Nothing to sell", "Gear, materials, potions and eggs you carry show here.") };
+            let (a, b) = if buy { ("Nothing here yet", "") } else { ("Nothing to sell", "") };
             let my = (top + y + h - 52) / 2 - 18;
             c.text(&art.body, x + (w - art.body.width(a)) / 2, my, a, SOFT);
             c.text(small, x + (w - small.width(b)) / 2, my + 26, b, MUTE);
@@ -1679,7 +1679,6 @@ impl Trade {
         let (dx, dy) = (x + (w - dw) / 2, y + TITLE_H + (h - TITLE_H - dh) / 2);
         c.fill(dx, dy, dw, dh, crate::ui::WINDOW_FILL);
         c.outline(dx, dy, dw, dh, EMBER);
-        c.fill(dx + 1, dy + 1, dw - 2, 2, EMBER);
         let title = "Remove enchantments?";
         c.text(&art.body, dx + PAD, dy + 14, title, FROST);
         let (n, all) = enchanted_of(g, code);
@@ -1723,7 +1722,7 @@ impl Trade {
         c.fill(x + PAD, hy + 20, w - 2 * PAD, 1, LINE);
         let rows = ((y + h - 60 - (hy + 26)) / 18).max(0) as usize;
         if g.market_history.is_empty() {
-            let (a, b) = ("No trades yet", "What you buy and sell on the Market shows here.");
+            let (a, b) = ("No trades yet", "");
             let my = (hy + y + h - 52) / 2 - 18;
             c.text(&art.body, x + (w - art.body.width(a)) / 2, my, a, SOFT);
             c.text(small, x + (w - small.width(b)) / 2, my + 26, b, MUTE);

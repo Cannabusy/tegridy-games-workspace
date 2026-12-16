@@ -89,7 +89,6 @@ impl Reporter {
             return (None, over);
         }
         c.text(small, x + crate::ui::PAD, y + 42, "What went wrong, and what did you expect?", SOFT);
-        c.text(small, x + crate::ui::PAD, y + 60, "Where you are and your frame rate are added for you.", MUTE);
         // The box: the description, wrapped, with a caret.
         let (tx, ty, tw, th) = (x + crate::ui::PAD, y + 84, w - 2 * crate::ui::PAD, 80);
         crate::skin::slot(c, tx, ty, tw, th, true);

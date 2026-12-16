@@ -323,7 +323,7 @@ impl Windows {
         inside(ev, x, y, w, h)
     }
 
-    fn missions_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, top, w, h): (i32, i32, i32, i32), out: &mut Vec<(u8, u8, u8)>) {
+    fn missions_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, top, w, _h): (i32, i32, i32, i32), out: &mut Vec<(u8, u8, u8)>) {
         use crate::ui::{ACTION_H, ACTION_W};
         let (small, body) = (&art.small, &art.body);
         let j = &g.journal.state;
@@ -384,10 +384,6 @@ impl Windows {
             c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 16, "Done", HAZE);
         } else if crate::ui::button_why(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else { None }) {
             out.push((jn::OP_BONUS, 0, 0));
-        }
-        if !here {
-            let t = "Claim, turn in and swap at the Wayfinder in Pocket Dim";
-            c.text(small, x + crate::ui::PAD, top + h - 30, &clip_text(small, t, w - 2 * crate::ui::PAD), MUTE);
         }
         if let Some(t) = tip {
             crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
@@ -476,21 +472,26 @@ impl Windows {
                 c.fill(cx, ry, colw, rh, if taken { 0x14261A } else if claimable { 0x2A2410 } else { PANEL_2 });
                 c.outline(cx, ry, colw, rh, if claimable { GOLD } else { LINE });
                 let cells = reward_cells(&jn::Reward { points: 0, ..r });
-                let per = ((colw - ROW_W - 16) / 35).max(1) as usize;
+                // The state's own area at the row's right, wide enough for its widest word
+                // ("Claimed" with its tick) plus padding, so nothing runs past the row (Austin
+                // 2026-12-16: "Claimed" clipped outside the boundary).
+                let sw = (small.width("Claimed") + 18).max(ROW_W);
+                let per = ((colw - sw - 2 * crate::ui::SP_M) / 35).max(1) as usize;
                 if let Some(t) = reward_icons(c, art, ev, cx + 2, ry + 2, 32, per, per, &cells, locked) {
                     tip = Some(t);
                 }
-                let bx = cx + colw - ROW_W - 2;
+                let bx = cx + colw - sw - crate::ui::SP_M;
                 if taken {
-                    crate::ui::need_mark(c, bx + 4, ry + rh / 2 - 6, true);
-                    c.text(small, bx + 18, ry + (rh - small.line) / 2, "Claimed", HAZE);
+                    let tx = bx + (sw - small.width("Claimed") - 16) / 2;
+                    crate::ui::need_mark(c, tx, ry + rh / 2 - 6, true);
+                    c.text(small, tx + 16, ry + (rh - small.line) / 2, "Claimed", HAZE);
                 } else if claimable {
-                    if button(c, small, ev, bx, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", true) {
+                    if button(c, small, ev, bx + (sw - ROW_W) / 2, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", true) {
                         out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                     }
                 } else {
                     let why = if premium && !j.premium && reached { "Premium" } else { "Locked" };
-                    c.text(small, bx + (ROW_W - small.width(why)) / 2, ry + (rh - small.line) / 2, why, MUTE);
+                    c.text(small, bx + (sw - small.width(why)) / 2, ry + (rh - small.line) / 2, why, MUTE);
                 }
             }
         }
