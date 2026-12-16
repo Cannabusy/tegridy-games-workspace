@@ -4370,3 +4370,8 @@ sources. Linked from charter 3.2b.
   `ui::requirements` (row list) removed in favour of the grid.
 - Design rules from published game UI practice added to docs/ui/UI_DESIGN_SYSTEM.md.
 - lw-client tests 34 passed. Not deployed.
+
+## 2026-12-16: REV-006, ability effects done
+
+FX-002 and FX-006 approved as Done (0fc2173). Release held until the UI batch on main passes
+charter 3.2b, since Austin judged UI batch 1 not production ready.
