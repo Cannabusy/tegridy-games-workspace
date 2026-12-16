@@ -16,6 +16,7 @@
 
 mod admin;
 mod characters;
+mod claims;
 mod clans;
 mod dev;
 mod frame;

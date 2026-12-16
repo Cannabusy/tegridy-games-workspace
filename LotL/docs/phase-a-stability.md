@@ -60,3 +60,92 @@ session slowest frame 30.1 ms (it has no dungeon-entry figure). One 133 ms frame
 no-budget long run is outside the dungeon entry window and not tied to sprite building.
 
 Windows numbers still come from a player's `startup.log`.
+
+## Part 2 (S57): account claims, hand-overs and the release's files off the tick thread (server)
+
+### Cause
+
+The friends, whispers and clans disk work moved to `sidedisk.rs` (S49), but the tick thread
+still did this itself (see [server-pause-investigation.md](server-pause-investigation.md)):
+
+- claiming a new account (`Store::claim_new`), and taking one over from a world that is not
+  running (`take_over_read`, then `write` with `sync_all` of the file and its folder);
+- handing an account to another world: it read the file, sent the batch to the saver and then
+  **waited up to 30 s** for the saver's answer (`handover`, `recv_timeout`);
+- reading the account file for every roster request and on every claim attempt;
+- `store.wants()`: listing `characters/wants` and reading each request, twice a second;
+- the restart and update files (read once a second) and the live tuning file's date
+  (`LiveStore::tick`, once a second).
+
+On a slow disk any of these was a slow tick for everyone on the world, at the moment one player
+entered or changed world.
+
+### Changes
+
+- `crates/server/src/claims.rs` (new): a "claims disk" thread with the `SideDisk` pattern.
+  Jobs: `Acquire` (the old `acquire` rules: claim new, load if this world is named holder, take
+  over from a world not running, else ask the holder), `Want`/`Unwant`, `Wants` (each request
+  with whether the file names this world), `Roster` (read an account's file to show it),
+  `Files` (restart and update files, tuning date). `Claims` on the tick side keeps one claim per
+  account in flight (`ask` returns false while one is pending), and one `Wants` and one `Files`
+  read in flight.
+- A claim is pending until the claims thread answers; the Join or Delete waits in `waiting`
+  and is let in only on `Claimed`, `Have` or `TookOver`, which are answered only after the file
+  naming this world is written and flushed. Other players keep ticking.
+- `Store::claim_new` is now durable and race-free: the header is written and flushed under a
+  name of the world's own (`<account>.claim-<world>`) and hard-linked into place (fails if the
+  file exists), so two worlds claiming at once cannot both win and no reader ever sees an empty
+  file. Before this, a reader between the create and the header write saw an empty file, which
+  reads as held by nobody and would have been taken over (found by the new race test). Where
+  links are not supported it falls back to the old create-in-place.
+- Hand-over is in two steps (`game.rs` `handover_start`, `Transit`, `handover_undo`): the
+  batch (the leaving account named for the other world, plus the newest state of every other
+  account here) goes to the saver and the account's characters leave the world at once, so
+  nothing can change them meanwhile; nothing waits. Each tick polls the saver's answer: written,
+  done; refused by the disk, the characters come back as they left. With no answer (a stuck
+  disk) it simply keeps waiting, never puts them back, so they can never be in two places. A
+  crash before the write leaves the file as last saved, naming this world; after it, naming the
+  other world. An account with a claim pending is not handed over, and one in transit is not
+  claimed back until its hand-over has an answer. An account with nothing loaded here is
+  composed by the saver from its file (`SaveJob::hand`), and only if the file still names this
+  world (the saver checks under the store lock, as before).
+- Rosters of accounts not loaded here are read on the claims thread and answered when read.
+- The restart and update files and the tuning date are read on the claims thread; the tick uses
+  the last answer (`LiveStore::tick_stamped`; the tuning file itself is read only when its date
+  changed, which is another world's edit).
+- Shutdown is unchanged: a restart announced by the release saves everyone 3 s before; a
+  hand-over in transit is already in the saver's queue ahead of that save; a pending claim's
+  file names this world, so the account loads here at the next start.
+
+Left on the tick thread (start-up only, not during play): `recover`, `held`, `take_over_read`
+of orphans, `duplicate_ids` and their writes, before the first tick.
+
+### Tests
+
+- `claims::two_logins_to_one_new_account_one_wins`: two worlds claim the same new account at
+  the same moment, 40 rounds: exactly one claims it, the other asks it for the account, and only
+  the winner lists itself as able to hand it over.
+- `claims::a_reconnect_during_a_pending_claim_waits_for_the_same_claim`: disk stalled; a
+  reconnect and a third try send no second claim; no answer before the disk has done it; the one
+  answer is `Claimed` with the file on disk naming this world.
+- `claims::a_take_over_answers_once_the_file_is_this_worlds`.
+- `claims::a_stuck_disk_does_not_hold_the_ticks`: 2 s stall; 40 ticks of claims, request
+  listings, file reads and roster reads take under 200 ms; afterwards one answer per account.
+- `game::an_interrupted_handover_keeps_the_account_whole`: the disk refuses the hand-over;
+  the character comes back with what it carried since the last save, the file still names this
+  world, one copy; the next hand-over goes through once.
+- `game::a_handover_cut_short_leaves_the_last_save_in_one_place`: the server stops before the
+  saver writes: the file names this world with the last save and loads here at the next start;
+  a hand-over of an account another world took meanwhile is not written.
+- `game::a_handover_saves_the_other_side_of_a_trade_with_it` (kept, now two-step).
+
+### Measurements
+
+Two local worlds sharing one accounts folder (Linux, fast local disk): sign in on world 1 (a new
+account claimed), then world 2 (hand-over 1 to 2), then world 1 again, then world 2. Every
+hand-over went through (`hopper went to play on test-2`, `test-1`, `test-2`); no slow ticks
+were logged. On world 2's last entry the client went from connecting to the world to in the
+world in 0.57 s, the world map included. On this disk the old synchronous writes took well
+under a millisecond, so the gain is in the worst case (a slow or stuck disk: the 0.65-1.1 s
+stops of `server-pause-investigation.md`), which the stall test covers; the VPS's
+`data/slow.log` after deploy is the field check.

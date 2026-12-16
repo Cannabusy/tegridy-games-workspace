@@ -71,10 +71,19 @@ impl LiveStore {
 
     /// Once a second: another world changed the file, or a boost ran out. Returns lines to
     /// announce (a boost that ended), and whether anything changed.
+    #[allow(dead_code)]
     pub fn tick(&mut self, w: &mut World) -> (Vec<String>, bool) {
         let stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
+        self.tick_stamped(w, Some(stamp))
+    }
+
+    /// `tick` with the file's date read elsewhere (the claims thread, `claims.rs`): `None` when
+    /// no fresh date has come, so the game thread never asks the disk once a second. The file
+    /// is read here only when its date changed (another world's edit, rare).
+    pub fn tick_stamped(&mut self, w: &mut World, stamp: Option<Option<std::time::SystemTime>>) -> (Vec<String>, bool) {
         let mut changed = false;
-        if stamp != self.stamp {
+        if let Some(stamp) = stamp.filter(|s| *s != self.stamp) {
+            let _ = stamp;
             self.read();
             changed = true;
         }

@@ -88,6 +88,12 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Phase A stability, part 2 (S57, 2026-12-16, branch `p121/phase-a`, protocol 121 unchanged):**
+account claims, take-overs, hand-overs, hand-over requests and the release's files are done on
+a thread of their own; a player entering or changing world no longer costs everyone a tick on
+a slow disk, and ownership stays in one place. See
+[phase-a-stability.md](phase-a-stability.md). Not deployed.
+
 **Directives of 2026-12-15, section 5 (remaining correctness issues), S47:** approved live
 corrections. Fishing gives 1-3 fish, a third each (it always gave 1; FINDINGS 26), and a rod
 lands the fish its tier allows (it always landed Perch; the same defect)

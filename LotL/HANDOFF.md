@@ -4003,3 +4003,27 @@ had never been measured. Method, numbers and causes:
   lines `dungeon entry:` and `sprites:`). Tests: `crates/draw/tests/sprite_budget.rs`.
 - Docs: docs/phase-a-stability.md, consolidated-requirements.md (S56), HANDOFF-P119.md start
   table, roadmap.md. Protocol unchanged (121); client only. Not deployed.
+
+## 2026-12-16: S57 account claims and hand-overs off the tick thread (Phase A, part 2)
+
+- Directive P121 §2: no blocking disk work on the simulation thread during play, ownership
+  kept atomic. New `crates/server/src/claims.rs`, a claims thread in the `SideDisk` pattern:
+  account claims and take-overs (flushed before the answer), hand-over requests (`wants`, with
+  whether this world holds each), roster reads, and the restart, update and tuning files. A
+  claim is pending until the thread answers; the player waits in `waiting` meanwhile while
+  everyone else plays; one claim per account in flight.
+- Hand-over in two steps (`game.rs` `handover_start`/`Transit`/`handover_undo`): the batch goes
+  to the saver and the characters leave the world at once; each tick polls the answer; refused
+  by the disk, they come back as they left; no answer, it keeps waiting (never two copies). The
+  old 30 s wait on the tick thread is gone.
+- `Store::claim_new` writes the header under `<account>.claim-<world>`, flushes it and
+  hard-links it into place: two worlds claiming at once cannot both win, and no world ever sees
+  an empty file (which read as held by nobody and could be taken over: a race the new test
+  found in the old code).
+- Tests: `claims::tests` (concurrent logins, reconnect during a pending claim, take-over,
+  stuck disk), `game::handover_tests` (interrupted hand-over, hand-over cut short, trade sides).
+  Checked live with two local worlds: claim, then three hand-overs back and forth.
+- Docs: docs/phase-a-stability.md part 2, server-pause-investigation.md, consolidated-
+  requirements.md (S57), HANDOFF-P119.md start table, roadmap.md. Protocol unchanged (121):
+  no wire or save format change (the `.claim-<world>` file is transient). Server only. Not
+  deployed.

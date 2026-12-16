@@ -297,6 +297,21 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         println!("  loaded {} characters from {}", accounts.len(), cfg.accounts_dir.join("characters").display());
     }
     let char_saver = store.saver();
+    // Claims, hand-over requests and the release's files, on a thread of their own
+    // (`claims.rs`): the tick never waits on the disk for them.
+    let mut claims = crate::claims::Claims::start(store.clone());
+    // Accounts on their way to another world, waiting for the saver to say the file is
+    // written (`Transit`); accounts whose claim answered this tick (let in even with no
+    // character loaded yet); what a claim read of an account held elsewhere, to show if the
+    // wait runs out; rosters being read, by tag.
+    let mut transit: HashMap<String, Transit> = HashMap::new();
+    let mut granted: std::collections::HashSet<String> = Default::default();
+    let mut seen_saved: HashMap<String, Vec<persist::Saved>> = HashMap::new();
+    let mut rosters: HashMap<u64, (usize, u64)> = HashMap::new();
+    let mut roster_tag = 0u64;
+    let mut files_read: Option<(Option<String>, Option<String>)> = None;
+    let mut tuning_stamp: Option<Option<std::time::SystemTime>> = None;
+    let tuning_file = cfg.accounts_dir.join(crate::dev::FILE);
     // The Market's guide prices, one file per world, saved with the characters.
     let guides_path = cfg.data.join("guides.tsv");
     if let Ok(text) = std::fs::read_to_string(&guides_path) {
@@ -379,14 +394,130 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         let gap_ms = prev_t0.map_or(0.0, |p| (t0 - p).as_secs_f64() * 1000.0);
         prev_t0 = Some(t0);
 
+        // 0. What the claims thread has answered: claims (the player waiting on one is let
+        //    in now), hand-over requests, rosters, the release's files. And hand-overs the
+        //    saver has finished.
+        granted.clear();
+        for news in claims.news() {
+            match news {
+                crate::claims::News::Acquired { account, got } => {
+                    use crate::claims::Got;
+                    let ok = match got {
+                        Got::Claimed => true,
+                        Got::Have(a) => {
+                            if !holds(&owners, &account) {
+                                import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a);
+                            }
+                            true
+                        }
+                        Got::TookOver { from, account: a } => {
+                            println!("  took over {account} from {from} (not running)");
+                            if !holds(&owners, &account) {
+                                import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a);
+                            }
+                            true
+                        }
+                        Got::Asked(chars) => {
+                            seen_saved.insert(account.clone(), chars);
+                            false
+                        }
+                        Got::Failed => false,
+                    };
+                    if ok {
+                        claims.unwant(&account);
+                        seen_saved.remove(&account);
+                        granted.insert(account.clone());
+                        let mut i = 0;
+                        while i < waiting.len() {
+                            if waiting[i].account == account {
+                                ready.push_back(waiting.remove(i).cmd);
+                            } else {
+                                i += 1;
+                            }
+                        }
+                    }
+                }
+                crate::claims::News::Wants(wants) => {
+                    for (account, to, ours) in wants {
+                        // Only an account whose file names this world can be handed from here.
+                        if to == me || !ours {
+                            continue;
+                        }
+                        // Signing in on another world while a character still plays here (often
+                        // a connection that dropped): this world lets go of it, so the handover
+                        // goes through at once instead of the player being told to wait.
+                        for (ch, _) in owners.mine(&accounts, &account) {
+                            if h.world.chars[ch as usize].online {
+                                if let Some((w, conn)) = links.remove(&ch) {
+                                    let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "Your account was signed in on another world.");
+                                    let _ = replies[w].send(Reply::Kick { conn, notice: note, reason: REFUSED_REPLACED });
+                                }
+                                pilots.remove(&ch);
+                                h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
+                                println!("  {account} signed in on {to}: logged out here");
+                            }
+                        }
+                        // Not while a claim of it is out, nor twice at once.
+                        if claims.pending(&account) || transit.contains_key(&account) || waiting.iter().any(|w| w.account == account) {
+                            continue;
+                        }
+                        if let Some(t) = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &me, &char_saver, &account, &to) {
+                            transit.insert(account, t);
+                        }
+                    }
+                }
+                crate::claims::News::Roster { account, tag, saved } => {
+                    let Some((worker, conn)) = rosters.remove(&tag) else { continue };
+                    // Characters another world holds are shown from their save.
+                    let payload = match saved {
+                        Some(a) if !holds(&owners, &account) => owners.roster_saved(&account, &a.chars, ACC_OK),
+                        _ => owners.roster(&h, &accounts, &account, ACC_OK),
+                    };
+                    let _ = replies[worker].send(Reply::Account { conn, account: Some(account), payload });
+                }
+                crate::claims::News::Files { restart, soon, tuning } => {
+                    files_read = Some((restart, soon));
+                    tuning_stamp = Some(tuning);
+                }
+            }
+        }
+        if !transit.is_empty() {
+            let mut finished = Vec::new();
+            for (account, t) in &transit {
+                match t.ack.try_recv() {
+                    Ok(done) => finished.push((account.clone(), done.iter().any(|d| d == account))),
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                    // The saver is gone: what is on disk stands (this world's file or the
+                    // other world's), so nothing is put back here that could be in two places.
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        eprintln!("  the saver stopped during {account}'s hand-over; the file on disk stands");
+                        finished.push((account.clone(), true));
+                    }
+                }
+            }
+            for (account, written) in finished {
+                let Some(t) = transit.remove(&account) else { continue };
+                if written {
+                    println!("  {account} went to play on {}", t.to);
+                } else {
+                    // Not written (the disk refused it): the account stays here as it was.
+                    eprintln!("  could not hand {account} to {}: kept here", t.to);
+                    handover_undo(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &me, &account, t);
+                }
+            }
+        }
+
         // 1. Everything the network queued since the last tick, in arrival order.
         //    Requests whose account has just been handed over go first.
         while let Some(cmd) = ready.pop_front().or_else(|| rx.try_recv().ok()) {
             // Playing or deleting needs the account's characters here: if another world has
-            // them, ask it for them and wait.
+            // them, ask it for them (on the claims thread) and wait. Other players play on.
             if let Cmd::Join { account, .. } | Cmd::Delete { account, .. } = &cmd {
                 let account = account.clone();
-                if !holds(&owners, &account) && !acquire(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &store, &known, &account) {
+                if !holds(&owners, &account) && crate::store::file_safe(&account) && !granted.contains(&account) {
+                    if !transit.contains_key(&account) {
+                        claims.ask(&account, owners.daily.get(&account).copied().unwrap_or(0), &known);
+                    }
                     waiting.push(Waiting { until: Instant::now() + HANDOVER_WAIT, account, cmd });
                     continue;
                 }
@@ -394,12 +525,15 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             match cmd {
                 Cmd::Roster { account, display, worker, conn } => {
                     owners.display.insert(account.clone(), display);
-                    // Characters another world holds are shown from their save.
-                    let payload = match store.read(&account) {
-                        Some(a) if !holds(&owners, &account) => owners.roster_saved(&account, &a.chars, ACC_OK),
-                        _ => owners.roster(&h, &accounts, &account, ACC_OK),
-                    };
-                    let _ = replies[worker].send(Reply::Account { conn, account: Some(account), payload });
+                    if holds(&owners, &account) || !crate::store::file_safe(&account) {
+                        let payload = owners.roster(&h, &accounts, &account, ACC_OK);
+                        let _ = replies[worker].send(Reply::Account { conn, account: Some(account), payload });
+                    } else {
+                        // Read on the claims thread; answered when it comes (`News::Roster`).
+                        roster_tag += 1;
+                        rosters.insert(roster_tag, (worker, conn));
+                        claims.roster(&account, roster_tag);
+                    }
                 }
                 Cmd::Join { account, name, class, mode, worker, conn } => {
                     let made = accounts.len();
@@ -852,7 +986,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let status = format!("{},\"run\":{}}}", &status[..status.len() - 1], run.json(out, inn));
             *shared.status.lock().unwrap() = status;
             // Live tuning another world wrote, and boosts that ran out.
-            let (news, _) = live.tick(&mut h.world);
+            let (news, _) = live.tick_stamped(&mut h.world, tuning_stamp.take());
             if !news.is_empty() {
                 let mut log = shared.chat.lock().unwrap();
                 for line in news {
@@ -918,7 +1052,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if h.world.tick % TICK_HZ == 0 {
             use lw_protocol::restart::*;
             let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-            let at = std::fs::read_to_string(&restart_file).ok().and_then(|t| parse_file(&t)).filter(|&t| t + 30 > unix);
+            // The files are read on the claims thread; what it read last time is used now.
+            claims.read_files(restart_file.clone(), soon_file.clone(), tuning_file.clone());
+            let (restart_text, soon_text) = match files_read.take() {
+                Some(f) => (f.0, Some(f.1)),
+                None => (restart_at.map(|t| t.to_string()), None),
+            };
+            let at = restart_text.as_deref().and_then(parse_file).filter(|&t| t + 30 > unix);
             if at != restart_at {
                 if at.is_none() && restart_at.is_some_and(|t| t > unix) {
                     shared.chat.lock().unwrap().push(encode(0));
@@ -930,7 +1070,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             }
             // An update on its way: tell everyone once, across the top of the view (not in
             // chat). A stale file (over an hour old) is ignored.
-            let soon = std::fs::read_to_string(&soon_file).ok().and_then(|t| parse_file(&t)).filter(|&t| t + 3600 > unix);
+            let soon = match soon_text {
+                Some(t) => t.as_deref().and_then(parse_file).filter(|&t| t + 3600 > unix),
+                None => soon_at,
+            };
             if soon != soon_at {
                 if soon.is_some() && restart_at.is_none() {
                     println!("  update heads-up announced");
@@ -958,7 +1101,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             held.sort_unstable();
             held.dedup();
             let batch = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, a, &me))).collect();
-            let _ = char_saver.send(crate::store::SaveJob { batch, ack: None });
+            let _ = char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None });
             let _ = guides_saver.send(h.world.guides_text());
         }
         if h.world.tick % TICK_HZ == 0 && !h.world.exchange.trades.is_empty() {
@@ -996,43 +1139,25 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // Twice a second: hand over accounts other worlds ask for (once nobody plays them
         // here), and see whether the ones this world waits for have come.
         if h.world.tick % (TICK_HZ / 2) == 0 {
-            for (account, to) in store.wants() {
-                // Signing in on another world while a character still plays here (often a
-                // connection that dropped): this world lets go of it, so the handover goes
-                // through at once instead of the player being told to wait.
-                if to != me {
-                    for (ch, _) in owners.mine(&accounts, &account) {
-                        if h.world.chars[ch as usize].online {
-                            if let Some((w, conn)) = links.remove(&ch) {
-                                let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "Your account was signed in on another world.");
-                                let _ = replies[w].send(Reply::Kick { conn, notice: note, reason: REFUSED_REPLACED });
-                            }
-                            pilots.remove(&ch);
-                            h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
-                            println!("  {account} signed in on {to}: logged out here");
-                        }
-                    }
-                }
-                if to != me && handover(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &store, &char_saver, &account, &to) {
-                    println!("  {account} went to play on {to}");
-                }
-            }
+            claims.list_wants();
             let mut i = 0;
             while i < waiting.len() {
                 let account = waiting[i].account.clone();
-                if acquire(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &store, &known, &account) {
-                    store.unwant(&account);
-                    ready.push_back(waiting.remove(i).cmd);
-                } else if Instant::now() > waiting[i].until {
-                    store.unwant(&account);
+                if Instant::now() > waiting[i].until {
+                    claims.unwant(&account);
                     let w = waiting.remove(i);
                     let (worker, conn) = match w.cmd {
                         Cmd::Join { worker, conn, .. } | Cmd::Delete { worker, conn, .. } => (worker, conn),
                         _ => continue,
                     };
-                    let chars = store.read(&account).map(|a| a.chars).unwrap_or_default();
+                    let chars = if waiting.iter().any(|w| w.account == account) { seen_saved.get(&account).cloned() } else { seen_saved.remove(&account) }.unwrap_or_default();
                     let _ = replies[worker].send(Reply::Account { conn, account: None, payload: owners.roster_saved(&account, &chars, ACC_ELSEWHERE) });
                 } else {
+                    // Ask again (the holder may have let go of it), unless a claim is out or
+                    // the account is on its way out of this world.
+                    if !claims.pending(&account) && !transit.contains_key(&account) {
+                        claims.ask(&account, owners.daily.get(&account).copied().unwrap_or(0), &known);
+                    }
                     i += 1;
                 }
             }
@@ -1183,82 +1308,53 @@ fn import(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(
     }
 }
 
-/// Get an account's characters into this world, if they can be had now: a new account is
-/// claimed, one this world is named holder of is loaded, one whose world is not running is
-/// taken over. Otherwise its holder is asked for it, and this is false until it answers.
-#[allow(clippy::too_many_arguments)]
-fn acquire(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, store: &crate::store::Store, known: &[String], account: &str) -> bool {
-    if holds(owners, account) {
-        return true;
-    }
-    if !crate::store::file_safe(account) {
-        // Cannot be kept in the store (no such account is made today): played here only.
-        return true;
-    }
-    match store.read(account) {
-        None => {
-            if store.claim_new(account, owners.daily.get(account).copied().unwrap_or(0)) {
-                return true;
-            }
-            store.want(account);
-            false
-        }
-        Some(a) if a.holder == store.me => {
-            import(h, accounts, acks, owners, extras, parked, account, a);
-            true
-        }
-        Some(a) if a.holder.is_empty() || !known.contains(&a.holder) || !store.alive(&a.holder) => {
-            // Its world is not running: take it over as saved, after finishing any save
-            // that world's crash cut short.
-            let Some(a) = store.take_over_read(account) else { return false };
-            let text = crate::store::header(&store.me, a.daily) + &a.chars.iter().map(persist::line).collect::<String>();
-            if !store.write(account, &text) {
-                return false;
-            }
-            println!("  took over {account} from {} (not running)", if a.holder.is_empty() { "nobody" } else { &a.holder });
-            import(h, accounts, acks, owners, extras, parked, account, a);
-            true
-        }
-        Some(_) => {
-            store.want(account);
-            false
-        }
-    }
+/// An account on its way to another world: its file (naming that world) is with the saver,
+/// and its characters are out of this world already, so nothing can change them meanwhile (a
+/// Market sale, a pet). The game keeps ticking while the disk writes it.
+pub(crate) struct Transit {
+    pub to: String,
+    pub ack: std::sync::mpsc::Receiver<Vec<String>>,
+    /// The characters as written, to put back if the write fails.
+    pub back: Option<crate::store::Account>,
 }
 
 /// Hand an account this world holds to world `to`: its characters' last state goes into the
-/// file with `to` as holder, and they leave this world empty. Not while one of them plays.
+/// file with `to` as holder, and they leave this world now. Not while one of them plays.
 ///
 /// The file is written through the saver, after every save already sent and in one batch
 /// with the newest state of every other account this world holds: what the leaving account
 /// just traded away or took in is on disk on both sides, so a crash after the hand-over can
-/// never leave it in two files or in none (economy audit, duplication). Waits for the write.
+/// never leave it in two files or in none (economy audit, duplication). The saver checks that
+/// the file is still this world's. Nothing waits for the write: `Transit::ack` answers, and
+/// `handover_undo` puts the characters back if it was not written. A crash before the write
+/// leaves the file as last saved, naming this world (loaded again at the next start); after
+/// it, naming `to`: in one place either way.
 #[allow(clippy::too_many_arguments)]
-fn handover(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, store: &crate::store::Store, saver: &Sender<crate::store::SaveJob>, account: &str, to: &str) -> bool {
-    let Some(a) = store.read(account) else { return false };
-    if a.holder != store.me {
-        return false;
+fn handover_start(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, me: &str, saver: &Sender<crate::store::SaveJob>, account: &str, to: &str) -> Option<Transit> {
+    if !crate::store::file_safe(account) {
+        return None;
     }
     let mine = owners.mine(accounts, account);
     if mine.iter().any(|&(ch, _)| h.world.chars[ch as usize].online) {
-        return false;
+        return None;
     }
-    let text = if mine.is_empty() {
-        crate::store::header(to, a.daily.max(owners.daily.get(account).copied().unwrap_or(0))) + &a.chars.iter().map(persist::line).collect::<String>()
-    } else {
-        account_text(h, accounts, owners, extras, account, to)
-    };
+    let daily = owners.daily.get(account).copied().unwrap_or(0);
     let mut others: Vec<&String> = owners.of.values().filter(|o| o.as_str() != account).collect();
     others.sort_unstable();
     others.dedup();
-    let mut batch: Vec<(String, String)> = others.into_iter().map(|o| (o.clone(), account_text(h, accounts, owners, extras, o, &store.me))).collect();
-    batch.push((account.to_string(), text));
-    let (tx, rx) = std::sync::mpsc::channel();
-    if saver.send(crate::store::SaveJob { batch, ack: Some(tx) }).is_err() {
-        return false;
-    }
-    if !rx.recv_timeout(Duration::from_secs(30)).is_ok_and(|done| done.iter().any(|d| d == account)) {
-        return false;
+    let mut batch: Vec<(String, String)> = others.into_iter().map(|o| (o.clone(), account_text(h, accounts, owners, extras, o, me))).collect();
+    let back = if mine.is_empty() {
+        // Nothing of it loaded here: the saver makes its text from the file.
+        None
+    } else {
+        let text = account_text(h, accounts, owners, extras, account, to);
+        let chars = persist::parse_text(&text);
+        batch.push((account.to_string(), text));
+        Some(crate::store::Account { holder: me.to_string(), daily, chars })
+    };
+    let (tx, ack) = std::sync::mpsc::channel();
+    if saver.send(crate::store::SaveJob { batch, ack: Some(tx), hand: Some((account.to_string(), to.to_string(), daily)) }).is_err() {
+        return None;
     }
     for (ch, name) in mine {
         let key = account_key(&name, h.world.chars[ch as usize].class);
@@ -1268,7 +1364,18 @@ fn handover(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut O
         owners.of.remove(&ch);
         extras.remove(&ch);
     }
-    true
+    Some(Transit { to: to.to_string(), ack, back })
+}
+
+/// The saver could not write a hand-over: the characters come back as they left.
+#[allow(clippy::too_many_arguments)]
+fn handover_undo(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, me: &str, account: &str, t: Transit) {
+    if let Some(mut a) = t.back {
+        if !holds(owners, account) {
+            a.holder = me.to_string();
+            import(h, accounts, acks, owners, extras, parked, account, a);
+        }
+    }
 }
 
 /// Seconds since 1970, for timers that must keep counting while the server is down.
@@ -2156,11 +2263,88 @@ mod handover_tests {
         h.world.chars[erin as usize].bank -= 600;
         h.world.chars[dana as usize].bank += 600;
         let saver = store.saver();
-        assert!(handover(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &store, &saver, "dana", "w2"));
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "dana", "w2").unwrap();
+        assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "dana"));
         // The server stops now. What is on disk must still add up.
         let bank = |a: &str| store.read(a).unwrap().chars.iter().map(|c| c.bank).sum::<i64>();
         assert_eq!((bank("dana"), bank("erin")), (1_600, 400), "both sides of the trade are on disk");
         assert_eq!(store.read("dana").unwrap().holder, "w2");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Phase A (S57): a hand-over the disk refuses (here a folder where its temporary file
+    /// goes) puts the account back here as it left, with what it carried, and the file still
+    /// names this world with the last save: nothing in two places, nothing lost. The next try
+    /// goes through, once.
+    #[test]
+    fn an_interrupted_handover_keeps_the_account_whole() {
+        let root = std::env::temp_dir().join(format!("lotl-handover-fail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let store = crate::store::Store::new(&root, "w1");
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let s = Saved { name: "Fay".into(), account: "fay".into(), class: lw_kernel::class::KNIGHT, level: 6, bank: 1_000, ..Saved::default() };
+        assert!(store.write("fay", &(crate::store::header("w1", 0) + &persist::line(&s))));
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "fay", store.read("fay").unwrap());
+        let ch = *owners.of.iter().find(|(_, a)| a.as_str() == "fay").unwrap().0;
+        // Played since the last save.
+        h.world.chars[ch as usize].bank += 234;
+        let saver = store.saver();
+        let blocker = root.join("characters").join("fay.tmp");
+        std::fs::create_dir_all(&blocker).unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "fay", "w2").unwrap();
+        // Out of the world while the write is under way: nothing can change it meanwhile.
+        assert!(!holds(&owners, "fay"));
+        let done = t.ack.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(!done.iter().any(|d| d == "fay"), "the write was refused");
+        handover_undo(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "w1", "fay", t);
+        let ch = *owners.of.iter().find(|(_, a)| a.as_str() == "fay").expect("back here").0;
+        assert_eq!(h.world.chars[ch as usize].bank, 1_234, "what it carried came back");
+        let a = store.read("fay").unwrap();
+        assert_eq!((a.holder.as_str(), a.chars.len()), ("w1", 1), "the file is this world's, as last saved");
+        assert_eq!(owners.of.values().filter(|a| a.as_str() == "fay").count(), 1, "one copy here");
+        // The disk is fine again: the next hand-over goes through, and leaves nothing here.
+        std::fs::remove_dir_all(&blocker).unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "fay", "w2").unwrap();
+        assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "fay"));
+        let a = store.read("fay").unwrap();
+        assert_eq!((a.holder.as_str(), a.chars.iter().map(|c| c.bank).sum::<i64>()), ("w2", 1_234));
+        assert!(!holds(&owners, "fay"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Phase A (S57): the server stops while a hand-over is with the saver and before it is
+    /// written: the file still names this world with the last save, so the account loads here
+    /// at the next start and the other world never takes it. A hand-over the saver finds is no
+    /// longer this world's is not written at all.
+    #[test]
+    fn a_handover_cut_short_leaves_the_last_save_in_one_place() {
+        let root = std::env::temp_dir().join(format!("lotl-handover-cut-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let store = crate::store::Store::new(&root, "w1");
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let s = Saved { name: "Gil".into(), account: "gil".into(), class: lw_kernel::class::KNIGHT, level: 3, bank: 500, ..Saved::default() };
+        assert!(store.write("gil", &(crate::store::header("w1", 0) + &persist::line(&s))));
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "gil", store.read("gil").unwrap());
+        // A saver that never runs: the process stops before it writes.
+        let (dead, _never) = std::sync::mpsc::channel::<crate::store::SaveJob>();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &dead, "gil", "w2").unwrap();
+        drop(t);
+        drop(_never);
+        let a = store.read("gil").unwrap();
+        assert_eq!((a.holder.as_str(), a.chars.iter().map(|c| c.bank).sum::<i64>()), ("w1", 500));
+        assert!(store.held(|w| w == "w1").iter().any(|(acc, _)| acc == "gil"), "loaded here at the next start");
+        // Another world took it meanwhile (it went stale): the saver does not write over it.
+        assert!(store.write("gil", &(crate::store::header("w3", 0) + &persist::line(&s))));
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts, mut owners, mut extras, mut parked) = (HashMap::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let saver = store.saver();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "gil", "w2").unwrap();
+        assert!(!t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "gil"));
+        assert_eq!(store.read("gil").unwrap().holder, "w3");
         let _ = std::fs::remove_dir_all(&root);
     }
 

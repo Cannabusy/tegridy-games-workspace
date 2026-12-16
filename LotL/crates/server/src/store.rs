@@ -120,17 +120,38 @@ impl Store {
         write_whole(&self.file(account), text)
     }
 
-    /// Claim an account no world holds yet. False if its file appeared meanwhile.
+    /// Claim an account no world holds yet. False if its file appeared meanwhile. The file is
+    /// on the disk (flushed, and its folder) before this says yes, so a claim a player was let
+    /// in on survives a power cut. Called on the claims thread (`claims.rs`), never a tick.
     pub fn claim_new(&self, account: &str, daily: u64) -> bool {
         if !file_safe(account) {
             return false;
         }
         use std::io::Write;
         let _held = self.lock.lock().unwrap();
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(self.file(account)) {
-            Ok(mut f) => f.write_all(header(&self.me, daily).as_bytes()).is_ok(),
-            Err(_) => false,
+        let path = self.file(account);
+        // Written whole under a name of this world's own, then linked into place: the link
+        // fails if the file is there, so two worlds claiming at once cannot both win, and no
+        // reader ever sees the file empty (an empty file reads as held by nobody, and would be
+        // taken over). Where links are not to be had, the file is made in place.
+        let tmp = self.dir.join(format!("{account}.claim-{}", self.me));
+        let wrote = std::fs::File::create(&tmp).and_then(|mut f| {
+            f.write_all(header(&self.me, daily).as_bytes())?;
+            f.sync_all()
+        });
+        let made = match wrote.and_then(|_| std::fs::hard_link(&tmp, &path)) {
+            Ok(()) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+            Err(_) => match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+                Ok(mut f) => f.write_all(header(&self.me, daily).as_bytes()).and_then(|_| f.sync_all()).is_ok(),
+                Err(_) => false,
+            },
+        };
+        let _ = std::fs::remove_file(&tmp);
+        if made {
+            let _ = std::fs::File::open(&self.dir).and_then(|d| d.sync_all());
         }
+        made
     }
 
     /// Every account whose file names a holder `mine` accepts.
@@ -341,7 +362,16 @@ impl Store {
             .name("char-saver".into())
             .spawn(move || {
                 let mut last: HashMap<String, String> = HashMap::new();
-                while let Ok(job) = rx.recv() {
+                while let Ok(mut job) = rx.recv() {
+                    // A hand-over of an account with no character loaded here: its file as
+                    // saved, named for the world it goes to (only if it is still this world's).
+                    if let Some((account, to, daily)) = job.hand.take() {
+                        if !job.batch.iter().any(|(a, _)| *a == account) {
+                            if let Some(a) = store.read(&account).filter(|a| a.holder == store.me) {
+                                job.batch.push((account.clone(), header(&to, a.daily.max(daily)) + &a.chars.iter().map(persist::line).collect::<String>()));
+                            }
+                        }
+                    }
                     let changed: Vec<(String, String)> = job.batch.into_iter().filter(|(account, text)| last.get(account) != Some(text)).collect();
                     let done = store.commit(&changed);
                     for (account, text) in changed {
@@ -366,11 +396,14 @@ impl Store {
 pub struct SaveJob {
     pub batch: Vec<(String, String)>,
     pub ack: Option<Sender<Vec<String>>>,
+    /// A hand-over (account, world it goes to, its login-gold day) whose text the saver makes
+    /// from the file, when no character of it is loaded here (so the batch has no text for it).
+    pub hand: Option<(String, String, u64)>,
 }
 
 impl From<Vec<(String, String)>> for SaveJob {
     fn from(batch: Vec<(String, String)>) -> SaveJob {
-        SaveJob { batch, ack: None }
+        SaveJob { batch, ack: None, hand: None }
     }
 }
 

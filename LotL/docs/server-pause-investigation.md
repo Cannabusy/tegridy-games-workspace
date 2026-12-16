@@ -79,3 +79,10 @@ The slow-tick line now also says how much of status+friends was the friends part
 
 Tests: `social.rs` `friends_and_whispers_between_worlds`, `a_stuck_disk_does_not_hold_the_game`
 (20 refreshes with the disk stopped for 2 s take under 200 ms); `clans.rs` existing test.
+
+## Phase A follow-up (S57, 2026-12-16)
+
+The account claim, take-over and hand-over, the hand-over requests listing, roster reads and
+the restart, update and tuning files moved off the tick thread too (`claims.rs`; claim pending
+until the claims thread confirms the file is on disk; hand-over in two steps with no wait). See
+[phase-a-stability.md](phase-a-stability.md) part 2.
