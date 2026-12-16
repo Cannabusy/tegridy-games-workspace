@@ -531,6 +531,7 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-024 | 2026-12-16 11:25 | 0984a04 (S69) | ECON-010 | Accepted as a disabled candidate; stays OFF. Reran dungeon_coins (3 passed). Measured gold/h is 1.4-5x the stage targets from danger 7 up, and gold is the monetized currency, so it is not switched on. Scaling DUNGEON_COINS to the targets waits on ECON-025 (Austin). | Reviewer |
 | REV-025 | 2026-12-16 11:25 | 899e13a (S69) | ECON-005 | Report accepted, stays Partial (crafting margin, per-boss and net-of-costs columns owed). No numbers changed. Combat value is in band only at D1-2 and runs 20-730x over §17 from D8 up because of the gear guide ladder; this goes into the ECON-006 pricing batch for Austin with ECON-002. | Reviewer |
 | REV-026 | 2026-12-16 11:50 | d9237c2, b03bf62 (S69) | ECON-012 | Approved, Done. Reran item_lifecycle (4 passed). Logging only, no play change. The old economy.tsv is set aside (renamed), not deleted, so no data is lost. Gaps (quick-slot potions not counted as consumed, resident line without the new counters) are noted, not blocking. | Reviewer |
+| REV-027 | 2026-12-16 12:12 | bc8dae8, b60a468 (S69) | MKT-003 | Approved, Done. Reran trades_carry_their_orders (pass). Logging only. market-trades.tsv names accounts: it stays server-side private data, never published. The old file is set aside, not deleted. | Reviewer |
 
 ## Amendment and P121 section map
 
