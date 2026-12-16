@@ -26,4 +26,4 @@ pub mod seats;
 pub mod sources;
 pub mod world;
 
-pub use lw_shared::{acquisition, class, content, device, dummy, dungeon, feat, form, fx, gather, item, journey, legacy, live, loot, monster, pet, pricing, report, rng, set, shot, status, terrain, town, tune, workshop};
+pub use lw_shared::{acquisition, class, content, device, dummy, dungeon, feat, form, fx, gather, item, journey, legacy, live, loot, monster, pet, pricing, progression, report, rng, set, shot, status, terrain, town, tune, workshop};

@@ -1242,6 +1242,9 @@ pub struct World {
     /// The egg configuration (`pet::EggConfig`): `pet::EGG_LIVE` unless the server was started
     /// with `--egg-formula-c`, `--egg-incubator-top` or `--egg-hatch-up` (experimental, S46).
     pub egg_cfg: crate::pet::EggConfig,
+    /// S59 candidates (rarity by danger, gathering scale, forge upgrades in bars), all off by
+    /// default (`progression::EconConfig::LIVE`); set by the server's `--*-candidate` flags.
+    pub econ_cfg: crate::progression::EconConfig,
     pub tick: u32,
     pub side: Fx,
     pub terrain: Terrain,
@@ -1711,6 +1714,7 @@ impl World {
             tune: Tune::default(),
             loot: &crate::loot::LIVE,
             egg_cfg: crate::pet::EGG_LIVE,
+            econ_cfg: crate::progression::EconConfig::LIVE,
             map_rev: 0,
             cfg,
             content,
@@ -4553,6 +4557,7 @@ impl World {
         // chances (live: its tier), the danger its gear tier goes by (its effective danger) and
         // how its gear comes out, with its dungeon's and boss's own rules if they set any.
         let cfg = self.loot;
+        let rarity = self.econ_cfg.rarity;
         let content = self.content.clone();
         let dungeon = (pocket != 255).then(|| self.instances[pocket as usize].dungeon);
         let rules = cfg.kill_rules(dungeon.map(|d| content.dungeon(d)), k.kind, k.boss, tier, k.danger);
@@ -4619,7 +4624,13 @@ impl World {
             }
         } else {
             if below(g, 10_000) < crate::loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
-                drops[0] = item::drop_for_q(rules.gear_danger, false, Some(c.class), k.loot, rules.gear, mix(g));
+                // S59 candidate (`--rarity-candidate`, off by default): ordinary equipment's
+                // rarity (the ordinary profile; a dungeon or boss rule that sets its own keeps
+                // it) from an absolute table by danger instead of the chained profile.
+                drops[0] = match rarity.filter(|_| rules.gear.q == crate::loot::Q_ORDINARY) {
+                    Some(t) => item::drop_for_ppm(rules.gear_danger, false, Some(c.class), k.loot, t.row(rules.gear_danger), rules.gear.e, mix(g)),
+                    None => item::drop_for_q(rules.gear_danger, false, Some(c.class), k.loot, rules.gear, mix(g)),
+                };
             }
             if below(mix(g ^ 5), 10_000) < crate::loot::chance_per_10000(potion_bp, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));

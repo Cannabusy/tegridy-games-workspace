@@ -121,6 +121,15 @@ impl World {
             };
             let r = roll(self.cfg.seed ^ ((id as u64) << 40) ^ (node.x as u32 as u64) << 20 ^ node.y as u32 as u64, tick, P_GATHER);
             let (thing, n) = ga::roll(node.kind, tier, r);
+            // S59 candidate (`--gather-candidate`, off by default): the node kind's yield
+            // percent, the fraction rolled for on its own salt; a working still gives one.
+            let n = match self.econ_cfg.gather_pct {
+                Some(pct) => {
+                    let s = n * pct[node.kind as usize % ga::KINDS];
+                    (s / 100 + (below(mix(r ^ 0x5959_6A7E), 100) < s % 100) as u32).max(1)
+                }
+                None => n,
+            };
             // The character mode's gathering multiplier and the worn gathering yield
             // (`set::FX_GATHER_YIELD`, Prospector), multiplied, once: one roll for the
             // fraction, so a small bonus is worth its share on average (unbiased); a working

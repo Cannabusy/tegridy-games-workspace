@@ -123,11 +123,24 @@ impl World {
             ws::OP_FORGE => {
                 let slot = a as usize;
                 let Some(&g) = c.equip.get(slot) else { return };
-                let Ok((_, ore)) = ws::forge_plan(g, tier) else { return };
-                if c.inv[ORE] < ore {
-                    return;
+                let Ok((to, ore)) = ws::forge_plan(g, tier) else { return };
+                if self.econ_cfg.upgrade_bars {
+                    // S59 candidate (`--upgrade-candidate`, off by default): bars of the
+                    // item tier's metal and essence instead of iron ore.
+                    let it_tier = item::item(g).map_or(0, |it| it.tier);
+                    let bars = Some((crate::progression::upgrade_metal(it_tier), crate::progression::upgrade_bars(it_tier, to)));
+                    let essence = crate::progression::upgrade_essence(it_tier, to);
+                    if !has_ingots(&c.pack, bars) || c.inv[ESSENCE] < essence {
+                        return;
+                    }
+                    self.burn_materials(id, [0, 0, essence]);
+                    burn_ingots(&mut self.chars[i].pack, bars);
+                } else {
+                    if c.inv[ORE] < ore {
+                        return;
+                    }
+                    self.burn_materials(id, [0, ore, 0]);
                 }
-                self.burn_materials(id, [0, ore, 0]);
                 let ch = &mut self.chars[i];
                 ch.equip[slot] = item::forge_rarity(g, roll(c.seed ^ g, tick, P_FORGE));
                 ch.inv_rev += 1;
