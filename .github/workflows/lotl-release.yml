@@ -304,11 +304,12 @@ jobs:
           # Rollback point (Austin, 2026-12-15: preserve rollback builds and save backups): before
           # anything changes, keep the running build (server, content, web, worlds.cfg, VERSION)
           # under ~/rollback/<old commit> and a copy of all saves under ~/backups/pre-release-*.tgz.
-          # The five newest of each are kept. Roll back by hand: stop lotl, copy a rollback folder
+          # The five newest of each are kept. Roll back by hand: run ./server --rollback-check in ~/live
+          # first (exit 1: rarity-keyed Market offers exist, see docs/operations.md), stop lotl, copy a rollback folder
           # over ~/live (not data/), restore its saves if the newer build changed them, start lotl.
           ssh lotl@"$HOST" 'set -e; mkdir -p ~/rollback ~/backups; OLD=$(cat ~/live/VERSION 2>/dev/null || echo unknown); STAMP=$(date -u +%Y%m%dT%H%M%SZ);
             if [ -f ~/live/server ]; then D=~/rollback/${OLD::12}-$STAMP; mkdir -p "$D"; cp -a ~/live/server "$D"/; for x in content web worlds.cfg server.args VERSION; do [ -e ~/live/$x ] && cp -a ~/live/$x "$D"/; done; fi;
-            if [ -d ~/live/data ]; then tar -czf ~/backups/pre-release-$STAMP-${OLD::12}.tgz -C ~/live data; fi;
+            if [ -d ~/live/data ]; then tar --warning=no-file-changed -czf ~/backups/pre-release-$STAMP-${OLD::12}.tgz -C ~/live data || [ $? -eq 1 ]; fi;
             ls -1dt ~/rollback/*/ 2>/dev/null | tail -n +6 | xargs -r rm -rf --; ls -1t ~/backups/pre-release-*.tgz 2>/dev/null | tail -n +6 | xargs -r rm -f --; ls ~/rollback ~/backups'
           rsync -az "$SERVER" lotl@"$HOST":live/server.new
           rsync -az --delete LotL/content/ lotl@"$HOST":live/content/

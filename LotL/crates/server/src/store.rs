@@ -177,7 +177,13 @@ impl Store {
     /// Ask the account's holder to hand it to this world.
     pub fn want(&self, account: &str) {
         if file_safe(account) {
-            let _ = write_whole(&self.dir.join("wants").join(account), &self.me);
+            let path = self.dir.join("wants").join(account);
+            // Asked every tick while waiting (STAB-003): write (and flush) only when the
+            // request does not already name this world.
+            if std::fs::read_to_string(&path).is_ok_and(|w| w.trim() == self.me) {
+                return;
+            }
+            let _ = write_whole(&path, &self.me);
         }
     }
 
@@ -329,6 +335,12 @@ impl Store {
                 for key in ["ids", "vids"] {
                     for id in persist::take_field(&mut extra, key).unwrap_or_default().split(',').filter_map(|x| u64::from_str_radix(x, 16).ok()).filter(|&i| i != 0) {
                         out.push((id, format!("{account}/{}/{key}", c.name)));
+                    }
+                }
+                // Gear waiting in its saved loot bags (D4).
+                for bag in lw_kernel::world::bag_store::parse_bags(&persist::take_field(&mut extra, "bags").unwrap_or_default()) {
+                    for id in bag.ids.into_iter().filter(|&i| i != 0) {
+                        out.push((id, format!("{account}/{}/bags", c.name)));
                     }
                 }
             }

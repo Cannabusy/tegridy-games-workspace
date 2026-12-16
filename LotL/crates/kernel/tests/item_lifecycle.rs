@@ -87,7 +87,7 @@ fn gear_in_a_bag_that_expires_is_destroyed() {
     let mut items = [0; item::BAG_SLOTS];
     (items[0], items[1], items[2]) = (item::weapon(KNIGHT, 3), item::armor(KNIGHT, 3), item::potion_drop(3, 7));
     let pos = w.chars[id as usize].pos;
-    w.bags.push(Bag { pos: V2 { x: pos.x + tiles(20), y: pos.y }, items, owner: id, expires: w.tick + 2, tags: Default::default() });
+    w.bags.push(Bag { pos: V2 { x: pos.x + tiles(20), y: pos.y }, items, owner: id, expires: w.tick + 2, tags: Default::default(), waiting: 0 });
     for _ in 0..secs(3) {
         w.step();
     }

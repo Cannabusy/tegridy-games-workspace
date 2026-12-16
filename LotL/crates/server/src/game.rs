@@ -896,7 +896,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 when: unix_now(),
                 place: place(&h.world, f.pos),
             };
-            crate::graveyard::bury(&cfg.accounts_dir, &account, &entry);
+            // On the disk thread: the tick never waits on a file (STAB-012 finding 2).
+            social.bury(&cfg.accounts_dir, &account, entry.clone());
             let class = lw_kernel::class::class(f.class).name;
             println!("  {account}'s {class} died for good (level {}, {} prestige, {} elixirs) in {}", entry.level, entry.prestige, entry.elixirs, entry.place);
             let note = match f.kept {
@@ -1161,9 +1162,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let _ = items_log.send(text);
         }
 
-        // Twice a second: hand over accounts other worlds ask for (once nobody plays them
-        // here), and see whether the ones this world waits for have come.
-        if h.world.tick % (TICK_HZ / 2) == 0 {
+        // Every `HANDOVER_EVERY` ticks: hand over accounts other worlds ask for (once nobody
+        // plays them here), and see whether the ones this world waits for have come. The disk
+        // work is on the claims thread, one listing and one claim per account in flight, so a
+        // tick never waits on it (STAB-003: this was twice a second, up to 0.5 s each side).
+        if h.world.tick % crate::claims::HANDOVER_EVERY == 0 {
             claims.list_wants();
             let mut i = 0;
             while i < waiting.len() {
@@ -1223,7 +1226,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
         bank += book.bids.iter().filter(|o| o.who == ch).map(|o| o.price * o.qty as i64).sum::<i64>();
         inv[item] += book.asks.iter().filter(|o| o.who == ch).map(|o| o.qty).sum::<u32>();
     }
-    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &insurance_field(&h.world, ch) + &journey_field(&h.world, ch) + &legacy_field(&h.world, ch) + &market_field(&h.world, ch) + &ids_field(&h.world, ch) })
+    persist::line(&persist::Saved { name: name.to_string(), account: account.to_string(), class: c.class, level: c.level, xp: c.xp, gold: 0, bank, inv, equip: c.equip, pack: c.pack, quick: c.quick.to_vec(), mana: 0, tinct: [0; 2], vault: h.world.vaults[ch as usize].to_vec(), offers: h.world.exchange.offers[ch as usize].iter().enumerate().filter(|(_, o)| o.code != 0).map(|(i, o)| (i, *o)).collect(), extra: extras.get(&ch).cloned().unwrap_or_default() + &pets_field(&h.world, ch) + &workshop_field(&h.world, ch) + &prestige_field(&h.world, ch) + &elixirs_field(&h.world, ch) + &insurance_field(&h.world, ch) + &journey_field(&h.world, ch) + &legacy_field(&h.world, ch) + &market_field(&h.world, ch) + &ids_field(&h.world, ch) + &bags_field(&h.world, ch) })
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
@@ -1243,12 +1246,17 @@ fn holds(owners: &Owners, account: &str) -> bool {
 /// Put a saved character back into the world as it was.
 fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut HashMap<u32, String>) {
     h.world.restore_character(ch, s.level, s.xp, s.gold, s.bank, s.inv, s.equip, s.pack, s.quick_slots());
+    // Wall-clock completions (STAB-010), taken whether or not their timer's field is there,
+    // so a leftover never rides along as an unknown field.
+    let (hatch_done, ws_done) = (persist::take_field(&mut s.extra, "hatchdone"), persist::take_field(&mut s.extra, "wsdone"));
     if let Some(saved) = persist::take_field(&mut s.extra, "pets") {
         let (book, secs_left) = lw_kernel::pet::Book::load(&saved);
+        let secs_left = secs_now(hatch_done, secs_left, unix_now());
         h.world.restore_pets(ch, book, secs_left);
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "workshop") {
         let (w, secs_left) = lw_kernel::workshop::Workshop::load(&saved);
+        let secs_left = secs_now(ws_done, secs_left, unix_now());
         h.world.restore_workshop(ch, w, secs_left);
     }
     if let Some(saved) = persist::take_field(&mut s.extra, "elixirs") {
@@ -1301,6 +1309,9 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
     let quar = persist::take_field(&mut s.extra, "quar").map_or(Vec::new(), |v| v.split(',').filter_map(|x| x.split_once(':').and_then(|(g, i)| Some((u64::from_str_radix(g, 16).ok()?, u64::from_str_radix(i, 16).ok()?)))).collect());
     h.world.restore_quarantine(ch, quar);
     h.world.restore_instances(ch, &held, &vault);
+    // Its loot bags, after its ids, so a copy in both a bag and the pack is caught (D4).
+    let bags = persist::take_field(&mut s.extra, "bags").map_or(Vec::new(), |v| lw_kernel::world::bag_store::parse_bags(&v));
+    h.world.restore_bags(ch, &bags);
     extras.remove(&ch);
     if !s.extra.is_empty() {
         extras.insert(ch, s.extra);
@@ -1419,6 +1430,12 @@ fn utc_day() -> u32 {
 
 /// The instance ids beside a character's worn and pack slots (`ids=`) and bank (`vids=`), in
 /// hex, slot by slot; left out when there are none.
+/// A character's own loot bags (D4): `\tbags=secs:item/id,...;...`, or nothing.
+fn bags_field(world: &lw_kernel::world::World, ch: u32) -> String {
+    let bags = world.saved_bags(ch);
+    if bags.is_empty() { String::new() } else { format!("\tbags={}", lw_kernel::world::bag_store::bags_text(&bags)) }
+}
+
 fn ids_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let (held, vault) = world.instances_of(ch);
     let list = |key: &str, v: &[u64]| if v.iter().all(|&i| i == 0) { String::new() } else { format!("\t{key}={}", v.iter().map(|i| format!("{i:x}")).collect::<Vec<_>>().join(",")) };
@@ -1508,11 +1525,32 @@ fn insurance_field(world: &lw_kernel::world::World, ch: u32) -> String {
 
 fn workshop_field(world: &lw_kernel::world::World, ch: u32) -> String {
     let w = world.workshop(ch);
-    if w.is_plain() { String::new() } else { format!("\tworkshop={}", w.save(world.workshop_secs(ch))) }
+    let left = world.workshop_secs(ch);
+    if w.is_plain() { String::new() } else { format!("\tworkshop={}{}", w.save(left), done_field("wsdone", left)) }
 }
 
 fn pets_field(world: &lw_kernel::world::World, ch: u32) -> String {
-    world.pet_book(ch).filter(|b| !b.is_empty()).map_or(String::new(), |b| format!("\tpets={}", b.save(world.pet_hatch_secs(ch))))
+    let left = world.pet_hatch_secs(ch);
+    world.pet_book(ch).filter(|b| !b.is_empty()).map_or(String::new(), |b| format!("\tpets={}{}", b.save(left), done_field("hatchdone", left)))
+}
+
+/// STAB-010: a running timer's completion as a wall-clock time, `\t<key>=<unix>/<secs>`, so
+/// it keeps running while the server is down or the account is on its way to another world.
+/// The seconds left are written beside it (and in the timer's own field, which older builds
+/// read), so a stale copy that an older build carried through untouched is recognised.
+fn done_field(key: &str, secs_left: u32) -> String {
+    if secs_left == 0 { String::new() } else { format!("\t{key}={}/{secs_left}", unix_now() + secs_left as i64) }
+}
+
+/// The seconds a saved timer still needs now: its wall-clock completion (`done_field`) if
+/// the save has one that belongs with `saved_secs`, never more than `saved_secs` (a clock
+/// set back gives no extra time and takes none), else `saved_secs` as older builds did.
+fn secs_now(done: Option<String>, saved_secs: u32, now: i64) -> u32 {
+    let Some((at, paired)) = done.as_deref().and_then(|v| v.split_once('/')).and_then(|(a, p)| Some((a.trim().parse::<i64>().ok()?, p.trim().parse::<u32>().ok()?))) else { return saved_secs };
+    if paired != saved_secs {
+        return saved_secs;
+    }
+    (at - now).clamp(0, saved_secs as i64) as u32
 }
 
 /// Where a position is, in words, for the admin panel and bug reports.
@@ -2296,6 +2334,257 @@ mod handover_tests {
         let bank = |a: &str| store.read(a).unwrap().chars.iter().map(|c| c.bank).sum::<i64>();
         assert_eq!((bank("dana"), bank("erin")), (1_600, 400), "both sides of the trade are on disk");
         assert_eq!(store.read("dana").unwrap().holder, "w2");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// PERSIST-008 (interruption per transaction type): the server can stop between any two
+    /// ticks, and what the next start loads is the last timed save, one snapshot of every
+    /// account at one tick. So for every tick of a run through each kind of transaction
+    /// (Market sell, buy, fill, collect, cancel; bank; a direct trade; loot pickup; a softcore
+    /// death; a station upgrade), the snapshot taken there is restored into a fresh world and
+    /// must hold exactly the gold the live world held at that tick, every piece of gear once
+    /// (no instance id twice), and pass the ledger audit.
+    #[test]
+    fn a_crash_at_any_tick_restores_a_whole_economy() {
+        use lw_kernel::item;
+        use lw_kernel::world::Command;
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        for (name, account, bank) in [("Ann", "ann", 5_000_000), ("Bo", "bo", 9_000_000)] {
+            let s = Saved { name: name.into(), account: account.into(), class: lw_kernel::class::KNIGHT, level: 10, bank, ..Saved::default() };
+            import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, account, crate::store::Account { holder: "w1".into(), daily: 0, chars: vec![s] });
+        }
+        let ch = |a: &str, owners: &Owners| *owners.of.iter().find(|(_, x)| x.as_str() == a).unwrap().0;
+        let (a, b) = (ch("ann", &owners), ch("bo", &owners));
+        for id in [a, b] {
+            h.world.set_online(id, true);
+            h.world.chars[id as usize].pos = h.world.town;
+            h.world.chars[id as usize].pack = [0; item::PACK_SLOTS];
+        }
+        h.world.chars[b as usize].pos.x += lw_kernel::fx::tiles(1);
+        for _ in 0..3 {
+            h.world.admin_give(a, item::def_id(item::weapon(lw_kernel::class::KNIGHT, 4)), 1).unwrap();
+        }
+        h.world.admin_give(b, item::def_id(item::armor(lw_kernel::class::KNIGHT, 4)), 1).unwrap();
+        h.world.step();
+        let sword = h.world.chars[a as usize].pack[0];
+        let armor = h.world.chars[b as usize].pack[0];
+        let code = lw_kernel::town::plain(sword);
+        let price = h.world.guide(code).max(1);
+        // Pack slot of the first `g` `id` carries (for steps that name a slot).
+        fn at(w: &lw_kernel::world::World, id: u32, g: item::Gear) -> u8 {
+            w.chars[id as usize].pack.iter().position(|&x| x == g).unwrap_or(0) as u8
+        }
+        type Step = Box<dyn Fn(&lw_kernel::world::World) -> Vec<(u32, Command)>>;
+        let script: Vec<Step> = vec![
+            Box::new(move |_| vec![(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price })]),
+            Box::new(move |_| vec![(b, Command::Offer { slot: 0, code, buy: true, qty: 1, price })]),
+            Box::new(|_| vec![]),
+            Box::new(move |_| vec![(a, Command::Collect { slot: 0 }), (b, Command::Collect { slot: 0 })]),
+            // A doubled collect: nothing more comes out.
+            Box::new(move |_| vec![(b, Command::Collect { slot: 0 }), (b, Command::Collect { slot: 0 })]),
+            Box::new(move |_| vec![(a, Command::Offer { slot: 1, code: sword, buy: false, qty: 1, price: price * 50 })]),
+            Box::new(move |_| vec![(a, Command::AbortOffer { slot: 1 })]),
+            Box::new(move |_| vec![(a, Command::Collect { slot: 1 }), (a, Command::Collect { slot: 1 })]),
+            Box::new(move |_| vec![(a, Command::BarterAsk { target: b })]),
+            Box::new(move |_| vec![(b, Command::BarterAsk { target: a })]),
+            Box::new(move |w| vec![(b, Command::BarterOffer { pack: at(w, b, armor) })]),
+            Box::new(move |w| vec![(a, Command::BarterOffer { pack: at(w, a, sword) })]),
+        ];
+        let mut snapshots = 0;
+        let mut check_tick = |h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners, extras: &HashMap<u32, String>, what: &str| {
+            let mut h2 = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+            let (mut accounts2, mut acks2, mut owners2, mut extras2, mut parked2) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+            for acc in ["ann", "bo"] {
+                let text = account_text(h, accounts, owners, extras, acc, "w1");
+                import(&mut h2, &mut accounts2, &mut acks2, &mut owners2, &mut extras2, &mut parked2, acc, crate::store::parse(&text));
+            }
+            h2.world.step();
+            h2.world.audit().unwrap_or_else(|e| panic!("{what}: {e}"));
+            let restored = h2.world.check_instances().unwrap_or_else(|e| panic!("{what}: {e}"));
+            assert!(h2.world.inst.quarantine.iter().all(|q| q.is_empty()), "{what}: a copy was in two places");
+            assert_eq!(h2.world.money_supply(), h.world.money_supply(), "{what}: gold");
+            let live = h.world.check_instances().unwrap_or_else(|e| panic!("{what}: live {e}"));
+            assert_eq!(restored, live, "{what}: pieces of gear");
+            snapshots += 1;
+        };
+        for (n, step) in script.into_iter().enumerate() {
+            for (id, c) in step(&h.world) {
+                h.world.command(id, c);
+            }
+            h.world.step();
+            check_tick(&h, &accounts, &owners, &extras, &format!("step {n}"));
+        }
+        // The direct trade: both accept what they saw.
+        if let Some(rev) = h.world.barter_of(a).map(|t| t.offer_rev) {
+            h.world.command(a, Command::BarterAccept { rev });
+            h.world.step();
+            check_tick(&h, &accounts, &owners, &extras, "one accepted");
+            h.world.command(b, Command::BarterAccept { rev });
+            h.world.step();
+            check_tick(&h, &accounts, &owners, &extras, "trade done");
+        }
+        // The bank: at the hideout chest.
+        h.world.chars[a as usize].pos = h.world.terrain.chest(0);
+        let slot = at(&h.world, a, sword);
+        h.world.command(a, Command::Vault { slot: 0, pack: slot, into_bank: true });
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "deposit");
+        // Each kind of transaction really happened.
+        assert!(h.world.chars[b as usize].pack.contains(&sword) || h.world.chars[a as usize].pack.contains(&armor), "the Market sale and the trade went through");
+        assert!(h.world.chars[a as usize].pack.contains(&armor), "the direct trade went through");
+        assert!(h.world.vaults[a as usize].contains(&sword), "the deposit went through");
+        assert!(h.world.chars[a as usize].bank > 5_000_000, "the sale paid");
+        // Crafting: Bo upgrades the forge at the anvil, paying materials (burned through the
+        // ledger), and the upgrade's timer starts.
+        {
+            use lw_kernel::config::{ESSENCE, ORE};
+            use lw_kernel::workshop as ws;
+            for (k, n) in [(ORE, 400u32), (ESSENCE, 200)] {
+                let given = h.world.chars[b as usize].give_stock(k, n);
+                h.world.ledger.minted[k] += given as u64;
+            }
+            h.world.step();
+            check_tick(&h, &accounts, &owners, &extras, "materials in");
+            h.world.chars[b as usize].pos = ws::anvil(&h.world.terrain);
+            h.world.command(b, Command::Workshop { op: ws::OP_UPGRADE, a: ws::FORGE, b: 0 });
+            h.world.step();
+            assert_eq!(h.world.workshop(b).upgrading, Some(ws::FORGE), "the upgrade started");
+            check_tick(&h, &accounts, &owners, &extras, "station upgrade paid");
+        }
+        // A reward: the login calendar pays Bo.
+        h.world.today = 20_000;
+        assert!(h.world.login_day(b).is_some(), "the calendar paid");
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "calendar reward");
+        // A mode conversion at the Fatekeeper.
+        h.world.chars[b as usize].pos = lw_kernel::town::station_at(h.world.terrain.lobby(), lw_kernel::town::INSURANCE);
+        let converted = h.world.switch_mode(b).is_ok();
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "mode conversion");
+        h.world.chars[b as usize].pos = h.world.town;
+        h.world.step();
+        // Loot: a bag with coins and gear at Bo's feet, then picked up.
+        h.world.restore_bags(b, &[lw_kernel::world::bag_store::SavedBag { secs: 90, items: [item::weapon(lw_kernel::class::KNIGHT, 6), item::coins(40_000), 0, 0, 0, 0, 0, 0], ids: [0; 8] }]);
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "bag down");
+        let free = h.world.chars[b as usize].pack.iter().position(|&g| g == 0).unwrap() as u8;
+        h.world.command(b, Command::MoveItem { from: item::AT_BAG, to: item::AT_PACK + free });
+        h.world.command(b, Command::MoveItem { from: item::AT_BAG + 1, to: item::AT_PACK + free + 1 });
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "bag picked up");
+        // A station upgrade under way, then a softcore death.
+        h.world.restore_workshop(a, lw_kernel::workshop::Workshop::load("1,1,1,1,0,600").0, 600);
+        h.world.chars[a as usize].soft = true;
+        // Out in the realm (no harm comes in town or the hideout).
+        h.world.chars[a as usize].pos = h.world.terrain.realm();
+        // Past the two untouchable seconds of arriving somewhere new.
+        for _ in 0..70 {
+            h.world.step();
+        }
+        h.world.wound(a, 1_000_000);
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "softcore death");
+        // STAB-006: the server stops in the same tick as the death (the world asked for a save
+        // at once, `save_soon`). What loads is the character after the death: the pack it lost
+        // does not come back, what it wore stays.
+        assert!(!h.world.chars[a as usize].alive(), "still dead when the server stops");
+        let lost_before = h.world.chars[a as usize].pack;
+        let mut h3 = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+        let (mut accounts3, mut acks3, mut owners3, mut extras3, mut parked3) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let text = account_text(&h, &accounts, &owners, &extras, "ann", "w1");
+        import(&mut h3, &mut accounts3, &mut acks3, &mut owners3, &mut extras3, &mut parked3, "ann", crate::store::parse(&text));
+        let a3 = ch("ann", &owners3);
+        assert_eq!(h3.world.chars[a3 as usize].pack, lost_before, "the pack as it was after the death");
+        assert!(lost_before.iter().all(|&g| g == 0 || item::coins_of(g).is_some()), "the unequipped pack was lost");
+        assert_eq!(h3.world.chars[a3 as usize].equip, h.world.chars[a as usize].equip, "worn gear kept");
+        assert!(converted, "the conversion went through");
+        assert!(snapshots >= 18);
+    }
+
+    /// STAB-010: hatch and station timers are saved as wall-clock completion times, so they
+    /// run on while the server is down, never longer than they had, and a stale copy an older
+    /// build carried through is ignored.
+    #[test]
+    fn timers_count_wall_clock_time_while_the_server_is_down() {
+        assert_eq!(secs_now(Some("1000/600".into()), 600, 500), 500, "100 s of downtime counted");
+        assert_eq!(secs_now(Some("1000/600".into()), 600, 2000), 0, "done while the server was down");
+        assert_eq!(secs_now(Some("1000/600".into()), 600, -5000), 600, "a clock set back gives no extra time");
+        assert_eq!(secs_now(Some("1000/300".into()), 600, 900), 600, "a completion that is not this timer's is ignored");
+        assert_eq!(secs_now(None, 420, 900), 420, "an old save keeps its seconds");
+        assert_eq!(secs_now(Some("junk".into()), 420, 900), 420);
+        // Through a real save: an upgrade with ten minutes left, saved, then read back after
+        // the completion time has passed.
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let s = Saved { name: "Hal".into(), account: "hal".into(), class: lw_kernel::class::KNIGHT, level: 9, ..Saved::default() };
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "hal", crate::store::Account { holder: "w1".into(), daily: 0, chars: vec![s] });
+        let ch = *owners.of.iter().find(|(_, a)| a.as_str() == "hal").unwrap().0;
+        let (w, _) = lw_kernel::workshop::Workshop::load("1,1,1,1,0,600");
+        h.world.restore_workshop(ch, w, 600);
+        let text = account_text(&h, &accounts, &owners, &extras, "hal", "w1");
+        assert!(text.contains("\twsdone="), "{text}");
+        let now = unix_now();
+        let past = text.replace(&format!("wsdone={}/600", now + 600), &format!("wsdone={}/600", now - 1)).replace(&format!("wsdone={}/600", now + 601), &format!("wsdone={}/600", now - 1));
+        let mut h2 = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts2, mut acks2, mut owners2, mut extras2, mut parked2) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        import(&mut h2, &mut accounts2, &mut acks2, &mut owners2, &mut extras2, &mut parked2, "hal", crate::store::parse(&past));
+        let ch2 = *owners2.of.iter().find(|(_, a)| a.as_str() == "hal").unwrap().0;
+        assert_eq!(h2.world.workshop_secs(ch2), 0, "it finished while the server was down");
+        h2.world.step();
+        assert_eq!(h2.world.workshop(ch2).tiers[0], 2, "and the station is upgraded at once");
+        assert!(!extras2.get(&ch2).is_some_and(|e| e.contains("wsdone")), "the field is read, not carried");
+    }
+
+    /// D4: a loot bag lying unopened at the timed save comes back after a restart, from the
+    /// account's file on disk, waiting for its owner and then at their feet; and a failed
+    /// hand-over brings it back too, once.
+    #[test]
+    fn unopened_loot_bags_survive_a_restart_and_a_failed_handover() {
+        let root = std::env::temp_dir().join(format!("lotl-bags-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let store = crate::store::Store::new(&root, "w1");
+        let cfg = || lw_kernel::config::WorldConfig::for_seats(5, 0);
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let mut h = Harness::new(cfg(), content.clone(), 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let s = Saved { name: "Gil".into(), account: "gil".into(), class: lw_kernel::class::KNIGHT, level: 9, ..Saved::default() };
+        assert!(store.write("gil", &(crate::store::header("w1", 0) + &persist::line(&s))));
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "gil", store.read("gil").unwrap());
+        let ch = *owners.of.iter().find(|(_, a)| a.as_str() == "gil").unwrap().0;
+        let sword = lw_kernel::item::weapon(lw_kernel::class::KNIGHT, 5);
+        h.world.restore_bags(ch, &[lw_kernel::world::bag_store::SavedBag { secs: 90, items: [sword, lw_kernel::item::coins(7_000), 0, 0, 0, 0, 0, 0], ids: [0; 8] }]);
+        h.world.step();
+        let id = h.world.bags[0].tags[0].id;
+        assert_ne!(id, 0);
+        // The timed save, then the server stops.
+        assert!(store.write("gil", &account_text(&h, &accounts, &owners, &extras, "gil", "w1")));
+        let mut h2 = Harness::new(cfg(), content.clone(), 0);
+        let (mut accounts2, mut acks2, mut owners2, mut extras2, mut parked2) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        import(&mut h2, &mut accounts2, &mut acks2, &mut owners2, &mut extras2, &mut parked2, "gil", store.read("gil").unwrap());
+        h2.world.step();
+        let ch2 = *owners2.of.iter().find(|(_, a)| a.as_str() == "gil").unwrap().0;
+        let mine: Vec<_> = h2.world.bags.iter().filter(|b| b.owner == ch2).collect();
+        assert_eq!(mine.len(), 1);
+        assert_eq!((mine[0].items[0], mine[0].tags[0].id), (sword, id), "the same copy");
+        assert!(!extras2.get(&ch2).is_some_and(|e| e.contains("bags=")), "the field is read, not carried as unknown");
+        h2.world.audit().unwrap();
+        h2.world.check_instances().unwrap();
+        assert_eq!(h2.world.money_supply(), 7_000);
+        // A hand-over the disk refuses puts it back as it left: one bag, not two, none lost.
+        let saver = crate::store::Store::new(&root, "w1").saver();
+        let blocker = root.join("characters").join("gil.tmp");
+        std::fs::create_dir_all(&blocker).unwrap();
+        let t = handover_start(&mut h2, &mut accounts2, &mut owners2, &mut extras2, &mut parked2, "w1", &saver, "gil", "w2").unwrap();
+        assert!(h2.world.bags.iter().all(|b| b.owner != ch2), "out of this world while it travels");
+        assert!(!t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "gil"));
+        handover_undo(&mut h2, &mut accounts2, &mut acks2, &mut owners2, &mut extras2, &mut parked2, "w1", "gil", t);
+        h2.world.step();
+        assert_eq!(h2.world.bags.iter().filter(|b| b.items[0] == sword).count(), 1, "back once");
+        h2.world.audit().unwrap();
+        h2.world.check_instances().unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
 

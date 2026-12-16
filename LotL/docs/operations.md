@@ -79,7 +79,7 @@ Before the publish step replaces anything, it keeps a **rollback point** (Austin
 preserve rollback builds and save backups): the running build (server, content, web,
 worlds.cfg, server.args, VERSION) in `~/rollback/<old commit>-<time>/` and every save in
 `~/backups/pre-release-<time>-<old commit>.tgz`; the five newest of each are kept. To roll
-back by hand on the VPS: `sudo systemctl stop lotl`, copy the rollback folder's files over
+back by hand on the VPS: first run `cd ~/live && ./server --rollback-check` with the build that is live (DR-02 guard, stream A). Exit 1 lists the saved Market offers whose code is not a plain listing code, which a protocol-126-or-older build would misread as Common. If it says so, do not swap the binary: turn `--market-rarity` off in `server.args` instead, or restore the `pre-release` backup. Then `sudo systemctl stop lotl`, copy the rollback folder's files over
 `~/live/` (never `data/`), restore the matching `pre-release` saves if the newer build wrote
 saves the old one cannot read (a lower protocol reads newer fields as absent; see
 docs/protocol.md), then `sudo systemctl start lotl`. Launchers keep the newer client until a

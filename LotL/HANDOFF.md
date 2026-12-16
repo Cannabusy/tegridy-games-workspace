@@ -5010,3 +5010,98 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
     into the thousands;
   - Riftbolt Case, Order's End and The Last Barricade come only from holiday events.
 - Analysis only.
+## 2026-12-16: Stream A batch 1 (D4 loot-bag persistence, STAB-010 timers, PERSIST-008 crash test, STAB-005 recall tests)
+
+Austin's decision response (docs/decision-response-2026-12-16.md, DR-05 and DR-10). No wire
+change and no protocol bump. One additive save field (`bags=`) and two optional companion fields
+(`wsdone=`, `hatchdone=`). Nothing is switched on: dungeon coins stay off.
+
+- **D4 loot bags are saved with their owner.** kernel `bag_store.rs`. A character's own bags go
+  in its save line (`bags=secs:item/id,...;...`) in the same timed snapshot as its pack. The
+  snapshot is one tick for every account and goes through the store journal, so after a crash
+  each item is either in the bag or in the pack, never both or neither.
+  - The world is carved again on every start, so a restored bag waits (`Bag::waiting`, never
+    expires) until its owner is next online. It is then put down at their feet with the time it
+    had left, and at least 60 s (`RESTORED_MIN_SECS`).
+  - Coins in a restored bag are minted through the ledger as a restored purse's are
+    (`mint_restored`). Gear keeps its instance ids. An id already in play, or one the disk holds
+    twice, goes to the owner's quarantine, as `restore_instances` does.
+  - A hand-over (`World::evict`) takes the owner's bags out of the old world (`take_bags`;
+    coins burn as `burn_restored`). The save carries them to the new world. Before this a bag
+    left behind could be picked up again if the account came back.
+  - The offline duplicate scan (`Store::instance_ids`) now reads ids in saved bags too.
+  - Permadeath `PUBLIC` bags are not saved. They belong to no account, and Austin's 2026-12-14
+    ruling means a permadeath no longer leaves any.
+  - **Bug fixed:** `retire_realm` dropped the bags in a closing realm without burning their
+    coins or counting their gear as destroyed, so the ledger audit came up short. It now does
+    exactly what bag expiry does.
+- **STAB-010 timers run on wall-clock time.** Station upgrades and the incubator still keep
+  `secs_left` in their own fields, which older builds read. Next to them the save now writes
+  `wsdone=`/`hatchdone=<unix completion>/<secs_left>`. On load, `secs_now` gives the wall-clock
+  remainder, clamped to `[0, secs_left]`: time while the server is down or the account is
+  moving between worlds now counts, and setting the clock back gives no extra time. A
+  completion whose paired seconds don't match the timer's own field is ignored (a stale copy an
+  older build carried through untouched). Timers in the kernel are still ticks (determinism).
+- **PERSIST-008 crash at any tick.** server `a_crash_at_any_tick_restores_a_whole_economy` runs
+  two accounts through a Market sell, buy, fill, collect (and a doubled collect), list, cancel,
+  a direct trade, a bank deposit, a loot pickup, a station upgrade and a softcore death. After
+  every tick it restores that tick's snapshot into a fresh world and checks:
+  - the restored money supply equals the live one;
+  - the gear count equals the live one, with no id twice and nothing quarantined;
+  - the ledger audit passes.
+  Graveyard and whisper mail hold no items (memorial lines and text only), so there is nothing
+  in them to scan.
+- **STAB-005 recall rules.** kernel `tests/recall_rules.rs` covers four cases. A recall into a
+  full dungeon or a full realm is refused until there is room. A recall into a closed instance,
+  or into a new instance in the same pocket, is refused. A potion used inside an instance does
+  nothing. Every refused try leaves position, pack and mark unchanged, so retrying costs nothing.
+- Tests: kernel `bag_persistence` (9), `recall_rules` (4); server
+  `unopened_loot_bags_survive_a_restart_and_a_failed_handover`,
+  `timers_count_wall_clock_time_while_the_server_is_down`,
+  `a_crash_at_any_tick_restores_a_whole_economy`. The full workspace passed with the D4 change
+  (585 passed, 0 failed, 74 ignored) before the timer and crash tests were added. Those were run
+  on their own (server handover_tests 7/7, recall_rules 4/4).
+- Rollback: an older build keeps `bags=`, `wsdone=` and `hatchdone=` as unknown fields and
+  writes them back unchanged. It doesn't restore the bags, which is exactly the old behaviour.
+  Going forward again restores those bags once, with any id clash quarantined. The paired
+  seconds stop a stale completion time from being used.
+
+## 2026-12-16: Stream A batch 2 (rollback guard, STAB-012 audit, STAB-006)
+
+- **DR-02 rollback guard.** `server --rollback-check` reads every account file and lists each
+  saved Market offer whose code is not `town::plain(code)`. A protocol-126-or-older build would
+  misread such an offer as Common. Exit 1 if there are any. It runs before anything listens (so
+  does `--scan-items` now), so it is safe beside the live server. docs/operations.md and the
+  release workflow's rollback note say to run it before swapping in a rollback copy. Test:
+  `rarity_keyed_offers_block_a_binary_rollback`.
+- **STAB-012 written audit**:
+  [docs/server-authority-audit-stab012.md](docs/server-authority-audit-stab012.md). Every
+  client message was traced to its server check, and no client-authority gap was found. Its
+  finding 2 is fixed: a permadeath's Graveyard line is now written on the side-disk thread
+  (`sidedisk::Job::Bury`), not in the tick.
+- **STAB-006**: the crash test now also stops the server in the tick of a softcore death and
+  checks what loads: the lost pack stays lost and the worn gear stays.
+- Register: STAB-006 and STAB-012 are Done; PERSIST-009 evidence updated.
+
+## 2026-12-16: Stream A batch 3 (STAB-003 hand-over latency)
+
+- Hand-overs between running worlds no longer wait on half-second polls. The holder lists
+  `characters/wants` and the asker asks again every tick (`claims::HANDOVER_EVERY` = 1)
+  instead of twice a second. All of it is still on the claims thread, with one listing and one
+  claim per account in flight, so the tick never waits.
+- `Store::want` no longer rewrites and flushes a request that already names this world, so
+  asking every tick costs a small read, not a flush.
+- Measured by `a_handover_between_running_worlds_takes_a_few_ticks` at 30 Hz: the request is
+  seen at tick 3 and the account arrives at tick 5, about 166 ms, in 5 of 5 rounds. Before,
+  each side could wait up to 15 ticks.
+- Real-socket check (PERSIST-009), with this build on one 4-core container:
+  - Ran the server plus 60 bot clients for 45 s with `--drops 120`. 79 connections were cut and
+    78 came back (p50 2.09 s). Tick p99 was 1.50 ms and nobody was dropped.
+  - Killed the server with `kill -9`, then ran `--scan-items`: 191 ids, none claimed twice. 35
+    of 62 accounts had saved loot bags.
+  - Restarted the server: 60 bots got back in, 0 refused.
+- CLIENT-007 is still blocked: it needs a Windows launch and its startup.log, which the cloud
+  container cannot produce.
+- PERSIST-008: the crash-at-any-tick test now also covers a station upgrade paid with
+  materials, a login-calendar reward and a mode conversion at the Fatekeeper. Each tick's
+  snapshot restores to the live money supply and gear count.

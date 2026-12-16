@@ -246,7 +246,7 @@ impl World {
         Ok(g)
     }
 
-    fn size_instances(&mut self) {
+    pub(super) fn size_instances(&mut self) {
         self.inst.quarantine.resize(self.chars.len(), Vec::new());
         self.inst.held.resize(self.chars.len(), [Tag::default(); HELD]);
         self.inst.vaults.resize(self.vaults.len(), Vec::new());

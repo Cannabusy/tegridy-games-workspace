@@ -34,6 +34,9 @@ pub mod stations;
 /// Item instance ids: which copy of a piece of gear someone owns.
 #[path = "copies.rs"]
 pub mod copies;
+/// Loot bags saved with their owners, put back after a restart or a hand-over (D4).
+#[path = "bag_store.rs"]
+pub mod bag_store;
 /// The hideout's training dummies and the `/dps` meter.
 #[path = "dummies.rs"]
 pub mod dummies;
@@ -825,6 +828,9 @@ pub struct Bag {
     pub expires: u32,
     /// The instance id beside each slot (`copies.rs`).
     pub tags: [copies::Tag; BAG_SLOTS],
+    /// A restored bag waiting for its owner to be online (`bag_store.rs`): the seconds it has
+    /// left once put down. 0 for a bag lying in the world.
+    pub waiting: u32,
 }
 
 /// How long a bag holding these lasts: a brown bag the Bag lifetime knob (`BAG_TTL`, 2 min by
@@ -2322,6 +2328,7 @@ impl World {
             c.pos = spawn;
             c.dead_until = 0;
             c.refresh();
+            self.place_waiting_bags(id);
         }
     }
 
@@ -2449,6 +2456,9 @@ impl World {
             }
         }
         self.exchange.bought.retain(|&(who, _), _| who != id);
+        // Its own loot bags go with it, in the save (D4): left here, they would be picked up
+        // twice if it came back.
+        self.take_bags(id);
         self.restore_character(id, 1, 0, 0, 0, [0; ITEM_COUNT], [0; EQUIP_SLOTS], [0; PACK_SLOTS], Default::default());
         let had = pet_econ::eggs_in(self.vaults[id as usize].iter());
         self.pets_evicted(id, &had, &[0; crate::pet::RARITIES]);
@@ -5251,10 +5261,23 @@ impl World {
         }
         let terrain = &self.terrain;
         self.portals.retain(|p| terrain.realm_of(p.pos) != Some(k));
-        let gone: Vec<(u32, pet_econ::ByRarity)> = self.bags.iter().filter(|bag| terrain.realm_of(bag.pos) == Some(k)).map(|bag| (bag.owner, pet_econ::eggs_in(bag.items.iter()))).collect();
-        self.bags.retain(|bag| terrain.realm_of(bag.pos) != Some(k));
-        for (owner, eggs) in gone {
+        // Its loot goes as an expired bag does: coins out through the ledger (a permadeath's
+        // bag can hold some; before D4 they left the audit short), gear counted destroyed.
+        let mut i = 0;
+        while i < self.bags.len() {
+            if self.bags[i].waiting > 0 || self.terrain.realm_of(self.bags[i].pos) != Some(k) {
+                i += 1;
+                continue;
+            }
+            match self.chars.get_mut(self.bags[i].owner as usize) {
+                Some(c) => c.inv_rev += 1,
+                None => self.public_rev += 1,
+            }
+            self.burn_gold(econ::B_BAGS, bag_coins(&self.bags[i]));
+            self.bag_gear_destroyed(i);
+            let (owner, eggs) = (self.bags[i].owner, pet_econ::eggs_in(self.bags[i].items.iter()));
             self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
+            self.bags.swap_remove(i);
         }
         for id in 0..self.chars.len() {
             if self.terrain.realm_of(self.chars[id].return_to) == Some(k) {
@@ -5540,7 +5563,7 @@ impl World {
         }
         let mut items = [0; BAG_SLOTS];
         items[0] = id;
-        self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items, self.tune.get(tn::BAG_SECS)), tags: Default::default() });
+        self.bags.push(Bag { pos: at, items, owner, expires: tick + bag_ttl(&items, self.tune.get(tn::BAG_SECS)), tags: Default::default(), waiting: 0 });
     }
 
     /// `n` of a crafting material into the owner's loot bag here: onto stacks of it with room
@@ -5633,7 +5656,7 @@ impl World {
         // Putting something down where there is no bag makes one.
         let bag = if bag.is_none() && (from >= AT_BAG || to >= AT_BAG) {
             let pos = self.chars[id as usize].pos;
-            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32), tags: Default::default() });
+            self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32), tags: Default::default(), waiting: 0 });
             Some(self.bags.len() - 1)
         } else {
             bag
@@ -5717,7 +5740,7 @@ impl World {
                 }
                 let bag = if bag.is_none() && to >= AT_BAG {
                     let pos = self.chars[id as usize].pos;
-                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32), tags: Default::default() });
+                    self.bags.push(Bag { pos, items: [0; BAG_SLOTS], owner: id, expires: self.tick + secs(self.tune.get(tn::BAG_SECS).max(1) as u32), tags: Default::default(), waiting: 0 });
                     Some(self.bags.len() - 1)
                 } else {
                     bag
