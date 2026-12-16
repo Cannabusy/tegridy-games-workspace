@@ -106,6 +106,21 @@ server logs offline and reports supply, issuance, sinks, wealth distribution, it
 stock, spreads, shocks, price indices and abuse, with alerts that only print. There is no
 in-game window.
 
+**Pets: hatching up off (S70, DR-01):** egg rarity decides pet rarity (`--egg-hatch-up=off`,
+verified in kernel/tests/egg_hatch_off.rs; the reviewer switches it on). Every egg route and the
+wait for a specific pet are in [egg-sources-dr01-2026-12-16.md](egg-sources-dr01-2026-12-16.md).
+
+**Specific-item acquisition times (S70, DR-08):** tools/valuation/acquisition.py gives the mean,
+median, p90 and p99 for every design and rarity across all sources combined, for fresh,
+intermediate and endgame players (docs/acquisition-dr08-2026-12-16.md). Findings: the forge sets
+tiered Legendary and Divine times, and the 49 Untiered pieces that only the event pool gives need
+a pool decision.
+
+**Item valuation candidate (S70, DR-03):** tools/valuation gives every item and rarity a
+candidate value in Austin's appraisal bands (docs/valuation-dr03-2026-12-16.md). It is a
+registry only and nothing live changes. The D2 unit-price fix and the uncapped-guide flag go
+with protocol 127.
+
 **Economic audit rebuilt (S69, 2026-12-16, ECON-015 partial):** the audit package was rebuilt at
 0c114af (validation 21/21, 574 tests passed). It now has a §40 index (`economic_audit_index.md`),
 approved vs experimental candidates, the dashboard and the S69 reports. Guide prices and the

@@ -46,8 +46,12 @@ def gold_targets():
             for s, lo, hi in re.findall(r'stage: "(\w+)", levels: \(\d+, \d+\), low: ([\d_]+), high: ([\d_]+)', src)]
 
 
-def build(pkg, out):
+def build(pkg, out, candidate=None):
     pkg = pathlib.Path(pkg)
+    cand = {}
+    cp = pathlib.Path(candidate) if candidate else pkg / "valuation_candidate.json"
+    if cp.exists():
+        cand = load(cp)
     items = load(pkg / "items.json")
     loot = load(pkg / "loot_tables.json")
     crafting = load(pkg / "crafting.json")["from_code"]
@@ -107,6 +111,8 @@ def build(pkg, out):
         "sim": econ_sim.DEFAULTS,
         "atlas": {"cell": atlas["cell"], "cols": atlas["cols"], "icons": atlas["icons"]},
         "tax_pct": 2,
+        # DR-03: the candidate valuation (tools/valuation), when built: {def_id: {rarity|unit: [value, band, method]}}.
+        "cand": cand,
     }
     html = (HERE / "template.html").read_text(encoding="utf-8")
     html = html.replace("/*DATA*/null", json.dumps(data, separators=(",", ":"), ensure_ascii=False)).replace("ICONS_B64", icons_b64)
@@ -138,6 +144,10 @@ const { chromium } = require('playwright');
   await p.fill('#q', 'crownbreaker');
   await p.waitForTimeout(150);
   res.search_rows = await p.$$eval('#itemrows tr', r => r.length);
+  res.has_cand = await p.evaluate('Object.keys(DATA.cand || {}).length');
+  await p.selectOption('#fr', '3');
+  await p.waitForTimeout(150);
+  res.cand_cell = await p.$eval('#itemrows tr', r => r.cells[8].innerText + ' | ' + r.cells[9].innerText);
   console.log(JSON.stringify({ tabs: res, errors: errs }));
   await b.close();
 })();
@@ -152,8 +162,11 @@ const { chromium } = require('playwright');
     res = json.loads(r.stdout.strip().splitlines()[-1])
     print(json.dumps(res, indent=1))
     assert not res["errors"], res["errors"]
-    assert all(v > 100 for k, v in res["tabs"].items() if k not in ("search_rows", "sim_year")), res["tabs"]
+    assert all(v > 100 for k, v in res["tabs"].items() if k not in ("search_rows", "sim_year", "has_cand", "cand_cell")), res["tabs"]
     assert res["tabs"]["search_rows"] >= 1, "search found nothing"
+    # DR-03: with a candidate valuation built in, the Items tab shows it with its band.
+    if res["tabs"]["has_cand"]:
+        assert res["tabs"]["cand_cell"].strip(" |") and "|" in res["tabs"]["cand_cell"], res["tabs"]["cand_cell"]
     # The page's simulator is a port of econ_sim.run(): one year, defaults, must agree.
     py = econ_sim.run(econ_sim.DEFAULTS, 1000, 52, "monthly", "off", "medium")[-1]
     row = res["tabs"]["sim_year"]
@@ -169,10 +182,11 @@ def main():
     ap.add_argument("--package", default=str(LOTL / "target" / "audit" / "LotL_Economy_Audit_Package"))
     ap.add_argument("--out", default=str(HERE / "econ-dashboard.html"))
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--candidate", help="valuation_candidate.json from tools/valuation (DR-03); default: the package's own copy")
     a = ap.parse_args()
     if not (pathlib.Path(a.package) / "items.json").exists():
         subprocess.run([sys.executable, str(LOTL / "tools" / "audit-export" / "build_package.py"), "--no-calc"], check=True, cwd=LOTL)
-    build(a.package, a.out)
+    build(a.package, a.out, a.candidate)
     if a.test:
         test(a.out)
 
