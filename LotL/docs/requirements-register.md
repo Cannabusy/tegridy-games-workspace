@@ -42,9 +42,9 @@ Recount with the script in note 2 of DOC when rows change.
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
 | P1 | 49 | 9 | 7 | 3 | 0 | 0 | 68 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
-| P3 | 16 | 13 | 19 | 2 | 1 | 1 | 52 |
+| P3 | 18 | 13 | 17 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **138** | **44** | **50** | **5** | **2** | **1** | **240** |
+| **All** | **140** | **44** | **48** | **5** | **2** | **1** | **240** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -389,8 +389,8 @@ Notes:
 | MKT-004 | 64-bit prices across wire, UI, saves | CR S15 | P3 | Done | protocol 107 | - | - | Tests | S15 | - | - | active |
 | MKT-005 | Market statistics: high buy, low sell, last trades, volumes | P121 §30 | P3 | Done | server market_log.rs `Stats`, market-stats.tsv | S69 | Stats per item | Review | Every §30 statistic per thing and window: bid, ask, last buy- and sell-initiated, VWAP, median, count, qty, gross, spread, depth, fill time, volatility, human/resident/admin volume; thin/none data marks; prices from completed trades only; test `stats_windows_aggregate_trades_and_mark_thin_data` ([economy-config.md](economy-config.md)) | No player-facing view (UI thread's, if wanted) | MKT-003 | active |
 | MKT-006 | 5-minute, hourly, daily aggregates | P121 §31 | P3 | Done | server market_log.rs `WINDOWS` | S69 | Aggregates | Review | market-stats.tsv windows 5m/1h/1d kept in memory, written through the logging thread; market-events.tsv start lines (build, protocol, economy flags) to read history against | Windows restart with the server; long-term history is the append-only files | MKT-003 | active |
-| MKT-007 | High-low spread and flipping reports | P121 §32 | P3 | Open | - | - | Report | Review | - | - | MKT-005 | active |
-| MKT-008 | Shock and dip detection | P121 §33 | P3 | Open | - | - | Report | Review | - | - | MKT-006 | active |
+| MKT-007 | High-low spread and flipping reports | P121 §32 | P3 | Done | tools/market-report | S69 | Report | Review | `market_report.py` spread and flipping table: buy/resell, gross, tax, net, ROI, capital, depth, volume, hours to fill; quantity capped by depth and 25% of hourly volume; `--test` passes ([README](../tools/market-report/README.md)) | Needs a live market-stats.tsv to say anything (none collected yet) | MKT-005 | active |
+| MKT-008 | Shock and dip detection | P121 §33 | P3 | Done | tools/market-report | S69 | Report | Review | `market_report.py` shocks table: latest hourly VWAP vs history in its own volatility, persistent vs temporary, volume, depth, world starts in the last day; informational only; `--test` passes | Thresholds (3 and 2) are first picks | MKT-006 | active |
 | MKT-009 | Read-only public Market API design; activation Austin's | P121 §35, §45 | P3 | Open | - | - | Design doc | Review | - | Activation off | - | active |
 | MKT-010 | Global cross-world Market | CR S23, S31; PCM 2 | P3 | Deferred | docs/cross-world-market-requirements.md | - | Design only | Read doc | Implementation not authorized | - | Austin | deferred |
 | MKT-011 | Abuse telemetry and thresholds; chargeback policy | CR S48; UD 25 | P3 | Partial | kernel watch | - | Thresholds decided | Tests econ_watch.rs | Telemetry built (S48) | Thresholds provisional | Austin | active |

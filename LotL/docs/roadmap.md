@@ -92,6 +92,9 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Market reports (S69, 2026-12-16, MKT-007/008):** tools/market-report prints spread and
+flipping and shock and dip tables from market-stats.tsv.
+
 **Market statistics (S69, 2026-12-16, MKT-005/006):** market-stats.tsv by 5-minute, hourly and
 daily window, and market-events.tsv. See [economy-config.md](economy-config.md).
 

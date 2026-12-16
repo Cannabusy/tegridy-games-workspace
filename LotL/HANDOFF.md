@@ -4532,6 +4532,13 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 MKT-007/008, spread, flipping and shock reports
+
+`tools/market-report/market_report.py` (standard library only) reads market-stats.tsv and
+market-events.tsv and prints a spread and flipping table (realistic quantity, capped by depth
+and 25% of hourly volume) and a shocks and dips table (own-volatility z, persistent or
+temporary, world starts in the last day). Informational. `--test` passes.
+
 ## 2026-12-16: S69 MKT-005/006, Market statistics by 5-minute, hourly and daily window
 
 Server-side logs only (no player-facing view): `market_log::Stats` aggregates every completed

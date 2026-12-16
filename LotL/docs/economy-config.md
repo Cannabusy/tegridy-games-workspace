@@ -144,6 +144,7 @@ no owner (`PUBLIC`) counts on the permadeath row; `egg_listed` counts listings, 
   offer shows only in the book columns. The aggregates are kept in memory a window at a time and
   written through the logging thread, so nothing rescans the trade file and the simulation never
   waits on disk. Windows restart with the server.
+- Reports from these: `tools/market-report/market_report.py` (MKT-007/008: spread and flipping, shocks and dips).
 - `market-events.tsv`: one `start` line each time the world starts, with the build, protocol and
   economy flags. Loot, recipe, balance, resident and currency changes arrive with a build or a flag
   change, so this is what the Market history is read against.
