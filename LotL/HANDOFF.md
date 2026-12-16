@@ -4258,3 +4258,11 @@ Alchemy Cook rows list fish and coal (counted like `Cook::held`) then herbs and 
 owned/required with tick or cross; Forge Smelt rows show ore (and coal) owned per ingot; long
 ingot names clipped so they no longer run into the note. Rendered `--station smelt|plans|tools|cook`.
 No recipe values touched. Not deployed.
+
+## 2026-12-16: team hierarchy and model allocation
+
+Austin's allocation and hierarchy are now in `docs/TEAM.md` and each `.claude/agents/lotl-*.md`
+frontmatter (`model`, `effort`): coordinator Opus 5.5 high; reviewer (independent and
+architecture review, security/transaction audits) and economy Fable high; server Opus 5.5 high;
+gameplay, client, UI, tech art, QA, release Opus 5.5 medium; new `lotl-docs` (docs and routine
+asset integration) Sonnet medium. Two or three implementation threads at a time.
