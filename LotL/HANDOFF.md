@@ -4532,6 +4532,15 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 ECON-010, dungeon clear coin stacks (candidate `--dungeon-coins`, off)
+
+P121 §16 as a disabled candidate: no Gold Pouches from kills; the boss that clears an ordinary
+dungeon gives each player a personal coin roll (`progression::DUNGEON_COINS`, 5%/500-5K at D1 to
+15%/40K-420K at D20; no luck; mode currency multiplier), minted into the ledger as it lands in the
+bag. Owned pouches still open. Tests `kernel/tests/dungeon_coins.rs`. Measured 1.4-5x the stage
+gold targets from danger 7 even with 5 min between clears, so it stays off. Doc:
+[docs/dungeon-coins-econ010-2026-12-16.md](docs/dungeon-coins-econ010-2026-12-16.md).
+
 ## 2026-12-16: S69 ECON-003, drop calculator shows what is deployed
 
 Economy panel now compares old live against deployed: rarity B for kills and bosses (sim

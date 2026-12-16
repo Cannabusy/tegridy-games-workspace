@@ -389,6 +389,53 @@ pub struct EconConfig {
     /// its blueprint uses up a copy of its own plan (a drop-only input from the same dungeon,
     /// whose rows roll `UT_PLAN_DIV` times less often), so crafting lands near dropping.
     pub ut_rare: bool,
+    /// ECON-010 candidate (`--dungeon-coins`, P121 §16): kills stop dropping Gold Pouches, and
+    /// the boss that clears an ordinary dungeon gives each of its looters a personal roll for a
+    /// physical coin stack (`DUNGEON_COINS` by the dungeon's danger), independent of every luck
+    /// bonus. Pouches already owned still open as before.
+    pub dungeon_coins: bool,
+}
+
+/// ECON-010 (`--dungeon-coins`): P121 §16's table by dungeon danger 1-20: (chance in percent,
+/// least gold, most gold), the amount uniform between them. At danger 20 that is 34,500 gold
+/// expected a clear for each looter before the character mode's currency multiplier.
+pub const DUNGEON_COINS: [(u32, i64, i64); 20] = [
+    (5, 500, 5_000),
+    (5, 500, 5_000),
+    (6, 1_000, 20_000),
+    (6, 1_000, 20_000),
+    (7, 5_000, 35_000),
+    (7, 5_000, 35_000),
+    (8, 10_000, 50_000),
+    (8, 10_000, 50_000),
+    (9, 15_000, 75_000),
+    (9, 15_000, 75_000),
+    (10, 20_000, 120_000),
+    (10, 20_000, 120_000),
+    (11, 25_000, 180_000),
+    (11, 25_000, 180_000),
+    (12, 30_000, 240_000),
+    (12, 30_000, 240_000),
+    (13, 35_000, 320_000),
+    (13, 35_000, 320_000),
+    (14, 40_000, 380_000),
+    (15, 40_000, 420_000),
+];
+
+/// The dungeon coin row for a dungeon of `danger` (clamped to 1-20).
+pub const fn dungeon_coin_row(danger: u8) -> (u32, i64, i64) {
+    let d = if danger < 1 { 1 } else if danger > 20 { 20 } else { danger };
+    DUNGEON_COINS[d as usize - 1]
+}
+
+/// One looter's coin stack for clearing a dungeon of `danger`, or none: a roll in 100 against
+/// the row's chance, then a uniform amount (`r` is the looter's own roll).
+pub fn dungeon_coins_roll(danger: u8, r: u64) -> Option<i64> {
+    let (pct, lo, hi) = dungeon_coin_row(danger);
+    if crate::rng::below(r, 100) >= pct {
+        return None;
+    }
+    Some(lo + crate::rng::below(crate::rng::mix(r ^ 0xC014), (hi - lo + 1) as u32) as i64)
 }
 
 /// `--ut-rare`: Untiered table rows roll this many times less often.
@@ -429,10 +476,10 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -456,6 +503,7 @@ impl EconConfig {
             finale: on("--abyss-finale"),
             ut_exclusive: on("--ut-exclusive"),
             ut_rare: on("--ut-rare"),
+            dungeon_coins: on("--dungeon-coins"),
         }
     }
 
@@ -493,6 +541,9 @@ impl EconConfig {
         }
         if self.ut_rare {
             v.push(format!("untiered rows /{UT_ROW_DIV}, plan rows /{UT_PLAN_DIV}, blueprints use up their plan"));
+        }
+        if self.dungeon_coins {
+            v.push("dungeon clear coin stacks instead of kill gold pouches".to_string());
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
@@ -637,7 +688,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 11] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare"];
+    pub const FLAGS: [&'static str; 12] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins"];
 }
 
 #[cfg(test)]

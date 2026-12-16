@@ -862,6 +862,8 @@ struct KillLoot {
     /// What its gear drops go by (`item::gear_tier_for`): its tier, or its dungeon's danger
     /// when that is higher (11-20).
     danger: u8,
+    /// The boss whose death clears an ordinary dungeon (the last of its cast; not the Abyss).
+    clears: bool,
 }
 
 /// A way into a dungeon instance. It does not last.
@@ -4425,7 +4427,7 @@ impl World {
             self.give_xp(id, part);
         }
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
-        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, kind, pocket, at, final_boss, event, danger: self.monsters[idx as usize].danger.max(tier) };
+        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, kind, pocket, at, final_boss, event, danger: self.monsters[idx as usize].danger.max(tier), clears: def.boss && pocket != 255 && stage.is_none() && last };
         for (k, &id) in looters.iter().enumerate() {
             // The killer's rolls are the ones this kill always made; each helper's its own.
             // (The Abyss's last boss rewards everyone in its room in `legendary_stage_cleared`.)
@@ -4600,7 +4602,9 @@ impl World {
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [item::Gear; 6] = [0; 6];
         // Any monster, anywhere: once in a long while, a pouch of gold.
-        if tune.on(tn::POUCH) && below(mix(g ^ 0x9017), (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as u32) == 0 {
+        // (ECON-010 candidate `--dungeon-coins`, off: no pouches from kills; dungeon clears pay
+        // coin stacks instead, below.)
+        if tune.on(tn::POUCH) && !self.econ_cfg.dungeon_coins && below(mix(g ^ 0x9017), (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as u32) == 0 {
             drops[4] = item::GOLD_POUCH as item::Gear;
         }
         // Elixirs: the strong monsters only, now and then; bosses ten times as often.
@@ -4693,6 +4697,14 @@ impl World {
                 }
             }
         }
+        // ECON-010 candidate (`--dungeon-coins`, off): the boss that clears an ordinary dungeon
+        // gives each player who loots it a personal roll for a coin stack by the dungeon's
+        // danger (P121 §16), on no luck bonus. Its gold is minted when it lands in the bag.
+        if let Some(d) = dungeon.filter(|_| self.econ_cfg.dungeon_coins && k.clears && self.chars[who as usize].kind == Kind::Visitor) {
+            if let Some(n) = crate::progression::dungeon_coins_roll(content.dungeon(d).danger, mix(g ^ 0xC014_57AC)) {
+                own.push(item::coins(n));
+            }
+        }
         // REV-010 candidate (`--divine-catalyst`, off): a Divine Catalyst at ten times rarity
         // B's Divine gear chance for this danger (`progression::catalyst_chance`).
         if self.econ_cfg.catalyst_x > 0 {
@@ -4754,6 +4766,10 @@ impl World {
             if c.kind == Kind::Visitor {
                 if let Some(r) = egg {
                     self.egg_made(who, r, pet_econ::Src::Loot, 1);
+                }
+                // A dungeon clear's coin stack (ECON-010): new gold, in the ledger as it lands.
+                if let Some(n) = item::coins_of(id) {
+                    self.ledger.gold_minted += n;
                 }
                 self.drop_item(who, at, id);
             } else if let Some(found) = item::item(id) {

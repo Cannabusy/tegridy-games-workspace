@@ -40,11 +40,11 @@ Recount with the script in note 2 of DOC when rows change.
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
-| P1 | 47 | 9 | 8 | 3 | 0 | 0 | 67 |
+| P1 | 49 | 9 | 6 | 3 | 0 | 0 | 67 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
-| P3 | 12 | 14 | 23 | 1 | 1 | 1 | 52 |
+| P3 | 12 | 14 | 22 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **132** | **45** | **55** | **4** | **2** | **1** | **239** |
+| **All** | **134** | **45** | **52** | **5** | **2** | **1** | **239** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -350,7 +350,7 @@ Notes:
 | ECON-007 | Rare and megarare classifications with guide and acquisition targets | P121 §24 | P3 | Open | docs | - | Each item classified | Review | - | - | ECON-006 | active |
 | ECON-008 | Economic philosophy: long-term player-driven economy; do not copy OSRS numbers | P121 §13; D1339 Economic principles | P3 | Done | docs/economy.md | - | Guiding rule | Review | Constraint | Ongoing | - | active |
 | ECON-009 | Currency issuance: gold primary, 1M gold about $1; all values provisional | P121 §15; D1339 Gold; MEM 2026-12-15 | P3 | Done | town::GOLD_SCALE | - | Scale in code | grep | LMEM 2026-12-12 coin item 250 | Values provisional | - | active |
-| ECON-010 | Replace renewable gold pouches with dungeon-only coin stacks; keep existing pouches | P121 §16 | P3 | Open | shared/src/loot.rs | - | Disabled candidate; pouches kept | Test | loot.rs:157 still rolls a gold pouch; no coin drop code (grep) | Conflict C6 | - | active |
+| ECON-010 | Replace renewable gold pouches with dungeon-only coin stacks; keep existing pouches | P121 §16 | P3 | Experimental-off | progression.rs `DUNGEON_COINS`, world.rs `roll_loot` | S69 | Disabled candidate; pouches kept | Test | `--dungeon-coins` (off): no kill pouches; the clearing boss of an ordinary dungeon gives each player a personal §16 coin roll (34,500 expected at D20), no luck, mode currency multiplier, minted into the ledger in the bag; `kernel/tests/dungeon_coins.rs` 3 passed; measured 1.4-5x the stage gold targets from danger 7 with 5 min between clears ([dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md)) | Table numbers vs gold targets (Austin, ECON-025); bags not saved across restarts; enemy coin tables not built | - | active |
 | ECON-011 | Currency accounting: creation, transfer, removal by wallet type | P121 §36; CR C2, C3 | P3 | Partial | kernel econ.rs, economy.tsv | - | Every listed flow separate | Read TSV columns | Telemetry by mode, admin apart (CR #5), calendar gold (S12), tax burn (S13), admin gold (S11) | Human vs resident vs sequestered split partly (S48) | - | active |
 | ECON-012 | Item lifecycle accounting (generated, held, listed, destroyed) | P121 §37 | P3 | Partial | kernel econ | - | All listed counts | Read TSV | Destroyed items in telemetry (S7) | Others | - | active |
 | ECON-013 | Configurable economy simulation, population scenarios, short and long term | P121 §38 | P3 | Open | tools | - | Simulation runs scenarios | Run | gold-generation-model.md is a model, not a simulation | - | ECON-001 | active |

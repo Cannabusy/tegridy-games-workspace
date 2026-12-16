@@ -92,6 +92,10 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Dungeon coin stacks (S69, 2026-12-16, ECON-010, candidate `--dungeon-coins`, off):** P121 §16's
+clear coin rolls instead of kill pouches; pays several times the gold targets, so it stays off. See
+[dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md).
+
 **Drop calculator (S69, 2026-12-16, ECON-003):** the Economy panel shows the deployed
 economy (rarity B, gathering, bars, essence, catalyst) against old live.
 

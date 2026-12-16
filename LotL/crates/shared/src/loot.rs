@@ -158,7 +158,7 @@ pub const fn chance_per_10000(bp: u32, boost: u32, lucky: u32, knob: u32, luck: 
 /// currency.
 pub fn loot_category(g: Gear, event: bool) -> Option<usize> {
     let it = item::item(g)?;
-    if g == item::GOLD_POUCH as Gear {
+    if g == item::GOLD_POUCH as Gear || item::coins_of(g).is_some() {
         return Some(tn::M_GOLD);
     }
     match it.slot {

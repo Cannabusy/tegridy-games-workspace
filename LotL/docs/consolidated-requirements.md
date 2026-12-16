@@ -240,3 +240,4 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | CRAFT-005 Untiered rarity | `--ut-rare` (off): Untiered rows /25, plan rows /20, blueprints use up their plan; drop 36-127 h, blueprint 1.02-1.67x of it ([ut-rare-rev019-2026-12-16.md](ut-rare-rev019-2026-12-16.md)) |
 | S69 | ECON-002 guide prices | Recomputed against the forge and workbench routes: gear ladder vs material guides on different scales; rarity guides reach only insurance ([guides-econ002-2026-12-16.md](guides-econ002-2026-12-16.md)) |
 | S69 | ECON-003 calculator | Economy panel: old live vs deployed rarity B, ore/bars, forge bars + essence + catalyst wait, finale |
+| S69 | ECON-010 dungeon coins | `--dungeon-coins` (off): clear coin stacks per §16 instead of kill pouches; pays 1.4-5x stage gold targets from D7 ([dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md)) |
