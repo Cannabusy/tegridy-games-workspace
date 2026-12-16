@@ -4639,3 +4639,8 @@ one (`EconConfig::forge_catalysts`); craft byte bit 3 tells the client (protocol
 - Headless `--send-trade op:a:b:code:qty:price;...` sends raw trade requests near the end of a
   run (refusal shots). Kernel test `hideout_bank_shop_and_exchange` checks the reasons.
 - Economy thread confirmed no clash. Not deployed.
+
+## 2026-12-16: release 49767484756 (df28be3) live
+
+UI batches 4-5, Divine Catalyst and Abyss finale flags live on the private server (publish job
+success, server active). `--ut-exclusive` (REV-019) rides the next release.
