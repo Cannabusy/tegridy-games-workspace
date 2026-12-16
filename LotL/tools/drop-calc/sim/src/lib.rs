@@ -66,6 +66,8 @@ pub struct Sim {
     pub cfg: &'static loot::LootConfig,
     /// Count realm bosses as lair elites (portal rolls of `realm_elites`).
     pub elites: bool,
+    /// The S59 rarity candidate (`World::econ_cfg.rarity`, `--rarity-candidate`): none, live.
+    pub rarity: Option<&'static lw_shared::progression::RarityTable>,
 }
 
 /// One looter's settings.
@@ -100,7 +102,7 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None }
     }
 
     /// One kill of `p` (at realm ring `ring` where it stands in the realm), rolled by one
@@ -192,7 +194,10 @@ impl Sim {
             }
         } else {
             if below(g, 10_000) < loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
-                drops[0] = item::drop_for_q(rules.gear_danger, false, Some(who.class), self.loot_theme(p), rules.gear, mix(g));
+                drops[0] = match self.rarity.filter(|_| rules.gear.q == loot::Q_ORDINARY) {
+                    Some(t) => item::drop_for_ppm(rules.gear_danger, false, Some(who.class), self.loot_theme(p), t.row(rules.gear_danger), rules.gear.e, mix(g)),
+                    None => item::drop_for_q(rules.gear_danger, false, Some(who.class), self.loot_theme(p), rules.gear, mix(g)),
+                };
             }
             if below(mix(g ^ 5), 10_000) < loot::chance_per_10000(potion_bp, boost, lucky, tune.get(tn::POTIONS) as u32, luck) {
                 drops[2] = item::potion_drop(tier, mix(g ^ 6));
@@ -608,6 +613,67 @@ fn esc(s: &str) -> String {
 
 impl Sim {
     /// What the page needs to draw its pickers: places, classes, knobs, the loot constants.
+    /// S59 (amendment P121-A): everything the Economy panel needs, as JSON. Per danger 1-20:
+    /// the live gear chance, live and candidate rarity shares (ppm), and the mean guide price of
+    /// an ordinary piece of each rarity (`n` pieces each, drawn by the game's own
+    /// `item::drop_for_ppm` with that rarity forced); the gathering rates and upgrade recipes
+    /// from `progression` and `workshop`.
+    pub fn economy_json(&self, n: u32) -> String {
+        use lw_shared::{pricing, progression as pg, town, workshop as ws};
+        let dun = &self.content.dungeons;
+        let mut o = String::from("{\"dangers\":[");
+        for d in 1..=20u8 {
+            let mut mean = [0f64; 5];
+            for (k, m) in mean.iter_mut().enumerate() {
+                let mut row = [0u32; 5];
+                row[k] = 1_000_000;
+                let mut sum = 0f64;
+                for i in 0..n as u64 {
+                    let g = item::drop_for_ppm(d, false, Some((i % 8) as u8), (i % 7) as u8, row, loot::Enchants::Full, mix(i ^ 0xEC0 ^ (d as u64) << 40 ^ (k as u64) << 48));
+                    sum += pricing::initial_guide(g, dun) as f64;
+                }
+                *m = sum / n.max(1) as f64;
+            }
+            let _ = write!(
+                o,
+                "{}{{\"danger\":{d},\"gear_bp\":{},\"live\":{:?},\"cand\":{:?},\"boss\":{:?},\"guide\":[{}]}}",
+                if d > 1 { "," } else { "" },
+                loot::LIVE.ring_bp(d).0,
+                pg::chain_ppm(loot::Q_ORDINARY),
+                pg::RARITY_P121A.row(d),
+                pg::chain_ppm(loot::Q_BOSS),
+                mean.iter().map(|v| format!("{:.0}", v)).collect::<Vec<_>>().join(",")
+            );
+        }
+        let names: Vec<String> = item::METAL_NAMES.iter().map(|n| format!("\"{n}\"")).collect();
+        let _ = write!(
+            o,
+            "],\"metals\":[{}],\"ore_live\":{:?},\"ore_cand\":{:?},\"targets\":{:?},\"gather_secs\":{:?},\"gather_pct\":{:?},\"smelt_ore\":{},\"ore_price\":{:?},\"tiers\":[",
+            names.join(","),
+            pg::LIVE_ORE_H,
+            pg::CANDIDATE_ORE_H,
+            pg::ORE_TARGETS.iter().map(|&(a, b)| [a, b]).collect::<Vec<_>>(),
+            pg::GATHER_SECS_P121A,
+            pg::GATHER_P121A,
+            ws::SMELT_ORE,
+            (0..item::METALS as u8).map(|m| match m { 0 => town::resource_price(0), 1 => town::STACK_PRICES[1], _ => town::resource_price(m - 1) }).collect::<Vec<_>>()
+        );
+        for t in 0..=10u8 {
+            let _ = write!(
+                o,
+                "{}{{\"tier\":{t},\"forge_ore\":{:?},\"metal\":{},\"bars\":{:?},\"essence\":{:?},\"weapon\":{}}}",
+                if t > 0 { "," } else { "" },
+                (1..=4).map(|to| ws::forge_ore(t, to)).collect::<Vec<_>>(),
+                pg::upgrade_metal(t),
+                (1..=4).map(|to| pg::upgrade_bars(t, to)).collect::<Vec<_>>(),
+                (1..=4).map(|to| pg::upgrade_essence(t, to)).collect::<Vec<_>>(),
+                town::WEAPON_PRICES[t as usize]
+            );
+        }
+        o.push_str("]}");
+        o
+    }
+
     pub fn catalogue_json(&self) -> String {
         let mut s = String::from("{\"places\":[");
         for (i, p) in self.places.iter().enumerate() {
@@ -786,6 +852,18 @@ mod wasm {
         with(|s| s.cfg = loot::CONFIGS[(i as usize).min(loot::CONFIGS.len() - 1)]);
     }
 
+    /// The S59 rarity candidate (`--rarity-candidate`): 0 off (live), 1 on.
+    #[no_mangle]
+    pub extern "C" fn set_rarity(on: u32) {
+        with(|s| s.rarity = (on != 0).then_some(&lw_shared::progression::RARITY_P121A));
+    }
+
+    /// The Economy panel's data (`Sim::economy_json`).
+    #[no_mangle]
+    pub extern "C" fn economy() -> *const u8 {
+        put(with(|s| s.economy_json(1500)))
+    }
+
     /// Count realm bosses as lair elites (their `realm_elites` portal rolls). On by default.
     #[no_mangle]
     pub extern "C" fn set_elites(on: u32) {
@@ -917,21 +995,36 @@ mod tests {
     /// Exact, kill for kill: every realm enemy and boss, rings 1 to 20, under every loot
     /// configuration (live and candidate).
     #[test]
-    fn exact_match_realm() {
-        for cfg in loot::CONFIGS {
-            exact_match_realm_in(cfg);
-        }
+    fn economy_json_is_the_game() {
+        let s = Sim::new();
+        let j = s.economy_json(50);
+        assert!(j.starts_with("{\"dangers\":[{\"danger\":1,") && j.ends_with("]}"), "{}", &j[..200.min(j.len())]);
+        assert_eq!(j.matches("\"danger\":").count(), 20);
+        assert_eq!(j.matches("\"tier\":").count(), 11);
+        assert!(j.contains(&format!("{:?}", lw_shared::progression::RARITY_P121A.row(20))));
+        assert!(j.contains(&format!("{:?}", lw_shared::progression::CANDIDATE_ORE_H)));
     }
 
-    fn exact_match_realm_in(cfg: &'static loot::LootConfig) {
+    #[test]
+    fn exact_match_realm() {
+        for cfg in loot::CONFIGS {
+            exact_match_realm_in(cfg, None);
+        }
+        // S59: the rarity candidate, mirrored in `one_kill`.
+        exact_match_realm_in(&loot::LIVE, Some(&lw_shared::progression::RARITY_P121A));
+    }
+
+    fn exact_match_realm_in(cfg: &'static loot::LootConfig, rarity: Option<&'static lw_shared::progression::RarityTable>) {
         let sim = {
             let mut s = Sim::new();
             s.elites = false; // spawned here, not guarding a lair
             s.cfg = cfg;
+            s.rarity = rarity;
             s
         };
         let (mut w, id) = world();
         w.loot = cfg;
+        w.econ_cfg.rarity = rarity;
         let at = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
         let (mut kills, mut items, mut portals) = (0, 0, 0);
         for (pi, p) in sim.places.iter().enumerate().filter(|(_, p)| p.realm) {
@@ -953,7 +1046,7 @@ mod tests {
                 }
             }
         }
-        println!("{}: {kills} realm kills matched exactly, {items} items, {portals} portals", cfg.id);
+        println!("{}{}: {kills} realm kills matched exactly, {items} items, {portals} portals", cfg.id, if rarity.is_some() { " + rarity candidate" } else { "" });
         assert!(kills > 1000 && items > 0);
     }
 

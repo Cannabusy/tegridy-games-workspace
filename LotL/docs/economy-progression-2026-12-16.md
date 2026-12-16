@@ -309,3 +309,37 @@ material) apart. Weapon guide prices are `town::WEAPON_PRICES` x 100 for Divine 
   Legendary 2.2 h of mining (31% of 7 h), Divine 7 h against a 21 h mean (15 h median) wait to drop one.
   Neither invalidates the other: dropping is faster on average for Legendary, upgrading is
   sure and predictable, and bars can be bought from gatherers.
+
+## 5. Resource flow, live against candidate (§7)
+
+Self-farmed, one active player, advanced miner, danger 10 for combat at 2,600 kills/h unless
+said. Production per hour, what it feeds, and the time to the things players aim for.
+Destruction: ore and bars are destroyed only by smelting, the bench, tools, blueprints, the
+forge and station upgrades; equipment by scrapping (15% back) and softcore death (pack).
+Residents gather nothing (no resident code works a node): all ore supply is players'.
+
+| Resource or goal | Sources | Feeds | Live | With the candidates |
+|---|---|---|---|---|
+| Copper ore, 999 | Veins rings 1-9 | Copper ingots | 7 min (8,387/h) | 2.1 h (486/h) |
+| Iron ore, 999 | Veins rings 4-12, kills, scrap | Bench, station upgrades, T0 tools, live forge, iron ingots | 9 min | 2.2 h |
+| Silver / gold / cobalt ore, 999 | Veins rings 7-20 | Ingots: bench T4-T6, tools, blueprints (gold) | 9-10 min | 2.3-2.7 h |
+| Crimsonite / riftstone ore, 999 | Veins rings 16-20 | Ingots: bench T7-T10, tools, blueprints | 10-11 min | 3.1-3.9 h |
+| Coal, 999 | Seams rings 9-20 | Smelting cobalt and up, one cook | 12 min | 3.3 h |
+| Ingots (2 ore each) | Smelting | Bench T3+, tools, blueprints; candidate forge | ore time x 2 / 999 | the same |
+| Fish | Spots on shores | Cooking | 560-1,375/h | unchanged |
+| Herb, essence | Kills | Bench, brews, cooks, upgrades, enchanting; candidate forge (essence) | with kills | unchanged |
+| A Legendary piece, danger 10 | Kills | Market, wear, scrap | 6 min (mean) | 42 min |
+| A Divine piece, danger 10 | Kills | Market, wear | 5.1 h mean, 3.5 h median | 21 h mean, 15 h median |
+| A Legendary piece, danger 1 | Kills | | 14 min | 20 h |
+| A Divine piece, danger 20 | Kills | | 5.3 h | 1.1 h (the §3 table is richer than live at 17-20) |
+| T6 piece Common to Divine | Forge | | 2,400 iron ore, 22 min | 800 cobalt bars + coal + 158 essence, 7 h |
+| T10 piece Common to Divine | Forge | | 3,600 iron ore, 32 min | 3,380 riftsteel bars + coal + 675 essence, 37.5 h |
+| Guide value of drops an hour, danger 10 | Kills | | 1.93B | 1.07B (rarity only) |
+
+What this leaves to decide (not done here, as the amendment orders): guide prices after the
+rebalance (§7: a T6 Common is 3.5M and Rare x5; the rarity table alone halves danger 10 guide
+value); the boss and set tables (proposal in part 2); the bench's T0-T2 recipes and the station
+upgrades on copper and iron bars; Untiered upgrade costs one by one; the client's forge cost
+display under `--upgrade-candidate`. Interactive comparison: the drop calculator's **Economy**
+panel (`tools/drop-calc`, built copy for Austin at `tools/lotl-drop-calc.html` in the project
+files).

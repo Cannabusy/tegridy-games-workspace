@@ -4060,5 +4060,13 @@ had never been measured. Method, numbers and causes:
   plus essence, shape 10/30/120/350, sized to §6 (T1-T3 2.5-3.5 h ... T10 37.5 h); scrapping
   returns 15% of those bars under it. No loop (`no_profitable_forge_and_scrap_loop`); no
   implementation defect found in forge, scrap, smelt, bench or blueprint.
+- Part 5: resource flow table (live against candidate times) in the economy doc; the drop
+  calculator (`tools/drop-calc`) gains an S59 rarity box (mirrored in `one_kill`, checked kill
+  for kill against `World` with the candidate on in `exact_match_realm`) and an Economy panel
+  (rarity per hour and waits by danger, guide value, ore rates and hours to 999, ore a bar,
+  upgrade bars and hours, Legendary/Divine price multipliers, all editable); `--test` passes.
+  Built copy for Austin: project files `tools/lotl-drop-calc.html`.
 - Docs: docs/economy-progression-2026-12-16.md, docs/crafting-graph-2026-12-16.md,
-  consolidated-requirements.md (S59), roadmap.md. Protocol unchanged (121). Not deployed.
+  tools/drop-calc/README.md, consolidated-requirements.md (S59), roadmap.md. Protocol
+  unchanged (121): no wire or save type changed (with `--upgrade-candidate` on, the client
+  still shows the live forge cost). Not deployed; every flag off. Protocol unchanged (121). Not deployed.

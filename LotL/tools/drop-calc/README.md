@@ -26,6 +26,17 @@ rate beside live's, both exact panels, a candidate column in the CSV and both ru
 and the batch. The exact panel names the ring row a kill's chances come from and the danger its
 gear tier goes by, which the candidate can pick differently (by encounter danger).
 
+Added for amendment P121-A (S59, 2026-12-16): an **S59 rarity by danger** box (the
+`--rarity-candidate` table mirrored in the simulator; `exact_match_realm` checks it kill for kill
+against a `World` with the candidate on) and an **Economy** panel: at a chosen danger, kill rate
+and luck build, each rarity per hour, mean and median waits and guide value per hour, live
+against the candidate; every danger in one table with the boss rates; gathering per ore (live and
+candidate rates, working time and yield, hours to 999, bars per hour at an ore-a-bar you set);
+and every tier's Common-to-Divine upgrade, live iron ore against candidate bars (scalable), with
+self-farmed hours and guide gained per hour of upgrading. The Legendary and Divine price
+multipliers, ore rates, ore a bar and bar counts are inputs, so their relationship can be tried
+before any change. Data from the game's code (`Sim::economy_json`, `progression.rs`).
+
 ## Build or refresh it
 
 From `LotL/`:
