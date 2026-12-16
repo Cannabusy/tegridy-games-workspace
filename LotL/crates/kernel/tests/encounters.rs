@@ -773,7 +773,7 @@ fn the_forgotten_hamlet_bosses_play_their_phases() {
 /// Witchmire (danger 6): Sister Rot circles with bile fans and spore rings, then stands with two
 /// Bog Familiars over hex circles; Mother Malice curses with hex bolts, blinks among three decoy
 /// shades of herself, shields behind a telegraphed hex that turns the target into a creature,
-/// then chases with Rot Spiders.
+/// then chases with Rot Crawlers (id rot-spider).
 #[test]
 fn the_witchmire_bosses_play_their_phases() {
     let r = run_boss("sister-rot", 6, 20);

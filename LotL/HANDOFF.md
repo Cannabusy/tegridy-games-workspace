@@ -4136,6 +4136,24 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
 
+## 2026-12-16: FX-014 unused-art picks (Austin: "pick something that hasn't been used yet")
+
+- The Rot Spider is now the Rot Crawler. It uses 2D Zombie pack 2's Decay 03 zombie on its
+  crawl clips. The id stays `rot-spider`, so saves and boss adds are unchanged.
+- Untiered icons: all 127 Untiered items that showed their family's UT picture now have
+  their own. They come from unused craftpix icons in 2d-art, via the new
+  `tools/import_ut_icons.py`. The picks are in `art-src/icons/ut/picked.json`; Austin
+  swaps any he dislikes in the item viewer.
+  - Each pick is checked against every cell already in the atlas, so nothing repeats.
+  - Guns fall back to the free-guns pack.
+- The forge plan and the Potion of Recall are now craftpix pack icons instead of code
+  drawings. Run `import_ut_icons.py` after `make_plan.py`.
+- Two orphan atlas cells (648, 680) remain from a re-pick. They are harmless.
+- Sheath: still no sheath art anywhere. The Untiered Sheath item got a curved blade, and
+  the tier icons stay as katanas in scabbards.
+- Megarares: none exist yet (content freeze), so they need no art.
+- Evidence: `previews/fx-006/fx014-new-item-icons.png` and `fx014-rot-crawler.png`.
+
 ## 2026-12-16: FX-010/014 pass (after REV-041)
 
 - FX-010: I looked at all 64 effects in the renderer's sheet (`render.rs` test, with

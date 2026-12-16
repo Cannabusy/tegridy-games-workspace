@@ -13387,12 +13387,12 @@
       ],
       "anchor": [
         64,
-        103
+        104
       ],
       "dirs": 8,
       "first_faces_deg": 0,
       "clockwise": true,
-      "tile_px": 38,
+      "tile_px": 40,
       "smooth": true,
       "roles": {
         "idle": "Idle",
@@ -16909,7 +16909,7 @@
       "layers": [
         {
           "folder": "chars/rot-spider",
-          "tint": "#C8C898",
+          "tint": "#FFFFFF",
           "gain": 1
         }
       ]

@@ -338,6 +338,16 @@ status/poisoned, status/frozen-chill, arcane/time-stop, status/petrified, status
 holy/divine-beam (was the older Holy Nova / Dark Spell / Heaven's Fury sheets). Bolt Case
 icons 0-6 = craftpix-net-912769 arrow-and-bolt icons Icon26, 28, 30, 35, 37, 39, 42.
 
+Untiered icons, plan, recall (2026-12-16, FX-014; Austin: "pick something that hasn't been
+used yet", he swaps later): `tools/import_ut_icons.py --icons DIR` (DIR = the craftpix zips
+from 2d-art, unpacked). FAMILY lists candidate icons per family by pack and index (chosen by
+eye); each item gets the first one not already in the atlas. The pick per `def/<key>` is
+in `art-src/icons/ut/picked.json`, with sources copied beside it. The plan is a craftpix
+scroll and the recall is a craftpix magic potion; run this tool after `make_plan.py`. Guns
+use the free-guns pack, already the tier gun source. Rot Spider -> Rot Crawler:
+`import_art.py` rot-spider = 2D Zombie pack 2 Decay 03, crawl clips (`--skin rot-spider`
+with a folder holding `2D Zombie pack 2/Zombie Decay 03` from the v1.1 zip).
+
 Bleeding (2026-12-16, FX-010): `sf-bleeding` = `tools/compose_bleeding.py` (PVFX status/bleeding
 drips 1.5x + impacts/blood-splat spurt twice a loop) -> art-src/vfx/pvfx/status/bleeding-pulse.
 

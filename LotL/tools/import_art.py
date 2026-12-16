@@ -241,7 +241,9 @@ CHARS = [
     # Spider is a swamp body that crawls.
     dict(id="mire-witch", zip="fantasy", kind="sheet", src="2D Fantasy Dungeon/Characters/Enemies/Enemy 2", clips={**FD, "Attack": ["Attack2"], "Cast": ["Attack4"]}, tall=1.6, tint="#B8D8A0"),
     dict(id="hexling", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 08", clips=Z2, tall=1.3),
-    dict(id="rot-spider", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 09", clips=Z2_CRAWL, tall=1.0, tint="#C8C898"),
+    # Rot Spider -> Rot Crawler (Austin 2026-12-16: no spider art; pick something unused): the
+    # pack's Decay 03 zombie on its crawl clips. The id stays rot-spider.
+    dict(id="rot-spider", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Decay 03", clips=Z2_CRAWL, tall=1.0),
     dict(id="bog-familiar", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 04", clips=Z2, tall=1.3),
     dict(id="sister-rot", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 06", clips=Z2, tall=2.2),
     dict(id="mother-malice", zip="zombies2", kind="sheet", src="2D Zombie pack 2/Zombie Swamp 07", clips=Z2, tall=2.8),
