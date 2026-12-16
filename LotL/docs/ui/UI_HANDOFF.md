@@ -32,4 +32,4 @@ Next, in order:
 4. UX-014: render every Unseen screen in the inventory and log defects.
 5. UX-101: watch a Soldier throw a grenade in a render and confirm the sprite (FX thread owns art).
 
-Waiting on Austin: UX-009 (Purchase Gold badges).
+UX-009 settled: Austin removed the Purchase Gold badges (06:37 UTC).

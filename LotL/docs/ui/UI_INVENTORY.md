@@ -63,11 +63,11 @@ phase (no claim about it). Headless flags are in [../testing-and-tools.md](../te
 | Player trade window, request card | `barter.rs` | `--trade B` | Unseen |
 | Forge: Weapon/Ability/Armour/Ring | `workshop.rs` `gear_job` | `--station forge` | Fixed (UX-002) |
 | Forge: Scrap | `workshop.rs` `scrap_job` | `--station scrap` | Fixed (UX-004); confirm state unseen (needs gear in pack) |
-| Forge: Smelt | `workshop.rs` `smelt_job` | (tab click) | Unseen |
-| Forge: Plans | `workshop.rs` `plans_job` | (tab click) | Unseen |
-| Workbench: gear, Tools | `workshop.rs` `bench_job`, `tools_job` | `--station bench` | Fixed (gear); Tools unseen |
+| Forge: Smelt | `workshop.rs` `smelt_job` | `--station smelt` | Fixed |
+| Forge: Plans | `workshop.rs` `plans_job` | `--station plans` | Fixed (locked rows seen) |
+| Workbench: gear, Tools | `workshop.rs` `bench_job`, `tools_job` | `--station bench` | Fixed (gear, `--station tools`) |
 | Enchanting table | `workshop.rs` `gear_job` | `--station enchant` | Fixed (common-item state only) |
-| Alchemy: Brew / Cook | `workshop.rs` `brew_job` | `--station alchemy` | Fixed (Brew); Cook unseen |
+| Alchemy: Brew / Cook | `workshop.rs` `brew_job` | `--station alchemy` | Fixed (Brew, `--station cook`) |
 | Station upgrade footer | `workshop.rs` `window` | any station | Fixed |
 | Pets / incubator | `pets.rs` `window` | `--station pets` | Seen |
 | Ascendant (prestige) | `prestige.rs` | `--station prestige` | Seen |

@@ -4259,3 +4259,24 @@ to the private VPS without asking (tests on, no wipe). REV-002 released by run 4
   combinations: what the world burns or gives equals what the client shows), client
   `workshop_message_carries_the_worlds_costs`, shared `craft_bits_round_trip_and_live_is_zero`.
 - Flags stay the reviewer's to switch (`deploy/server.args`); none changed here.
+## 2026-12-16: UX-009, Purchase Gold badges removed (Austin's choice)
+
+Austin picked "Remove both badges" on the card: `town::GOLD_PACKS` "Most popular" and "Best
+value" are now empty, so no pack carries a claim with no data behind it. Small change in a file
+the economy owns (`shared/src/town.rs`, badge text only; amounts and prices untouched). Rendered
+(`--menu shop`). lw-shared tests 99 passed. Not deployed.
+
+## 2026-12-16: UX-002, Cook and Smelt rows use the requirements component
+
+Alchemy Cook rows list fish and coal (counted like `Cook::held`) then herbs and essence, each
+owned/required with tick or cross; Forge Smelt rows show ore (and coal) owned per ingot; long
+ingot names clipped so they no longer run into the note. Rendered `--station smelt|plans|tools|cook`.
+No recipe values touched. Not deployed.
+
+## 2026-12-16: team hierarchy and model allocation
+
+Austin's allocation and hierarchy are now in `docs/TEAM.md` and each `.claude/agents/lotl-*.md`
+frontmatter (`model`, `effort`): coordinator Opus 5.5 high; reviewer (independent and
+architecture review, security/transaction audits) and economy Fable high; server Opus 5.5 high;
+gameplay, client, UI, tech art, QA, release Opus 5.5 medium; new `lotl-docs` (docs and routine
+asset integration) Sonnet medium. Two or three implementation threads at a time.
