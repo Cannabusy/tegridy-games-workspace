@@ -611,6 +611,21 @@ Austin 2026-12-16 18:35 UTC. DR-01 to DR-15 stay in force. Approval means implem
 | CD-07 | DR-11 finish: corrected Untiered icons (family, type and slot correct; 2d-art bundles; recolour allowed; each icon checked alone and in equipment and inventory views); remove world-label F-key hint; distinct coin-stack art for the three largest gold packs; forge footer faint text; status effects on live enemies; grenade and physical ability sprites in normal play; no redesign of finished screens without a defect | Sprite thread (icons, sprites), UI thread (polish) | FX-014, UX-102, DR-11 | Open (FX-014 Partial, REV-052) |
 | CD-08 | DR-15 package: update only changed sections: requirement status and deployed build; valuation registry and dashboard; 49 Untiered home sources; specific-item acquisition times; forge findings and candidates; seasonal budget options; early live telemetry if representative; class balance work; corrected icon sheets and visual defects; decisions needing Austin | Reviewer | DR-15 | Delivered 2026-12-16 20:50 UTC (decision Doc https://claude.ai/artifact/RnyPTZ8YyJcpNCjTYJ7xNx, changed sections only; 9 decisions); waits on Austin |
 
+## SB: Austin's Stream B decisions (docs/stream-b-decisions-2026-12-16.md)
+
+Austin 2026-12-16 22:19 UTC. Directions approved for implementation and testing; nothing activates before the combined validation (SB-04) and reviewer review.
+
+| Id | Requirement | Owner | Status |
+|---|---|---|---|
+| SB-01 | UT time categories applied to all 174 pieces by per-item evaluation, not uniform; consistent within a set unless justified; complete-set times with duplicates and overlapping pools; mean/median/p90/p99 kept distinct; measured clear rates by group size incl. failures, prep, travel, availability; extra scarcity for Legendary/Divine UT | Stream B | Open |
+| SB-02 | Boss rarity redistribution B+C behind a reversible flag (dungeon ~1.25x open world per active hour); model 100/0, 75/25, 50/50, 25/75, 0/100 splits, group sizes, compositions, stages, more dungeon play after the change; event bosses, Abyss finale, exclusive UT rows and special tables not multiplied; open world stays relevant | Stream B | Open |
+| SB-03 | Forge F1: Rare->Legendary 1 catalyst, Legendary->Divine 3; guaranteed success; catalysts generic and tradeable; lower steps, gathering, stations unchanged; targets ~18-27 h / 91-114 h endgame medians; catalyst chance independently configurable (not tied to rarity rows); catalyst supply/demand across tiers, stages, Market; not too restrictive for intermediate players; tier differences kept | Stream B | Open |
+| SB-04 | Combined validation of SB-01..03 together: drops, exclusive UT, forged gear, catalysts, destruction, permadeath vs softcore, trading, resident supply, complete sets, group vs solo; total supply and rarity distribution recalculated | Stream B, reviewer | Open |
+| SB-05 | Whole valuation registry recalculated after SB-01..04, not from acquisition time alone; Beyond Mythical rows reviewed one by one (incl. Riftreaver Divine); guide values and --uncapped-values stay off; no floors, ceilings, buy limits; update existing tools | Stream B | Open |
+| SB-06 | Live coin telemetry report when representative: actual vs expected by danger and mode; rolled vs collected vs expired/abandoned vs minted after mode multiplier; residents and admin testing excluded; Table B stays unless a verified problem; no rebalance on too few clears | Reviewer | Open (waiting for representative play) |
+| SB-07 | Why a four can't clear Convergence (intended difficulty, group size, composition, controller limits or excessive damage); no automatic nerf; continue Druid/Bard, builds, dungeon quality; pierce fix in all later measurements | Balance classes and endgame dungeons | Open |
+| SB-08 | One consolidated release where practical; no guide prices, seasonal gold or monetization activation; saves and items preserved; no public release; next review: combined results, registry, specific-item and complete-set times, catalyst supply, real decisions only | Reviewer | Open |
+
 ## Amendment and P121 section map
 
 Every section of A and of P121 maps to at least one row.
