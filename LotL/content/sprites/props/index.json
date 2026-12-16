@@ -2981,5 +2981,110 @@
   "fps": 14,
   "tiles": 0.55,
   "secs": 0.91
+ },
+ "dv-turret-mg": {
+  "file": "props/dv-turret-mg.png",
+  "frames": 8,
+  "w": 48,
+  "h": 45,
+  "anchor": [
+   24,
+   44
+  ],
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
+ },
+ "dv-turret-autocannon": {
+  "file": "props/dv-turret-autocannon.png",
+  "frames": 8,
+  "w": 46,
+  "h": 45,
+  "anchor": [
+   23,
+   44
+  ],
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
+ },
+ "dv-turret-flame": {
+  "file": "props/dv-turret-flame.png",
+  "frames": 8,
+  "w": 42,
+  "h": 48,
+  "anchor": [
+   21,
+   47
+  ],
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
+ },
+ "dv-turret-laser": {
+  "file": "props/dv-turret-laser.png",
+  "frames": 8,
+  "w": 48,
+  "h": 48,
+  "anchor": [
+   24,
+   47
+  ],
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
+ },
+ "dv-turret-plasma": {
+  "file": "props/dv-turret-plasma.png",
+  "frames": 8,
+  "w": 45,
+  "h": 47,
+  "anchor": [
+   22,
+   46
+  ],
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
+ },
+ "dv-turret-missile": {
+  "file": "props/dv-turret-missile.png",
+  "frames": 8,
+  "w": 41,
+  "h": 45,
+  "anchor": [
+   20,
+   44
+  ],
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
+ },
+ "dv-turret-beam": {
+  "file": "props/dv-turret-beam.png",
+  "frames": 8,
+  "w": 47,
+  "h": 44,
+  "anchor": [
+   23,
+   43
+  ],
+  "fps": 0,
+  "tiles": 1.4,
+  "fit": false,
+  "gone": "fx-wreck",
+  "facings": 8
  }
 }

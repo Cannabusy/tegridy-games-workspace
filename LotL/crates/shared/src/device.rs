@@ -114,6 +114,10 @@ pub struct DeviceDef {
     /// A telegraph: it does nothing but show, for its whole life, where an enemy's attack
     /// is about to land (`Attack.warn`). Drawn on the ground in its shape.
     pub mark: Option<Mark>,
+    /// A look of an earlier row (`"look_of"`), worn by whoever places that row holding one of
+    /// `"look_items"` (items.json keys): same in every rule, only its art differs (checked in
+    /// `Content::link`). Austin's turret sheet gives the Sentry a turret per Grenade.
+    pub look: Option<(u16, Vec<String>)>,
     /// The row as written, so a pack saved by a tool keeps it word for word.
     pub src: String,
 }

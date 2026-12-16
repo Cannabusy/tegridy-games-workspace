@@ -4136,6 +4136,38 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   (craftpix space-trap pack) and modern drones; once they land in 2d-art, consider swapping the
   ballista Sentry (`import_vfx.py` OBJECTS).
 
+## 2026-12-16: Sentry turrets from Austin's AI sheet; FX-009 review fixes (REV-038)
+
+- Austin's sheet of 36 AI turrets (8 views each) is in `art-src/turrets/austin-ai-turrets.png`.
+  `tools/slice_turrets.py` cuts it up. The sheet's N/NE/... labels do not match the views,
+  so PICKS maps views to facings by eye, mirroring where needed.
+- Austin: keep the ballista, and don't let the Sentry have only one look. It now gets a turret
+  per Grenade:
+  - T0-T2: ballista
+  - Mills and Pineapple: MG
+  - Frag: autocannon
+  - Thermite: flame
+  - Rift Charge: laser
+  - Plasma Charge: plasma
+  - UT Singularity: beam
+  - UT Project Overkill: missile
+- How it works: new device rows `turret-*` with `look_of: "turret"` and `look_items`
+  (`DeviceDef::look`). `Content::link` refuses a look that differs from its device in
+  anything but id, name and colour. `Content::device_look` picks the look, and the kernel
+  applies it in `deploy_from` for a player's device only.
+- The rows are appended at the end of `devices`, so no index moves. This changes the content
+  hash only: no wire change, no PROTOCOL bump.
+- Tests: kernel `the_grenade_held_picks_the_sentrys_turret_look_and_nothing_else`, shared
+  `a_device_look_must_match_its_device`, client `turret_looks_draw`.
+- Evidence: `previews/fx-006/sentry-turrets-in-game.png` (renderer, each look facing an
+  enemy from 8 sides) and `sentry-turrets-by-grenade.png`. The 29 spare turrets are listed
+  in missing-art-register.md.
+- REV-038 FX-009 fixes:
+  - Final Verse, Dead Star and Covenant are now 1.9-2.2 tiles long and brighter
+    (`previews/fx-006/fx009-specks-fixed.png`).
+  - The "30th" unique, Baton Order's End, is a retired family. No class wields it, and
+    `weapon_fx` rejects a family no class uses, so it cannot be fired and needs no look.
+
 ## 2026-12-16: Tech art stream (Austin's directive §11: BUG-005, FX-008/009/010/013/014)
 
 - BUG-005: the grenade already used its sprite for its whole life since S58 part 1. Proof from
