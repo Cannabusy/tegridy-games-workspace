@@ -1575,7 +1575,7 @@
    18
   ],
   "fps": 1,
-  "tiles": 0.8,
+  "tiles": 0.3,
   "fit": false
  },
  "dv-turret": {
@@ -1954,5 +1954,334 @@
   "fps": 12,
   "tiles": 1.0,
   "fit": true
+ },
+ "dv-set-phantom-blades": {
+  "file": "props/dv-set-phantom-blades.png",
+  "frames": 8,
+  "w": 27,
+  "h": 17,
+  "anchor": [
+   18,
+   8
+  ],
+  "fps": 17,
+  "tiles": 0.8,
+  "fit": false
+ },
+ "dv-set-echo": {
+  "file": "props/dv-set-echo.png",
+  "frames": 20,
+  "w": 91,
+  "h": 64,
+  "anchor": [
+   45,
+   32
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-war-cry": {
+  "file": "props/dv-set-war-cry.png",
+  "frames": 14,
+  "w": 51,
+  "h": 56,
+  "anchor": [
+   25,
+   50
+  ],
+  "fps": 14,
+  "tiles": 1.2,
+  "fit": false
+ },
+ "dv-set-retaliation": {
+  "file": "props/dv-set-retaliation.png",
+  "frames": 16,
+  "w": 70,
+  "h": 83,
+  "anchor": [
+   35,
+   82
+  ],
+  "fps": 13,
+  "tiles": 1.2,
+  "fit": false
+ },
+ "dv-set-moon-slash": {
+  "file": "props/dv-set-moon-slash.png",
+  "frames": 16,
+  "w": 69,
+  "h": 68,
+  "anchor": [
+   34,
+   34
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-exile-cut": {
+  "file": "props/dv-set-exile-cut.png",
+  "frames": 11,
+  "w": 98,
+  "h": 55,
+  "anchor": [
+   49,
+   27
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-set-overkill": {
+  "file": "props/dv-set-overkill.png",
+  "frames": 31,
+  "w": 160,
+  "h": 128,
+  "anchor": [
+   80,
+   64
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-secondary-crescent": {
+  "file": "props/dv-secondary-crescent.png",
+  "frames": 16,
+  "w": 69,
+  "h": 68,
+  "anchor": [
+   34,
+   34
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-secondary-arc": {
+  "file": "props/dv-secondary-arc.png",
+  "frames": 24,
+  "w": 115,
+  "h": 123,
+  "anchor": [
+   57,
+   61
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-secondary-ricochet": {
+  "file": "props/dv-secondary-ricochet.png",
+  "frames": 16,
+  "w": 60,
+  "h": 60,
+  "anchor": [
+   30,
+   30
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-ut-architect-echo": {
+  "file": "props/dv-ut-architect-echo.png",
+  "frames": 20,
+  "w": 91,
+  "h": 64,
+  "anchor": [
+   45,
+   32
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-ut-black-rot": {
+  "file": "props/dv-ut-black-rot.png",
+  "frames": 24,
+  "w": 64,
+  "h": 47,
+  "anchor": [
+   32,
+   23
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-ut-singularity": {
+  "file": "props/dv-ut-singularity.png",
+  "frames": 24,
+  "w": 98,
+  "h": 80,
+  "anchor": [
+   49,
+   40
+  ],
+  "fps": 14,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-ut-dimensional-fracture": {
+  "file": "props/dv-ut-dimensional-fracture.png",
+  "frames": 24,
+  "w": 60,
+  "h": 93,
+  "anchor": [
+   30,
+   46
+  ],
+  "fps": 12,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-ut-temporal-anomaly": {
+  "file": "props/dv-ut-temporal-anomaly.png",
+  "frames": 28,
+  "w": 119,
+  "h": 104,
+  "anchor": [
+   59,
+   52
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-ut-creation-pulse": {
+  "file": "props/dv-ut-creation-pulse.png",
+  "frames": 40,
+  "w": 110,
+  "h": 91,
+  "anchor": [
+   55,
+   45
+  ],
+  "fps": 17,
+  "tiles": 1.0,
+  "fit": true
+ },
+ "dv-frag-grenade": {
+  "file": "props/dv-frag-grenade.png",
+  "frames": 4,
+  "w": 34,
+  "h": 34,
+  "anchor": [
+   17,
+   33
+  ],
+  "fps": 12,
+  "tiles": 0.7,
+  "fit": false,
+  "tumble": true
+ },
+ "dv-cluster-bomb": {
+  "file": "props/dv-cluster-bomb.png",
+  "frames": 4,
+  "w": 28,
+  "h": 28,
+  "anchor": [
+   14,
+   27
+  ],
+  "fps": 12,
+  "tiles": 0.7,
+  "fit": false,
+  "tumble": true
+ },
+ "dv-bomblet": {
+  "file": "props/dv-bomblet.png",
+  "frames": 4,
+  "w": 28,
+  "h": 28,
+  "anchor": [
+   14,
+   27
+  ],
+  "fps": 12,
+  "tiles": 0.45,
+  "fit": false,
+  "tumble": true
+ },
+ "dv-fire-bomb": {
+  "file": "props/dv-fire-bomb.png",
+  "frames": 4,
+  "w": 40,
+  "h": 40,
+  "anchor": [
+   20,
+   39
+  ],
+  "fps": 12,
+  "tiles": 0.75,
+  "fit": false,
+  "tumble": true
+ },
+ "dv-decoy": {
+  "file": "props/dv-decoy.png",
+  "frames": 20,
+  "w": 43,
+  "h": 71,
+  "anchor": [
+   21,
+   70
+  ],
+  "fps": 8,
+  "tiles": 1.6,
+  "fit": false
+ },
+ "dv-swarmling": {
+  "file": "props/dv-swarmling.png",
+  "frames": 16,
+  "w": 29,
+  "h": 36,
+  "anchor": [
+   14,
+   35
+  ],
+  "fps": 13,
+  "tiles": 0.6,
+  "fit": false
+ },
+ "dv-leech-wisp": {
+  "file": "props/dv-leech-wisp.png",
+  "frames": 16,
+  "w": 29,
+  "h": 36,
+  "anchor": [
+   14,
+   35
+  ],
+  "fps": 13,
+  "tiles": 0.85,
+  "fit": false
+ },
+ "dv-guardian": {
+  "file": "props/dv-guardian.png",
+  "frames": 4,
+  "w": 52,
+  "h": 36,
+  "anchor": [
+   26,
+   35
+  ],
+  "fps": 8,
+  "tiles": 1.3,
+  "fit": false
+ },
+ "dv-sentinel-eye": {
+  "file": "props/dv-sentinel-eye.png",
+  "frames": 6,
+  "w": 41,
+  "h": 43,
+  "anchor": [
+   20,
+   42
+  ],
+  "fps": 8,
+  "tiles": 1.0,
+  "fit": false
  }
 }

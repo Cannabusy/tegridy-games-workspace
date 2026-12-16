@@ -11,7 +11,11 @@ Devices: writes content/sprites/props/dv-<device id>.png and a "dv-<device id>" 
 props index; the client draws it in place of the plain marker. "fit": the picture is stretched
 to the device's reach (pulse, else trigger, else body radius); otherwise "tiles" tall.
 
+Physical objects (OBJECTS): a grenade, a decoy, a summoned spirit drawn as the thing itself
+from an item icon, a character sheet or an effect, upright and never stretched.
+
     python3 tools/import_vfx.py [--from DIR]
+    python3 tools/import_vfx.py --only frag-grenade,decoy   (just these; nothing else rewritten)
 """
 import json
 import re
@@ -130,6 +134,49 @@ DEVICES = [
     # Crimson Monastery (danger 8): incense altars, and the blood petals Akatsume scatters.
     ("incense-altar", "smoke/chimney-smoke", False, 1.3),
     ("crimson-petals", "shadow/crimson-mist", True, 1.0),
+    # S58 (2026-12-16, amendment P121-A section 8): effects that were plain beads. Set and unique
+    # bursts are where a volley starts: a short flash at its middle, sized to the device.
+    ("set-phantom-blades", "projectiles/shuriken-flight", False, 0.8),
+    ("set-echo", "arcane/magic-circle", True, 1.0),
+    ("set-war-cry", "status/power-up-aura", False, 1.2),
+    ("set-retaliation", "holy/shield-bubble", False, 1.2),
+    ("set-moon-slash", "melee/scythe-reap", True, 1.0),
+    ("set-exile-cut", "melee/quickdraw-slash", True, 1.0),
+    ("set-overkill", "explosions/cluster-bomb", True, 1.0),
+    ("secondary-crescent", "melee/scythe-reap", True, 1.0),
+    ("secondary-arc", "lightning/storm-field", True, 1.0),
+    ("secondary-ricochet", "status/target-mark", True, 1.0),
+    ("ut-architect-echo", "arcane/magic-circle", True, 1.0),
+    ("ut-black-rot", "nature/poison-cloud", True, 1.0),
+    ("ut-singularity", "arcane/gravity-well", True, 1.0),
+    ("ut-dimensional-fracture", "shadow/void-rift", True, 1.0),
+    ("ut-temporal-anomaly", "arcane/time-stop", True, 1.0),
+    ("ut-creation-pulse", "holy/sanctuary", True, 1.0),
+]
+
+# Physical objects (S58, 2026-12-16, amendment P121-A section 8: "a thrown grenade lying on the
+# ground is a plain circle"): the thing itself, upright and about a tile or less, never stretched.
+# Its reach or blast stays a ring on the ground under it. Sources:
+#   ("icon", key)                  the ability item's own icon (content/sprites/items, 44 px cells)
+#   ("sheet", file, cell, row, n)  a character sheet's first n frames of one row (cell px square)
+#   ("pvfx", effect)               a PVFX effect, as DEVICES
+# (device id, source, tiles tall, recolour (tint, strength 0-1) or None, opacity 0-1, tumble)
+# "tumble": four quarter turns, played while it flies; on the ground it lies still (frame 0).
+OBJECTS = [
+    # The Soldier's Grenade styles: the olive pineapple reads as a grenade from above.
+    ("frag-grenade", ("icon", "Grenade/4"), 0.7, None, 1.0, True),
+    ("cluster-bomb", ("icon", "Grenade/1"), 0.7, None, 1.0, True),
+    ("bomblet", ("icon", "Grenade/1"), 0.45, None, 1.0, True),
+    ("fire-bomb", ("icon", "Grenade/6"), 0.75, None, 1.0, True),
+    # The Witch's Mirror Step: a pale blue copy of the Witch where she stood.
+    ("decoy", ("sheet", "content/sprites/chars/hero-witch/Idle.png", 128, 0, 20), 1.6, ("#9AD0FF", 0.55), 0.7, False),
+    # The Summoner's Mace styles: small violet spirits, a crimson hungry wisp, a spectral guardian
+    # (a rock golem turned ally blue and see-through, so it never reads as an enemy golem).
+    ("swarmling", ("pvfx", "shadow/ghost-wisp"), 0.6, ("#D0A0FF", 0.7), 1.0, False),
+    ("leech-wisp", ("pvfx", "shadow/ghost-wisp"), 0.85, ("#E04080", 0.7), 1.0, False),
+    ("guardian", ("sheet", "art-src/small/golems/Golem1_Idle_without_shadow.png", 128, 0, 4), 1.3, ("#80A0FF", 0.8), 0.8, False),
+    # A boss hazard (the Watcher's eyes): a floating eye, gilded.
+    ("sentinel-eye", ("sheet", "art-src/small/beholders/Beholder1_Idle_without_shadow.png", 64, 0, 6), 1.0, ("#E0E060", 0.45), 1.0, False),
 ]
 
 
@@ -194,7 +241,80 @@ def set_shot_sprite(text, sid, sp):
     return text[:start] + row + text[end:]
 
 
+def icon_frames(key):
+    idx = json.load(open(ROOT / "content" / "sprites" / "items" / "index.json"))
+    sheet = Image.open(ROOT / "content" / "sprites" / "items" / "icons.png").convert("RGBA")
+    c, cols, n = idx["cell"], idx["cols"], idx["icons"][key]
+    return [sheet.crop(((n % cols) * c, (n // cols) * c, (n % cols + 1) * c, (n // cols + 1) * c))]
+
+
+def sheet_frames(file, cell, row, n):
+    sheet = Image.open(ROOT / file).convert("RGBA")
+    return [sheet.crop((i * cell, row * cell, (i + 1) * cell, (row + 1) * cell)) for i in range(n)]
+
+
+def recolour(f, tint, strength, opacity):
+    """Toward `tint` by its own lightness (strength 0: as drawn), and see-through by `opacity`."""
+    tr, tg, tb = (int(tint[i:i + 2], 16) for i in (1, 3, 5)) if tint else (255, 255, 255)
+    px = f.load()
+    for y in range(f.height):
+        for x in range(f.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            if tint:
+                l = (r * 3 + g * 6 + b) / 2550 * 1.25
+                r, g, b = (round(v * (1 - strength) + min(255, t * l) * strength) for v, t in ((r, tr), (g, tg), (b, tb)))
+            px[x, y] = (r, g, b, round(a * opacity))
+    return f
+
+
+def objects(only):
+    index = json.load(open(PROPS / "index.json"))
+    for did, src, tiles, tint, opacity, tumble in OBJECTS:
+        if only and did not in only:
+            continue
+        fps = 8
+        if src[0] == "icon":
+            frames = icon_frames(src[1])
+        elif src[0] == "sheet":
+            frames = sheet_frames(*src[1:])
+        else:
+            frames, _, ms = frames_of(src[1])
+            fps = round(1000 / ms)
+        frames, _ = trim(frames, (0, 0))
+        if tumble:
+            # A square cell so the quarter turns keep its size; lying still, it is frame 0.
+            s = max(frames[0].size)
+            sq = Image.new("RGBA", (s, s))
+            sq.paste(frames[0], ((s - frames[0].width) // 2, s - frames[0].height))
+            frames, fps = [sq.rotate(-90 * k) for k in range(4)], 12
+        frames = [recolour(f.copy(), tint[0] if tint else None, tint[1] if tint else 0, opacity) for f in frames]
+        w, h = frames[0].size
+        # Pixel art: scaled up by whole pixels so it stays crisp when drawn.
+        k = max(1, 48 // h)
+        frames = [f.resize((w * k, h * k), Image.NEAREST) for f in frames]
+        strip(frames).save(PROPS / f"dv-{did}.png", optimize=True)
+        # It stands on its bottom middle, as the shadow under it.
+        index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": w * k, "h": h * k,
+                              "anchor": [w * k // 2, h * k - k], "fps": fps, "tiles": tiles, "fit": False}
+        if tumble:
+            index[f"dv-{did}"]["tumble"] = True
+        print(f"  object {did}: {src[0]} {src[1]} ({len(frames)} frames)")
+    json.dump(index, open(PROPS / "index.json", "w"), indent=1)
+
+
 def main():
+    # --only id,id: write just these devices and objects (no shots), leaving every other file as it is.
+    only = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else set()
+    if only:
+        index = json.load(open(PROPS / "index.json"))
+        for did, effect, fit, tiles in DEVICES:
+            if did in only:
+                write_device(index, did, effect, fit, tiles)
+        json.dump(index, open(PROPS / "index.json", "w"), indent=1)
+        objects(only)
+        return
     if "--from" in sys.argv:
         src = Path(sys.argv[sys.argv.index("--from") + 1])
         for effect in sorted({e for _, e, *_ in SHOTS} | {e for _, e, *_ in DEVICES} | {e for _, e, _ in PROPS_FX}):
@@ -222,15 +342,7 @@ def main():
 
     index = json.load(open(PROPS / "index.json"))
     for did, effect, fit, tiles in DEVICES:
-        frames, pivot, ms = frames_of(effect)
-        frames, pivot = trim(frames, pivot)
-        w, h = frames[0].size
-        strip(frames).save(PROPS / f"dv-{did}.png", optimize=True)
-        # A fitted picture sits centred on the device; an upright one stands on its pivot.
-        anchor = [w // 2, h // 2] if fit else [round(pivot[0]), round(pivot[1])]
-        index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": w, "h": h, "anchor": anchor,
-                              "fps": round(1000 / ms), "tiles": tiles, "fit": fit}
-        print(f"  device {did}: {effect} ({len(frames)} frames)")
+        write_device(index, did, effect, fit, tiles)
     for key, effect, tiles in PROPS_FX:
         frames, pivot, ms = frames_of(effect)
         frames, pivot = trim(frames, pivot)
@@ -241,6 +353,19 @@ def main():
                       "fps": round(1000 / ms), "tiles": tiles, "fit": False}
         print(f"  prop {key}: {effect} ({len(frames)} frames)")
     json.dump(index, open(PROPS / "index.json", "w"), indent=1)
+    objects(set())
+
+
+def write_device(index, did, effect, fit, tiles):
+    frames, pivot, ms = frames_of(effect)
+    frames, pivot = trim(frames, pivot)
+    w, h = frames[0].size
+    strip(frames).save(PROPS / f"dv-{did}.png", optimize=True)
+    # A fitted picture sits centred on the device; an upright one stands on its pivot.
+    anchor = [w // 2, h // 2] if fit else [round(pivot[0]), round(pivot[1])]
+    index[f"dv-{did}"] = {"file": f"props/dv-{did}.png", "frames": len(frames), "w": w, "h": h, "anchor": anchor,
+                          "fps": round(1000 / ms), "tiles": tiles, "fit": fit}
+    print(f"  device {did}: {effect} ({len(frames)} frames)")
 
 
 if __name__ == "__main__":

@@ -587,6 +587,15 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 if let Some((_, tr)) = def.trigger.filter(|_| r.armed()) {
                     c.ring(sx as f32, sy as f32, tr as f32 / 10.0 * v.tile, 1.5, def.color, 70);
                 }
+                // A thrown explosive down on its fuse: how far its burst reaches, filling as the
+                // fuse burns (S58: the warning stays a ring; the grenade itself is drawn on it).
+                if let Some(b) = def.burst.filter(|_| def.fuse && def.motion == lw_shared::device::THROWN && r.armed()) {
+                    let reach = g.content.shot(b.shot).range() as f32 / lw_shared::fx::ONE as f32 * v.tile;
+                    let lie = (def.life.saturating_sub(def.flight)).max(1) as f64;
+                    let fill = ((past - e.last_shot - def.flight as f64) / lie).clamp(0.0, 1.0) as f32;
+                    c.disc(sx as f32, sy as f32, reach * fill, def.color, 40);
+                    c.ring(sx as f32, sy as f32, reach, 1.5, def.color, 120);
+                }
                 // In the air it rises and falls; on the ground it has a shadow under it.
                 let flying = def.motion == lw_shared::device::THROWN && !r.armed();
                 let lift = if flying { ((past - e.last_shot) / def.flight.max(1) as f64).clamp(0.0, 1.0) as f32 } else { 0.0 };
@@ -601,22 +610,18 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                         sy + mid - up - art.atlas.draw_pose(c, skin, &p, sx, sy + mid - up, &Look { white: flash, ..Look::PLAIN })
                     }
                     None if art.props.device(&def.id).is_some() => {
-                        // Effect art (`tools/import_vfx.py`): a ground effect stretched to what
-                        // it reaches, or an upright one standing on the device.
-                        let (p, fit) = art.props.device(&def.id).unwrap();
-                        let grow = if fit {
-                            let reach = def.pulse.map(|p| p.radius_x10).or(def.trigger.map(|t| t.1)).unwrap_or(def.radius_x10 as u16) as f32 / 10.0;
-                            (2.0 * reach / p.wide().max(0.1)).max(0.2)
+                        // A thrown thing tumbles while it flies and lies still once down; a
+                        // burst plays from its start; anything else loops, each out of step.
+                        let t = if flying {
+                            (past - e.last_shot) / 30.0
+                        } else if def.motion == lw_shared::device::THROWN {
+                            -1.0
+                        } else if def.fuse && def.pulse.is_none() {
+                            (past - e.last_shot) / 30.0
                         } else {
-                            1.0
+                            now + *id as f64 * 0.37
                         };
-                        // Readable from above (Austin, 2026-12-15: an aura covered the whole
-                        // fight): art stretched over what it reaches is see-through, and so is
-                        // art riding on a player, so the fight under it always shows.
-                        let alpha = if fit { 110 } else if def.motion == lw_shared::device::FOLLOW { 150 } else { 256 };
-                        let look = Look { white: flash, alpha, ..Look::PLAIN };
-                        p.draw(c, p.frame_at(now + *id as f64 * 0.37), sx, sy - up, v.tile, grow, &look);
-                        sy - up - (p.rise() * grow * v.tile) as i32
+                        device_art(c, &art.props, def, sx, sy - up, v.tile, t, flash).unwrap_or(sy - up)
                     }
                     None => {
                         // No art yet: a plain marker in the row's colour, a bead on a short post.
@@ -917,6 +922,29 @@ fn combat_flash(c: &mut Canvas, art: &Art, v: &View, fx: &crate::vfx::Vfx, t: f3
     }
 }
 
+/// A device's art (`tools/import_vfx.py`), standing at (x, y): a ground effect stretched to what
+/// it reaches, or an upright thing (a grenade, a turret, a spirit) at its own size. `t`: seconds
+/// into its animation (below 0: its first frame). Returns the top of the art, or None when the
+/// device has no art.
+pub(crate) fn device_art(c: &mut Canvas, props: &crate::props::Props, def: &lw_shared::device::DeviceDef, x: i32, y: i32, tile: f32, t: f64, flash: u32) -> Option<i32> {
+    let (p, fit) = props.device(&def.id)?;
+    let grow = if fit {
+        let reach = def.pulse.map(|p| p.radius_x10).or(def.trigger.map(|t| t.1)).unwrap_or(def.radius_x10 as u16) as f32 / 10.0;
+        (2.0 * reach / p.wide().max(0.1)).max(0.2)
+    } else {
+        1.0
+    };
+    // Readable from above (Austin, 2026-12-15: an aura covered the whole fight): art stretched
+    // over what it reaches is see-through, and so is art riding on a player with no body of its
+    // own, so the fight under it always shows. A summoned thing with a body is drawn whole (its
+    // art carries its own see-through where it is a spirit).
+    let alpha = if fit { 110 } else if def.motion == lw_shared::device::FOLLOW && def.hp == 0 { 150 } else { 256 };
+    let look = Look { white: flash, alpha, ..Look::PLAIN };
+    let f = if t < 0.0 { 0 } else { p.frame_at(t) };
+    p.draw(c, f, x, y, tile, grow, &look);
+    Some(y - (p.rise() * grow * tile) as i32)
+}
+
 fn health_bar(c: &mut Canvas, cx: i32, y: i32, w: i32, hp31: u8, color: u32) {
     c.fill(cx - w / 2 - 1, y - 1, w + 2, 6, 0x05080C);
     c.fill(cx - w / 2, y, w * hp31 as i32 / 31, 4, color);
@@ -992,5 +1020,85 @@ fn draw_waystone(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, i: u8,
     }
     if g.pos.dist2(w.center()) <= lw_shared::fx::sq(lw_shared::terrain::WAYSTONE_REACH) {
         art.tag(c, sx, sy - (2.2 * t) as i32 - art.tag.line, w.name(), crate::ui::WAYSTONE_LIT);
+    }
+}
+
+#[cfg(test)]
+mod device_art_tests {
+    use super::*;
+    use lw_shared::content::Content;
+    use std::path::Path;
+
+    fn pack() -> (Content, crate::props::Props) {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content");
+        (Content::load(&dir).unwrap(), crate::props::Props::load(&dir.join("sprites")))
+    }
+
+    /// Amendment P121-A section 8: no device may fall back to the plain bead (a circle as the
+    /// thing itself). Every device but a telegraph (`mark`, drawn as its shape on purpose) has
+    /// a skin or art in the props index.
+    #[test]
+    fn every_device_has_art() {
+        let (content, props) = pack();
+        let bare: Vec<&str> = content.devices.iter().filter(|d| d.mark.is_none() && d.skin.is_none() && props.device(&d.id).is_none()).map(|d| d.id.as_str()).collect();
+        assert!(bare.is_empty(), "devices drawn as a plain circle: {bare:?}");
+    }
+
+    /// Physical objects read as objects: upright art about a tile, never stretched to a reach,
+    /// and nothing upright as large as the old Aura of Warding dome.
+    #[test]
+    fn objects_are_object_sized() {
+        let (content, props) = pack();
+        for d in &content.devices {
+            let Some((p, fit)) = props.device(&d.id) else { continue };
+            if d.motion == lw_shared::device::THROWN {
+                assert!(!fit && p.rise() >= 0.35 && p.rise() <= 1.0, "{}: a thrown thing {} tiles tall", d.id, p.rise());
+            }
+            // A dungeon objective is scenery and may stand larger.
+            if !fit && d.objective == 0 {
+                assert!(p.rise() <= 2.4 && p.wide() <= 2.6, "{}: upright art {} x {} tiles", d.id, p.wide(), p.rise());
+            }
+        }
+    }
+
+    /// Draws every device with art on grass, a tile grid for scale, its ring (reach, trigger
+    /// or, for a thrown one, a sample blast) under it, as the game does. LOTL_DEVICE_SHOTS=dir
+    /// saves the sheets as PNGs for looking at; otherwise it only checks that something shows.
+    #[test]
+    fn device_sheet_draws() {
+        let (content, mut props) = pack();
+        const TILE: f32 = 48.0;
+        props.rescale(TILE as i32);
+        let ids: Vec<&lw_shared::device::DeviceDef> = content.devices.iter().filter(|d| d.mark.is_none() && props.device(&d.id).is_some()).collect();
+        let per = 8;
+        let cell = (4.0 * TILE) as i32;
+        let out = std::env::var("LOTL_DEVICE_SHOTS").ok();
+        for (sheet, chunk) in ids.chunks(per * 2).enumerate() {
+            let mut c = Canvas::new(cell as usize * per, cell as usize * 2);
+            c.fill(0, 0, c.w as i32, c.h as i32, 0x3C5A34);
+            for x in (0..c.w as i32).step_by(TILE as usize) {
+                c.fill(x, 0, 1, c.h as i32, 0x46663E);
+            }
+            for y in (0..c.h as i32).step_by(TILE as usize) {
+                c.fill(0, y, c.w as i32, 1, 0x46663E);
+            }
+            for (i, d) in chunk.iter().enumerate() {
+                let (x, y) = ((i % per) as i32 * cell + cell / 2, (i / per) as i32 * cell + cell * 3 / 4);
+                let ring = d.trigger.map(|t| t.1).or(d.pulse.map(|p| p.radius_x10)).unwrap_or(if d.motion == lw_shared::device::THROWN { 15 } else { 0 });
+                if ring > 0 {
+                    c.ring(x as f32, y as f32, (ring as f32 / 10.0 * TILE).min(cell as f32 * 0.48), 1.5, d.color, 70);
+                }
+                c.disc(x as f32, y as f32, d.radius_x10 as f32 / 10.0 * TILE * 0.8, 0x000000, 50);
+                let before = c.px.clone();
+                let t = if d.motion == lw_shared::device::THROWN { -1.0 } else { 0.4 };
+                device_art(&mut c, &props, d, x, y, TILE, t, 0).unwrap();
+                assert!(c.px != before, "{}: its art drew nothing", d.id);
+            }
+            if let Some(dir) = &out {
+                let names: Vec<&str> = chunk.iter().map(|d| d.id.as_str()).collect();
+                std::fs::write(Path::new(dir).join(format!("devices-{sheet:02}.png")), lw_draw::png::encode_rgb(c.w, c.h, &c.px)).unwrap();
+                std::fs::write(Path::new(dir).join(format!("devices-{sheet:02}.txt")), names.join("\n")).unwrap();
+            }
+        }
     }
 }

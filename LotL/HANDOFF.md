@@ -4027,3 +4027,26 @@ had never been measured. Method, numbers and causes:
   requirements.md (S57), HANDOFF-P119.md start table, roadmap.md. Protocol unchanged (121):
   no wire or save format change (the `.claim-<world>` file is transient). Server only. Not
   deployed.
+
+## 2026-12-16: S58 ability physical objects (amendment P121-A section 8)
+
+Austin's playtest: a thrown grenade lying on the ground was a plain circle though its explosion
+had art; other classes had the same gap. Branch `p121a/fx`, client and content only, protocol
+121 unchanged (no wire or save type touched). Not deployed.
+
+- Physical objects now have their own art, upright, about 0.45-1.6 tiles, drawn on top of the
+  ground ring (`tools/import_vfx.py` `OBJECTS`, written as `content/sprites/props/dv-<id>.png`):
+  Frag Grenade (the Grenade item icon, olive pineapple), Cluster Bomb and its bomblets (the
+  round bomb icon), Fire Bomb (the fire grenade icon), Mirror Step's decoy (the Witch's own
+  idle sheet, pale blue and see-through), Summoner swarmlings and leech wisps (the ghost wisp
+  effect, violet and crimson), the Guardian (a golem sheet turned ally blue, see-through so it
+  never reads as an enemy golem), the Watcher's sentinel eyes (a beholder sheet, gilded).
+- A thrown thing tumbles while it flies (four quarter turns) and lies still once down. The
+  grenade's warning stays geometric: once down, a ring at its burst's reach (from the burst
+  shot's range) fills as the fuse burns, under the grenade.
+- Devices that were plain beads now have effect art (set and unique bursts, secondaries).
+  Snare trap drawn 0.3 tiles tall (it drew a 3.3-tile fence).
+- `render.rs` `device_art` draws any device's art; summoned things with a body are drawn whole.
+- Tests (`render::device_art_tests`): every device but a telegraph (`mark`) has a skin or art;
+  thrown objects 0.35-1.0 tiles and upright art at most 2.4 x 2.6 tiles; a drawing of every
+  device (`LOTL_DEVICE_SHOTS=dir` saves the sheets as PNGs for looking at).

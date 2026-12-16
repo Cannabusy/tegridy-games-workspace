@@ -95,7 +95,9 @@ SKINS += [
 ]
 # (device, source file, cell (w, h), frames to use, fps, scale, tiles tall)
 DEVICES = [
-    ("snare-trap", "traps/large-trap.png", (48, 48), [0], 1, 2, 0.8),
+    # The open jaws are a flat strip: 0.3 tiles tall is about 1.2 wide (S58, 2026-12-16; 0.8 drew a
+    # 3.3-tile fence).
+    ("snare-trap", "traps/large-trap.png", (48, 48), [0], 1, 2, 0.3),
     ("turret", "traps/rusty-gun.png", (48, 48), None, 10, 2, 1.0),
     ("mine", "drones/mine_drone_idle.png", (16, 32), None, 6, 3, 0.7),
     ("seeker", "drones/elec_drone_charging.png", (16, 32), None, 12, 3, 0.7),

@@ -88,6 +88,11 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Ability physical objects (S58, 2026-12-16, branch `p121a/fx`, protocol 121 unchanged):**
+thrown grenades, bombs, decoys, summoned spirits and boss eyes drawn as the things themselves
+(upright art over their ground ring); a grenade on its fuse shows its blast reach filling.
+See [fx-coverage-matrix.md](fx-coverage-matrix.md). Not deployed.
+
 **Phase A stability, part 2 (S57, 2026-12-16, branch `p121/phase-a`, protocol 121 unchanged):**
 account claims, take-overs, hand-overs, hand-over requests and the release's files are done on
 a thread of their own; a player entering or changing world no longer costs everyone a tick on
