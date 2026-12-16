@@ -4153,6 +4153,10 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   the tier icons stay as katanas in scabbards.
 - Megarares: none exist yet (content freeze), so they need no art.
 - Evidence: `previews/fx-006/fx014-new-item-icons.png` and `fx014-rot-crawler.png`.
+- REV-051 swaps (`--repick`, cells reused): Badge of the Marshal and Hand of Fate now use
+  rounds from the free-guns pack, because the pirate shot piles read as gold coins. Wand of
+  the Last Word is now a twisted wand; the old one read as a bow
+  (`previews/fx-006/fx014-rev051-swaps.png`).
 
 ## 2026-12-16: FX-010/014 pass (after REV-041)
 

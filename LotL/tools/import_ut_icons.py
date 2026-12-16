@@ -11,6 +11,7 @@ Sources are copied to art-src/icons/ut/<pack>/ so the atlas can be rebuilt witho
 
     python3 tools/import_ut_icons.py --icons DIR   (DIR: the craftpix zips from 2d-art, unpacked
                                                     one folder per zip)
+    python3 tools/import_ut_icons.py --icons DIR --repick def/a,def/b   (choose again)
     python3 tools/import_ut_icons.py               (rebuild from art-src/icons/ut and PICKED)
 """
 import json
@@ -63,7 +64,7 @@ FAMILY = {
     "Leather": [("339915", [10, 12, 13, 11, 17, 19, 40, 41, 42, 43, 44, 45, 47, 48, 70, 71, 72, 73, 74, 77, 78, 79]), ("566763", [19, 40, 45, 47, 46, 48, 16, 10, 11])],
     "Robe": [("566763", [62, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 12, 15, 18]), ("339915", R(80, 89) + [30, 31, 32, 33])],
     "Plate": [("856004", [18, 19, 60, 61, 63, 64, 65, 66, 67, 68, 69, 13, 17]), ("553509", R(10, 19) + R(50, 59) + R(90, 99))],
-    "Wand": [("872304", [8, 17, 21, 26, 31, 36, 38, 4, 14, 22, 24, 34] + R(0, 49))],
+    "Wand": [("872304", [14, 17, 21, 26, 31, 36, 38, 4, 14, 22, 24, 34] + R(0, 49))],
     "Staff": [("666382", R(0, 155))],
     "Scepter": [("572657", [29, 31, 32, 30, 36]), ("666382", R(100, 155))],
     "Sword": [("463078", R(0, 155))],
@@ -80,7 +81,8 @@ FAMILY = {
     "Shield": [("528631", R(0, 99))],
     "Grenade": [("159039", [40, 29])],
     "Quiver": [("912769", [8, 24, 57, 36, 74, 11, 2, 51])],
-    "Speedloader": [("159039", [41, 28])],
+    # Rounds, not shot piles: the pirate pack's balls read as gold coins (REV-051).
+    "Speedloader": [("guns", ["AmoB1.png", "AmoB2.png", "Amo7.png", "Amo8.png", "Amo4.png"])],
     "Spellbook": [("872304", [50, 51, 52, 53, 55, 57, 58, 59] + R(50, 79)), ("198003", R(0, 95))],
     "Tome": [("872304", [65, 66, 67, 68, 69, 70, 71, 74, 75, 76])],
     "Shuriken": [("979843", [8, 16, 2, 26])],
@@ -139,8 +141,12 @@ def main():
         taken = set(picked.values())
         doc = json.load(open(ROOT / "content" / "items.json"))
         items = doc if isinstance(doc, list) else doc["items"]
+        # --repick key,key: choose again for these (their atlas cell is reused).
+        repick = set(sys.argv[sys.argv.index("--repick") + 1].split(",")) if "--repick" in sys.argv else set()
+        for k in repick:
+            picked.pop(k, None)
         wants = [("def/" + x["key"], FAMILY.get(x["family"], [])) for x in items
-                 if isinstance(x, dict) and x.get("class") == "untiered" and not x.get("retired") and "def/" + x["key"] not in icons]
+                 if isinstance(x, dict) and x.get("class") == "untiered" and not x.get("retired") and ("def/" + x["key"] not in icons or "def/" + x["key"] in repick)]
         wants += [(k, c) for k, c in EXTRA]
         lists = {}
         for key, cands in wants:
