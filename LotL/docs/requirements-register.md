@@ -534,6 +534,7 @@ Every approval or return by the standing reviewer, so Austin can audit or revers
 | REV-026 | 2026-12-16 11:50 | d9237c2, b03bf62 (S69) | ECON-012 | Approved, Done. Reran item_lifecycle (4 passed). Logging only, no play change. The old economy.tsv is set aside (renamed), not deleted, so no data is lost. Gaps (quick-slot potions not counted as consumed, resident line without the new counters) are noted, not blocking. | Reviewer |
 | REV-027 | 2026-12-16 12:12 | bc8dae8, b60a468 (S69) | MKT-003 | Approved, Done. Reran trades_carry_their_orders (pass). Logging only. market-trades.tsv names accounts: it stays server-side private data, never published. The old file is set aside, not deleted. | Reviewer |
 | REV-028 | 2026-12-16 12:40 | 2ff2745, 716ccb9 (S69) | MKT-005, MKT-006 | Approved. Reran stats_windows_aggregate (pass). Logging only. Follow-up returned: market-stats.tsv (and the other growing market/economy logs) need a size cap or rotation, per Austin's file-cleanliness rule (reports.log/admin.log rotate at 512 KB). | Reviewer |
+| REV-029 | 2026-12-16 12:55 | da60935, a7a0fcb (S69) | PERSIST-013, MKT-007, MKT-008 | Approved. Reran capped_logs_rotate_and_keep_their_header and market_report --test (pass). Logs are capped at about 227 MB per world, which closes the REV-028 follow-up. | Reviewer |
 
 ## Amendment and P121 section map
 
