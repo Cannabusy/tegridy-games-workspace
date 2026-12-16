@@ -248,3 +248,10 @@ The reviewer verifies; Austin approves.
 - Riding along:
   - the D2 material unit-price fix (`code_price` for MATERIAL rows; live guides untouched);
   - `--uncapped-values` (off: `town::value_cap`, process-wide). Test: kernel/tests/value_cap.rs.
+
+### REV-046 fixes (same release)
+
+- No self-trades. A player's offers, and those of another character of the same account, never
+  fill each other (`Exchange::owner`, `link_owner` from `World::move_purse`). A wash trade can no
+  longer move a guide.
+- "No buy limit" stays no limit after a buy. The quote showed 4294967293.

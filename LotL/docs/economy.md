@@ -82,7 +82,7 @@ numbers times `town::GOLD_SCALE`; item worths have their own table below.
 After the OSRS Grand Exchange:
 
 - 12 offer slots per account. Buy and sell offers match best price first, then oldest, at the
-  price of the offer that was there first; your own offers match each other. Escrow on placing;
+  price of the offer that was there first; your own offers never match each other, nor those of another character of your account (REV-046, 2026-12-16: a self-trade moved the guide). Escrow on placing;
   offers trade while you are offline; collect takings and change from the slot; abort refunds.
 - **Tax**: sellers pay 2% per item, rounded down, none under 50 gold, capped at 5M; burned.
 - **Plain listings**: gear loses rarity and enchantments when listed (`item::plain_gear` keeps

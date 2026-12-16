@@ -265,3 +265,32 @@ fn residents_list_by_rarity_only_with_the_switch() {
         w.audit().unwrap();
     }
 }
+
+/// REV-046: a player cannot trade with themselves (or another character of their account), so
+/// nobody moves a guide by wash trading; a thing with no buy limit keeps none after a buy.
+#[test]
+fn no_self_trades_and_no_limit_stays_no_limit() {
+    let mut w = world(true);
+    let (me, alt, other) = (player(&mut w, 11), player(&mut w, 12), player(&mut w, 13));
+    w.chars[me as usize].pack[0] = at(2);
+    w.command(me, Command::Offer { slot: 0, code: at(2), buy: false, qty: 1, price: 5_000 });
+    w.step();
+    let guide = w.guide(at(2));
+    w.command(me, Command::Offer { slot: 1, code: at(2), buy: true, qty: 1, price: 4_900 * 2 });
+    w.step();
+    assert_eq!(w.exchange.offers[me as usize][1].done, 0, "own listing not bought");
+    w.move_purse(me, alt);
+    w.step();
+    let slot = w.exchange.offers[alt as usize].iter().position(|o| o.code == at(2) && !o.buy);
+    assert!(slot.is_some(), "the listing moved with the purse");
+    w.command(me, Command::Offer { slot: 2, code: at(2), buy: true, qty: 1, price: 9_800 });
+    w.step();
+    assert!(w.exchange.offers[me as usize].iter().all(|o| o.done == 0), "nor by the account's other character");
+    assert_eq!((w.guide(at(2)), w.exchange.quote(at(2)).volume), (guide, 0), "no trade, no guide move");
+    w.command(other, Command::Offer { slot: 0, code: at(2), buy: true, qty: 1, price: 5_000 });
+    w.step();
+    assert_eq!(w.exchange.offers[other as usize][0].done, 1, "anyone else buys it");
+    let room = w.exchange.buy_room(other, at(2), w.tick as i64, 1_000_000, u32::MAX);
+    assert_eq!(room, u32::MAX, "no limit stays no limit after a buy");
+    w.audit().unwrap();
+}

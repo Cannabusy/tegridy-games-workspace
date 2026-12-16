@@ -148,6 +148,10 @@ pub struct Exchange {
     pub bought: BTreeMap<(u32, u64), (i64, u32)>,
     /// Characters whose offers are paused (away for days), by character id.
     pub paused: Vec<bool>,
+    /// REV-046: whose purse each trader's offers belong to (a character's own number until
+    /// `link_owner` joins it to another character of the same account). Offers of one owner
+    /// never fill each other, so nobody can move a guide by trading with themselves.
+    pub owner: Vec<u32>,
     /// The world's tick, set every step, to stamp trades with.
     pub clock: i64,
     /// Completed trades not yet taken by the server, and how many did not fit.
@@ -191,6 +195,20 @@ impl Exchange {
         self.offers.push([Offer::default(); OFFER_SLOTS]);
         self.rev.push(0);
         self.paused.push(false);
+        self.owner.push(self.owner.len() as u32);
+    }
+
+    /// `to` is a character of the same account as `from` (the purse moved between them):
+    /// from now on their offers count as one owner's.
+    pub fn link_owner(&mut self, from: u32, to: u32) {
+        let (Some(&a), Some(&b)) = (self.owner.get(from as usize), self.owner.get(to as usize)) else { return };
+        for o in self.owner.iter_mut().filter(|o| **o == b) {
+            *o = a;
+        }
+    }
+
+    fn same_owner(&self, a: u32, b: u32) -> bool {
+        a == b || self.owner.get(a as usize).is_some_and(|x| self.owner.get(b as usize) == Some(x))
     }
 
     /// The guide price of a thing, or `default` if it has none yet.
@@ -223,6 +241,8 @@ impl Exchange {
     /// How many more of `code` this character may buy now (`limit` per `window` ticks).
     pub fn buy_room(&self, who: u32, code: u64, now: i64, window: i64, limit: u32) -> u32 {
         match self.bought.get(&(who, code)) {
+            // No limit stays no limit (it read u32::MAX minus what was bought, 4294967293).
+            _ if limit == u32::MAX => u32::MAX,
             Some(&(start, n)) if now < start + window => limit.saturating_sub(n),
             _ => limit,
         }
@@ -234,7 +254,7 @@ impl Exchange {
         if now >= e.0 + window {
             *e = (now, 0);
         }
-        e.1 += qty;
+        e.1 = e.1.saturating_add(qty);
     }
 
     /// Hand `from`'s buy-limit counts to `to` (another character of the same account): the
@@ -350,8 +370,9 @@ impl Exchange {
             if if buy { other.price > price } else { other.price < price } {
                 break;
             }
-            // Away for days: their offer waits, and the next one is tried.
-            if self.paused.get(other.who as usize).copied().unwrap_or(false) {
+            // Away for days: their offer waits, and the next one is tried. REV-046: so does
+            // an offer of the same owner (no self-trades: they would move the guide).
+            if self.paused.get(other.who as usize).copied().unwrap_or(false) || self.same_owner(other.who, who) {
                 i += 1;
                 continue;
             }
@@ -659,16 +680,23 @@ mod tests {
     }
 
     #[test]
-    fn own_offers_match_and_saves_read_back() {
-        let mut e = ex(2);
+    fn own_offers_never_match_and_saves_read_back() {
+        // REV-046 (2026-12-16): a trader's own offers never fill each other (they used to: one
+        // self-trade moved a guide), and neither do two characters of one account.
+        let mut e = ex(3);
         e.place(0, 0, 10, false, 2, 100).unwrap();
         e.place(0, 1, 10, true, 1, 200).unwrap();
-        assert_eq!(e.offers[0][1].done, 1, "a trader can buy their own listing");
-        assert_eq!(e.offers[0][1].gold, 100, "and gets back the difference to their limit");
-        assert_eq!(e.offers[0][0].gold, 98, "the seller side still pays the tax");
+        assert_eq!(e.offers[0][1].done, 0, "no buying your own listing");
+        assert!(e.books[&10].last == 0 && e.trades.is_empty() && !e.guides.contains_key(&10), "nothing traded, no guide moved");
+        e.link_owner(0, 2);
+        e.place(2, 0, 10, true, 1, 200).unwrap();
+        assert_eq!(e.offers[2][0].done, 0, "nor from another character of the same account");
         e.place(1, 0, 10, true, 1, 150).unwrap();
-        assert_eq!(e.offers[1][0].done, 1, "another player buys the rest");
+        assert_eq!(e.offers[1][0].done, 1, "another player buys");
+        assert_eq!(e.offers[0][0].gold, 98, "the seller pays the tax");
         assert_eq!(e.books[&10].last, 100);
+        e.abort(0, 1);
+        e.abort(2, 0);
         e.check().unwrap();
         for o in e.offers.iter().flatten().filter(|o| o.code != 0) {
             // The placing tick belongs to this run and is not saved (MKT-003).

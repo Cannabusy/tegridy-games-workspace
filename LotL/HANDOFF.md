@@ -5233,3 +5233,15 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
 - Verified on a local server with `--market-rarity` added for the run only (deploy/server.args
   unchanged): list, abort, collect, buy, collect, rarity books valued apart. Flag off renders
   as before. Shots: project files previews/dr02/. lw-client tests 40 passed.
+
+## 2026-12-16: S70 REV-046 follow-ups in protocol 127: no self-trades, buy-limit underflow
+
+- `Exchange::fill` skips resting offers of the same owner, so nobody moves a guide by trading
+  with themselves. The owner is `Exchange::owner`: each character is its own owner, and
+  `link_owner` joins two characters when `World::move_purse` moves an account's purse between
+  them. Characters of one account count as one owner.
+- The old exchange unit test that allowed buying your own listing is now
+  `own_offers_never_match_and_saves_read_back`.
+- `Exchange::buy_room` keeps "no limit" as u32::MAX after a buy. It read u32::MAX minus what was
+  bought (4294967293 in the quote). `count_bought` saturates.
+- Test: market_rarity.rs `no_self_trades_and_no_limit_stays_no_limit`.

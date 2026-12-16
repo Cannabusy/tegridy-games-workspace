@@ -1034,14 +1034,17 @@ fn hideout_bank_shop_and_exchange() {
     run(&mut w, a, Command::Offer { slot: 3, code: sword as u64, buy: true, qty: 1, price: 1_000_000_000 });
     assert_eq!(w.exchange.offers[a as usize][3].code, 0);
     w.exchange.check().unwrap();
-    // You can buy your own listing: the trade goes through and the tax is still taken.
+    // You cannot buy your own listing (REV-046: a self-trade moved the guide): both offers
+    // wait, and aborting them hands everything back, untaxed.
     let (ab, p) = (w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]);
     run(&mut w, a, Command::Offer { slot: 4, code: town::stackable(POTION), buy: false, qty: 1, price: 100 });
     run(&mut w, a, Command::Offer { slot: 5, code: town::stackable(POTION), buy: true, qty: 1, price: 100 });
-    assert_eq!(w.exchange.offers[a as usize][5].done, 1);
+    assert_eq!(w.exchange.offers[a as usize][5].done, 0);
+    run(&mut w, a, Command::AbortOffer { slot: 4 });
+    run(&mut w, a, Command::AbortOffer { slot: 5 });
     run(&mut w, a, Command::Collect { slot: 4 });
     run(&mut w, a, Command::Collect { slot: 5 });
-    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (ab - 2, p));
+    assert_eq!((w.chars[a as usize].bank, w.chars[a as usize].inv[POTION]), (ab, p));
     // Pet eggs trade by rarity: out of the seller's basket, into the buyer's.
     let book = lw_kernel::pet::Book { eggs: vec![lw_kernel::pet::Egg { rarity: 2, look: 0 }], ..Default::default() };
     w.restore_pets(a, book, 0);
@@ -2084,8 +2087,9 @@ fn market_lists_plain_limits_buys_and_pauses_the_away() {
     w2.restore_guides(&guides);
     assert_eq!(w2.guide(sword), w.guide(sword));
     assert_eq!(w2.tick as i64 - w2.away_since[a2 as usize], (86_400 + 10) * TICK_HZ as i64);
+    assert_eq!(w2.exchange.bought.get(&(b2, sword)).map(|e| e.1), Some(20), "b's 20 still count");
     let room = w2.exchange.buy_room(b2, sword, w2.tick as i64, BUY_WINDOW, town::buy_limit(sword));
-    assert_eq!(room, town::buy_limit(sword) - 20, "b's 20 still count, against no real limit");
+    assert_eq!(room, town::buy_limit(sword), "against no real limit, no limit is left (not u32::MAX - 20)");
 }
 
 #[test]

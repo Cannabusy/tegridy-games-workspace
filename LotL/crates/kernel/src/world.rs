@@ -2482,6 +2482,8 @@ impl World {
         if from == to || from as usize >= self.chars.len() || to as usize >= self.chars.len() {
             return;
         }
+        // REV-046: the two characters are one owner on the Market from now on.
+        self.exchange.link_owner(from, to);
         let f = &mut self.chars[from as usize];
         let gold = f.bank + f.pack_coins();
         f.bank = 0;
