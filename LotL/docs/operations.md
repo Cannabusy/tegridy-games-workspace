@@ -118,12 +118,39 @@ Warn players by hand on the VPS:
 | `data/slow.log` (server) | Ticks over 100 ms or starting 250 ms late, with phases |
 | `/status` JSON | Players, residents, tick stats, net counters (`net.silent` = dropped silent clients) |
 | `data/reports.log`, `data/admin.log` | Bug reports, admin actions (512 KB + one `.old.log`) |
+| `data/<world>/…` logs below | Capped and rotated (REV-028): see "Log files" |
 | `lag.log` (client) | Frames over 250 ms, server silences over 500 ms, reconnects |
 | `sound.log` (client) | Audio device, music changes, levels |
 | Release run "Server health" step | Restarts, crashes, slow ticks since the last release: check it when players report drops |
 
 "N ms of work" large in `slow.log` means our code; "since the last tick began" large with little
 work means the machine paused the process.
+
+## Log files
+
+Austin's standing rule: every file the server writes on the VPS is capped or rotated. The
+analysis logs use `persist::rotating` (server/src/persist.rs): before a write would take the file
+past its cap, `name` becomes `name.1`, `name.1` becomes `name.2`, and the oldest is deleted; each
+new file starts with the header. A file whose header differs from the build's (a column change)
+is rotated at start instead of being mixed. Sizes are picked to hold several days of history at
+a busy world's rate; the `.1`/`.2` files are where to look for older data (tools/market-report
+reads them like the live file).
+
+| File (world data folder) | Cap | Old files kept | Most on disk |
+|---|---|---|---|
+| `market-stats.tsv` (MKT-005/006 windows) | 32 MB | 2 | 96 MB |
+| `market-trades.tsv` (MKT-003 fills) | 16 MB | 2 | 48 MB |
+| `market-prices.tsv` | 8 MB | 2 | 24 MB |
+| `items.log` (item instance events) | 8 MB | 2 | 24 MB |
+| `economy.tsv` (ECON-012 telemetry, every 10 min) | 4 MB | 2 | 12 MB |
+| `abuse.tsv` (watch flags) | 4 MB | 2 | 12 MB |
+| `economy-residents.tsv` | 2 MB | 2 | 6 MB |
+| `market-events.tsv` (thin data, restarts) | 1 MB | 1 | 2 MB |
+| `slow.log` (also 500 lines a run) | 1 MB | 1 | 2 MB |
+| `reports.log`, `admin.log` (accounts folder) | 512 KB | 1 (`.old.log`) | 1 MB |
+
+All together at most about 227 MB per world. Saves and backups are not logs and are not
+rotated (2 local daily backups, see above).
 
 ## Known operational gaps
 

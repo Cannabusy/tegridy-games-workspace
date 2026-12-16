@@ -92,6 +92,10 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Capped server logs (S69, 2026-12-16, PERSIST-013 / REV-028):** economy, market, items, abuse
+and slow logs rotate at a size cap and keep one or two old files (at most ~227 MB per world).
+See [operations.md](operations.md) "Log files".
+
 **Market reports (S69, 2026-12-16, MKT-007/008):** tools/market-report prints spread and
 flipping and shock and dip tables from market-stats.tsv.
 

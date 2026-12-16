@@ -4752,3 +4752,16 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
   merge kept that one.
 - REV-023 approved batch 7; UI-005 and PROC-014 Done for the current client. Follow-up nit fixed:
   class blurbs (shared/src/class.rs) use neutral wording instead of his/her.
+
+## 2026-12-16: S69 PERSIST-013 / REV-028, every server log capped and rotated
+
+- `persist::rotating(path, header, max, keep)` replaces `persist::appender` (removed). Before a
+  write would pass `max`, `name` -> `name.1` -> `name.2`, oldest deleted; each fresh file gets
+  the header; a file whose first line is not the build's header is rotated at start (this
+  replaces the old move-aside to `<name>.<unix time>` for economy.tsv and market-trades.tsv).
+- Caps (world data folder): market-stats 32 MB, market-trades 16 MB, market-prices 8 MB,
+  items.log 8 MB, economy 4 MB, abuse 4 MB, economy-residents 2 MB (all keep 2), market-events
+  1 MB and slow.log 1 MB (keep 1). Table in docs/operations.md "Log files"; at most ~227 MB per
+  world. slow.log now goes through the same writer (still 500 lines a run).
+- Test: server persist `capped_logs_rotate_and_keep_their_header`. Register PERSIST-013 Done.
+

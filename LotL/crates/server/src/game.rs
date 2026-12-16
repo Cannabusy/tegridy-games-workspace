@@ -328,71 +328,29 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // Item instance ids: serials from the clock and this world's number, so they stay unique
     // across restarts and worlds; what happens to players' copies goes to `items.log`.
     h.world.inst.start_at(unix_now(), cfg.here);
-    let items_log = persist::appender(cfg.data.join("items.log"));
+    // Every log here is capped and rotated (Austin's standing rule; sizes hold several days of
+    // history at a busy world's rates, docs/operations.md "Log files"): `persist::rotating`.
+    const MB: u64 = 1024 * 1024;
+    let items_log = persist::rotating(cfg.data.join("items.log"), "", 8 * MB, 2);
     // The economy by character mode (`lw_kernel::world::econ`): the running counters, every ten
     // minutes, one line per mode with the time. Rates per hour are differences between lines.
-    let econ_path = cfg.data.join("economy.tsv");
-    // The egg and pet columns (`pet_econ.rs`, S46) come after `econ.rs`'s.
+    // The egg and pet columns (`pet_econ.rs`, S46) come after `econ.rs`'s. A file with other
+    // columns is rotated aside at start, so no file mixes two layouts.
     let econ_header = format!("unix_time\tworld_secs\t{}\t{}", lw_kernel::world::econ::COLUMNS.join("\t"), lw_kernel::world::pet_econ::PetEcon::header());
-    // A file written with other columns (ECON-012 appended some) is set aside whole, so no file
-    // ever mixes two layouts: `economy.tsv.<unix time>` keeps the old history as it was.
-    let first = std::fs::read_to_string(&econ_path).ok().and_then(|t| t.lines().next().map(str::to_string));
-    if first.is_some_and(|f| f != econ_header) {
-        let _ = std::fs::rename(&econ_path, cfg.data.join(format!("economy.tsv.{}", unix_now())));
-    }
-    let econ_new = !econ_path.exists();
-    let econ_log = persist::appender(econ_path);
-    if econ_new {
-        let _ = econ_log.send(format!("{econ_header}\n"));
-    }
+    let econ_log = persist::rotating(cfg.data.join("economy.tsv"), &econ_header, 4 * MB, 2);
     // The residents' economy (`lw_kernel::world::watch`, S48): one line every ten minutes, apart
     // from the players' modes; and the abuse signals, each as it is raised. Logging only.
-    let res_path = cfg.data.join("economy-residents.tsv");
-    let res_new = !res_path.exists();
-    let res_log = persist::appender(res_path);
-    if res_new {
-        let _ = res_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::watch::RESIDENT_COLUMNS.join("\t")));
-    }
-    let abuse_path = cfg.data.join("abuse.tsv");
-    let abuse_new = !abuse_path.exists();
-    let abuse_log = persist::appender(abuse_path);
-    if abuse_new {
-        let _ = abuse_log.send(format!("unix_time\tworld_secs\t{}\n", lw_kernel::world::watch::FLAG_COLUMNS.join("\t")));
-    }
-    // The Market's history (`market_log`): every trade, and each hour's prices.
-    let trades_path = cfg.data.join("market-trades.tsv");
-    // A file with an older header (MKT-003 appended columns) is set aside whole.
-    let first = std::fs::read_to_string(&trades_path).ok().and_then(|t| t.lines().next().map(str::to_string));
-    if first.is_some_and(|f| f != crate::market_log::TRADES_HEADER.trim_end()) {
-        let _ = std::fs::rename(&trades_path, cfg.data.join(format!("market-trades.tsv.{}", unix_now())));
-    }
-    let trades_new = !trades_path.exists();
-    let trades_log = persist::appender(trades_path);
-    if trades_new {
-        let _ = trades_log.send(crate::market_log::TRADES_HEADER.to_string());
-    }
-    let prices_path = cfg.data.join("market-prices.tsv");
-    let prices_new = !prices_path.exists();
-    let prices_log = persist::appender(prices_path);
-    if prices_new {
-        let _ = prices_log.send(crate::market_log::PRICES_HEADER.to_string());
-    }
+    let res_log = persist::rotating(cfg.data.join("economy-residents.tsv"), &format!("unix_time\tworld_secs\t{}", lw_kernel::world::watch::RESIDENT_COLUMNS.join("\t")), 2 * MB, 2);
+    let abuse_log = persist::rotating(cfg.data.join("abuse.tsv"), &format!("unix_time\tworld_secs\t{}", lw_kernel::world::watch::FLAG_COLUMNS.join("\t")), 4 * MB, 2);
+    // The Market's history (`market_log`): every trade, each hour's prices, the 5-minute, hourly
+    // and daily statistics (MKT-005/006), and the starts (build and economy flags) to read them
+    // against.
+    let trades_log = persist::rotating(cfg.data.join("market-trades.tsv"), crate::market_log::TRADES_HEADER, 16 * MB, 2);
+    let prices_log = persist::rotating(cfg.data.join("market-prices.tsv"), crate::market_log::PRICES_HEADER, 8 * MB, 2);
     let mut prices = crate::market_log::Prices::default();
     let trade_ctx = crate::market_log::LogCtx { run: unix_now() as u64, world: world_name.clone(), build: lw_protocol::auth::BUILD.to_string(), econ: h.world.econ_cfg.describe() };
-    // MKT-005/006: per-thing statistics by 5-minute, hourly and daily window, and the starts
-    // (build and economy flags) to read them against.
-    let stats_path = cfg.data.join("market-stats.tsv");
-    let stats_new = !stats_path.exists();
-    let stats_log = persist::appender(stats_path);
-    if stats_new {
-        let _ = stats_log.send(crate::market_log::STATS_HEADER.to_string());
-    }
-    let events_path = cfg.data.join("market-events.tsv");
-    let events_new = !events_path.exists();
-    let events_log = persist::appender(events_path);
-    if events_new {
-        let _ = events_log.send(crate::market_log::EVENTS_HEADER.to_string());
-    }
+    let stats_log = persist::rotating(cfg.data.join("market-stats.tsv"), crate::market_log::STATS_HEADER, 32 * MB, 2);
+    let events_log = persist::rotating(cfg.data.join("market-events.tsv"), crate::market_log::EVENTS_HEADER, MB, 1);
     let _ = events_log.send(crate::market_log::start_line(unix_now() as i64, &trade_ctx));
     let mut stats = crate::market_log::Stats::default();
     if !dupes_text.is_empty() {
@@ -413,7 +371,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let (mut last_out, mut last_in, mut last_snaps) = (0u64, 0u64, 0u64);
     // Slow ticks go to the console and data/slow.log, so a freeze on someone's machine says
     // where the time went: in our own work (a phase is big) or outside it (a long gap).
-    let slow_log = cfg.data.join("slow.log");
+    // Capped like every other server file (500 lines a run, 1 MB, one old file kept).
+    let slow_log = persist::rotating(cfg.data.join("slow.log"), "", MB, 1);
     let mut prev_t0: Option<Instant> = None;
     let mut slow_logged = 0u32;
     // A restart announced by the release (see `lw_protocol::restart`): when, when players were
@@ -1230,10 +1189,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 h.world.tick, total, ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t4b, t5), ms(t5, t6), gap_ms, accounts.len(), h.world.monsters.len()
             );
             println!("  {line}");
-            use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&slow_log) {
-                let _ = writeln!(f, "{line}");
-            }
+            let _ = slow_log.send(format!("{line}\n"));
         }
 
         // 5. Sleep until the next tick. An overrun slides the schedule instead of catching up,

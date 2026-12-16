@@ -320,30 +320,96 @@ pub fn saver(path: PathBuf) -> Sender<String> {
     tx
 }
 
-/// A thread that adds text to the end of a file (a log), so the game loop never waits on disk.
-pub fn appender(path: PathBuf) -> Sender<String> {
+/// A capped log file (Austin's standing rule: every file the server writes is capped or
+/// rotated). On its own thread so the game loop never waits on disk; before a write would take the file past `max`
+/// bytes it becomes `<name>.1` (the old `.1` becomes `.2`, and so on; past `keep` the oldest is
+/// deleted) and a fresh file starts. A non-empty `header` line opens every fresh file, and a file
+/// found at start with another header (columns changed by a release) is rotated the same way,
+/// so no file mixes two layouts.
+pub fn rotating(path: PathBuf, header: &str, max: u64, keep: usize) -> Sender<String> {
+    let header = if header.is_empty() || header.ends_with('\n') { header.to_string() } else { format!("{header}\n") };
     let (tx, rx) = channel::<String>();
     std::thread::Builder::new()
-        .name("appender".into())
+        .name("rotating-log".into())
         .spawn(move || {
             use std::io::Write;
             if let Some(dir) = path.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
+            let first = std::fs::read_to_string(&path).ok().map(|t| t.lines().next().unwrap_or("").to_string());
+            if !header.is_empty() && first.is_some_and(|f| f != header.trim_end()) {
+                rotate(&path, keep);
+            }
+            let mut text_first = true;
             while let Ok(text) = rx.recv() {
-                let done = std::fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut f| f.write_all(text.as_bytes()));
-                if done.is_err() {
+                let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+                if size > 0 && size + text.len() as u64 > max {
+                    rotate(&path, keep);
+                }
+                let fresh = std::fs::metadata(&path).map_or(true, |m| m.len() == 0);
+                let body = if fresh && !header.is_empty() { format!("{header}{text}") } else { text };
+                let done = std::fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut f| f.write_all(body.as_bytes()));
+                if done.is_err() && text_first {
                     eprintln!("could not write to {}", path.display());
+                    text_first = false;
                 }
             }
         })
-        .expect("spawn appender");
+        .expect("spawn rotating log");
     tx
+}
+
+/// `<name>` -> `<name>.1` -> ... -> `<name>.<keep>`, the oldest deleted.
+fn rotate(path: &std::path::Path, keep: usize) {
+    let name = |k: usize| {
+        let mut p = path.as_os_str().to_owned();
+        p.push(format!(".{k}"));
+        PathBuf::from(p)
+    };
+    if keep == 0 {
+        let _ = std::fs::remove_file(path);
+        return;
+    }
+    let _ = std::fs::remove_file(name(keep));
+    for k in (1..keep).rev() {
+        let _ = std::fs::rename(name(k), name(k + 1));
+    }
+    let _ = std::fs::rename(path, name(1));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The standing rule: a capped log rotates past its size, keeps `keep` old files, opens
+    /// each fresh file with its header, and sets aside a file found with another header.
+    #[test]
+    fn capped_logs_rotate_and_keep_their_header() {
+        let dir = std::env::temp_dir().join(format!("lotl-rot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.tsv");
+        std::fs::write(&path, "old\theader\n1\n").unwrap();
+        let tx = rotating(path.clone(), "a\tb", 40, 2);
+        for k in 0..12 {
+            tx.send(format!("{k}\t{k}\n")).unwrap();
+        }
+        drop(tx);
+        // The thread drains and ends when the sender is gone.
+        for _ in 0..200 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            if std::fs::read_to_string(&path).is_ok_and(|t| t.contains("11\t11")) {
+                break;
+            }
+        }
+        let read = |p: &std::path::Path| std::fs::read_to_string(p).unwrap_or_default();
+        let now = read(&path);
+        assert!(now.starts_with("a\tb\n") && now.contains("11\t11") && now.len() <= 40, "{now:?}");
+        let one = read(&dir.join("t.tsv.1"));
+        assert!(one.starts_with("a\tb\n"), "{one:?}");
+        assert!(dir.join("t.tsv.2").exists() && !dir.join("t.tsv.3").exists(), "two old files kept");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The compatibility audit (integration review, register item 8): every design the game
     /// has, as a rolled copy or a stack, comes back bit for bit from a save line (worn, pack,

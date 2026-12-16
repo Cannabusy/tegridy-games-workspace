@@ -62,8 +62,9 @@ minutes, one line per mode: `unix_time, world_secs, mode`, then
 | normalized | ECON-012: gear listed on the Market with its rarity or enchantments wiped (`town::plain`) |
 
 The six ECON-012 columns come after `calendar_gold` and before the egg and pet columns. A server
-that finds `economy.tsv` with another header moves it aside to `economy.tsv.<unix time>` and starts
-a new file, so no file mixes two layouts. Items held by residents are on the resident line
+that finds `economy.tsv` with another header rotates it to `economy.tsv.1` and starts a new file,
+so no file mixes two layouts. Every server log is capped and rotated (REV-028; sizes in
+operations.md "Log files"). Items held by residents are on the resident line
 (`economy-residents.tsv`, `gear_held`). Items introduced by admin tools are the `admin` line.
 There is no restoration procedure yet, so nothing is counted as restored.
 
@@ -130,7 +131,8 @@ no owner (`PUBLIC`) counts on the permadeath row; `egg_listed` counts listings, 
   `buy_completed_secs` and `sell_completed_secs` (blank if this trade did not complete it),
   `taker` (`buy` or `sell`: the side that arrived and took the resting offer), `buyer_kind` and
   `seller_kind` (`human`, `resident`, `admin`), `world`, `build` and `econ` (the economy flags).
-  A file with an older header is moved aside to `market-trades.tsv.<unix time>` on start.
+  A file with an older header is rotated to `market-trades.tsv.1` on start (caps: operations.md
+  "Log files").
   The file names accounts, so it is private server data, not public analytics.
 - `market-stats.tsv` (MKT-005/006, 2026-12-16, P121 §30-§31): per thing, at the end of each
   5-minute (`5m`), hourly (`1h`) and daily (`1d`) window of the run: `trades, qty, gross, vwap,

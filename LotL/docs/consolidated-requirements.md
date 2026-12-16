@@ -242,7 +242,8 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | ECON-003 calculator | Economy panel: old live vs deployed rarity B, ore/bars, forge bars + essence + catalyst wait, finale |
 | S69 | ECON-010 dungeon coins | `--dungeon-coins` (off): clear coin stacks per §16 instead of kill pouches; pays 1.4-5x stage gold targets from D7 ([dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md)) |
 | S69 | ECON-005 profitability | Combat vs §17 in band only at D1-2, 9-730x over from D4; gathering 0.5-1.2x ([profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md)) |
-| S69 | ECON-012 item lifecycle | economy.tsv gains held carried/bank/escrow, consumed, destroyed, normalized; old-layout file moved aside |
+| S69 | ECON-012 item lifecycle | economy.tsv gains held carried/bank/escrow, consumed, destroyed, normalized; old-layout file rotated to `.1` |
 | S69 | MKT-003 trade records | market-trades.tsv carries every P121 §29 field (run-unique trade id, def key, net, orders and times, taker, participant kind, world, build, economy flags) |
 | S69 | MKT-005/006 Market statistics | market-stats.tsv per thing by 5m/1h/1d (every §30 statistic, thin/none marks, prices from trades only); market-events.tsv start lines |
 | S69 | MKT-007/008 Market reports | tools/market-report: spread and flipping table, shocks and dips table, informational |
+| S69 | PERSIST-013 capped logs (REV-028) | Every server log rotates at a cap and keeps 1-2 old files; a changed header rotates at start (replaces the old move-aside to `.<unix time>`); sizes in operations.md |

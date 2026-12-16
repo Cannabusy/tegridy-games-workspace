@@ -33,18 +33,18 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-Counts at this commit (240 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (241 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
-| P1 | 49 | 9 | 7 | 3 | 0 | 0 | 68 |
+| P1 | 50 | 9 | 7 | 3 | 0 | 0 | 69 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 18 | 13 | 17 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **140** | **44** | **48** | **5** | **2** | **1** | **240** |
+| **All** | **141** | **44** | **48** | **5** | **2** | **1** | **241** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -167,6 +167,7 @@ Notes:
 | PERSIST-010 | Asset paths under abuse (disconnects, deaths, replays, malformed and extreme requests) | CR S21 | P0 | Done | crates/kernel/tests/asset_paths.rs | 55b57f7 | Fuzz every gold and item path; books checked | Tests | S21 | - | - | active |
 | PERSIST-011 | Stress extremes: largest balances and prices, save and reload | CR S22 | P0 | Done | crates/kernel/tests/stress.rs | 55b57f7 | Extremes pass | Tests | docs/stability-pass-load-report.md | - | - | active |
 | PERSIST-012 | All death item removal and persistence decided by the server, transactional | CR A6 | P0 | Done | kernel | a8859c3 | Tests | Tests | S1, S7, S8 | - | - | active |
+| PERSIST-013 | Every file the server writes is capped or rotated (analysis logs too) | Austin's standing rule; REV-028 | P1 | Done | crates/server/src/persist.rs (`rotating`), game.rs | S69 | economy, market, items, abuse and slow logs rotate at a size cap and keep 1-2 old files; header change rotates at start | Tests | `capped_logs_rotate_and_keep_their_header`; caps in [operations.md](operations.md) "Log files" (at most ~227 MB per world) | Sizes are first picks; saves and backups are not logs | MKT-003, MKT-005, ECON-012 | active |
 
 ## CLIENT: client performance and loading
 
