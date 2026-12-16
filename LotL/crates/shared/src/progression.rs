@@ -202,13 +202,42 @@ pub const fn upgrade_metal(item_tier: u8) -> u8 {
 /// Austin's §6 shape (10 / 30 / 120 / 350 bars from Common to Divine), as shares of 510.
 pub const UPGRADE_SHAPE: [u32; 4] = [10, 30, 120, 350];
 
-/// The candidate's total bars, Common to Divine, by item tier T0-T10 (Untiered and anything
-/// above T10 as T10, to be set one by one): sized so that self-farming them at the candidate's
-/// measured advanced gathering rate of the tier's metal (`CANDIDATE_ORE_H`), two ore a bar
-/// (live smelting) and a coal a bar from cobalt up, takes Austin's §6 hours: T0 2 h, T1 2.5,
-/// T2 3, T3 3.5 (T1-T3 2-4 h), T4 5, T5 6, T6 7 (4-8 h), T7 10, T8 13 (8-15 h), T9 20 (15-25 h),
-/// T10 37.5 (25-50 h). `upgrade_hours` gives the hours; a test holds them in the bands.
-pub const UPGRADE_TOTAL_BARS: [u32; 11] = [480, 600, 720, 780, 1_070, 1_200, 800, 1_040, 1_360, 1_800, 3_380];
+/// The candidate's total bars and essence, Common to Divine, by item tier T0-T10 (Untiered and
+/// anything above T10 as T10, to be set one by one), sized to Austin's §6 hours for the player
+/// who pays them: T0 2 h, T1 2.5, T2 3, T3 3.5 (T1-T3 2-4 h), T4 5, T5 6, T6 7 (4-8 h), T7 10,
+/// T8 13 (8-15 h), T9 20 (15-25 h), T10 37.5 (25-50 h). 60% of the hours are bars (self-farmed
+/// at the candidate's advanced gathering rate of the tier's metal, `CANDIDATE_ORE_H`, two ore a
+/// bar and a coal a bar from cobalt up) and 40% essence (Austin 2026-12-16: essence is a real
+/// time cost, "15 essence is like a couple drops"), at the essence income of the payer
+/// (`payer_essence_h`). `upgrade_hours` gives the hours; a test holds them in the bands and
+/// the essence share at a third or more.
+pub const UPGRADE_TOTAL_BARS: [u32; 11] = [292, 364, 437, 470, 645, 720, 483, 628, 817, 1_081, 2_027];
+pub const UPGRADE_TOTAL_ESSENCE: [u32; 11] = [62, 77, 92, 108, 154, 218, 353, 588, 874, 1_512, 3_150];
+
+/// The player who pays for a tier's gear (forge, bench, blueprint): fresh, 700 kills an hour,
+/// at the ring where that tier drops (rings 5-20; below ring 5 essence hardly drops, 0-8% a
+/// kill, so the floor is ring 5). Its essence comes one a kill at the ring's chance
+/// (`loot::MATERIALS`): ring 5 77 an hour, ring 10 133, ring 20 210.
+pub const PAYER_RING: [u8; 11] = [5, 5, 5, 5, 5, 6, 9, 12, 15, 18, 20];
+pub const PAYER_KILLS_H: u32 = 700;
+/// The endgame kill rate the measurements also report (S42 back-to-back farming).
+pub const ENDGAME_KILLS_H: u32 = 2_600;
+
+/// Essence an active hour at `ring` and `kills_h` kills an hour.
+pub fn essence_h(ring: u8, kills_h: u32) -> f64 {
+    kills_h as f64 * crate::loot::MATERIALS[(ring.clamp(1, 20) - 1) as usize].2 as f64 / 100.0
+}
+
+/// The payer's essence an hour for gear of `item_tier`.
+pub fn payer_essence_h(item_tier: u8) -> f64 {
+    essence_h(PAYER_RING[(item_tier as usize).min(10)], PAYER_KILLS_H)
+}
+
+/// Self-farmed hours of one bar of `metal` at the candidate gathering rate (ore and coal).
+pub fn bar_hours(metal: u8) -> f64 {
+    let m = (metal as usize).min(item::METALS - 1);
+    crate::workshop::SMELT_ORE as f64 / CANDIDATE_ORE_H[m] as f64 + crate::workshop::smelt_coal(m as u8) as f64 / CANDIDATE_ORE_H[item::METALS] as f64
+}
 
 /// Ore an active hour for the advanced miner (Prospector 2 pieces) with `--gather-candidate`,
 /// measured by `econ_progression.rs` `measure_gathering` (2026-12-16): copper .. riftstone, coal.
@@ -220,10 +249,9 @@ pub const LIVE_ORE_H: [u32; item::METALS + 1] = [8_387, 6_741, 6_621, 6_107, 6_3
 /// Self-farmed hours for the candidate's whole Common-to-Divine upgrade of an `item_tier`
 /// piece: its bars' ore and coal at `CANDIDATE_ORE_H` (essence, a kill material, apart).
 pub fn upgrade_hours(item_tier: u8) -> f64 {
-    let m = upgrade_metal(item_tier) as usize;
     let bars: u32 = (1..=4).map(|to| upgrade_bars(item_tier, to)).sum();
-    let per_bar = crate::workshop::SMELT_ORE as f64 / CANDIDATE_ORE_H[m] as f64 + crate::workshop::smelt_coal(m as u8) as f64 / CANDIDATE_ORE_H[item::METALS] as f64;
-    bars as f64 * per_bar
+    let ess: u32 = (1..=4).map(|to| upgrade_essence(item_tier, to)).sum();
+    bars as f64 * bar_hours(upgrade_metal(item_tier)) + ess as f64 / payer_essence_h(item_tier)
 }
 
 /// The live forge's Common-to-Divine hours for the same piece: `workshop::forge_ore` iron ore
@@ -240,9 +268,16 @@ pub fn upgrade_bars(item_tier: u8, to: u8) -> u32 {
     (total * step + 255) / 510
 }
 
-/// Essence beside the bars (secondary material, from kills): a fifth of the bars, at least 1.
+/// No forge step or bench recipe asks for less essence than this: a handful of drops is not a
+/// cost (Austin 2026-12-16, "15 essence is like a couple drops").
+pub const ESSENCE_MIN: u32 = 20;
+
+/// Essence beside the bars: the tier's `UPGRADE_TOTAL_ESSENCE` split by `UPGRADE_SHAPE`, at
+/// least `ESSENCE_MIN`.
 pub fn upgrade_essence(item_tier: u8, to: u8) -> u32 {
-    (upgrade_bars(item_tier, to) / 5).max(1)
+    let total = UPGRADE_TOTAL_ESSENCE[(item_tier as usize).min(10)];
+    let step = UPGRADE_SHAPE[(to.clamp(1, 4) - 1) as usize];
+    ((total * step + 255) / 510).max(ESSENCE_MIN)
 }
 
 // ---- Recipes and scrap by tier (Austin 2026-12-16; candidates, off) --------------------------
@@ -256,30 +291,61 @@ pub fn upgrade_essence(item_tier: u8, to: u8) -> u32 {
 // that has one, else its bench recipe) and of the forge path its rarity took. Every number is
 // Claude's candidate for Austin's review.
 
-/// Bench bars as a percent of the tier's whole Common-to-Divine upgrade (`UPGRADE_TOTAL_BARS`):
-/// a Common piece costs about what its first two forge steps do.
-pub const BENCH_BARS_PCT: u32 = 8;
-/// The bench's kill materials (herb, iron ore, essence) under the candidate, x the live recipe.
-pub const BENCH_MATERIALS_X: u32 = 2;
+/// The bench under the candidate: a Common piece costs this percent of the tier's whole
+/// Common-to-Divine bars and essence, so it keeps the upgrade's 60/40 split of hours between
+/// bars and essence (T1 about half an hour of inputs, T6 an hour, T10 5.6 hours).
+pub const BENCH_PCT: u32 = 15;
 
-/// The workbench under `--recipe-candidate`: kill materials, and bars of the tier's metal in
-/// place of the live ingots (`workshop::bench_ingots`).
+/// The workbench under `--recipe-candidate`: bars of the tier's metal and essence, no herb and
+/// no Iron Ore (Austin 2026-12-16: "crafting cost still says iron ore instead of ingots").
 pub fn bench_cost(item_tier: u8) -> (crate::workshop::Cost, (u8, u32)) {
-    let m = crate::workshop::bench_cost(item_tier).map(|n| n * BENCH_MATERIALS_X);
-    let bars = (UPGRADE_TOTAL_BARS[(item_tier as usize).min(10)] * BENCH_BARS_PCT / 100).max(5);
-    (m, (upgrade_metal(item_tier), bars))
+    let t = (item_tier as usize).min(10);
+    let bars = (UPGRADE_TOTAL_BARS[t] * BENCH_PCT / 100).max(5);
+    let ess = (UPGRADE_TOTAL_ESSENCE[t] * BENCH_PCT / 100).max(ESSENCE_MIN);
+    ([0, 0, ess], (upgrade_metal(item_tier), bars))
 }
 
-/// Station upgrades under `--recipe-candidate`: the live materials x3, plus bars: tier 2 takes
-/// 60 iron bars, tier 3 (the forge's Divine, the bench's T5-T10) 200 gold bars.
-pub fn station_upgrade_cost(station: u8, to: u8) -> (crate::workshop::Cost, (u8, u32)) {
-    let m = crate::workshop::upgrade_cost(station, to).map(|n| n * 3);
-    (m, if to >= 3 { (3, 200) } else { (1, 60) })
+/// Station tier upgrades under `--recipe-candidate` (Austin 2026-12-16: "upgrading tier should
+/// just cost a shit ton of essence ... it should take dedication"): essence and bars only.
+/// Tier 2 is paid by a character at ring 5 (77 essence an hour fresh): 1,000 essence is 13 h,
+/// 600 iron bars 2.7 h, 15.7 h in all. Tier 3 (the forge's Divine, the bench's T5-T10) at ring
+/// 10 (133 an hour fresh): 4,000 essence 30 h, 1,500 gold bars 7.5 h, 37.6 h. Plus the timer.
+pub const STATION_ESSENCE: [u32; 2] = [1_000, 4_000];
+pub const STATION_BARS: [(u8, u32); 2] = [(1, 600), (3, 1_500)];
+/// The ring each station tier's payer plays (essence income).
+pub const STATION_PAYER_RING: [u8; 2] = [5, 10];
+
+pub fn station_upgrade_cost(_station: u8, to: u8) -> (crate::workshop::Cost, (u8, u32)) {
+    let k = (to >= 3) as usize;
+    ([0, 0, STATION_ESSENCE[k]], STATION_BARS[k])
 }
 
-/// Blueprints (Untiered pieces) under `--recipe-candidate`: ingots x5, essence x3 of the row.
+/// Blueprints (Untiered pieces) under `--recipe-candidate`: ingots x5 of the row, and essence
+/// for at least 40% of the hours (payer at ring 20, `payer_essence_h(10)`), never less than
+/// x10 of the row.
 pub const BLUEPRINT_INGOTS_X: u32 = 5;
-pub const BLUEPRINT_ESSENCE_X: u32 = 3;
+pub const BLUEPRINT_ESSENCE_X: u32 = 10;
+
+pub fn blueprint_cost(bp: &crate::workshop::Blueprint) -> (u32, u32) {
+    let ingots = bp.ingots as u32 * BLUEPRINT_INGOTS_X;
+    let bar_h = ingots as f64 * bar_hours(bp.metal);
+    let ess = (bar_h * 2.0 / 3.0 * payer_essence_h(10)).ceil() as u32;
+    (ingots, ess.max(bp.essence as u32 * BLUEPRINT_ESSENCE_X))
+}
+
+/// Gathering tools under `--recipe-candidate`: no Iron Ore. The first pickaxe and rod take
+/// 20 herb (ring 1 drops herb on 12% of kills; essence not at all); every other tool 25 bars a
+/// tier of its own metal (the live ingot metal) and 40 essence a tier.
+pub fn tool_cost(kind: u8, tier: u8) -> (crate::workshop::Cost, Option<(u8, u32)>) {
+    let (_, ingots) = crate::workshop::tool_cost(kind, tier);
+    if tier == 0 { ([20, 0, 0], None) } else { ([0, 0, 40 * tier as u32], ingots.map(|(m, _)| (m, 25 * tier as u32))) }
+}
+
+/// `--kill-ore-candidate`: kills drop Iron Ore this percent as often as live (ring 5 15% a kill
+/// becomes 3%), and bosses' big material stacks keep this percent of their ore. Live, an
+/// endgame character (2,600 kills an hour) picks up 210-390 iron ore an hour from kills alone,
+/// next to the 425-475 an hour iron mining band; with this, 42-78.
+pub const KILL_ORE_PCT: u32 = 20;
 
 /// Scrapping under `--scrap-candidate` gives back this percent of the item's recipe (live 15).
 pub const SCRAP_PCT_CANDIDATE: u32 = 5;
@@ -302,13 +368,16 @@ pub struct EconConfig {
     pub recipes: bool,
     /// Scrap gives back `SCRAP_PCT_CANDIDATE` of the item's own recipe (`--scrap-candidate`).
     pub scrap: bool,
+    /// Kills drop Iron Ore this percent as often, bosses' big stacks this percent as large
+    /// (`--kill-ore-candidate`): kill ore otherwise rivals the mining band (GATH-002).
+    pub kill_ore_pct: Option<u32>,
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT) };
 
     pub fn is_live(&self) -> bool {
         *self == Self::LIVE
@@ -325,6 +394,7 @@ impl EconConfig {
             boss_rarity: b.then_some(&RARITY_B_BOSS),
             recipes: on("--recipe-candidate"),
             scrap: on("--scrap-candidate"),
+            kill_ore_pct: on("--kill-ore-candidate").then_some(KILL_ORE_PCT),
         }
     }
 
@@ -347,6 +417,9 @@ impl EconConfig {
         }
         if self.scrap {
             v.push(format!("scrap {}% of the recipe", SCRAP_PCT_CANDIDATE));
+        }
+        if let Some(p) = self.kill_ore_pct {
+            v.push(format!("kill ore {p}%"));
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
@@ -401,10 +474,15 @@ impl EconConfig {
     /// A blueprint's ingots and essence.
     pub fn blueprint(&self, bp: &crate::workshop::Blueprint) -> (u32, u32) {
         if self.recipes {
-            (bp.ingots as u32 * BLUEPRINT_INGOTS_X, bp.essence as u32 * BLUEPRINT_ESSENCE_X)
+            blueprint_cost(bp)
         } else {
             (bp.ingots as u32, bp.essence as u32)
         }
+    }
+
+    /// A gathering tool (pickaxe or rod) of `tier`.
+    pub fn tool(&self, kind: u8, tier: u8) -> (crate::workshop::Cost, Option<(u8, u32)>) {
+        if self.recipes { tool_cost(kind, tier) } else { crate::workshop::tool_cost(kind, tier) }
     }
 
     /// What `g` took to make (S61): kill materials, its making's bars (its blueprint if it is
@@ -434,7 +512,10 @@ impl EconConfig {
     pub fn scrap_back(&self, g: crate::item::Gear, blueprints: &[crate::workshop::Blueprint]) -> Option<(crate::workshop::Cost, [Option<(u8, u32)>; 2])> {
         let mut back = crate::workshop::scrap_yield(g)?;
         let it = item::item(g)?;
-        if self.scrap {
+        // UPG-006: the candidate recipes have no herb or ore, so the live scrap (a share of the
+        // old herb-and-ore recipe) would make them from nothing; with them, scrap follows the
+        // recipe too.
+        if self.scrap || self.recipes {
             let (m, b1, b2) = self.recipe_of(g, blueprints)?;
             let pct = |n: u32| n * SCRAP_PCT_CANDIDATE / 100;
             let mut bars = [b1.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0), b2.map(|(k, n)| (k, pct(n))).filter(|b| b.1 > 0)];
@@ -456,7 +537,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 6] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate"];
+    pub const FLAGS: [&'static str; 7] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate"];
 }
 
 #[cfg(test)]
@@ -522,6 +603,25 @@ mod tests {
             let (lo, hi) = bands[t as usize];
             assert!(h >= lo && h <= hi, "T{t}: {h:.1} h outside {lo}-{hi}");
             assert!(live_upgrade_hours(t) < 1.0, "live T{t} is under an hour of mining");
+            // Essence is at least a third of the hours (REVIEW-CHARTER §3.4).
+            let ess: u32 = (1..=4).map(|to| upgrade_essence(t, to)).sum();
+            assert!(ess as f64 / payer_essence_h(t) >= h / 3.0, "T{t}: essence share");
+            // The bench: bars and essence only, essence a third or more of its hours.
+            let (m, (metal, bars)) = bench_cost(t);
+            assert_eq!((m[0], m[1]), (0, 0), "T{t}: no herb or Iron Ore on the bench");
+            let bench_h = bars as f64 * bar_hours(metal) + m[2] as f64 / payer_essence_h(t);
+            assert!(m[2] as f64 / payer_essence_h(t) >= bench_h / 3.0, "T{t}: bench essence share");
+        }
+        // Station tiers: no ore, 10+ h for tier 2 and 30+ h for tier 3 for their payer.
+        for to in [2u8, 3] {
+            let (m, (metal, bars)) = station_upgrade_cost(0, to);
+            assert_eq!((m[0], m[1]), (0, 0));
+            let ess_h = m[2] as f64 / essence_h(STATION_PAYER_RING[(to - 2) as usize], PAYER_KILLS_H);
+            let h = ess_h + bars as f64 * bar_hours(metal);
+            assert!(h >= if to == 2 { 10.0 } else { 30.0 } && ess_h >= h / 3.0, "station tier {to}: {h:.1} h");
+        }
+        for t in 0..4u8 {
+            assert_eq!(tool_cost(crate::item::PICKAXE, t).0[1], 0, "no Iron Ore on tools");
         }
     }
 

@@ -4512,6 +4512,7 @@ impl World {
     fn roll_loot(&mut self, who: u32, k: &KillLoot, salt: u64) {
         let (tick, seed, idx, tier, at, pocket) = (self.tick, self.cfg.seed, k.idx, k.tier, k.at, k.pocket);
         let lucky = self.chars[who as usize].loot_pct();
+        let kill_ore = self.econ_cfg.kill_ore_pct;
         let c = &mut self.chars[who as usize];
         // Monsters pay no gold, to anyone. Gold comes from the daily login reward, the rare
         // Gold Pouch, real-money purchases and (later) the battle pass, and moves between
@@ -4525,7 +4526,12 @@ impl World {
         let visitor = c.kind == Kind::Visitor;
         let mut mats = [0u32; 3];
         for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
-            if below(rr, 100) < pct {
+            let hit = match kill_ore.filter(|_| item == ORE) {
+                // S62 candidate (`--kill-ore-candidate`, off): Iron Ore drops far less often.
+                Some(keep) => below(rr, 10_000) < pct * keep,
+                None => below(rr, 100) < pct,
+            };
+            if hit {
                 mats[item] += 1;
             }
         }
@@ -4533,7 +4539,11 @@ impl World {
         if k.boss || k.final_boss {
             let extra = boss_materials(tier, k.event, k.final_boss, mix(r ^ 0xB055));
             for m in 0..3 {
-                mats[m] += (tn::pct(extra[m] as i64, mats_pct as i32) * boss_mats_pct / 100).clamp(0, item::STACK_MAX as i64 * 4) as u32;
+                let mut n = (tn::pct(extra[m] as i64, mats_pct as i32) * boss_mats_pct / 100).clamp(0, item::STACK_MAX as i64 * 4) as u32;
+                if let Some(keep) = kill_ore.filter(|_| m == ORE) {
+                    n = n * keep / 100;
+                }
+                mats[m] += n;
             }
         }
         if !visitor {

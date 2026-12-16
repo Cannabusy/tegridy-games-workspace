@@ -4416,6 +4416,29 @@ sent) and `--mouse X,Y`. Not deployed.
   "36 tiles" no longer reads "36tiles".
 - Not deployed.
 
+## 2026-12-16: S62 crafting in bars and essence (REV-004 return; candidates, off)
+
+- Austin 07:04 UTC: "crafting cost still says iron ore instead of ingots ... upgrading tier should
+  just cost a shit ton of essence". All in `progression.rs`: `UPGRADE_TOTAL_BARS`/`_ESSENCE`
+  (60/40 of §6 hours for the at-level payer, `PAYER_RING`), `ESSENCE_MIN` 20, `BENCH_PCT` 15,
+  `STATION_ESSENCE` [1,000, 4,000] + `STATION_BARS` [600 iron, 1,500 gold], `blueprint_cost`,
+  `tool_cost`; `EconConfig::tool` added (kernel and client). New `--kill-ore-candidate`
+  (`KILL_ORE_PCT` 20) in `world.rs` `roll_loot`.
+- Headless `--station scrap@K` picks pack slot K on the Scrap tab (for screenshots).
+- Doc, tables, screenshots: [docs/crafting-hours-s62-2026-12-16.md](docs/crafting-hours-s62-2026-12-16.md).
+
+## 2026-12-16: REV-007, crafting in ingots and essence switched on
+
+S62 approved; `--upgrade-candidate --recipe-candidate --scrap-candidate --kill-ore-candidate`
+added to deploy/server.args. Ships with the next release, which waits for a passing UI batch.
+
+## 2026-12-16: S63 UPG-006, no crafting loops under the deployed flags
+
+`crates/kernel/tests/econ_loops.rs` checks scrap against the recipe for every design and rarity
+under all eight crafting-flag combinations, shop-then-scrap arbitrage, rarity bypass and reroll
+limits, plus a craft-and-scrap loop through the world. Fix: `--recipe-candidate` now also makes
+scrap follow the recipe (`EconConfig::scrap_back`); the deployed flags (scrap on) are unchanged.
+The live findings are listed in [docs/econ-loops-upg006-2026-12-16.md](docs/econ-loops-upg006-2026-12-16.md).
 ## 2026-12-16: UI batch 3b, Market, Shop, Bank, Prestige, Character mode, Pets; HUD gold
 
 - Market (`trade::exchange`): gold as a title note; offer cards with a dashed empty cell and

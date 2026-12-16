@@ -699,7 +699,7 @@ fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         }
         let it = item::item(made)?;
         c.text(&art.body, x + 74, ry + 4, &it.name(), if known { FROST } else { MUTE });
-        let (cost, ingots) = ws::tool_cost(kind, t);
+        let (cost, ingots) = g.workshop.econ.tool(kind, t);
         let needs = mat_needs(g, have, cost, ingots);
         needs_inline(c, small, x + 74, ry + 32, w - 74 - 112, &needs);
         if button(c, small, ev, x + w - 24 - crate::ui::ROW_W, ry + 16, crate::ui::ROW_W, crate::ui::ROW_H, "Craft", known && room && all_met(&needs)) {
@@ -780,6 +780,11 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
 /// station and open its window (`forge:look` and so on: only walk there, to see it).
 pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
     let (which, look) = which.split_once(':').map_or((which, false), |(w, _)| (w, true));
+    // `scrap@K`: the Scrap tab with pack slot K picked, to show what it gives back.
+    let (which, pick) = which.split_once('@').map_or((which, None), |(w, k)| (w, k.parse::<u8>().ok()));
+    if let Some(k) = pick {
+        g.workshop.scrap = Some(k);
+    }
     if which == "scrap" {
         g.workshop.slot = SCRAP_TAB;
     }
