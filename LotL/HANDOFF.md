@@ -5070,3 +5070,6 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   - Restarted the server: 60 bots got back in, 0 refused.
 - CLIENT-007 is still blocked: it needs a Windows launch and its startup.log, which the cloud
   container cannot produce.
+- PERSIST-008: the crash-at-any-tick test now also covers a station upgrade paid with
+  materials, a login-calendar reward and a mode conversion at the Fatekeeper. Each tick's
+  snapshot restores to the live money supply and gear count.

@@ -2436,6 +2436,35 @@ mod handover_tests {
         assert!(h.world.chars[a as usize].pack.contains(&armor), "the direct trade went through");
         assert!(h.world.vaults[a as usize].contains(&sword), "the deposit went through");
         assert!(h.world.chars[a as usize].bank > 5_000_000, "the sale paid");
+        // Crafting: Bo upgrades the forge at the anvil, paying materials (burned through the
+        // ledger), and the upgrade's timer starts.
+        {
+            use lw_kernel::config::{ESSENCE, ORE};
+            use lw_kernel::workshop as ws;
+            for (k, n) in [(ORE, 400u32), (ESSENCE, 200)] {
+                let given = h.world.chars[b as usize].give_stock(k, n);
+                h.world.ledger.minted[k] += given as u64;
+            }
+            h.world.step();
+            check_tick(&h, &accounts, &owners, &extras, "materials in");
+            h.world.chars[b as usize].pos = ws::anvil(&h.world.terrain);
+            h.world.command(b, Command::Workshop { op: ws::OP_UPGRADE, a: ws::FORGE, b: 0 });
+            h.world.step();
+            assert_eq!(h.world.workshop(b).upgrading, Some(ws::FORGE), "the upgrade started");
+            check_tick(&h, &accounts, &owners, &extras, "station upgrade paid");
+        }
+        // A reward: the login calendar pays Bo.
+        h.world.today = 20_000;
+        assert!(h.world.login_day(b).is_some(), "the calendar paid");
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "calendar reward");
+        // A mode conversion at the Fatekeeper.
+        h.world.chars[b as usize].pos = lw_kernel::town::station_at(h.world.terrain.lobby(), lw_kernel::town::INSURANCE);
+        let converted = h.world.switch_mode(b).is_ok();
+        h.world.step();
+        check_tick(&h, &accounts, &owners, &extras, "mode conversion");
+        h.world.chars[b as usize].pos = h.world.town;
+        h.world.step();
         // Loot: a bag with coins and gear at Bo's feet, then picked up.
         h.world.restore_bags(b, &[lw_kernel::world::bag_store::SavedBag { secs: 90, items: [item::weapon(lw_kernel::class::KNIGHT, 6), item::coins(40_000), 0, 0, 0, 0, 0, 0], ids: [0; 8] }]);
         h.world.step();
@@ -2470,6 +2499,7 @@ mod handover_tests {
         assert_eq!(h3.world.chars[a3 as usize].pack, lost_before, "the pack as it was after the death");
         assert!(lost_before.iter().all(|&g| g == 0 || item::coins_of(g).is_some()), "the unequipped pack was lost");
         assert_eq!(h3.world.chars[a3 as usize].equip, h.world.chars[a as usize].equip, "worn gear kept");
+        assert!(converted, "the conversion went through");
         assert!(snapshots >= 18);
     }
 
