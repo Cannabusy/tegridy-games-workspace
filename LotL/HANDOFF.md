@@ -4532,6 +4532,12 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S67 GATH-006, fishing value re-evaluated
+
+Realistic T6 fishing is ~1.37M reference value an hour (route-limited; the 3.75M was continuous),
+1.2-1.8x mining only with T0 tools and 0.24-0.8x from T1. No change.
+Doc: [docs/fishing-value-gath006-2026-12-16.md](docs/fishing-value-gath006-2026-12-16.md).
+
 ## 2026-12-16: S67 GATH-004, optimized gathering within 1.5x
 
 Reachable optimized mining is 1.32-1.44x ordinary (gear: Prospector 2, +15%, the only gathering
