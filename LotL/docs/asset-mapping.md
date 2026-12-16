@@ -338,6 +338,11 @@ status/poisoned, status/frozen-chill, arcane/time-stop, status/petrified, status
 holy/divine-beam (was the older Holy Nova / Dark Spell / Heaven's Fury sheets). Bolt Case
 icons 0-6 = craftpix-net-912769 arrow-and-bolt icons Icon26, 28, 30, 35, 37, 39, 42.
 
+FX-008/009 (2026-12-16): gun rounds = PVFX scifi/bullet-tracer tinted (ROUNDS in
+`tools/import_vfx.py`); warp = scifi/teleport-beam, sparkle = holy/holy-heal (whitened); the
+special uniques' shots = UNIQUES in `tools/import_vfx.py` (item, effect, tint), files
+`fx/Ut*.png`. All PVFX Foundry, CC0. Full gap list: [missing-art-register.md](missing-art-register.md).
+
 Status icons (2026-12-16, for the HUD buff row): `content/sprites/ui/status.png`, one 32 x 32
 cell per `lw_shared::status` id in id order, with `status.json` (`cell`, `ids`). Each is the
 fullest frame of a PVFX (CC0) effect; the mapping is the ICONS list in

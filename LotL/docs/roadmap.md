@@ -172,6 +172,9 @@ rows /25, plan rows /20, a blueprint uses up its plan; a named piece 36-127 h fr
 blueprint 1.02-1.67x of that. Waits on the reviewer. See
 [ut-rare-rev019-2026-12-16.md](ut-rare-rev019-2026-12-16.md). Not deployed.
 
+**Tech art stream (2026-12-16):** BUG-005 proven in game; FX-008 code-drawn rounds, warp and
+sparkle replaced; FX-009 own looks for 29 special uniques; FX-013 missing-art register.
+
 **S58 review round 1 (2026-12-16, protocol 122):** element hit/cast art, muzzle flashes, self
 status loops, status marks on enemies and players (new snapshot tail), Bolt Case icons, FX-006
 sheets; matrix 0 placeholder, 0 procedural. Waiting on the reviewer.

@@ -69,24 +69,28 @@
  "warp": {
   "file": "props/warp.png",
   "frames": 12,
-  "w": 24,
-  "h": 56,
+  "w": 48,
+  "h": 70,
   "anchor": [
-   12,
-   52
+   24,
+   64
   ],
-  "fps": 20
+  "fps": 17,
+  "tiles": 2.9,
+  "secs": 0.72
  },
  "sparkle": {
   "file": "props/sparkle.png",
-  "frames": 10,
-  "w": 32,
-  "h": 40,
+  "frames": 20,
+  "w": 59,
+  "h": 81,
   "anchor": [
-   16,
-   30
+   29,
+   72
   ],
-  "fps": 18
+  "fps": 12,
+  "tiles": 2.0,
+  "secs": 1.6
  },
  "coins": {
   "file": "props/coins.png",

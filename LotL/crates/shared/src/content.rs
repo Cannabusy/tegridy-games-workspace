@@ -714,6 +714,8 @@ pub struct WeaponFx {
     pub enchant: Option<u8>,
     /// A variant the weapon must be (`item::WEAPON_VARIANTS`, its number within the family).
     pub variant: Option<u8>,
+    /// One item (its `items.json` key): a special unique's own look (FX-009).
+    pub item: Option<String>,
     pub shot: u16,
 }
 
@@ -738,7 +740,8 @@ fn read_weapon_fx(o: &Json, shots: &[&str]) -> Result<WeaponFx, String> {
         ),
     };
     let shot = find(shots, o, "shot", "shot")? as u16;
-    Ok(WeaponFx { family, tiers, enchant, variant, shot })
+    let item = o.get("item").and_then(Json::str).map(str::to_string);
+    Ok(WeaponFx { family, tiers, enchant, variant, item, shot })
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -1343,6 +1346,11 @@ impl Content {
             if fx.shot as usize >= self.shots.len() {
                 return Err("world.json: weapon_fx names a shot that does not exist".into());
             }
+            if let Some(k) = &fx.item {
+                if !crate::item::all_defs().into_iter().any(|d| crate::item::def_key(d).as_deref() == Some(k.as_str())) {
+                    return Err(format!("world.json: weapon_fx {}: no item \"{k}\"", i + 1));
+                }
+            }
             if !owns.iter().any(|&own| self.flies_like(fx.shot, own)) {
                 let names: Vec<&str> = owns.iter().map(|&o| self.shot(o).id.as_str()).collect();
                 return Err(format!("world.json: weapon_fx {}: shot \"{}\" must fly like {:?} (speed, life_ticks, radius, path, pierce)", i + 1, self.shot(fx.shot).id, names));
@@ -1395,12 +1403,15 @@ impl Content {
     /// `own` (the class's shot), else `own`.
     pub fn weapon_shot(&self, weapon: crate::item::Gear, own: u16) -> u16 {
         let Some(it) = crate::item::item(weapon).filter(|it| it.slot == crate::item::WEAPON) else { return own };
+        // Only worked out when a rule names an item (the special uniques' own looks).
+        let key = std::cell::OnceCell::new();
         self.weapon_fx
             .iter()
             .find(|fx| {
                 fx.family == it.kind
                     && (fx.tiers.0..=fx.tiers.1).contains(&it.tier) && fx.enchant.is_none_or(|e| it.mods.ench.iter().any(|x| x.kind == e))
                     && fx.variant.is_none_or(|v| v == it.mods.variant)
+                    && fx.item.as_deref().is_none_or(|k| key.get_or_init(|| crate::item::def_key(crate::item::def_id(weapon))).as_deref() == Some(k))
                     && self.flies_like(fx.shot, own)
             })
             .map_or(own, |fx| fx.shot)
@@ -1874,6 +1885,9 @@ impl Content {
                 if let Some(e) = fx.enchant {
                     f.push(("enchant", s(crate::item::ENCHANTS[e as usize % crate::item::ENCHANTS.len()].name)));
                 }
+                if let Some(k) = &fx.item {
+                    f.push(("item", s(k)));
+                }
                 f.push(("shot", s(&self.shots[fx.shot as usize % self.shots.len()].id)));
                 obj(f)
             })
@@ -2045,6 +2059,10 @@ mod weapon_fx_tests {
         assert_eq!(id(c.weapon_shot(gs, c.player_shots[crate::shot::GREAT_CLEAVE as usize])), "great-cleave-emerald");
         // Not a weapon: its own shot.
         assert_eq!(c.weapon_shot(item::armor(2, 3), rifle), rifle);
+        // FX-009: a special unique wears its own look; its family's other weapons do not.
+        let ut = item::def_gear(item::all_defs().into_iter().find(|&d| item::def_key(d).as_deref() == Some("rifle-final-directive")).unwrap());
+        assert_eq!(id(c.weapon_shot(ut, rifle)), "ut-final-directive-round");
+        assert_eq!(id(c.weapon_shot(item::weapon(2, 3), rifle)), "rifle-round");
         // Round trip.
         let again = Content::parse(&c.to_files()).unwrap();
         assert_eq!(again.weapon_fx, c.weapon_fx);
