@@ -835,6 +835,18 @@ fn bag_ttl(items: &[Gear], secs_: i32) -> u32 {
 }
 
 /// What a dying monster's loot table needs to know, for each character who rolls it.
+/// LOOT-003 sources (`World::loot_log`): an ordinary kill, a realm elite (a lair's boss), a
+/// dungeon's boss or miniboss, a world event boss, the Abyss's last boss, the general Untiered
+/// pool (event and last boss), and dungeon table rows or content pools.
+pub const LOOT_SRC_ORDINARY: u8 = 0;
+pub const LOOT_SRC_ELITE: u8 = 1;
+pub const LOOT_SRC_DUNGEON_BOSS: u8 = 2;
+pub const LOOT_SRC_EVENT: u8 = 3;
+pub const LOOT_SRC_FINAL: u8 = 4;
+pub const LOOT_SRC_UT_POOL: u8 = 5;
+pub const LOOT_SRC_TABLE: u8 = 6;
+pub const LOOT_SRC_NAMES: [&str; 7] = ["ordinary kill", "realm elite", "dungeon boss", "event boss", "Abyss last boss", "Untiered pool", "dungeon table / pool"];
+
 struct KillLoot {
     idx: u32,
     tier: u8,
@@ -1245,6 +1257,9 @@ pub struct World {
     /// S59 candidates (rarity by danger, gathering scale, forge upgrades in bars), all off by
     /// default (`progression::EconConfig::LIVE`); set by the server's `--*-candidate` flags.
     pub econ_cfg: crate::progression::EconConfig,
+    /// LOOT-003 measurement only (None in play): every kill's loot before the mode multiplier,
+    /// as (source, danger, looter's loot percent, resident, item); `LOOT_SRC_*` name the sources.
+    pub loot_log: Option<Vec<(u8, u8, u32, bool, item::Gear)>>,
     pub tick: u32,
     pub side: Fx,
     pub terrain: Terrain,
@@ -1715,6 +1730,7 @@ impl World {
             loot: &crate::loot::LIVE,
             egg_cfg: crate::pet::EGG_LIVE,
             econ_cfg: crate::progression::EconConfig::LIVE,
+            loot_log: None,
             map_rev: 0,
             cfg,
             content,
@@ -4670,6 +4686,27 @@ impl World {
         if !content.pool_rolls.is_empty() {
             let place = crate::loot::KillPlace { kind: k.kind, boss: k.boss || k.final_boss, region: dungeon.is_none().then(|| self.terrain.zone(at)), dungeon, event: k.event };
             crate::loot::pool_drops(cfg, &content.pools, &content.pool_rolls, &place, lucky, luck, g, &mut own);
+        }
+        if let Some(log) = self.loot_log.as_mut() {
+            let main = if k.final_boss {
+                LOOT_SRC_FINAL
+            } else if k.event > 0 {
+                LOOT_SRC_EVENT
+            } else if k.boss && pocket == 255 {
+                LOOT_SRC_ELITE
+            } else if k.boss {
+                LOOT_SRC_DUNGEON_BOSS
+            } else {
+                LOOT_SRC_ORDINARY
+            };
+            let resident = self.chars[who as usize].kind != Kind::Visitor;
+            for (n, &id) in drops.iter().enumerate().filter(|&(_, &id)| id != 0) {
+                let src = if n == 4 && k.event > 0 || n == 4 && k.final_boss { LOOT_SRC_UT_POOL } else { main };
+                log.push((src, k.danger.max(tier), lucky, resident, id));
+            }
+            for &id in &own {
+                log.push((LOOT_SRC_TABLE, k.danger.max(tier), lucky, resident, id));
+            }
         }
         for m in (0..3).filter(|&m| mats[m] > 0) {
             self.drop_material(who, at, m as u8, mats[m]);

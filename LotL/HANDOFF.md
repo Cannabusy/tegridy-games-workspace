@@ -4439,3 +4439,11 @@ under all eight crafting-flag combinations, shop-then-scrap arbitrage, rarity by
 limits, plus a craft-and-scrap loop through the world. Fix: `--recipe-candidate` now also makes
 scrap follow the recipe (`EconConfig::scrap_back`); the deployed flags (scrap on) are unchanged.
 The live findings are listed in [docs/econ-loops-upg006-2026-12-16.md](docs/econ-loops-upg006-2026-12-16.md).
+
+## 2026-12-16: S63 LOOT-003, loot by source
+
+`World::loot_log` (Option, None in play; `LOOT_SRC_*` in world.rs) records every kill's loot
+by source for measurement; `kernel/tests/loot_sources.rs` proves it changes nothing and its
+ignored test prints a world's loot by source, live and deployed. Finding: realm elites (lair
+bosses on the boss profile) were two-thirds of live guide value. Report:
+[docs/loot-sources-loot003-2026-12-16.md](docs/loot-sources-loot003-2026-12-16.md).
