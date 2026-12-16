@@ -187,3 +187,6 @@ serial tests; then a real-socket run on a fresh temporary data folder. That run 
 with connection drops for 45 s, then `kill -9`, `--scan-items` (no id twice), a restart on the
 same saves, 60 bots back in, and a second scan. `--quick` skips the socket run. The bots share
 the machine with the server, so their tick numbers are a smoke check, not a capacity claim.
+The release workflow's `run_tests` already runs every test in quick mode's list (`cargo test`),
+so quick mode needs no CI job of its own. Run the full suite (with the socket run) before any
+release that changes persistence, save fields or the protocol (REV-053).
