@@ -4934,7 +4934,7 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
 
 - tools/valuation/acquisition.py, run in audit package step 4b and with a `--test`, writes
   `dr08_specific_item_acquisition.csv`. Each row is one design, rarity and profile (fresh D8,
-  intermediate D14, endgame D20): 8,118 rows of mean, median, p90 and p99.
+  intermediate D14, endgame D20): 8,118 rows (7,776 after leaving out retired designs, see the DR-02 section) of mean, median, p90 and p99.
 - Sources combined: realm kills, dungeon bosses, event bosses and the Abyss add up as drops; the
   forge (bench, steps, catalyst wait) competes with them.
 - Also written: `dr08_untiered_pool_candidates.csv`, the 49 pieces only the event pool gives,
@@ -4946,3 +4946,37 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
     into the thousands;
   - Riftbolt Case, Order's End and The Last Barricade come only from holiday events.
 - Analysis only.
+
+## 2026-12-16: S70 DR-02, Market rarity behind `--market-rarity` (protocol 127)
+
+- This is Austin's decision 2 as agreed with stream A (docs/market-normalization-review.md §4,
+  "Built"). PROTOCOL is now 127.
+- Shared code: `town::listing` and `listing_rarity`, `EconConfig::market_rarity`
+  (`--market-rarity`, in FLAGS, craft byte bit 5). In the kernel, `World::market_key` keys the
+  Offer handler and quotes.
+- These paths use `listing` unconditionally: `Exchange::restore`, `pay_out_offer`,
+  `restore_guides`, and collect (which pays the offer's code).
+- With the flag on, a sale takes only pieces of the asked listing code, so a forged rarity is
+  refused.
+- Residents list by rarity only under the flag.
+- Server: the market-trades and market-stats rows end in a `rarity` column (the header change
+  rotates the old files). tools/market-report labels books "Item (Rare)". econ-report has a note.
+- Client, only under the flag:
+  - rarity groups in the sell list;
+  - five rarity chips on the buy screen;
+  - names show the book's rarity;
+  - a second-click confirmation, "Enchantments will be removed. Rarity is kept.";
+  - headless `--station market@buy=R` opens the buy screen.
+- D2: `code_price` prices MATERIAL rows as one unit of their stack (169/196/420, was 800).
+  `--uncapped-values` (off) lifts `VALUE_CAP` from default worths through the process-wide
+  `town::value_cap()`.
+- Tests: kernel/tests/market_rarity.rs (8), kernel/tests/value_cap.rs (1), server
+  `a_rare_offer_survives_a_restart_and_a_handover_there_and_back`, the persist audit (rarity
+  codes), market_log column checks.
+- Stream A owns `server --rollback-check`, and D4 (loot-bag saves) rides the same release.
+- Nothing is activated: switching on either flag needs Austin.
+- Also in this commit, after REV-037's question: the retired families' designs (Order's End,
+  Riftbolt Case, The Last Barricade and the rest) cannot come from any pool, dungeon row or
+  blueprint. The new kernel/tests/retired_never_drop.rs checks this. DR-08 finding 3 was a
+  misreading and is corrected in its doc. The valuation tool keeps those designs at their
+  reference price ("retired"), and the acquisition tool leaves them out.

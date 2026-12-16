@@ -7,7 +7,7 @@ across all sources combined. This is an analysis only. Nothing in the game chang
   `--test` self-test.
 - Inputs: the same as DR-03, the game's own drop function by design and danger
   (kernel/tests/valuation.rs) and the forge hours.
-- Output: `dr08_specific_item_acquisition.csv`, 8,118 rows. That is every equipment design,
+- Output: `dr08_specific_item_acquisition.csv`, 7,776 rows (retired designs left out). That is every equipment design,
   rarity and profile.
 
 ## Method
@@ -85,8 +85,13 @@ Named examples:
    None of these reaches "hundreds to thousands of hours" on its own. The event pool's base rate
    would have to rise, or these pieces need home rows. Data: `dr08_untiered_pool_candidates.csv`.
    Candidates only.
-3. **Three Untiered pieces have no non-holiday source:** Riftbolt Case, Order's End, The Last
-   Barricade. They drop only from event bosses in a holiday season.
+3. ~~Three Untiered pieces have no non-holiday source: Riftbolt Case, Order's End, The Last
+   Barricade.~~ Corrected: these three belong to retired families (`"retired": true`, no class
+   wields them) and have no source at all, holiday or otherwise. The reviewer asked whether a
+   retired design can roll from any pool. It cannot. The new kernel/tests/retired_never_drop.rs
+   checks every class's Untiered pool, 200K Untiered drops, ordinary and boss drops at all 20
+   dangers with every looter class, every dungeon loot row and every blueprint. The tool now
+   leaves retired designs out (7,776 rows).
 4. **Fresh players cannot forge T6 and above** (paying ring 9 or more against reach 8). Their
    T6 Legendary is a drop-only wait of about 330K h. This is consistent with the tier ladder, but
    it is the steepest step on the curve.

@@ -233,7 +233,7 @@ pub fn shop_cost(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> Option<i
         item::KEY => round(key_price(dungeons.get(it.kind as usize).filter(|d| d.keyed())?) * 3 / 2, 50),
         item::TOKEN if code as u8 == item::BANK_EXPANSION => VAULT_UPGRADE_PRICE * 3 / 2,
         item::RECALL => SHOP_RECALL_PRICE,
-        item::WEAPON | item::ABILITY | item::ARMOR | item::RING if !it.untiered() => round(default_price(item::plain_gear(code)) * 2, 100).min(VALUE_CAP),
+        item::WEAPON | item::ABILITY | item::ARMOR | item::RING if !it.untiered() => round(default_price(item::plain_gear(code)) * 2, 100).min(value_cap()),
         _ => return None,
     })
 }
@@ -282,9 +282,9 @@ pub fn default_price(code: u64) -> i64 {
     if code & STACKABLE == 0 && egg_of(code).is_none() {
         if let Some((it, v)) = item::item(code).and_then(|it| crate::itemdef::value_of(it.design()).map(|v| (it, v))) {
             if it.slot > item::RING {
-                return v.min(VALUE_CAP);
+                return v.min(value_cap());
             }
-            return rarity_worth(v, &it).min(VALUE_CAP);
+            return rarity_worth(v, &it).min(value_cap());
         }
     }
     code_price(code)
@@ -317,11 +317,14 @@ pub fn code_price(code: u64) -> i64 {
         // Rare drops from tier 6 up that raise a stat for good: priced like good T4 gear.
         item::ELIXIR if it.kind == item::FORTUNE_KIND => FORTUNE_PRICE,
         item::ELIXIR => 250_000,
+        // D2 (DR-03): a herb, ore or essence item row is worth one unit of its stack, the
+        // same as the stackable code the Market lists it as (it read 800, a T0 piece's worth).
+        item::MATERIAL => return item::material_of(code).and_then(|k| STACK_PRICES.get(k as usize).copied()).unwrap_or(0),
         item::RING => RING_PRICES[(it.tier as usize).min(RING_PRICES.len() - 1)],
         item::WEAPON => WEAPON_PRICES[(it.tier as usize).min(WEAPON_PRICES.len() - 1)],
         _ => WEAPON_PRICES[(it.tier as usize).min(WEAPON_PRICES.len() - 1)] * 4 / 5,
     };
-    rarity_worth(plain, &it).min(VALUE_CAP)
+    rarity_worth(plain, &it).min(value_cap())
 }
 
 /// Per cent of the plain worth a piece's rarity adds (`RARITY_PRICE_PCT`: 100 for Common; a
@@ -404,6 +407,21 @@ pub const MAX_PRICE: i64 = i64::MAX / MAX_QTY as i64;
 /// (insurance refunds, the shop) and is Austin's decision (docs/economy.md "Price limits").
 pub const VALUE_CAP: i64 = 2_000_000_000;
 
+/// DR-03 candidate (`--uncapped-values`, off): `VALUE_CAP` stops capping default worths, so a
+/// piece is reckoned at its full table worth. Process-wide (like the `items.json` value table):
+/// the server sets it once at start. Lifting it raises stock values that mint or charge gold
+/// (insurance refunds, the shop), so it is an economic activation and waits for Austin.
+static UNCAPPED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_uncapped_values(on: bool) {
+    UNCAPPED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The ceiling on default worths now: `VALUE_CAP`, or none under `--uncapped-values`.
+pub fn value_cap() -> i64 {
+    if UNCAPPED.load(std::sync::atomic::Ordering::Relaxed) { i64::MAX } else { VALUE_CAP }
+}
+
 /// Things traded on the exchange are named by a code. Gear is its gear number (the low
 /// byte is the item id). Stackable goods (herbs, ore, essence, potions) set the top bit.
 pub const STACKABLE: u64 = 1 << 31;
@@ -435,6 +453,28 @@ pub fn tax(price: i64, qty: u32) -> i64 {
 /// The tax at `pct` percent (the live "Market tax" knob).
 pub fn tax_at(price: i64, qty: u32, pct: i64) -> i64 {
     (price.saturating_mul(pct) / 100).min(EXCHANGE_TAX_CAP) * qty as i64
+}
+
+/// Where an item's rarity sits in a `Gear` (`item::Mods::pack`: bits 8-9 and 32).
+pub const RARITY_BITS: u64 = 3 << 8 | 1 << 32;
+
+/// DR-02 (Austin 2026-12-16): what the Market lists for an item when rarity is kept on
+/// listings: `plain` with the rarity of equipment put back, so each rarity of a design has its
+/// own book; enchantments are still wiped. Everything that is not worn gear lists as `plain`.
+/// Restoring offers, paying them out and collecting read codes through this whatever the
+/// `--market-rarity` switch says, so an offer listed with its rarity reads back with it.
+pub fn listing(code: u64) -> u64 {
+    let p = plain(code);
+    if p != 0 && p & STACKABLE == 0 && item::resource_of(code).is_none() && item::item(code).is_some_and(|it| it.slot <= item::RING) {
+        p | code & RARITY_BITS
+    } else {
+        p
+    }
+}
+
+/// The rarity (0 Common .. 4 Divine) a listing code carries.
+pub fn listing_rarity(code: u64) -> u8 {
+    ((code >> 8 & 3) | (code >> 32 & 1) << 2) as u8
 }
 
 /// Can this code be traded at all?

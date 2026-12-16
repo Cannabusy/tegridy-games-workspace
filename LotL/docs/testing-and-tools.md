@@ -86,7 +86,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--stop worlds\|characters\|create` | Stop on a front screen |
 | `--menu main\|settings\|controls\|shop` | Open the Esc menu page |
 | `--tab inventory\|gear\|stats\|social\|clan\|ignored` | Open a side tab |
-| `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|insurance\|forge\|scrap\|bench\|enchant\|alchemy\|dummy` | Walk there and open it (`forge:look`, `shop:look` etc. only walk there; `scrap` opens the forge's Scrap tab, `scrap@K` also picks pack slot K); `dummy` types `/dps` and shoots the middle mannequin, `dummy:hover` points the mouse at it |
+| `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|insurance\|forge\|scrap\|bench\|enchant\|alchemy\|dummy` | Walk there and open it (`forge:look`, `shop:look` etc. only walk there; `scrap` opens the forge's Scrap tab, `scrap@K` also picks pack slot K); `market@buy=R` opens the Market's buy screen for the first weapon at rarity R (DR-02: the rarity chips show when the server runs `--market-rarity`); `dummy` types `/dps` and shoots the middle mannequin, `dummy:hover` points the mouse at it |
 | `--tip key[,key...]` | Draw the tooltips of those items (`items.json` keys) side by side, as the mouse would show them |
 | `--dungeon` | Enter a dungeon (with server `LOTL_KEY`) |
 | `--say "a\|\|b"`, `--chat-open` | Say lines in chat, a second apart; leave the chat line open |

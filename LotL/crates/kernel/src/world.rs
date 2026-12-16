@@ -2412,7 +2412,8 @@ impl World {
             self.unplaced += (items - given) as u64;
             items = 0;
         }
-        let code = town::plain(o.code);
+        // DR-02: a piece listed with its rarity is paid out with it.
+        let code = town::listing(o.code);
         for _ in 0..items {
             let v = &mut self.vaults[id as usize];
             if let Some(k) = v.iter().position(|&x| x == 0) {
@@ -2607,7 +2608,7 @@ impl World {
                 _ => None,
             };
             let wiped = match cmd {
-                Command::Offer { code, buy: false, .. } if code != town::plain(code) && item::item(code).is_some_and(|it| it.slot <= item::RING) => Some(self.live_sells(id)),
+                Command::Offer { code, buy: false, .. } if code != self.market_key(code) && item::item(code).is_some_and(|it| it.slot <= item::RING) => Some(self.live_sells(id)),
                 _ => None,
             };
             self.apply(id, cmd);
@@ -6417,13 +6418,15 @@ impl World {
             }
             Command::Offer { slot, code, buy, qty, price } => {
                 // Listed plain: enchantments and rarity are wiped (the item offered is still
-                // preferred when several would do).
+                // preferred when several would do). DR-02 (`--market-rarity`): rarity is kept,
+                // and a sale's code is the rarity of the pieces actually escrowed (only pieces
+                // of that rarity are taken), never a rarity the client merely claims.
                 // Residents only ever sell (Austin): the Market's buyers are players.
                 if buy && self.chars[i].kind != Kind::Visitor {
                     return;
                 }
                 let picked = code;
-                let code = town::plain(code);
+                let code = self.market_key(code);
                 // At most `town::buy_limit` bought in four hours.
                 let qty = if buy { qty.min(self.exchange.buy_room(id, code, self.tick as i64, self.buy_window(), { let l = town::buy_limit(code); if l == u32::MAX { l } else { (l as u64 * self.tune.get(tn::BUY_LIMITS) as u64 / 100).clamp(1, u32::MAX as u64) as u32 } })) } else { qty };
                 // 255: the first free slot.
@@ -6488,7 +6491,10 @@ impl World {
                 } else {
                     // Any of this item will do, enchanted or not: the one offered first, then
                     // the plainest.
-                    let mut mine: Vec<usize> = (0..c.pack.len()).filter(|&k| c.pack[k] != 0 && town::plain(c.pack[k]) == code).collect();
+                    let rarity = self.econ_cfg.market_rarity;
+                    let key = |g: u64| if rarity { town::listing(g) } else { town::plain(g) };
+                    let c = &mut self.chars[i];
+                    let mut mine: Vec<usize> = (0..c.pack.len()).filter(|&k| c.pack[k] != 0 && key(c.pack[k]) == code).collect();
                     if (mine.len() as u32) < qty {
                         return self.refuse(i, town::REFUSE_TOO_FEW);
                     }
@@ -6560,7 +6566,7 @@ impl World {
                 }
             }
             Command::Quote { code } => {
-                self.watching[i] = town::plain(code);
+                self.watching[i] = self.market_key(code);
                 self.exchange.rev[i] += 1;
             }
             _ => {}
@@ -6576,6 +6582,12 @@ impl World {
             *r = (why, r.1.wrapping_add(1));
         }
     }
+    /// The Market book a code belongs to: `town::plain`, or with `--market-rarity` (DR-02)
+    /// `town::listing`, which keeps equipment's rarity.
+    pub fn market_key(&self, code: u64) -> u64 {
+        if self.econ_cfg.market_rarity { town::listing(code) } else { town::plain(code) }
+    }
+
     fn seed_guide(&mut self, code: u64) {
         if !self.exchange.guides.contains_key(&code) {
             let d = crate::pricing::initial_guide(code, &self.content.dungeons);
@@ -6631,7 +6643,7 @@ impl World {
             if let Some((c, p)) = line.split_once('\t') {
                 if let (Ok(c), Ok(p)) = (c.trim().parse::<u64>(), p.trim().parse::<i64>()) {
                     if p > 0 && town::tradeable(c) {
-                        self.exchange.guides.insert(town::plain(c), p);
+                        self.exchange.guides.insert(town::listing(c), p);
                     }
                 }
             }
@@ -6648,7 +6660,7 @@ impl World {
     /// completed trades since the world started. For reports; nothing in play reads it.
     pub fn valuation(&self, code: u64) -> crate::pricing::Valuation {
         let mut v = crate::pricing::static_valuation(code, &self.content.dungeons);
-        let listed = town::plain(code);
+        let listed = self.market_key(code);
         let q = self.exchange.quote(listed);
         v.market_guide = self.guide(listed);
         (v.bid, v.ask, v.last) = (q.bid, q.ask, q.last);

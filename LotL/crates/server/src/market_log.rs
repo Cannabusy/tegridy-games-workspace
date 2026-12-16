@@ -8,7 +8,7 @@
 use lw_kernel::exchange::Trade;
 use std::collections::BTreeMap;
 
-pub const TRADES_HEADER: &str = "unix_time\tworld_secs\tcode\titem\tqty\tprice_each\ttotal\ttax\tbuyer\tseller\ttrade_id\tdef\tnet_to_seller\tbuy_order\tsell_order\tbuy_placed_secs\tsell_placed_secs\tbuy_completed_secs\tsell_completed_secs\ttaker\tbuyer_kind\tseller_kind\tworld\tbuild\tecon\n";
+pub const TRADES_HEADER: &str = "unix_time\tworld_secs\tcode\titem\tqty\tprice_each\ttotal\ttax\tbuyer\tseller\ttrade_id\tdef\tnet_to_seller\tbuy_order\tsell_order\tbuy_placed_secs\tsell_placed_secs\tbuy_completed_secs\tsell_completed_secs\ttaker\tbuyer_kind\tseller_kind\tworld\tbuild\tecon\trarity\n";
 
 /// What `trade_lines` needs besides the trades (MKT-003, P121 §29): this run's start (with a
 /// trade's number, a unique transaction id), the world's name, the build and the economy
@@ -20,6 +20,14 @@ pub struct LogCtx {
     pub econ: String,
 }
 pub const PRICES_HEADER: &str = "unix_time\tcode\titem\ttrades\tqty\tlow\thigh\tavg\tguide\n";
+
+/// DR-02: the rarity a Market code carries, for the last column of `market-trades.tsv` and
+/// `market-stats.tsv`: a word for equipment (Common for a plain listing), blank for anything
+/// else. A row from before the column has none; readers take that as Common.
+pub fn rarity_word(code: u64) -> &'static str {
+    let gear = code & lw_kernel::town::STACKABLE == 0 && lw_kernel::item::resource_of(code).is_none() && lw_kernel::item::item(code).is_some_and(|it| it.slot <= lw_kernel::item::RING);
+    if gear { lw_kernel::item::RARITY_NAMES[(lw_kernel::town::listing_rarity(code) as usize).min(4)] } else { "" }
+}
 
 /// A thing's name for the logs (blank if the code is not an item).
 pub fn item_name(code: u64) -> String {
@@ -39,7 +47,7 @@ pub fn trade_lines(trades: &[Trade], unix: i64, tick_hz: u32, ctx: &LogCtx, who:
         let total = t.price.saturating_mul(t.qty as i64);
         let def = lw_kernel::item::item(t.code).filter(|_| t.code & lw_kernel::town::STACKABLE == 0).and_then(|it| lw_kernel::item::def_key(it.design())).unwrap_or_default();
         out += &format!(
-            "{unix}\t{}\t{:x}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}-{}\t{}\t{}\t{}:{}\t{}:{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "{unix}\t{}\t{:x}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}-{}\t{}\t{}\t{}:{}\t{}:{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             t.tick / tick_hz as i64,
             t.code,
             item_name(t.code),
@@ -67,6 +75,7 @@ pub fn trade_lines(trades: &[Trade], unix: i64, tick_hz: u32, ctx: &LogCtx, who:
             ctx.world.replace('\t', " "),
             ctx.build,
             ctx.econ,
+            rarity_word(t.code),
         );
     }
     out
@@ -102,7 +111,7 @@ impl Prices {
 
 // ---- Market statistics and aggregates (MKT-005/006, P121 §30-§31) ----------------------------
 
-pub const STATS_HEADER: &str = "unix_time\twindow\tcode\titem\ttrades\tqty\tgross\tvwap\tmedian\tlow\thigh\tvolatility_pct\tlast_buy_taker\tlast_sell_taker\thuman_qty\tresident_qty\tadmin_qty\tfill_secs_avg\tbid\task\tspread\tbid_depth\task_depth\tdata\n";
+pub const STATS_HEADER: &str = "unix_time\twindow\tcode\titem\ttrades\tqty\tgross\tvwap\tmedian\tlow\thigh\tvolatility_pct\tlast_buy_taker\tlast_sell_taker\thuman_qty\tresident_qty\tadmin_qty\tfill_secs_avg\tbid\task\tspread\tbid_depth\task_depth\tdata\trarity\n";
 
 /// The windows written to `market-stats.tsv`: name and length in seconds.
 pub const WINDOWS: [(&str, u32); 3] = [("5m", 300), ("1h", 3_600), ("1d", 86_400)];
@@ -195,7 +204,7 @@ impl Stats {
             };
             let opt = |v: i64| if v > 0 && v != i64::MAX { v.to_string() } else { String::new() };
             out += &format!(
-                "{unix}\t{}\t{code:x}\t{}\t{}\t{}\t{}\t{vwap}\t{median}\t{}\t{}\t{vol}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{spread}\t{bd}\t{ad}\t{data}\n",
+                "{unix}\t{}\t{code:x}\t{}\t{}\t{}\t{}\t{vwap}\t{median}\t{}\t{}\t{vol}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{spread}\t{bd}\t{ad}\t{data}\t{}\n",
                 WINDOWS[w].0,
                 item_name(code),
                 c.trades,
@@ -211,6 +220,7 @@ impl Stats {
                 if c.fills > 0 { (c.fill_secs / c.fills).to_string() } else { String::new() },
                 opt(q.bid),
                 opt(q.ask),
+                rarity_word(code),
             );
         }
         out
@@ -243,7 +253,7 @@ mod tests {
         assert_eq!((first[1], first[4], first[5], first[6], first[8], first[9]), ("10", "1", "1000", "1000", "acct1", "acct2"));
         assert!(!first[3].is_empty(), "the item is named");
         // MKT-003: id, stable identity, net, orders, their times, taker, who, where, build, config.
-        assert_eq!(&first[10..], ["1799999000-7", first[11], "990", "1:0", "2:3", "2", "", "10", "", "buy", "human", "resident", "Elder", "b1", "live"]);
+        assert_eq!(&first[10..], ["1799999000-7", first[11], "990", "1:0", "2:3", "2", "", "10", "", "buy", "human", "resident", "Elder", "b1", "live", "Common"]);
         assert!(!first[11].is_empty(), "the design's stable key");
         // A price past 32 bits is written whole.
         let big = trade_lines(&[t(3_000_000_000, 2)], 0, 30, &ctx, |_| String::new(), kind);
@@ -278,11 +288,11 @@ mod tests {
         assert_eq!(&f[4..9], ["4", "5", "1900", "380", "300"], "trades, units, gross, VWAP, unit median");
         assert_eq!((f[9], f[10], f[12], f[13]), ("100", "1000", "1000", "200"), "low, high, last buy- and sell-initiated");
         assert_eq!((f[14], f[15], f[16], f[17]), ("4", "1", "0", "10"), "units by who, fill seconds");
-        assert_eq!(&f[18..], ["90", "5000000", "4999910", "3", "1", "thin"], "an outlying ask is only in the book columns");
+        assert_eq!(&f[18..], ["90", "5000000", "4999910", "3", "1", "thin", "Common"], "an outlying ask is only in the book columns");
         assert_eq!(five.lines().count(), 1, "the 5-minute window lists traded things only");
         let hour = s.take_lines(1, 9, &[sword, 77], |c| (lw_kernel::exchange::Quote { code: c, ..quote }, (0, 2)));
         assert_eq!(hour.lines().count(), 2, "the hour adds a listed thing with no trade");
-        assert!(hour.lines().any(|l| l.ends_with("\tnone")));
+        assert!(hour.lines().any(|l| l.contains("\tnone\t") || l.ends_with("\tnone")), "{hour}");
         assert!(s.take_lines(1, 10, &[], |_| (quote, (0, 0))).is_empty(), "a written window starts empty");
     }
 }

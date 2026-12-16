@@ -452,9 +452,10 @@ mod tests {
             }
             s.equip = std::array::from_fn(|k| copies.get(k).map_or(0, |c| c.1));
             s.vault = copies.iter().map(|c| c.1).chain([0, 0]).collect();
-            // What the Market holds for each: the plain thing, the same design.
+            // What the Market holds for each: the plain thing, the same design; DR-02: with its
+            // rarity kept (`town::listing`), which is what a 127+ save may hold.
             for (slot, (d, copy)) in copies.iter().enumerate() {
-                let code = town::plain(*copy);
+                let code = if slot % 3 == 0 { town::listing(*copy) } else { town::plain(*copy) };
                 if !town::tradeable(code) {
                     continue;
                 }

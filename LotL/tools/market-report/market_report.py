@@ -31,7 +31,18 @@ def load(path):
     with open(path, encoding="utf-8") as f:
         lines = [l.rstrip("\n").split("\t") for l in f if l.strip()]
     head, rows = lines[0], lines[1:]
-    return [dict(zip(head, r)) for r in rows if len(r) == len(head)]
+    return [labelled(dict(zip(head, r))) for r in rows if len(r) == len(head)]
+
+
+def labelled(r):
+    """DR-02: each rarity of a design is its own Market book. The last column, `rarity`, names
+    it; a row without the column (written before protocol 127) is Common. A non-Common book
+    shows its rarity beside the item's name."""
+    rar = r.get("rarity") or "Common"
+    r["rarity"] = rar if r.get("item") is not None else ""
+    if rar != "Common" and r.get("item"):
+        r["item"] = f"{r['item']} ({rar})"
+    return r
 
 
 def num(v, default=0.0):
@@ -159,6 +170,9 @@ def self_test():
     assert sh["d"]["kind"] == "persistent" and sh["d"]["move_pct"] < -29 and sh["d"]["volume_x"] == 5.0
     assert sh["e"]["kind"] == "temporary" and sh["d"]["update"].startswith("start b9")
     assert "| Thing a |" in report(rows + crash, ev, 2, 5_000_000, 25)
+    # DR-02: a rarity book is labelled; a row from before the column reads as Common.
+    assert labelled({"item": "Sword", "rarity": "Legendary"})["item"] == "Sword (Legendary)"
+    assert labelled({"item": "Sword"}) == {"item": "Sword", "rarity": "Common"}
     print("market_report self-test: ok")
 
 

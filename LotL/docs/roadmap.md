@@ -108,6 +108,12 @@ in-game window.
 verified in kernel/tests/egg_hatch_off.rs; the reviewer switches it on). Every egg route and the
 wait for a specific pet are in [egg-sources-dr01-2026-12-16.md](egg-sources-dr01-2026-12-16.md).
 
+**Market keeps rarity, built behind a flag (S70, DR-02, protocol 127):** `--market-rarity` (off)
+gives each rarity of a design its own Market book; enchantments are still wiped, and the player
+confirms once. Saved offers are read with their rarity whatever the flag says. The material
+unit-price fix (D2) and `--uncapped-values` (off) ride along. Plan and tests:
+market-normalization-review.md §4. Turning it on needs Austin.
+
 **Specific-item acquisition times (S70, DR-08):** tools/valuation/acquisition.py gives the mean,
 median, p90 and p99 for every design and rarity across all sources combined, for fresh,
 intermediate and endgame players (docs/acquisition-dr08-2026-12-16.md). Findings: the forge sets

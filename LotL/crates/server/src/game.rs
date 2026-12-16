@@ -2266,6 +2266,85 @@ mod handover_tests {
     use super::*;
     use crate::persist::Saved;
 
+    /// DR-02, stream A's change D: a Rare offer (listed under `--market-rarity`) goes through a
+    /// real save text and a restart into a world with the switch off, then a hand-over to another
+    /// world and back, and is Rare at every step; its seller collects a Rare piece at the end.
+    #[test]
+    fn a_rare_offer_survives_a_restart_and_a_handover_there_and_back() {
+        let root = std::env::temp_dir().join(format!("lotl-rarity-offer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let fresh = |rarity: bool| {
+            let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+            h.world.econ_cfg.market_rarity = rarity;
+            h
+        };
+        let sword = lw_kernel::item::weapon(lw_kernel::class::KNIGHT, 2);
+        let rare = sword | lw_kernel::item::Mods { rarity: 2, ..Default::default() }.pack();
+        let offer_code = |h: &Harness, ch: u32| h.world.exchange.offers[ch as usize].iter().find(|o| o.code != 0).map(|o| o.code);
+        let ch = |a: &str, owners: &Owners| *owners.of.iter().find(|(_, x)| x.as_str() == a).unwrap().0;
+
+        // World 1, switch on: Dana lists a Rare sword.
+        let w1 = crate::store::Store::new(&root, "w1");
+        let mut h = fresh(true);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        let mut s = Saved { name: "Dana".into(), account: "dana".into(), class: lw_kernel::class::KNIGHT, level: 5, ..Saved::default() };
+        s.pack[0] = rare;
+        assert!(w1.write("dana", &(crate::store::header("w1", 0) + &persist::line(&s))));
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "dana", w1.read("dana").unwrap());
+        let dana = ch("dana", &owners);
+        h.world.set_online(dana, true);
+        let town = h.world.town;
+        h.world.chars[dana as usize].pos = lw_kernel::fx::V2 { x: town.x, y: town.y };
+        h.world.command(dana, lw_kernel::world::Command::Offer { slot: 2, code: rare, buy: false, qty: 1, price: 4_000 });
+        h.world.step();
+        assert_eq!(offer_code(&h, dana), Some(rare));
+        h.world.set_online(dana, false);
+        h.world.step();
+
+        // A restart through the real save text, into a world with the switch off.
+        let text = account_text(&h, &accounts, &owners, &extras, "dana", "w1");
+        assert!(w1.write("dana", &text));
+        let mut h = fresh(false);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "dana", w1.read("dana").unwrap());
+        let dana = ch("dana", &owners);
+        assert_eq!(offer_code(&h, dana), Some(rare), "Rare after the restart");
+        h.world.audit().unwrap();
+
+        // A hand-over to world 2, and back.
+        let saver = w1.saver();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "dana", "w2").unwrap();
+        assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "dana"));
+        let w2 = crate::store::Store::new(&root, "w2");
+        let mut h2 = fresh(false);
+        let (mut accounts2, mut acks2, mut owners2, mut extras2, mut parked2) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        import(&mut h2, &mut accounts2, &mut acks2, &mut owners2, &mut extras2, &mut parked2, "dana", w2.read("dana").unwrap());
+        let d2 = ch("dana", &owners2);
+        assert_eq!(offer_code(&h2, d2), Some(rare), "Rare in world 2");
+        let saver2 = w2.saver();
+        let t = handover_start(&mut h2, &mut accounts2, &mut owners2, &mut extras2, &mut parked2, "w2", &saver2, "dana", "w1").unwrap();
+        assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "dana"));
+        let mut h3 = fresh(false);
+        let (mut accounts3, mut acks3, mut owners3, mut extras3, mut parked3) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        import(&mut h3, &mut accounts3, &mut acks3, &mut owners3, &mut extras3, &mut parked3, "dana", w1.read("dana").unwrap());
+        let d3 = ch("dana", &owners3);
+        assert_eq!(offer_code(&h3, d3), Some(rare), "Rare back in world 1");
+
+        // The seller takes it down and collects a Rare sword.
+        h3.world.set_online(d3, true);
+        h3.world.chars[d3 as usize].pos = lw_kernel::fx::V2 { x: h3.world.town.x, y: h3.world.town.y };
+        let slot = h3.world.exchange.offers[d3 as usize].iter().position(|o| o.code != 0).unwrap() as u8;
+        h3.world.command(d3, lw_kernel::world::Command::AbortOffer { slot });
+        h3.world.step();
+        h3.world.command(d3, lw_kernel::world::Command::Collect { slot });
+        h3.world.step();
+        assert!(h3.world.chars[d3 as usize].pack.contains(&rare), "a Rare sword back in the pack");
+        h3.world.audit().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Economy audit (P0, duplication): an account going to another world had its file
     /// written alone, at once, while the accounts it had just traded with were only in
     /// memory until the next timed save. A crash in between left the gold in both files.

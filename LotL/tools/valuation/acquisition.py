@@ -145,7 +145,8 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES):
         })
 
     for x in items:
-        if x["acquisition_status"] == "unused_id" or x["slot"] not in ("weapon", "armor", "ability", "ring"):
+        if x["acquisition_status"] in ("unused_id", "retired") or x.get("retired") or x["slot"] not in ("weapon", "armor", "ability", "ring"):
+            # Retired families' designs: nothing makes them (kernel/tests/retired_never_drop.rs).
             continue
         ut = x.get("untiered") or x["tier_label"] == "UT"
         for prof, p in profiles.items():
