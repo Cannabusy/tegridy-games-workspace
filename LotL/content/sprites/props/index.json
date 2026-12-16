@@ -2607,29 +2607,29 @@
  },
  "fx-hit-holy": {
   "file": "props/fx-hit-holy.png",
-  "frames": 11,
-  "w": 42,
-  "h": 48,
+  "frames": 14,
+  "w": 64,
+  "h": 65,
   "anchor": [
-   21,
-   24
+   32,
+   32
   ],
   "fps": 14,
-  "tiles": 0.9,
-  "secs": 0.77
+  "tiles": 1.1,
+  "secs": 0.98
  },
  "fx-hit-arcane": {
   "file": "props/fx-hit-arcane.png",
-  "frames": 11,
-  "w": 42,
+  "frames": 14,
+  "w": 56,
   "h": 42,
   "anchor": [
-   21,
+   28,
    21
   ],
   "fps": 17,
-  "tiles": 0.9,
-  "secs": 0.66
+  "tiles": 1.1,
+  "secs": 0.84
  },
  "fx-hit-shadow": {
   "file": "props/fx-hit-shadow.png",
@@ -2888,7 +2888,7 @@
    40
   ],
   "fps": 12,
-  "tiles": 1.0,
+  "tiles": 1.3,
   "secs": 1.6
  },
  "sf-paralyzed": {
