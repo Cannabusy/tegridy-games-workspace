@@ -54,7 +54,8 @@ slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas i
 | Window frame | `ui::window`, `ui::window_at`, `ui::title_note`, `ui::close_button`, `ui::TITLE_H` | close hover/click | every window: bank, shop, market, gold, workshop, pets, prestige, insurance, trade, report, admin, missions/pass/calendar/record |
 | Space prompt | `ui::space_prompt` | hover, click | every station and NPC |
 | Requirement grid | `ui::need_grid`, `ui::need_grid_h`, `ui::Need` | met / missing cell edge + tick/cross, count under, name on hover, wraps | the standard way to show what an action needs |
-| Action block | `workshop::action_block` (to move to `ui` when a second screen uses it) | | "Requires" + grid left, fixed `ACTION_W` button right |
+| Footer action | `workshop::footer_action`, `workshop::requires` (to move to `ui` when a second screen uses them) | reason beside a disabled button | "Requires" + grid in the body; the action in the window footer |
+| Reward cells | `missions::reward_cells`, `reward_icons` | dim when locked, name on hover, +N | icons with amount badges instead of reward text |
 | Fixed sizes | `ui::ACTION_W/H` 150x28, `ui::ROW_W/H` 64x24, `NEED_CELL` 40 | | |
 | Requirements inline | `ui::needs_inline` | same, one line, cut with "..." | list rows |
 | Disabled reason | `ui::missing_reason` | | "Missing: Iron Ore" / "Missing N requirements" |

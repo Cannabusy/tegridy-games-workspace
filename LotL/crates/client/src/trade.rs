@@ -32,6 +32,8 @@ enum Mode {
     /// The eight offer slots and the market board.
     #[default]
     Slots,
+    /// An empty slot was picked: buy or sell? (REV-011: one action per empty slot.)
+    Kind,
     /// Choosing what to buy or sell for a slot.
     Pick { buy: bool },
     /// Setting quantity and price.
@@ -960,6 +962,7 @@ impl Trade {
         };
         match self.ex.mode {
             Mode::Slots => self.ex_slots(c, art, g, ev, x, y, w, h, &st, out),
+            Mode::Kind => self.ex_kind(c, art, ev, x, y, w, h),
             Mode::Pick { buy } => self.ex_pick(c, art, g, ev, x, y, w, h, buy, out),
             Mode::Setup { buy } => self.ex_setup(c, art, g, ev, x, y, w, h, buy, &st, out),
             Mode::Detail => self.ex_detail(c, art, g, ev, x, y, w, h, &st, out),
@@ -974,7 +977,7 @@ impl Trade {
 
     #[allow(clippy::too_many_arguments)]
     fn ex_slots(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, h: i32, st: &TradeState, out: &mut Vec<TradeReq>) {
-        use crate::ui::{ACTION_H, ACTION_W, ROW_H, ROW_W, TITLE_H};
+        use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
         let small = &art.small;
         let (bw, bh) = ((w - 32 - 3 * 10) / 4, 112);
         let mut tip = None;
@@ -982,24 +985,20 @@ impl Trade {
             let (bx, by) = (x + 16 + (slot as i32 % 4) * (bw + 10), y + TITLE_H + 8 + (slot as i32 / 4) * (bh + 8));
             let o = st.offers.get(slot).copied().unwrap_or_default();
             let hot = inside(ev, bx, by, bw, bh);
-            c.fill(bx, by, bw, bh, if hot && o.code != 0 { PANEL_2 } else { 0x0C151F });
-            c.outline(bx, by, bw, bh, if hot && o.code != 0 { ACCENT } else { LINE });
+            c.fill(bx, by, bw, bh, if hot { PANEL_2 } else { 0x0C151F });
+            c.outline(bx, by, bw, bh, if hot { ACCENT } else { LINE });
             if o.code == 0 {
-                // Empty: the slot number, a dashed item cell and two fixed buttons.
+                // Empty: one action, the whole card: "+ New offer", then Buy or Sell.
                 c.text(small, bx + 10, by + 8, &format!("Slot {}", slot + 1), MUTE);
-                let (ix, iy) = (bx + (bw - 40) / 2, by + 30);
-                for k in (0..40).step_by(4) {
-                    c.fill(ix + k, iy, 2, 1, LINE);
-                    c.fill(ix + k, iy + 39, 2, 1, LINE);
-                    c.fill(ix, iy + k, 1, 2, LINE);
-                    c.fill(ix + 39, iy + k, 1, 2, LINE);
-                }
-                let gap = (bw - 2 * ROW_W) / 3;
-                if button(c, small, ev, bx + gap, by + bh - ROW_H - 10, ROW_W, ROW_H, "Buy", true) {
-                    self.ex = Ex { mode: Mode::Pick { buy: true }, slot: slot as u8, ..Ex::default() };
-                }
-                if button(c, small, ev, bx + bw - gap - ROW_W, by + bh - ROW_H - 10, ROW_W, ROW_H, "Sell", true) {
-                    self.ex = Ex { mode: Mode::Pick { buy: false }, slot: slot as u8, ..Ex::default() };
+                let (px, py) = (bx + bw / 2, by + 52);
+                let col = if hot { FROST } else { MUTE };
+                c.fill(px - 9, py - 1, 18, 2, col);
+                c.fill(px - 1, py - 9, 2, 18, col);
+                let t = "New offer";
+                c.text(small, bx + (bw - small.width(t)) / 2, by + 74, t, if hot { FROST } else { MUTE });
+                if hot && ev.click {
+                    crate::audio::ui("click");
+                    self.ex = Ex { mode: Mode::Kind, slot: slot as u8, ..Ex::default() };
                 }
                 continue;
             }
@@ -1049,6 +1048,33 @@ impl Trade {
         c.text(small, x + 16, fy + (ACTION_H - small.line) / 2, &format!("Click an item in your pack to sell it. {}% tax on sales.", g.tune.get(lw_shared::tune::TAX)), MUTE);
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);
+        }
+    }
+
+    /// Buy or sell, for the empty slot picked: two large choices, Back in the footer.
+    #[allow(clippy::too_many_arguments)]
+    fn ex_kind(&mut self, c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32) {
+        use crate::ui::{ACTION_H, ACTION_W, TITLE_H};
+        let small = &art.small;
+        c.text(small, x + 16, y + TITLE_H + 8, &format!("Slot {}  -  new offer", self.ex.slot + 1), SOFT);
+        let (cw, ch) = (240, 150);
+        let cy = y + TITLE_H + 40 + (h - TITLE_H - 40 - 60 - ch) / 2;
+        for (i, (title, line, buy, col)) in [("Buy", "Offer gold for an item", true, ACCENT), ("Sell", "List an item from your pack", false, RESIN)].into_iter().enumerate() {
+            let cx = x + w / 2 - cw - 8 + i as i32 * (cw + 16);
+            let hot = inside(ev, cx, cy, cw, ch);
+            c.fill(cx, cy, cw, ch, if hot { PANEL_2 } else { 0x0C151F });
+            c.outline(cx, cy, cw, ch, if hot { col } else { LINE });
+            c.fill(cx + 1, cy + 1, cw - 2, 2, col);
+            c.text(&art.body, cx + (cw - art.body.width(title)) / 2, cy + 48, title, if hot { FROST } else { SOFT });
+            c.text(small, cx + (cw - small.width(line)) / 2, cy + 100, line, MUTE);
+            if hot && ev.click {
+                crate::audio::ui("click");
+                self.ex = Ex { mode: Mode::Pick { buy }, slot: self.ex.slot, ..Ex::default() };
+            }
+        }
+        let fy = Self::ex_footer(c, x, y, w, h);
+        if button(c, small, ev, x + 16, fy, ACTION_W, ACTION_H, "Back", true) {
+            self.ex.mode = Mode::Slots;
         }
     }
 
@@ -1125,7 +1151,7 @@ impl Trade {
         }
         let fy = Self::ex_footer(c, x, y, w, h);
         if button(c, small, ev, x + 16, fy, ACTION_W, ACTION_H, "Back", true) {
-            self.ex.mode = Mode::Slots;
+            self.ex.mode = Mode::Kind;
         }
         if let Some(t) = tip {
             Self::tooltip(c, art, ev, &[(t, FROST)]);

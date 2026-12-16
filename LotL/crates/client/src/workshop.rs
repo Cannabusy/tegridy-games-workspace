@@ -40,6 +40,9 @@ pub struct Shop {
     /// second press confirms: scrapping destroys the item).
     scrap: Option<u8>,
     scrap_armed: bool,
+    /// The window shows the station's own upgrade instead of its jobs (the title bar's
+    /// Upgrade toggle, REV-011).
+    upgrade_view: bool,
     /// The tier picked on the workbench's Tools tab.
     tool_tier: u8,
     /// The alchemy table's tab: brewing (false) or cooking.
@@ -59,7 +62,7 @@ pub struct Shop {
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false, econ: lw_shared::progression::EconConfig::LIVE, eggs: lw_shared::pet::EGG_LIVE }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, upgrade_view: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false, econ: lw_shared::progression::EconConfig::LIVE, eggs: lw_shared::pet::EGG_LIVE }
     }
 }
 
@@ -208,17 +211,27 @@ fn mat_needs(g: &Game, have: [u32; 3], cost: ws::Cost, ingots: Option<(u8, u32)>
     out
 }
 
-/// One action with what it needs (design rules 2 and 4): "Requires" over a wrapping grid of
-/// requirement cells on the left, a fixed-size button on the right at the grid's top. The
-/// button never changes size; more requirements only add grid rows. Returns (clicked, height).
+/// The window footer's primary action (REV-011): a fixed button at the right, and on its left
+/// why it is off ("Missing: Iron Ore"), or `note` when it is on. True when clicked.
 #[allow(clippy::too_many_arguments)]
-fn action_block(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, label: &str, needs: &[Need], also: bool) -> (bool, i32) {
-    use crate::ui::{need_grid, ACTION_H, ACTION_W};
+fn footer_action(c: &mut Canvas, art: &Art, ev: &Events, x: i32, fy: i32, w: i32, label: &str, needs: &[Need], also: Option<&str>, note: &str) -> bool {
+    use crate::ui::{ACTION_H, ACTION_W, MISSING};
+    let small = &art.small;
+    let ok = also.is_none() && all_met(needs);
+    let (t, col) = match (also, missing_reason(needs)) {
+        (Some(why), _) => (why.to_string(), MUTE),
+        (None, Some(why)) => (why, MISSING),
+        (None, None) => (note.to_string(), MUTE),
+    };
+    let t = crate::ui::clip_text(small, &t, w - 28 - ACTION_W - 12);
+    c.text(small, x + w - 14 - ACTION_W - 12 - small.width(&t), fy + (ACTION_H - small.line) / 2, &t, col);
+    button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, label, ok)
+}
+
+/// "Requires" and the requirement grid across the content width. Returns the height.
+fn requires(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, needs: &[Need]) -> i32 {
     c.text(&art.small, x, y, "Requires", MUTE);
-    let gw = w - ACTION_W - 16;
-    let gh = need_grid(c, art, ev, x, y + 18, gw, needs).max(ACTION_H);
-    let hit = button(c, &art.small, ev, x + w - ACTION_W, y + 18, ACTION_W, ACTION_H, label, also && all_met(needs));
-    (hit, 18 + gh)
+    18 + crate::ui::need_grid(c, art, ev, x, y + 18, w, needs)
 }
 
 fn affords(have: [u32; 3], cost: ws::Cost) -> bool {
@@ -247,65 +260,42 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         return (None, false);
     }
     let small = &art.small;
-    // The footer holds the station's own upgrade: its height follows how many rows the
-    // upgrade's requirements need, so the content above keeps a constant size.
-    let upgrade_needs = (!g.workshop.state.upgrading.is_some_and(|u| u == st) && g.workshop.state.tier(st) < ws::MAX_TIER).then(|| {
-        let (cost, bars) = g.workshop.econ.station(st, g.workshop.state.tier(st) + 1);
-        mat_needs(g, carried(g), cost, bars)
-    });
-    let fw = 560 - 28;
-    let fh = 18 + crate::ui::need_grid_h(upgrade_needs.as_ref().map_or(1, |n| n.len()), fw - crate::ui::ACTION_W - 16).max(crate::ui::ACTION_H) + 46;
-    let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 560, crate::ui::TITLE_H + 330 + fh);
+    // One size for every station and tab: content, then the shared footer (rule + action).
+    let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 560, crate::ui::TITLE_H + 330 + 52);
     let over = inside(ev, x, y, w, h);
     let tier = g.workshop.state.tier(st);
     let have = carried(g);
     let gold = g.me.gold as i64;
     let accent = [0xFF9A3A, 0xD8A060, 0xB57CFF, 0x6FE0C0][st as usize];
     let closed = crate::ui::window(c, art, ev, x, y, w, h, ws::NAMES[st as usize], accent);
-    crate::ui::title_note(c, art, x, y, w, &format!("Tier {tier}"), SOFT);
+    // Title bar: the tier, and the toggle that shows the station's own upgrade.
+    let tier_t = format!("Tier {tier}");
+    crate::ui::title_note(c, art, x, y, w, &tier_t, SOFT);
+    let (uw, ux) = (80, x + w - 44 - small.width(&tier_t) - 12 - 80);
+    if crate::ui::toggle(c, small, ev, ux, y + 9, uw, 22, "Upgrade", g.workshop.upgrade_view, true) {
+        g.workshop.upgrade_view = !g.workshop.upgrade_view;
+    }
     if closed {
         g.workshop.open = None;
     }
     // No herb/ore/essence/gold line (Austin): materials live in the bank, gold shows top left.
     let upgrading = g.workshop.state.upgrading == Some(st);
-    let mut req = None;
     let top = y + 40;
-    if upgrading {
+    let fy = y + h - 14 - crate::ui::ACTION_H;
+    c.fill(x + 10, fy - 10, w - 20, 1, LINE);
+    let mut req = None;
+    if g.workshop.upgrade_view {
+        if upgrade_view(c, art, g, ev, x, top, w, fy, st, tier, now) {
+            req = Some((ws::OP_UPGRADE, st, 0));
+        }
+    } else if upgrading {
         hint(c, small, x + 14, top + 8, w - 28, "This station is being upgraded. It can be used again once it is done.", MUTE);
     } else {
         req = match st {
-            FORGE | ENCHANT => gear_job(c, art, g, ev, x, top, w, st, tier, have, gold),
-            BENCH => bench_job(c, art, g, ev, x, top, w, tier, have),
+            FORGE | ENCHANT => gear_job(c, art, g, ev, x, top, w, fy, st, tier, have, gold),
+            BENCH => bench_job(c, art, g, ev, x, top, w, fy, tier, have),
             _ => brew_job(c, art, g, ev, x, top, w, tier, have),
         };
-    }
-    // The station's own upgrade, at the foot of the window.
-    let fy = y + h - fh + 8;
-    c.fill(x + 10, fy - 8, w - 20, 1, LINE);
-    if upgrading {
-        let left = g.workshop.upgrade_left(now);
-        let total = ws::upgrade_secs(tier + 1) as f32;
-        let done = (1.0 - left / total).clamp(0.0, 1.0);
-        c.text(small, x + 14, fy, &format!("Upgrading to tier {}: {} left", tier + 1, clock(left)), FROST);
-        c.fill(x + 14, fy + 24, w - 28, 12, 0x060B11);
-        c.fill(x + 14, fy + 24, ((w - 28) as f32 * done) as i32, 12, HAZE);
-    } else if tier >= ws::MAX_TIER {
-        c.text(small, x + 14, fy + 8, "Highest tier", MUTE);
-    } else {
-        // Upgrade button on the left with what it gives and how long it takes under it; what
-        // it needs on the right, a row a material (UX-002).
-        let other = g.workshop.state.upgrading.filter(|&u| u != st);
-        let needs = upgrade_needs.unwrap_or_default();
-        let (hit, bh) = action_block(c, art, ev, x + 14, fy, w - 28, &format!("Upgrade to tier {}", tier + 1), &needs, other.is_none());
-        if hit {
-            req = Some((ws::OP_UPGRADE, st, 0));
-        }
-        let note = match other {
-            Some(u) => format!("Busy: {} upgrading", ws::NAMES[u as usize]),
-            None => format!("{}  -  {}", upgrade_gain(st, tier + 1), clock(ws::upgrade_secs(tier + 1) as f32)),
-        };
-        // What the upgrade gives and how long it takes, one line across the footer.
-        c.text(small, x + 14, fy + bh + 6, &crate::ui::clip_text(small, &note, w - 28), MUTE);
     }
     if let Some((op, _, _)) = req.filter(|r| r.0 != ws::OP_UPGRADE) {
         g.workshop.working[st as usize] = now;
@@ -314,6 +304,41 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         }
     }
     (req, over)
+}
+
+/// The station's own upgrade (the title bar's Upgrade toggle): what the next tier gives, how
+/// long it takes, what it needs, and the action in the footer. True when Upgrade is pressed.
+#[allow(clippy::too_many_arguments)]
+fn upgrade_view(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, top: i32, w: i32, fy: i32, st: u8, tier: u8, now: f64) -> bool {
+    let small = &art.small;
+    if g.workshop.state.upgrading == Some(st) {
+        let left = g.workshop.upgrade_left(now);
+        let total = ws::upgrade_secs(tier + 1) as f32;
+        let done = (1.0 - left / total).clamp(0.0, 1.0);
+        c.text(&art.body, x + 14, top + 4, &format!("Upgrading to tier {}", tier + 1), FROST);
+        c.text(small, x + 14, top + 32, &format!("{} left", clock(left)), SOFT);
+        c.fill(x + 14, top + 54, w - 28, 12, 0x060B11);
+        c.fill(x + 14, top + 54, ((w - 28) as f32 * done) as i32, 12, HAZE);
+        return false;
+    }
+    if tier >= ws::MAX_TIER {
+        c.text(&art.body, x + 14, top + 4, "Highest tier", FROST);
+        c.text(small, x + 14, top + 32, "This station can't be upgraded further.", MUTE);
+        return false;
+    }
+    let to = tier + 1;
+    c.text(&art.body, x + 14, top + 4, &format!("Tier {tier}  >  Tier {to}"), FROST);
+    // What it gives and how long it takes, as label/value rows.
+    for (i, (label, value)) in [("Unlocks", upgrade_gain(st, to).to_string()), ("Time", clock(ws::upgrade_secs(to) as f32))].into_iter().enumerate() {
+        let ry = top + 34 + i as i32 * 20;
+        c.text(small, x + 14, ry, label, MUTE);
+        c.text(small, x + 100, ry, &crate::ui::clip_text(small, &value, w - 114), SOFT);
+    }
+    let (cost, bars) = g.workshop.econ.station(st, to);
+    let needs = mat_needs(g, carried(g), cost, bars);
+    requires(c, art, ev, x + 14, top + 86, w - 28, &needs);
+    let other = g.workshop.state.upgrading.filter(|&u| u != st).map(|u| format!("Busy: {} upgrading", ws::NAMES[u as usize]));
+    footer_action(c, art, ev, x, fy, w, &format!("Upgrade to tier {to}"), &needs, other.as_deref(), "")
 }
 
 fn upgrade_gain(st: u8, to: u8) -> &'static str {
@@ -365,7 +390,7 @@ fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, pic
 }
 
 /// The forge's Scrap tab: pick a piece of gear in the pack, see what it gives back, scrap it.
-fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32) -> Option<(u8, u8, u8)> {
+fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     let (s, cols) = (40, 10);
     let gap = (w - 28 - cols * s) / (cols - 1);
@@ -416,13 +441,16 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     // Scrapping destroys the item: the first press arms, the second confirms.
     let armed = g.workshop.scrap_armed;
 
-    let hit = button(c, small, ev, x + 14, ty + 30, crate::ui::ACTION_W, crate::ui::ACTION_H, if armed { "Confirm scrap" } else { "Scrap" }, true);
+    c.text(small, x + 14, ty + 30, "You get", MUTE);
+    c.text(small, x + 100, ty + 30, &crate::ui::clip_text(small, &scrap_text(back, bars), w - 114), SOFT);
+    // The action in the footer, like every station job; the warning beside it.
+    use crate::ui::{ACTION_H, ACTION_W};
+    let (bx, note) = (x + w - 14 - ACTION_W, if armed { "Press again to destroy it" } else { "The item is destroyed" });
+    c.text(small, bx - 12 - small.width(note), fy + (ACTION_H - small.line) / 2, note, if armed { crate::ui::MISSING } else { MUTE });
+    let hit = button(c, small, ev, bx, fy, ACTION_W, ACTION_H, if armed { "Confirm scrap" } else { "Scrap" }, true);
     if armed {
-        c.outline(x + 14, ty + 30, crate::ui::ACTION_W, crate::ui::ACTION_H, crate::ui::MISSING);
+        c.outline(bx, fy, ACTION_W, ACTION_H, crate::ui::MISSING);
     }
-    c.text(small, x + 30 + crate::ui::ACTION_W, ty + 30, "You get", MUTE);
-    c.text(small, x + 30 + crate::ui::ACTION_W, ty + 46, &crate::ui::clip_text(small, &scrap_text(back, bars), w - 58 - crate::ui::ACTION_W), SOFT);
-    hint(c, small, x + 14, ty + 64, w - 28, if armed { "Press again to destroy it." } else { "The item is destroyed." }, if armed { crate::ui::MISSING } else { MUTE });
     if hit && !armed {
         g.workshop.scrap_armed = true;
         return None;
@@ -455,12 +483,20 @@ fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, h: i32, g: Gear)
     // room than there is above the buttons.
     let lines: Vec<(String, u32)> = it.enchant_lines().into_iter().enumerate().map(|(i, l)| (l, if i == 0 { it.rarity_color() } else { 0xB8E0FF })).collect();
     let ly = y + 52;
-    crate::textbox::draw(c, &art.small, 0x0A11, x + 14, ly, w - 28, h, 17, &lines);
+    // The enchantments sit in a framed well; with none, the well says so (UX-012).
+    c.fill(x + 14, ly, w - 28, h, 0x0A1219);
+    c.outline(x + 14, ly, w - 28, h, LINE);
+    if lines.is_empty() {
+        let t = "No enchantments yet";
+        c.text(&art.small, x + 14 + (w - 28 - art.small.width(t)) / 2, ly + (h - art.small.line) / 2, t, MUTE);
+    } else {
+        crate::textbox::draw(c, &art.small, 0x0A11, x + 22, ly + 6, w - 44, h - 12, 17, &lines);
+    }
     ly + h
 }
 
 #[allow(clippy::too_many_arguments)]
-fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, st: u8, tier: u8, have: [u32; 3], gold: i64) -> Option<(u8, u8, u8)> {
+fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32, st: u8, tier: u8, have: [u32; 3], gold: i64) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     let tabs: &[u8] = if st == FORGE { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING, SCRAP_TAB, SMELT_TAB, PLANS_TAB] } else { &[item::WEAPON, item::ABILITY, item::ARMOR, item::RING] };
     if st != FORGE && g.workshop.slot >= PLANS_TAB {
@@ -476,15 +512,15 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         return smelt_job(c, art, g, ev, x, y + 32, w, tier);
     }
     if slot == SCRAP_TAB {
-        return scrap_job(c, art, g, ev, x, y + 34, w);
+        return scrap_job(c, art, g, ev, x, y + 34, w, fy);
     }
     let worn = g.equip[slot as usize];
-    let by = y + 170;
     if item::item(worn).is_none() {
         hint(c, small, x + 14, y + 40, w - 28, &format!("Wear something in your {} slot to work on it.", item::SLOT_NAMES[slot as usize].to_lowercase()), MUTE);
         return None;
     }
-    show_item(c, art, x, y + 34, w, by - 6 - (y + 34 + 52), worn);
+    // One block: the item, what the job needs under it, the action in the footer (REV-011).
+    let by = show_item(c, art, x, y + 34, w, WELL_H, worn) + 12;
     let it = item::item(worn)?;
     if st == FORGE {
         match g.workshop.econ.forge_cost(worn, tier) {
@@ -496,9 +532,9 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
                     let code = item::resource(item::RES_CATALYST, 1);
                     needs.push(Need::new(Some(code), item::RESOURCE_NAMES[item::RES_CATALYST as usize], item::id_total(&g.pack, item::base(code)) as u64, cats as u64));
                 }
-                let (hit, bh) = action_block(c, art, ev, x + 14, by, w - 28, &format!("Raise to {}", item::RARITY_NAMES[to as usize]), &needs, true);
-                hint(c, small, x + 14, by + bh + 8, w - 28, "One more enchantment slot and a new enchantment; one it has grows a grade.", MUTE);
-                hit.then_some((ws::OP_FORGE, slot, 0))
+                let rh = requires(c, art, ev, x + 14, by, w - 28, &needs);
+                hint(c, small, x + 14, by + rh + 8, w - 28, &format!("{} > {}: +1 enchantment slot, and one enchantment grows a grade.", item::RARITY_NAMES[it.mods.rarity as usize], item::RARITY_NAMES[to as usize]), MUTE);
+                footer_action(c, art, ev, x, fy, w, &format!("Raise to {}", item::RARITY_NAMES[to as usize]), &needs, None, "").then_some((ws::OP_FORGE, slot, 0))
             }
             Err(why) => {
                 hint(c, small, x + 14, by + 6, w - 28, why, MUTE);
@@ -512,25 +548,31 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         }
         let fee = ws::enchant_gold(it.tier);
         let ess = ws::enchant_essence(it.tier, it.mods.rarity);
-        // Two ways to pay, each its own block with its own button.
-        let mut out = None;
+        // Two ways to pay: each its requirements side by side, each its own footer button.
         let pay_gold = [Need::gold(gold, fee)];
         let pay_ess = mat_needs(g, have, [0, 0, ess], None);
         let gw = (w - 28 - 16) / 2;
-        let (a, ah) = action_block(c, art, ev, x + 14, by, gw, "Reroll with gold", &pay_gold, true);
-        let (b, bh) = action_block(c, art, ev, x + 30 + gw, by, gw, "Reroll with Essence", &pay_ess, true);
-        if a {
+        c.text(small, x + 14, by, "Pay with gold", MUTE);
+        crate::ui::need_grid(c, art, ev, x + 14, by + 18, gw, &pay_gold);
+        c.text(small, x + 30 + gw, by, "Or with Essence", MUTE);
+        crate::ui::need_grid(c, art, ev, x + 30 + gw, by + 18, gw, &pay_ess);
+        hint(c, small, x + 14, by + 18 + crate::ui::need_grid_h(1, gw) + 8, w - 28, "Same rarity, new enchantments.", MUTE);
+        use crate::ui::{ACTION_H, ACTION_W};
+        let mut out = None;
+        if button(c, small, ev, x + w - 14 - 2 * ACTION_W - 8, fy, ACTION_W, ACTION_H, "Reroll: gold", all_met(&pay_gold)) {
             out = Some((ws::OP_ENCHANT, slot, 0));
         }
-        if b {
+        if button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, "Reroll: Essence", all_met(&pay_ess)) {
             out = Some((ws::OP_ENCHANT, slot, 1));
         }
-        hint(c, small, x + 14, by + ah.max(bh) + 8, w - 28, "Same rarity, new enchantments.", MUTE);
         out
     }
 }
 
-fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+/// The height of the framed enchantment well under an item.
+const WELL_H: i32 = 60;
+
+fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     g.workshop.bench_slot = slot_tabs(c, art, ev, x, y, w, g.workshop.bench_slot, &[item::WEAPON, item::ABILITY, item::ARMOR, TOOLS_TAB]);
     if g.workshop.bench_slot == TOOLS_TAB {
@@ -549,16 +591,14 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     }
     c.text(small, x + 166, ty + 4, &format!("This bench makes up to tier {cap}"), MUTE);
     let made = ws::bench_item(g.class, g.workshop.bench_slot, g.workshop.bench_tier)?;
-    let by = y + 170;
-    show_item(c, art, x, y + 70, w, by - 6 - (y + 70 + 52), made);
+    let by = show_item(c, art, x, y + 70, w, WELL_H, made) + 12;
     let (cost, ingots) = g.workshop.econ.bench(g.workshop.bench_tier);
     let room = g.pack.contains(&0);
     let mut needs = mat_needs(g, have, cost, ingots);
     needs.push(Need::flag("Pack space", room));
-    let (hit, bh) = action_block(c, art, ev, x + 14, by, w - 28, "Craft", &needs, true);
-    let why = missing_reason(&needs).unwrap_or_else(|| "Plain (Common) gear for your class. Raise its rarity at the forge.".to_string());
-    hint(c, small, x + 14, by + bh + 8, w - 28, &why, MUTE);
-    hit.then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
+    let rh = requires(c, art, ev, x + 14, by, w - 28, &needs);
+    hint(c, small, x + 14, by + rh + 8, w - 28, "Plain (Common) gear for your class. Raise its rarity at the forge.", MUTE);
+    footer_action(c, art, ev, x, fy, w, "Craft", &needs, None, "").then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
 }
 
 /// What scrapping gives back, in words: materials and any bars.

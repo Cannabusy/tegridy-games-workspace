@@ -118,27 +118,13 @@ pub fn mission_text(m: &Mission, content: &Content) -> String {
     match m.kind {
         jn::M_KILL => format!("Slay {} x{}", content.monster(m.target).name, m.need),
         jn::M_ELITE => format!("Slay {} realm elite{}", m.need, if m.need == 1 { "" } else { "s" }),
-        jn::M_BRING => format!("Bring {} {}", m.need, lw_shared::item::MATERIAL_NAMES[m.target as usize % 3].to_lowercase()),
+        jn::M_BRING => format!("Bring {} {}", m.need, lw_shared::item::MATERIAL_NAMES[m.target as usize % 3]),
         jn::M_GEAR => format!("Bring a tier {}+ weapon, ability, armour or ring", m.target),
         jn::M_CLEAR => format!("Clear {} x{}", content.dungeon(m.target as u8).name, m.need),
         _ => "No mission".to_string(),
     }
 }
 
-/// Words in lines no wider than `w`.
-fn wrap(font: &lw_draw::gfx::Font, s: &str, w: i32) -> Vec<String> {
-    let mut lines: Vec<String> = Vec::new();
-    for word in s.split_whitespace() {
-        match lines.last_mut() {
-            Some(l) if font.width(&format!("{l} {word}")) <= w => {
-                l.push(' ');
-                l.push_str(word);
-            }
-            _ => lines.push(word.to_string()),
-        }
-    }
-    lines
-}
 
 pub fn bar(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, have: u32, need: u32, color: u32) {
     c.fill(x, y, w, h, 0x07111A);
@@ -159,6 +145,69 @@ pub const TAB_PASS: u8 = 1;
 pub const TAB_CALENDAR: u8 = 2;
 pub const TAB_SHOP: u8 = 3;
 const TABS: [&str; 4] = ["Missions", "Battle Pass", "Calendar", "Shop"];
+
+/// A reward as icon cells (REV-011): (icon, amount badge, name on hover). Gold is a coin
+/// pile, materials and items their own icons; experience has no icon and shows "XP".
+fn reward_cells(r: &jn::Reward) -> Vec<(Option<item::Gear>, String, String)> {
+    let mut v = Vec::new();
+    if r.gold > 0 {
+        v.push((Some(item::coins(r.gold)), item::short_gold(r.gold), format!("{} gold", item::short_gold(r.gold))));
+    }
+    for (k, &n) in r.mats.iter().enumerate() {
+        if n > 0 {
+            v.push((Some(item::MATERIAL_ITEM as item::Gear + k as item::Gear), n.to_string(), format!("{n} {}", item::MATERIAL_NAMES[k])));
+        }
+    }
+    if r.item != 0 {
+        let key = r.item == jn::KEY_FOR_LEVEL;
+        let code = if key { item::key(0) } else { r.item };
+        let name = if key { "Dungeon Key".to_string() } else { item::item(r.item).map_or("Item".to_string(), |i| i.name()) };
+        let badge = if r.count > 1 { format!("x{}", r.count) } else { String::new() };
+        v.push((Some(code), badge, if r.count > 1 { format!("{name} x{}", r.count) } else { name }));
+    }
+    if r.xp_pct > 0 {
+        v.push((None, format!("{}%", r.xp_pct), format!("{}% XP", r.xp_pct)));
+    }
+    v
+}
+
+/// Reward cells `s` square in rows of `per` from (x, y), 3 px apart; faded when `dim`
+/// (locked). Shows at most `max` cells (the last as "+N" when there are more). Returns the
+/// hovered cell's name.
+#[allow(clippy::too_many_arguments)]
+fn reward_icons(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, per: usize, max: usize, cells: &[(Option<item::Gear>, String, String)], dim: bool) -> Option<String> {
+    let small = &art.small;
+    let mut hover = None;
+    let more = cells.len() > max;
+    for (i, (icon, badge, name)) in cells.iter().enumerate().take(max) {
+        let (cx, cy) = (x + (i % per) as i32 * (s + 3), y + (i / per) as i32 * (s + 3));
+        c.fill(cx, cy, s, s, 0x060B11);
+        c.outline(cx, cy, s, s, LINE);
+        if more && i == max - 1 {
+            let t = format!("+{}", cells.len() - max + 1);
+            c.text(small, cx + (s - small.width(&t)) / 2, cy + (s - small.line) / 2, &t, SOFT);
+            if inside(ev, cx, cy, s, s) {
+                hover = Some(cells[i..].iter().map(|c| c.2.clone()).collect::<Vec<_>>().join(", "));
+            }
+            continue;
+        }
+        let look = if dim { Look { alpha: 90, ..Look::PLAIN } } else { Look::PLAIN };
+        match icon.and_then(|g| art.icon(g)) {
+            Some(sp) => c.blit_scaled(sp, cx + s / 2, cy + s / 2, (s - 4) as f32 / crate::assets::ICON_FIT as f32, &look),
+            None => {
+                c.text(small, cx + (s - small.width("XP")) / 2, cy + (s - small.line) / 2, "XP", if dim { MUTE } else { HAZE });
+            }
+        }
+        if !badge.is_empty() && icon.is_some() {
+            c.outlined(small, cx + s - small.width(badge), cy + s - small.line + 3, badge, if dim { MUTE } else { FROST });
+        }
+        if inside(ev, cx, cy, s, s) {
+            hover = Some(name.clone());
+        }
+    }
+    hover
+}
+
 
 #[derive(Default)]
 pub struct Windows {
@@ -343,21 +392,14 @@ impl Windows {
             c.outline(cx, cy, cw, ch, if next { GOLD } else if taken { 0x3E7A4A } else { LINE });
             c.text(small, cx + 6, cy + 4, &format!("Day {d}"), if taken { HAZE } else { FROST });
             let r = jn::cap_egg(jn::calendar_reward(d), g.workshop.eggs.guaranteed_top);
-            let mut ly = cy + 22;
-            c.text(small, cx + 6, ly, &format!("{} gold", item::short_gold(r.gold)), RESIN);
-            ly += 16;
-            if r.item != 0 || r.mats.iter().any(|&n| n > 0) {
-                // Two lines in the cell at most; the whole reward on hover.
-                let extra = jn::describe(&jn::Reward { gold: 0, points: 0, ..r });
-                let lines = wrap(small, &extra.replace(", ", " "), cw - 10);
-                for (i, part) in lines.iter().take(2).enumerate() {
-                    let part = if i == 1 && lines.len() > 2 { clip_text(small, &format!("{part} ..."), cw - 10) } else { part.clone() };
-                    c.text(small, cx + 6, ly, &part, SOFT);
-                    ly += 16;
-                }
-                if inside(ev, cx, cy, cw, ch) {
-                    tip = Some(format!("Day {d}: {}", jn::describe(&jn::Reward { points: 0, ..r })));
-                }
+            // The day's reward as icons with amounts, two a row, names on hover.
+            let cells = reward_cells(&jn::Reward { points: 0, ..r });
+            let per = ((cw - 8 + 3) / 29).max(1) as usize;
+            if let Some(t) = reward_icons(c, art, ev, cx + 5, cy + 24, 26, per, per * 2, &cells, false) {
+                tip = Some(t);
+            }
+            if next {
+                c.text(small, cx + cw - 6 - small.width("Next"), cy + 4, "Next", GOLD);
             }
             if taken {
                 crate::ui::need_mark(c, cx + cw - 14, cy + 6, true);
@@ -392,7 +434,8 @@ impl Windows {
         let colw = (w - 64) / 2 - 8;
         c.text(small, col_free, ly0, "Free", SOFT);
         c.text(small, col_prem, ly0, "Premium", PREMIUM);
-        let per = 10;
+        // Eight tiers a page, rows tall enough for 32 px reward icons (REV-013).
+        let (per, rh) = (8, 36);
         let mut tip = None;
         let pages = jn::PASS_TIERS.div_ceil(per);
         self.page = self.page.min(pages - 1);
@@ -401,24 +444,34 @@ impl Windows {
             if t > jn::PASS_TIERS {
                 break;
             }
-            let ry = ly0 + 20 + row as i32 * 30;
+            let ry = ly0 + 20 + row as i32 * (rh + 4);
             let reached = tier >= t;
-            c.text(small, x + 16, ry + 6, &format!("{t:>2}"), if reached { GOLD } else { MUTE });
+            c.text(small, x + 16, ry + (rh - small.line) / 2, &format!("{t:>2}"), if reached { GOLD } else { MUTE });
             for (premium, cx, bits) in [(false, col_free, j.free), (true, col_prem, j.prem)] {
                 let taken = bits & (1 << (t - 1)) != 0;
                 let r = jn::cap_egg(jn::pass_reward(t, premium), g.workshop.eggs.guaranteed_top);
-                c.fill(cx, ry, colw, 28, if taken { 0x14261A } else { PANEL_2 });
-                c.outline(cx, ry, colw, 28, LINE);
-                let text = jn::describe(&jn::Reward { points: 0, ..r });
-                c.text(small, cx + 8, ry + 6, &clip_text(small, &text, colw - ROW_W - 20), if premium && !j.premium { MUTE } else { SOFT });
-                // A reward cut short shows whole on hover.
-                if small.width(&text) > colw - ROW_W - 20 && inside(ev, cx, ry, colw - ROW_W - 8, 28) {
-                    tip = Some(text.clone());
+                // Three states, each with its own word or control, not colour alone (REV-011):
+                // claimed (tick + "Claimed"), claimable (gold edge + Claim), locked (faded + why).
+                let claimable = !taken && reached && (!premium || j.premium);
+                let locked = !taken && !claimable;
+                c.fill(cx, ry, colw, rh, if taken { 0x14261A } else if claimable { 0x2A2410 } else { PANEL_2 });
+                c.outline(cx, ry, colw, rh, if claimable { GOLD } else { LINE });
+                let cells = reward_cells(&jn::Reward { points: 0, ..r });
+                let per = ((colw - ROW_W - 16) / 35).max(1) as usize;
+                if let Some(t) = reward_icons(c, art, ev, cx + 2, ry + 2, 32, per, per, &cells, locked) {
+                    tip = Some(t);
                 }
+                let bx = cx + colw - ROW_W - 2;
                 if taken {
-                    crate::ui::need_mark(c, cx + colw - ROW_W / 2 - 8, ry + 10, true);
-                } else if button(c, small, ev, cx + colw - ROW_W - 2, ry + 2, ROW_W, ROW_H, "Claim", reached && (!premium || j.premium)) {
-                    out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
+                    crate::ui::need_mark(c, bx + 4, ry + rh / 2 - 6, true);
+                    c.text(small, bx + 18, ry + (rh - small.line) / 2, "Claimed", HAZE);
+                } else if claimable {
+                    if button(c, small, ev, bx, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", true) {
+                        out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
+                    }
+                } else {
+                    let why = if premium && !j.premium && reached { "Premium" } else { "Locked" };
+                    c.text(small, bx + (ROW_W - small.width(why)) / 2, ry + (rh - small.line) / 2, why, MUTE);
                 }
             }
         }

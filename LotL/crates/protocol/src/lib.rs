@@ -24,7 +24,6 @@ pub const PROTOCOL: u8 = 124;
 
 /// Protocol 123 (REV-011): `S_WORKSHOP` ends with the egg byte after the craft byte (`pet::EggConfig::client_byte`).
 
-
 /// Protocol 122 (S58 review, 2026-12-16): after a snapshot's volleys, its marks: a count (u8)
 /// and that many records of `MARK_BYTES`: entity id (u16) and the statuses others see on it
 /// (u32, `lw_shared::status::SHOWN` bits). Every snapshot lists the marks near the player

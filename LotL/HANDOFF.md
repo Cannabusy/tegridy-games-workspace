@@ -4497,6 +4497,40 @@ pass and calendar eggs; protocol 123 appends `EggConfig::client_byte` to `S_WORK
 window lists only the eggs the Pet Sitter sells and the pass shows the capped egg. Tests
 `kernel/tests/egg_sources.rs`. Source list (Abyss last boss still guaranteed):
 [docs/egg-sources-rev011-2026-12-16.md](docs/egg-sources-rev011-2026-12-16.md).
+## 2026-12-16: UI batch 3e, reviewer REV-011 fixes
+
+- Hideout stations (`workshop::window`): one window size (TITLE_H + 330 + footer). Item tabs
+  are one block: item, framed enchantment well ("No enchantments yet" when empty), then
+  "Requires" and the grid across the width, a one-line note; the action is in the shared
+  footer (`footer_action`: reason on the left, fixed `ACTION_W` button right). Enchanting
+  shows two pay groups and two footer buttons; Scrap's button is in the footer. The station's
+  own upgrade moved off the footer into an "Upgrade" toggle in the title bar
+  (`upgrade_view`: Tier N > Tier N+1, Unlocks, Time, Requires, footer "Upgrade to tier N",
+  or progress while upgrading). `action_block` removed.
+- Battle Pass and Calendar: rewards are icon cells with amount badges and the name on hover
+  (`missions::reward_cells`, `reward_icons`). Pass rows have three states with a word each:
+  Claimed (tick), Claim (gold edge, button), Locked / Premium (faded icons).
+- Market: an empty slot is one "+ New offer" card; a Buy or Sell choice follows
+  (`Mode::Kind`); Back from the item list returns to it.
+- Item names in title case in rewards and missions (`journey::describe`, `mission_text`).
+- Not deployed.
+
+## 2026-12-16: REV-013, UI batch 3 approved; private release
+
+UI batch 3/3e approved for the private server under Austin's delegation (PROC-015); release
+dispatched with the approved economy (server.args) and effects work. UI-005 stays Partial.
+
+## 2026-12-16: UI batch 4a, front screens (REV-013)
+
+- Login, world list, character select, new character: sentence-case labels (Username,
+  Password, World/Players/Ping), shorter notes, one top-bar button size (`front::NAV_W/H`
+  150x34), one primary size (`CTA_W/H` 260x46) with secondary actions (Refresh, Delete) at
+  NAV size beside it. Delete confirms on a second click with "Click again to delete" under it.
+  The bottom "New character" button is gone (the "+ New character" card does it). New
+  character: Permadeath/Softcore and its one-line note sit above "Create and play".
+- Battle Pass rewards are 32 px icons, rows 36 px, eight tiers a page.
+- Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
+- Not deployed.
 
 ## 2026-12-16: S65 REV-010, the Divine Catalyst (candidate `--divine-catalyst`, off)
 

@@ -821,10 +821,10 @@ impl Front {
         let stars = |s: &str| "*".repeat(s.len());
         for f in fields {
             let (label, value) = match f {
-                0 => ("USERNAME", self.user.clone()),
+                0 => ("Username", self.user.clone()),
                 // A remembered password shows as dots until something is typed over it.
-                1 if self.pass.is_empty() && self.saved_key.is_some() && !self.creating => ("PASSWORD", "********".to_string()),
-                1 => ("PASSWORD", stars(&self.pass)),
+                1 if self.pass.is_empty() && self.saved_key.is_some() && !self.creating => ("Password", "********".to_string()),
+                1 => ("Password", stars(&self.pass)),
                 _ => ("CONFIRM PASSWORD", stars(&self.confirm)),
             };
             if ui::field(c, art, ev, fx, y, fw, label, &value, self.focus == f, now) {
@@ -850,7 +850,7 @@ impl Front {
         if button(c, &art.body, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
             self.submit_login(now);
         }
-        let note = if self.creating { "3-16 letters or digits for the name, 6 or more characters for the password." } else { "New here? Make an account with the tab above." };
+        let note = if self.creating { "Name: 3-16 letters or digits. Password: 6 or more characters." } else { "New here? Create an account above." };
         c.text(&art.small, px + (pw - art.small.width(note)) / 2, y + 60, note, MUTE);
         message(c, art, w / 2, py + ph + 16, &self.error, &self.notice);
     }
@@ -862,7 +862,7 @@ impl Front {
         let (w, h) = (c.w as i32, c.h as i32);
         let account = self.roster.as_ref().map_or(String::new(), |r| r.account.clone());
         header(c, art, w, "CHOOSE A WORLD", &format!("Signed in as {account}"));
-        if button(c, &art.body, ev, w - 150, 22, 128, 38, "Log out", true) {
+        if button(c, &art.body, ev, w - 22 - NAV_W, 22, NAV_W, NAV_H, "Log out", true) {
             self.logout();
             return;
         }
@@ -870,7 +870,7 @@ impl Front {
         let (top, bottom) = (110, h - 96);
         skin::panel(c, lx, top, lw, bottom - top);
         // Column heads.
-        let cols = [(lx + 44, "WORLD"), (lx + lw - 286, "PLAYERS"), (lx + lw - 110, "PING")];
+        let cols = [(lx + 44, "World"), (lx + lw - 286, "Players"), (lx + lw - 110, "Ping")];
         for (x, t) in cols {
             c.text(&art.small, x, top + 10, t, MUTE);
         }
@@ -941,10 +941,10 @@ impl Front {
             return;
         }
         let ready = self.waiting.is_none() && self.world < self.worlds().len();
-        if button(c, &art.body, ev, w / 2 - 130, h - 80, 260, 46, "Enter world", ready) {
+        if button(c, &art.body, ev, w / 2 - CTA_W / 2, h - 80, CTA_W, CTA_H, "Enter world", ready) {
             enter = Some(self.world);
         }
-        if button(c, &art.small, ev, lx + lw - 110, h - 74, 110, 34, "Refresh", true) {
+        if button(c, &art.small, ev, w / 2 + CTA_W / 2 + 16, h - 80 + (CTA_H - NAV_H) / 2, NAV_W, NAV_H, "Refresh", true) {
             self.polled = -100.0;
         }
         if let (Some(i), true) = (enter, ready) {
@@ -959,19 +959,19 @@ impl Front {
         let (w, h) = (c.w as i32, c.h as i32);
         let world = self.worlds().get(self.world).map_or("World".to_string(), |w| w.name.clone());
         header(c, art, w, "CHOOSE A CHARACTER", &format!("{world}  -  {} of {} slots used", self.chars.len(), self.slots));
-        if button(c, &art.body, ev, 22, 22, 128, 38, "Worlds", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none() && !self.graveyard_open) {
+        if button(c, &art.body, ev, 22, 22, NAV_W, NAV_H, "Worlds", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none() && !self.graveyard_open) {
             self.screen = Screen::Worlds;
             self.hop = None;
             self.error.clear();
             self.notice.clear();
             return;
         }
-        if button(c, &art.body, ev, w - 150, 22, 128, 38, "Log out", true) {
+        if button(c, &art.body, ev, w - 22 - NAV_W, 22, NAV_W, NAV_H, "Log out", true) {
             self.logout();
             return;
         }
         let label = if self.fallen.is_empty() { "Graveyard".to_string() } else { format!("Graveyard ({})", self.fallen.len()) };
-        if button(c, &art.body, ev, w - 340, 22, 176, 38, &label, true) {
+        if button(c, &art.body, ev, w - 22 - 2 * NAV_W - 10, 22, NAV_W, NAV_H, &label, true) {
             self.graveyard_open = !self.graveyard_open;
         }
         if self.graveyard_open {
@@ -1046,13 +1046,14 @@ impl Front {
         }
         let by = h - 80;
         let some = !self.chars.is_empty() && self.waiting.is_none();
-        if button(c, &art.body, ev, w / 2 - 130, by, 260, 46, "Play", some) || (some && ev.hit(KEY_ENTER)) {
+        if button(c, &art.body, ev, w / 2 - CTA_W / 2, by, CTA_W, CTA_H, "Play", some) || (some && ev.hit(KEY_ENTER)) {
             play = Some(self.picked);
         }
         // Deleting takes two clicks, the second within four seconds.
         let armed = self.delete_armed.filter(|&(s, t)| s == self.picked && now - t < 4.0).is_some();
-        let label = if armed { "Click again to delete" } else { "Delete" };
-        if button(c, &art.small, ev, w / 2 + 150, by + 6, 170, 34, label, some) {
+        let label = if armed { "Confirm delete" } else { "Delete" };
+        let dx = w / 2 + CTA_W / 2 + 16;
+        if button(c, &art.small, ev, dx, by + (CTA_H - NAV_H) / 2, NAV_W, NAV_H, label, some) {
             if armed {
                 let ce = self.chars[self.picked].clone();
                 let mut b = Vec::new();
@@ -1067,10 +1068,9 @@ impl Front {
             }
         }
         if armed {
-            c.outline(w / 2 + 150, by + 6, 170, 34, EMBER);
-        }
-        if button(c, &art.small, ev, w / 2 - 320, by + 6, 170, 34, "New character", self.chars.len() < self.slots && self.waiting.is_none()) {
-            self.open_create();
+            c.outline(dx, by + (CTA_H - NAV_H) / 2, NAV_W, NAV_H, EMBER);
+            let t = "Click again to delete";
+            c.text(&art.small, dx + (NAV_W - art.small.width(t)) / 2, by + (CTA_H - NAV_H) / 2 + NAV_H + 4, t, EMBER);
         }
         if let Some(slot) = play.filter(|_| self.waiting.is_none()) {
             if let Some(ce) = self.chars.get(slot).cloned() {
@@ -1138,7 +1138,7 @@ impl Front {
         let (w, h) = (c.w as i32, c.h as i32);
         let world = self.worlds().get(self.world).map_or("World".to_string(), |w| w.name.clone());
         header(c, art, w, "NEW CHARACTER", &format!("{} on {world}", self.account()));
-        if button(c, &art.body, ev, 22, 22, 128, 38, "Back", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none()) {
+        if button(c, &art.body, ev, 22, 22, NAV_W, NAV_H, "Back", self.waiting.is_none()) || (ev.hit(KEY_ESC) && self.waiting.is_none()) {
             self.screen = Screen::Characters;
             self.error.clear();
             return;
@@ -1150,7 +1150,7 @@ impl Front {
         let ready = !owned && self.waiting.is_none() && playable(self.new_class);
         let by = (top + 412).min(h - 80);
         // Permadeath or softcore: chosen here, changed once per account at the Fatekeeper.
-        let my = by + 56;
+        let my = by;
         for (k, (label, soft)) in [("Permadeath", false), ("Softcore", true)].into_iter().enumerate() {
             let bx = w / 2 - 130 + k as i32 * 134;
             let on = self.new_soft == soft;
@@ -1158,17 +1158,24 @@ impl Front {
                 self.new_soft = soft;
             }
         }
-        let what = if self.new_soft { "Death keeps worn gear and loses the pack. Half XP, rare loot 1 in 4." } else { "Death drops everything and resets the character. Full loot and XP." };
+        let what = if self.new_soft { "Death keeps worn gear, loses the pack. Half XP, rare loot 1 in 4." } else { "Death drops everything and ends the character. Full loot and XP." };
         c.text(&art.small, w / 2 - art.small.width(what) / 2, my + 34, what, SOFT);
-        if button(c, &art.body, ev, w / 2 - 130, by, 260, 46, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
+        if button(c, &art.body, ev, w / 2 - CTA_W / 2, by + 58, CTA_W, CTA_H, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
             let (class, name) = (self.new_class, self.account());
             self.play(if self.new_soft { PLAY_NEW_SOFT } else { PLAY_NEW }, class, &name, now);
         }
         let note = if owned { format!("You already have a {} on {world}.", class(self.new_class).name) } else { String::new() };
-        message(c, art, w / 2, by + 114, if self.error.is_empty() { &note } else { &self.error }, &self.notice);
+        message(c, art, w / 2, by + 58 + CTA_H + 14, if self.error.is_empty() { &note } else { &self.error }, &self.notice);
         let _ = now;
     }
 }
+
+/// Front screens: one size for the top-bar buttons and the secondary actions, one for the
+/// primary action at the foot (REV-013).
+const NAV_W: i32 = 150;
+const NAV_H: i32 = 34;
+const CTA_W: i32 = 260;
+const CTA_H: i32 = 46;
 
 /// Ask a world's `/status` how many players it has, and time the answer.
 pub fn probe(addr: &str) -> Status {

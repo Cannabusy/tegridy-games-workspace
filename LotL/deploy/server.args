@@ -23,3 +23,7 @@
 --recipe-candidate
 --scrap-candidate
 --kill-ore-candidate
+#
+# REV-012 (2026-12-16): guaranteed eggs (pass, calendar) never above Rare; egg shop lists only
+# up to Rare (3ce8a8a).
+--egg-guaranteed-top=Rare
