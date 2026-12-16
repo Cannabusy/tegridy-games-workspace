@@ -5,7 +5,8 @@
 Start a server (`target/release/server --seats 20`), then
 `target/release/lotl --headless --user Uiqa --pass secret1 --size WxH --shot out.png` with the
 flags in [../testing-and-tools.md](../testing-and-tools.md). The canvas is the window size up
-to 2048 px wide and half of it above (2560x1369 draws 1280x684). Unit tests:
+to 2048 px wide and half of it above (2560x1369 draws 1280x684). UI fixtures (display only): `--fixture-status 1,5,12` draws those statuses as on; `--mouse X,Y`
+puts the mouse at canvas pixels (hover states). Unit tests:
 `cargo test --release -p lw-client layout_tests`.
 
 ## Sizes

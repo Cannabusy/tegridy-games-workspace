@@ -221,6 +221,8 @@ pub struct NetStats {
 }
 
 pub struct Game {
+    /// Statuses drawn as if on, for UI screenshots only (`--fixture-status`); never sent.
+    pub fixture_status: u64,
     /// The content pack: the same one the server runs, checked at the welcome, with the
     /// server's live projectile and enemy edits made on it (`S_LIVE`).
     pub content: Arc<Content>,
@@ -438,6 +440,7 @@ impl Game {
         let camps = camps_of(welcome.get(WELCOME_HEAD + WELCOME_SEEDS..).unwrap_or_default());
         let home = map.lobby();
         Ok(Game {
+            fixture_status: 0,
             base_content: content.clone(),
             tune: Default::default(),
             live_edits: Default::default(),
@@ -565,7 +568,7 @@ impl Game {
 
     /// Status effects on this character, as the last snapshot had them.
     pub fn smask(&self) -> u64 {
-        self.me.status
+        self.me.status | self.fixture_status
     }
 
     fn speed(&self) -> Fx {

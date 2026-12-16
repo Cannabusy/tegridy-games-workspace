@@ -101,6 +101,10 @@ struct Args {
     tip: Option<String>,
     /// Headless: keep the chat line open (to see the open box).
     chat_open: bool,
+    /// UI fixtures for screenshots: statuses shown as if on (`--fixture-status 1,5,12`) and a
+    /// fixed mouse position in canvas pixels (`--mouse 640,650`). Display only.
+    fixture_status: u64,
+    mouse_at: Option<(i32, i32)>,
     /// Headless: say this in chat once in the world.
     say: Option<String>,
     /// Headless: open this side-panel tab (inventory, equipment, stats, social).
@@ -125,7 +129,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, mouse_at: None, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -144,6 +148,8 @@ fn args() -> Args {
             "--station" => a.station = it.next(),
             "--tip" => a.tip = it.next(),
             "--chat-open" => a.chat_open = true,
+            "--fixture-status" => a.fixture_status = it.next().map_or(0, |v| v.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|&n| n < 64).fold(0u64, |m, n| m | 1 << n)),
+            "--mouse" => a.mouse_at = it.next().and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))),
             "--say" => a.say = it.next(),
             "--tab" => a.tab = it.next(),
             "--report" => a.report = it.next(),
@@ -647,6 +653,11 @@ fn main() {
         canvas.resize((ev.size.0 / shrink).max(640), (ev.size.1 / shrink).max(360));
         let mouse = ev.mouse;
         ev.mouse = (mouse.0 / shrink as i32, mouse.1 / shrink as i32);
+        if args.headless {
+            if let Some(m) = args.mouse_at {
+                ev.mouse = m;
+            }
+        }
         let view_w = canvas.w as i32 - ui::SIDEBAR;
         textbox::frame(&mut ev);
         // The wheel over the chat box scrolls the chat, not the camera.
@@ -803,6 +814,7 @@ fn main() {
                     args.say = rest;
                     last_said = now;
                 }
+                g.fixture_status = args.fixture_status;
                 if args.chat_open && args.say.is_none() && !talk.typing {
                     talk.start("");
                 }

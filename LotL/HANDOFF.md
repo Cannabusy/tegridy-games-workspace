@@ -4353,3 +4353,12 @@ sources. Linked from charter 3.2b.
   `ui::requirements` (row list) removed in favour of the grid.
 - Design rules from published game UI practice added to docs/ui/UI_DESIGN_SYSTEM.md.
 - lw-client tests 34 passed. Not deployed.
+
+## 2026-12-16: UX-019, buffs as icons on the chat's bottom line
+
+Status effects, food and the Elixir of Fortune show as 28 px icon cells at the bottom middle,
+level with the chat box's bottom, with the name and detail (helpful/harmful, minutes left) on
+hover; Space prompts in the middle move up above the row (`chat::set_buff_row`). Statuses
+have no icon art yet (UX-104, asked of the sprite thread): colour + two letters meanwhile.
+Headless UI fixtures: `--fixture-status a,b,c` (display only, `Game::fixture_status`, never
+sent) and `--mouse X,Y`. Not deployed.
