@@ -38,6 +38,8 @@ pub const SP_M: i32 = 8;
 pub const PAD: i32 = 14;
 pub const SP_L: i32 = 24;
 pub const SP_XL: i32 = 48;
+/// The window panel's fill colour (contrast was measured against it).
+pub const WINDOW_FILL: u32 = 0x181C23;
 /// Reward and highlight gold (prestige, pass tiers). Never used as a ring round windows.
 pub const REWARD: u32 = 0xFFD36A;
 /// Premium pass marks.
@@ -265,6 +267,9 @@ pub fn close_button(c: &mut Canvas, ev: &Events, x: i32, y: i32) -> bool {
 #[allow(clippy::too_many_arguments)]
 pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
     c.shade(x - SP_XS, y - SP_XS, w + 2 * SP_XS, h + 2 * SP_XS, 0x000000, 120);
+    // An opaque base under the panel art, whose fill is slightly see-through: world name tags
+    // behind a window showed through it as ghost text (REV-040).
+    c.fill(x + 2, y + 2, w - 4, h - 4, WINDOW_FILL);
     skin::panel(c, x, y, w, h);
     c.fill(x + 1, y + 1, w - 2, 2, accent);
     c.text(&art.body, x + PAD, y + 10, &clip_text(&art.body, title, w - 120), FROST);

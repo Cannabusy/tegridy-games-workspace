@@ -5073,3 +5073,7 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
 - PERSIST-008: the crash-at-any-tick test now also covers a station upgrade paid with
   materials, a login-calendar reward and a mode conversion at the Fatekeeper. Each tick's
   snapshot restores to the live money supply and gear count.
+- REV-040 approved the DR-11 batch. Follow-ups: gathering-spot and objective labels no longer say
+  "[F]" (no key hints); the six gold packs each have their own picture from the game's art
+  (pouch, coin pile, open chest, big pile, two prop stack piles); `ui::window` lays an opaque
+  `WINDOW_FILL` base under the panel art, so world name tags no longer ghost through windows.
