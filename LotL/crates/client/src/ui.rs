@@ -259,19 +259,20 @@ pub fn close_button(c: &mut Canvas, ev: &Events, x: i32, y: i32) -> bool {
     hot && ev.click
 }
 
-/// One window look for the whole client: a shadow, the panel frame, a thin accent strip
-/// along the top (the window's identity colour), the title on the left, a divider under the
+/// One window look for the whole client: the rounded panel frame, the title on the left, a divider under the
 /// title bar and the close button. Returns true when the close button is clicked. Content
 /// goes from `y + TITLE_H`; anything on the title bar's right (a balance, a count) goes left of
 /// `x + w - 44`.
 #[allow(clippy::too_many_arguments)]
 pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, title: &str, accent: u32) -> bool {
-    c.shade(x - SP_XS, y - SP_XS, w + 2 * SP_XS, h + 2 * SP_XS, 0x000000, 120);
     // An opaque base under the panel art, whose fill is slightly see-through: world name tags
-    // behind a window showed through it as ghost text (REV-040).
-    c.fill(x + 2, y + 2, w - 4, h - 4, WINDOW_FILL);
+    // behind a window showed through it as ghost text (REV-040). Kept inside the panel's
+    // rounded corners, and no square shadow or accent strip round it (Austin 2026-12-16: they
+    // made the rounded windows look like a prototype).
+    let _ = accent;
+    c.fill(x + 8, y + 3, w - 16, h - 6, WINDOW_FILL);
+    c.fill(x + 3, y + 8, w - 6, h - 16, WINDOW_FILL);
     skin::panel(c, x, y, w, h);
-    c.fill(x + 1, y + 1, w - 2, 2, accent);
     c.text(&art.body, x + PAD, y + 10, &clip_text(&art.body, title, w - 120), FROST);
     c.fill(x + 10, y + TITLE_H - 4, w - 20, 1, LINE);
     close_button(c, ev, x + w - 34, y + 9)
@@ -675,6 +676,8 @@ pub struct Hud {
     pub market_open: bool,
     /// A player trade is open: clicking a pack item puts it on the trade (or takes it off).
     pub barter_open: bool,
+    /// A centred window is open: the loot panel hides so nothing draws under it (REV-067).
+    pub window_open: bool,
     /// Pack slots on the open trade (a bit each): drawn dimmed.
     pub offered: u32,
     was_down: bool,
@@ -1047,7 +1050,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if g.inside().is_none() {
         // Only lairs whose elite is alive right now.
         for (_, &(cx, cy, _)) in g.camps.iter().enumerate().filter(|(k, c)| c.2 == LAIR_MARK && g.lair_alive(*k)) {
-            marks.push((cx + 0.5, cy + 0.5, &MINI_SKULL, 0xFF3B30, "Elite lair".to_string(), "A boss and its guard. Slaying elites closes the realm."));
+            marks.push((cx + 0.5, cy + 0.5, &MINI_SKULL, 0xFF3B30, "Elite lair".to_string(), "Elite"));
         }
         // The world event's boss, in the realm you are in.
         let e = &g.journal.event;
@@ -1215,6 +1218,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         st.tab = Tab::Inventory;
     }
     st.on_bag = bag;
+    // The loot panel sits beside the sidebar, where a centred window can reach: hide it while
+    // one is open (windows never overlap). Close the window to pick up loot.
+    let bag = bag && !st.window_open;
     // Tabs across the panel's width, each an icon; the open one is underlined.
     let (tw, th) = (w / Tab::ALL.len() as i32, 34);
     for (k, tab) in Tab::ALL.iter().enumerate() {
@@ -1531,7 +1537,6 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                         }
                         // At the bottom: how to talk to the clan, and leaving (a second click).
                         let by = quick_y - 58;
-                        c.text(small, x, by, "Type /c message to talk to your clan.", MUTE);
                         let armed = now - st.leave_armed < 3.0;
                         let label = if armed { "Click again to leave" } else { "Leave clan" };
                         if button(c, small, ev, x, by + 22, w, 24, label, !menu_open) {
@@ -2167,12 +2172,17 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
         let lines = vec![(format!("{} gold", item::short_gold(n as i64)), 0xE8C060), (item::item(code).map(|it| it.describe()).unwrap_or_default(), SOFT)];
         return Some(Tip { name: "Coins".to_string(), name_col: 0xFFD24A, band: None, lines , ..Tip::default() });
     }
-    let price = town::price_in(code, &g.content.dungeons).max(0);
-    let price_line = (format!("Base price: {} gold", crate::trade::gold_text(price as u64)), 0xE8C060);
+    // No "Base price" line: an internal guide number that matched no price the player sees
+    // (the shop said 1K beside "Base price: 800"; Austin 2026-12-16).
+    // The Market's and the shop's stack codes describe the item they stand for: the Health
+    // Potion stack as the potion (Austin 2026-12-16: it said "Crafting material").
+    if code == town::stackable(3) {
+        return item_tip(g, item::HEALTH_POTION as item::Gear);
+    }
     let Some(it) = item::item(code).filter(|_| code & town::STACKABLE == 0 && town::egg_of(code).is_none()) else {
-        // Bank stacks and eggs: a name and a price.
-        let what = if town::egg_of(code).is_some() { "Hatch it in your hideout's incubator" } else { "Crafting material; sells at the Market" };
-        return Some(Tip { name: crate::trade::code_name(g, code), name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT), price_line] , ..Tip::default() });
+        // Bank stacks and eggs: a name and what it is.
+        let what = if town::egg_of(code).is_some() { "Pet egg" } else { "Crafting material" };
+        return Some(Tip { name: crate::trade::code_name(g, code), name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT)], ..Tip::default() });
     };
     let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
     let gear_slot = it.slot <= item::RING;
@@ -2229,7 +2239,7 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     }
     // The base: the tier bonus (its tier is under the name already) or the stats it adds.
     let base = it.describe();
-    let base = if matches!(it.slot, item::WEAPON | item::ABILITY) { base.split_once(". ").map_or(base.clone(), |(_, rest)| rest.to_string()) } else { base };
+    let base = if matches!(it.slot, item::WEAPON | item::ABILITY) { base.split_once(". ").map_or(String::new(), |(_, rest)| rest.to_string()) } else { base };
     if !base.is_empty() {
         stats.push((base, if gear_slot { FROST } else { SOFT }));
     }
@@ -2301,7 +2311,7 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
         }
     }
     let mut lines: Vec<(String, u32)> = Vec::new();
-    for sec in [attack, stats, enchants, who_lines, vec![price_line], compare] {
+    for sec in [attack, stats, enchants, who_lines, compare] {
         if sec.is_empty() {
             continue;
         }
@@ -2950,7 +2960,7 @@ fn settings_window(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &
             _ => (s.reduce_fx, s.cursor_size) = (d.reduce_fx, d.cursor_size),
         }
     }
-    let note = if hint.is_empty() { "Changes apply and save at once." } else { hint };
+    let note = hint;
     c.text(small, px + 12, fy + (ACTION_H - small.line) / 2, &clip_text(small, note, x + w - 12 - ACTION_W - 12 - px - 12), if hint.is_empty() { MUTE } else { SOFT });
     if button(c, small, ev, x + w - 12 - ACTION_W, fy, ACTION_W, ACTION_H, "Back", true) {
         *page = Page::Main;

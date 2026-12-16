@@ -5627,6 +5627,29 @@ part of the content hash; to ship one in the game, copy `<accounts>/layouts/<id>
 half a second before `S_LAYOUT` arrives. Rollback: revert the commit; a saved live layout
 file is simply ignored by an older server.
 
+## 2026-12-16: Austin's window polish feedback (stream C, UX-105)
+- Windows (`ui::window`) draw only the rounded frame: the coloured top strip and the square shade
+  behind it are gone.
+- Tooltips: a Health Potion stack (`town::stackable(3)`) now shows the potion's own tooltip, not
+  "Crafting material". `item::describe` lost how-to wording ("Drag to a quick slot", etc.). The
+  "Base price" line is gone from tooltips.
+- Shop detail pane shows the selected item's full tooltip (stats, description, price) wrapped
+  above the buttons. The item count, footer note and "Not enough gold" line are gone.
+- Battle Pass: the status cell is sized to the widest word ("Claimed"), so it stays in its row.
+  New shot aid `--fixture pass`.
+- Gold packs use one coin-stack icon family; "Test build" line removed.
+- Stray explanatory text removed in Market, Pets, Barter, Bench, Report, Settings, Login, Missions,
+  minimap and clan hints.
+- Lessons in `.claude/skills/lotl-senior-ui-ux/SKILL.md` ("Austin's production rules") and
+  `.claude/agents/lotl-ui.md`. Shots: project files previews/ui-austin-1222/.
+- No prices, drops, recipes or monetization changed.
+- REV-066 follow-ups: `item::describe` leaves out a zero tier bonus (no "Damage +0%" on T0/T1
+  gear) and the tooltip no longer repeats the tier; the Battle Pass tab uses the star button's
+  orange dot instead of "!"; the Rewards hub's Shop balance has the coin icon (`trade::coin`).
+- REV-067: the loot panel (beside the sidebar) hides while any centred window is open
+  (`SideState::window_open`, set from main's `window_open`), so it never draws under a window.
+  Close the window to take loot; it reappears at once.
+
 ## 2026-12-16: Live dungeon editor fixes after Austin's test (EDIT-006)
 
 Austin tested EDIT-004 on the test server: two walls went down, then nothing; he could not

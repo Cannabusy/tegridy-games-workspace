@@ -15,6 +15,7 @@ Read first, every time: the skill `.claude/skills/lotl-senior-ui-ux/SKILL.md`, L
 - No deploy or release of UI changes without Austin's explicit OK (overrides the reviewer's release permission for this phase).
 - Never change gameplay values, drop rates, recipe costs, prices or monetization; read authoritative data (lw_shared) and show it.
 - Austin's UI rules: compact dark slate, minimal text, never overlapping, one window at a time, gold as short labels, no control hints on screen.
+- No window accent strips or square backdrops; no how-to, test-build or explanatory text; tooltips and selected-item panes show the real item's stats and description; text fits its row; one art style per icon set. Hover and select items in your renders (SKILL.md "Austin's production rules").
 - Fix shared root causes first; one component per job (extend ui.rs/skin.rs/textbox.rs, no second widget framework).
 - Every issue in LotL/docs/ui/UI_BACKLOG.md with a stable id; nothing closes without a render or test as evidence.
 - Push to main in small batches (no PRs); UI docs, HANDOFF.md and the register in the same commit.

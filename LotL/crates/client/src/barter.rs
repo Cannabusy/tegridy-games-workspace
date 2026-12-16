@@ -292,7 +292,7 @@ impl Barter {
             _ if st.theirs.changed != 0 => (format!("{them} took something back. Check the red slots."), 0xFF6A5A),
             _ if st.theirs.accepted && !st.mine.accepted => (format!("{them} has accepted."), 0x58E86E),
             _ if st.mine.accepted => (format!("Waiting for {them}..."), SOFT),
-            _ if st.mine.items.iter().all(|&i| i == 0) => ("Click items in your pack to offer them.".to_string(), MUTE),
+            _ if st.mine.items.iter().all(|&i| i == 0) => (String::new(), MUTE),
             _ => (String::new(), MUTE),
         };
         let line = crate::ui::clip_text(small, &line, w - 32);

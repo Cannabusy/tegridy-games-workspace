@@ -2058,32 +2058,34 @@ impl Item {
     /// What its base does, for a tooltip's first line.
     pub fn describe(&self) -> String {
         match self.slot {
-            WEAPON if self.untiered() => format!("Untiered. Damage +{}%", 35 * self.power() as u32),
-            ABILITY if self.untiered() => format!("Untiered. Power +{}%", 20 * self.power() as u32),
-            WEAPON => format!("Tier {}. Damage +{}%", self.tier, 35 * self.power() as u32),
-            ABILITY => format!("Tier {}. Power +{}%", self.tier, 20 * self.power() as u32),
+            // A zero bonus is left out ("Damage +0%" reads as a defect).
+            WEAPON | ABILITY => {
+                let head = if self.untiered() { "Untiered".to_string() } else { format!("Tier {}", self.tier) };
+                let (what, pct) = if self.slot == WEAPON { ("Damage", 35 * self.power() as u32) } else { ("Power", 20 * self.power() as u32) };
+                if pct == 0 { head } else { format!("{head}. {what} +{pct}%") }
+            }
             KEY => "Double-click to open a portal".to_string(),
             TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
-            COIN => "Gold. Right-click to split some off. Spent after the bank's coins".to_string(),
-            TOKEN if self.kind >= 2 => "Double-click: into your egg basket, to hatch in your hideout's incubator".to_string(),
+            COIN => "Gold".to_string(),
+            TOKEN if self.kind >= 2 => "Pet egg. Double-click to add it to your egg basket".to_string(),
             TOKEN => "Double-click: eight more bank slots".to_string(),
-            POTION if self.kind == 0 => format!("Restores {}% health. Drag to a quick slot (stacks of 6)", crate::class::POTION_HEAL_PCT),
-            POTION if self.kind == 1 => format!("Restores {}% mana. Drag to a quick slot (stacks of 6)", crate::class::POTION_MANA_PCT),
-            POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%. Drag to a quick slot", crate::class::TINCTURE_SECS),
-            POTION => format!("Armored for {} s: Defence counts half again. Drag to a quick slot", crate::class::TINCTURE_SECS),
+            POTION if self.kind == 0 => format!("Restores {}% health", crate::class::POTION_HEAL_PCT),
+            POTION if self.kind == 1 => format!("Restores {}% mana", crate::class::POTION_MANA_PCT),
+            POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%", crate::class::TINCTURE_SECS),
+            POTION => format!("Armored for {} s: Defence counts half again", crate::class::TINCTURE_SECS),
             ELIXIR if self.kind == FORTUNE_KIND => format!("Double-click: +{LOOT_BOOST_PCT}% loot for {} min", LOOT_BOOST_SECS / 60),
-            ELIXIR => format!("Double-click: +{} {} for good, up to your class's cap. Lost on a permadeath or a prestige", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
-            MATERIAL if self.kind == 0 => format!("Crafting material, stacks to {STACK_MAX}. Brewers make potions of it; sells at the Market"),
-            MATERIAL => format!("Crafting material, stacks to {STACK_MAX}. The Smith works with it; sells at the Market"),
+            ELIXIR => format!("Double-click: +{} {} for good, up to your class's cap", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
+            MATERIAL if self.kind == 0 => "Crafting material".to_string(),
+            MATERIAL => "Crafting material".to_string(),
             RESOURCE if self.kind == RES_COAL => "Fuel for smelting the three best metals".to_string(),
             RESOURCE if self.kind < RES_INGOT => "Smelt two into an ingot at the forge".to_string(),
             RESOURCE if self.kind < RES_FISH => "Metal for the workbench".to_string(),
             RESOURCE => "A catch".to_string(),
             FOOD => format!("Double-click: {}", FOODS[self.kind as usize % FOOD_KINDS].label()),
-            PLAN => "Double-click to learn. Forge it at the Forge".to_string(),
-            RECALL => "Double-click in Pocket Dim, or use it from a quick slot: return to where you last were".to_string(),
-            TOOL if self.kind == ROD => "Keep in your pack. Press F by a fishing spot".to_string(),
-            TOOL => format!("Keep in your pack. Press F by a vein, up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
+            PLAN => "Double-click to learn".to_string(),
+            RECALL => "Double-click: return to where you last were".to_string(),
+            TOOL if self.kind == ROD => "Fishing rod".to_string(),
+            TOOL => format!("Mines up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {
                 // The base's own bonuses only: enchantments get their own lines.
                 // Keep the tier byte: it says which Untiered item this is (stability pass).
