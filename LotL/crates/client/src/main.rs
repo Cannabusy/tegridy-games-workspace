@@ -187,6 +187,8 @@ fn args() -> Args {
                         "space" => lw_draw::platform::KEY_SPACE,
                         "enter" => lw_draw::platform::KEY_ENTER,
                         "esc" => lw_draw::platform::KEY_ESC,
+                        // A letter or digit key: `f` (interact, on the item under `--mouse`), `2` (pack slot 2).
+                        k if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() => k.as_bytes()[0].to_ascii_uppercase(),
                         _ => return None,
                     };
                     Some((code, shift, f.parse().ok()?))

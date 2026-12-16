@@ -5359,3 +5359,22 @@ passed). Gold/h table in docs/dungeon-coins-econ010-2026-12-16.md.
   - 0 ids claimed twice in either scan.
 - Register: PERSIST-009 Done, PERSIST-014 Done (live with protocol 127), DR-10 Done.
   CLIENT-007 is Deferred to the UI polish pass.
+
+## 2026-12-16: CD-07 Untiered icons corrected, ability sprites checked in play
+
+Austin's Post-Protocol 127 §7 rejected the UT icon set ("distinctness alone is insufficient").
+- Every one of the 174 Untiered icons was checked against family, type and slot. 55 were
+  re-chosen in `tools/import_ut_icons.py`: all Leather (tunics/jerkins only), all Plate (metal
+  breastplates; the beige RPG armour pack is recoloured steel), a Robe that had legs, 7 Rings
+  that were amulets/pendants, 2 Rifles that were pistols, the Liar's Facet prism, Vial of Black
+  Rot, Sacred Flame (read as a club), Ancient Root (read as a lightning bolt).
+- Sheath: no scabbard exists in any pack, so `tools/make_sheath_icons.py` sheathes pack katanas
+  (blade recoloured as lacquer, gold collar/band/chape). The Sheath stand-in is gone.
+- Checked in the game at 2560x1369 (headless, admin give): all 174 in the pack
+  (`previews/cd-07/ut-icons-in-inventory.png`) and full UT sets equipped on Soldier, Knight,
+  Ninja, Necromancer (`ut-icons-equipped.png`). Headless `--keys` now takes letters and digits.
+- Ability sprites in a real dungeon run (goblin-warren): Soldier grenade in flight, on its
+  fuse ring and bursting, Summoner wisps, Witch decoy and smoke, Archer arrows
+  (`grenade-in-dungeon.png`, `wisps-in-dungeon.png`, `decoy-in-dungeon.png`). The Sentry
+  looks were checked earlier (turret_looks_draw).
+- No protocol, save or economy change.
