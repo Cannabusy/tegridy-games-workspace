@@ -488,6 +488,7 @@ Notes:
 | DEPLOY-005 | Final integration, extended load tests, real-client validation, public release prep (Phase H) | A §9 P4; P121 §44 H | P4 | Open | - | - | Phase H list | Review | - | After P0-P3 | NET-004, NET-007 | active |
 | DEPLOY-006 | Integration of branches and regression before each release | CR S44, S52 | P4 | Done | - | 8bf5ec9 | Tests pass | CI | 504 tests (MEM 2026-12-15 19:18 CT) | - | - | active |
 | DEPLOY-007 | Client ships as LotL.exe with auto-update from Austin's VPS; Steam later | LMEM | P4 | Done | updates.tegridy.games | - | - | - | LMEM | Steam held (MON-004) | - | active |
+| DEPLOY-008 | Release workflow can reach the VPS over SSH from GitHub Actions | REV 2026-12-16 | P1 | Open | .github/workflows/lotl-release.yml | - | Release run green | CI | Runs 49775095894 (twice) and 49784820651 timed out on port 22 at 10:30-11:41 UTC; tests passed each time; live stays on df28be3. Austin to check Hostinger firewall / fail2ban / VPS state. | Austin | Reviewer | active |
 
 ## LORE: lore and story
 
