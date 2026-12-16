@@ -355,6 +355,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // columns is rotated aside at start, so no file mixes two layouts.
     let econ_header = format!("unix_time\tworld_secs\t{}\t{}", lw_kernel::world::econ::COLUMNS.join("\t"), lw_kernel::world::pet_econ::PetEcon::header());
     let econ_log = persist::rotating(cfg.data.join("economy.tsv"), &econ_header, 4 * MB, 2);
+    // SB-06: dungeon coin rolls by danger and mode (running totals every 10 minutes).
+    let coin_log = persist::rotating(cfg.data.join("coins-by-danger.tsv"), &format!("unix_time\tworld_secs\t{}", lw_kernel::world::econ::COIN_DANGER_COLUMNS.join("\t")), 4 * MB, 2);
     // The residents' economy (`lw_kernel::world::watch`, S48): one line every ten minutes, apart
     // from the players' modes; and the abuse signals, each as it is raised. Logging only.
     let res_log = persist::rotating(cfg.data.join("economy-residents.tsv"), &format!("unix_time\tworld_secs\t{}", lw_kernel::world::watch::RESIDENT_COLUMNS.join("\t")), 2 * MB, 2);
@@ -1189,6 +1191,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
         if h.world.tick % (TICK_HZ * 600) == 0 && h.world.tick > 0 {
             let _ = econ_log.send(h.world.economy_lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ)));
+            let coins = h.world.econ.coin_danger_lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ));
+            if !coins.is_empty() {
+                let _ = coin_log.send(coins);
+            }
             let _ = currency_log.send(h.world.currency_line(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ), CURRENCY_ACTIVE_SECS));
             let _ = res_log.send(h.world.watch_report(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ)));
         }

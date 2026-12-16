@@ -399,6 +399,58 @@ pub struct EconConfig {
     /// wiped. Off, the Market lists plain as before. Either way, offers saved with a rarity read
     /// back with it.
     pub market_rarity: bool,
+    /// SB-01 candidate (`--ut-homes`, off; Austin 2026-12-16 22:19 UTC §1): every Untiered
+    /// dungeon table row rolls at its `homes_per_1000` (world.json; Austin's acquisition-time
+    /// categories) instead of `per_1000`. Rows that only exist for the candidate carry
+    /// `per_1000` 0, so they never roll with it off.
+    pub ut_homes: bool,
+    /// SB-02 candidate (`--boss-redistribution`, off; option B+C, §2): bosses of ordinary
+    /// dungeons at danger 10-20 draw Legendary and Divine `BC_BOSS_PCT` times as often, and the
+    /// open world's ordinary kills at danger 10-20 `BC_OPEN_PCT` percent as often (the share
+    /// taken off or added on goes to or from Common). Event bosses, the Abyss and its finale,
+    /// dungeon trash, table rows and catalysts are untouched.
+    pub boss_redistribution: bool,
+    /// SB-03 candidate (`--forge-f1`, off; F1, §3): the forge's Rare to Legendary step takes
+    /// one Divine Catalyst and Legendary to Divine three (`catalysts_for_f1`), and catalysts
+    /// drop at `CATALYST_X_F1` times their own table (`CATALYST_PPM`) instead of `CATALYST_X`.
+    /// Steps always succeed; nothing is destroyed.
+    pub forge_f1: bool,
+}
+
+/// SB-02 (`--boss-redistribution`): Legendary and Divine multipliers in percent for a boss of an
+/// ordinary dungeon at danger 10-20, sized so an organised four's measured clear rate (DR-12
+/// route controller and resident runs after the piercing fix, 5 min between runs; the slowest
+/// dungeon at that danger), counting the trash's own unchanged loot (12 kills a clear), pays
+/// 1.25x an open-world hour at the same danger after `BC_OPEN_PCT`: 1,500 kills an hour at
+/// danger 10-15 (intermediate players), 2,600 at 16-20 (tools/valuation/combined.py, SB-04).
+pub const BC_BOSS_PCT: [(u32, u32); 11] = [
+    (300, 200), (320, 200), (360, 230), (360, 240), (320, 210), (320, 210),
+    (630, 410), (640, 420), (660, 440), (680, 450), (990, 650),
+];
+/// SB-02: the open world's ordinary Legendary and Divine at danger 10-20, in percent.
+pub const BC_OPEN_PCT: u32 = 48;
+
+/// `row` with its Legendary and Divine scaled by `l` and `d` percent; Common takes up the
+/// difference so the row still sums to a million.
+pub const fn scale_top(row: Ppm, l: u32, d: u32) -> Ppm {
+    let nl = (row[3] as u64 * l as u64 / 100) as u32;
+    let nd = (row[4] as u64 * d as u64 / 100) as u32;
+    let common = row[0] + row[3] + row[4] - nl - nd;
+    [common, row[1], row[2], nl, nd]
+}
+
+/// SB-02: the rarity row a boss of an ordinary dungeon (`boss`) or an open-world ordinary kill
+/// (`!boss`) draws at `danger` under `--boss-redistribution`; `row` below danger 10.
+pub const fn redistributed(row: Ppm, danger: u8, boss: bool) -> Ppm {
+    if danger < 10 {
+        return row;
+    }
+    let i = if danger > 20 { 10 } else { danger as usize - 10 };
+    if boss {
+        scale_top(row, BC_BOSS_PCT[i].0, BC_BOSS_PCT[i].1)
+    } else {
+        scale_top(row, BC_OPEN_PCT, BC_OPEN_PCT)
+    }
 }
 
 /// ECON-010 (`--dungeon-coins`): Table B (DR-05, Austin approved 2026-12-16 17:01 UTC) by
@@ -466,26 +518,52 @@ pub fn finale_per_clear() -> (f64, f64) {
 /// The Divine Catalyst drops this many times as often as a Divine piece under rarity B.
 pub const CATALYST_X: u32 = 10;
 
+/// SB-03 (`--forge-f1`): catalysts drop this many times `CATALYST_PPM` instead of `CATALYST_X`.
+pub const CATALYST_X_F1: u32 = 3;
+
 /// Catalysts the forge takes to raise a piece to `to`.
 pub const fn catalysts_for(to: u8) -> u32 {
     if to == item::MAX_RARITY { 1 } else { 0 }
 }
 
+/// SB-03 (`--forge-f1`): Rare to Legendary one catalyst, Legendary to Divine three.
+pub const fn catalysts_for_f1(to: u8) -> u32 {
+    match to {
+        3 => 1,
+        4 => 3,
+        _ => 0,
+    }
+}
+
+/// The catalyst's own drop table by danger 1-20, in ppm of a gear drop (ordinary) and of a boss
+/// piece (boss): today's rarity B Divine shares, written out so that a later change to gear
+/// rarity (`--boss-redistribution`, a new table) never moves forging (Austin 2026-12-16 §3).
+pub const CATALYST_PPM: [[u32; 2]; 20] = {
+    let mut t = [[0u32; 2]; 20];
+    let mut d = 0;
+    while d < 20 {
+        t[d] = [RARITY_B.rows[d][4], RARITY_B_BOSS.rows[d][4]];
+        d += 1;
+    }
+    t
+};
+
 /// One kill's chance of a Divine Catalyst, in parts per 10^10: the gear chance (per 10,000)
-/// times rarity B's Divine share (ppm) times `CATALYST_X`; a boss's 1.5 pieces on the boss row.
+/// times `CATALYST_PPM` times `x`; a boss's 1.5 pieces on the boss column.
 pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u64 {
+    let row = CATALYST_PPM[(danger.clamp(1, 20) - 1) as usize];
     if boss {
-        RARITY_B_BOSS.row(danger)[4] as u64 * 15 / 10 * 10_000 * x as u64
+        row[1] as u64 * 15 / 10 * 10_000 * x as u64
     } else {
-        gear_per_10000 as u64 * RARITY_B.row(danger)[4] as u64 * x as u64
+        gear_per_10000 as u64 * row[0] as u64 * x as u64
     }
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -505,12 +583,19 @@ impl EconConfig {
             recipes: on("--recipe-candidate"),
             scrap: on("--scrap-candidate"),
             kill_ore_pct: on("--kill-ore-candidate").then_some(KILL_ORE_PCT),
-            catalyst_x: if on("--divine-catalyst") { CATALYST_X } else { 0 },
+            catalyst_x: match (on("--divine-catalyst"), on("--forge-f1")) {
+                (true, true) => CATALYST_X_F1,
+                (true, false) => CATALYST_X,
+                _ => 0,
+            },
             finale: on("--abyss-finale"),
             ut_exclusive: on("--ut-exclusive"),
             ut_rare: on("--ut-rare"),
             dungeon_coins: on("--dungeon-coins"),
             market_rarity: on("--market-rarity"),
+            ut_homes: on("--ut-homes"),
+            boss_redistribution: on("--boss-redistribution"),
+            forge_f1: on("--forge-f1") && on("--divine-catalyst"),
         }
     }
 
@@ -555,6 +640,15 @@ impl EconConfig {
         if self.market_rarity {
             v.push("Market keeps rarity on listings".to_string());
         }
+        if self.ut_homes {
+            v.push("untiered home rows by acquisition category".to_string());
+        }
+        if self.boss_redistribution {
+            v.push(format!("danger 10-20 boss rarity up, open world {BC_OPEN_PCT}%"));
+        }
+        if self.forge_f1 {
+            v.push(format!("forge F1: 1 catalyst to Legendary, 3 to Divine, catalysts x{CATALYST_X_F1}"));
+        }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
 
@@ -564,13 +658,13 @@ impl EconConfig {
     /// stations; an old server sends none and the client reads it as live): bit 0 forge in
     /// bars, bit 1 recipes by tier, bit 2 scrap from the recipe, bit 3 the Divine catalyst.
     pub fn craft_bits(&self) -> u8 {
-        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4 | (self.market_rarity as u8) << 5
+        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4 | (self.market_rarity as u8) << 5 | (self.forge_f1 as u8) << 6
     }
 
     /// The other side of `craft_bits`: a configuration with only those switches (the client
     /// shows costs; it never rolls loot or gathers).
     pub fn from_craft_bits(b: u8) -> EconConfig {
-        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ut_rare: b & 16 != 0, market_rarity: b & 32 != 0, ..EconConfig::LIVE }
+        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ut_rare: b & 16 != 0, market_rarity: b & 32 != 0, forge_f1: b & 64 != 0 && b & 8 != 0, ..EconConfig::LIVE }
     }
 
     /// The forge's next rarity for `g` with a forge of `tier`: the rarity it goes to, kill
@@ -607,7 +701,9 @@ impl EconConfig {
     /// Divine Catalysts the forge's next step on `g` takes (`--divine-catalyst`).
     pub fn forge_catalysts(&self, g: crate::item::Gear) -> u32 {
         match item::item(g) {
-            Some(it) if self.catalyst_x > 0 && it.slot <= item::RING => catalysts_for(it.mods.rarity + 1),
+            Some(it) if self.catalyst_x > 0 && it.slot <= item::RING => {
+                if self.forge_f1 { catalysts_for_f1(it.mods.rarity + 1) } else { catalysts_for(it.mods.rarity + 1) }
+            }
             _ => 0,
         }
     }
@@ -698,7 +794,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 13] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity"];
+    pub const FLAGS: [&'static str; 16] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1"];
 }
 
 #[cfg(test)]

@@ -193,6 +193,14 @@ recommended), the registry revalued with those homes, and live coin telemetry in
 of it waits on Austin except the telemetry. See
 [continuation-stream-b-2026-12-16.md](continuation-stream-b-2026-12-16.md).
 
+**Stream B decisions (Austin 2026-12-16 22:19 UTC, SB-01..06, protocol 130):** Untiered time
+categories for all 174 pieces (`--ut-homes`), boss loot B+C (`--boss-redistribution`, sized to
+1.25x for an organised four), forge F1 (`--forge-f1`) with the catalyst's own table, the
+combined validation, the registry recalculated (liquidity, substitutes, purchasing power) and
+coin telemetry by danger. All flags off; next: reviewer review, then Austin's D1-D4 (Untiered
+forge scarcity, solo open world, intermediate catalysts, tier gap). See
+[stream-b-combined-2026-12-16.md](stream-b-combined-2026-12-16.md).
+
 **Dungeon coin stacks (S69, 2026-12-16, ECON-010, `--dungeon-coins`, on since 5d91bc5 with Table B):** P121 §16's
 clear coin rolls instead of kill pouches. 2026-12-16 17:01 UTC: Austin approved Table B (2-3% jackpot
 stacks, inside every stage's gold band with 5 min between clears) and coin drops may be enabled;

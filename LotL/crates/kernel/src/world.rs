@@ -4718,8 +4718,15 @@ impl World {
             // profile; a dungeon or boss rule that sets its own keeps it) from rarity B's boss
             // table by danger instead of the chained boss profile.
             let boss_tab = self.econ_cfg.boss_rarity.filter(|_| rules.gear.q == crate::loot::Q_BOSS);
+            // SB-02 candidate (`--boss-redistribution`, off): a boss of an ordinary dungeon (not
+            // a world event's, not the Abyss's) at danger 10-20 draws more Legendary and Divine.
+            let redistribute = self.econ_cfg.boss_redistribution && k.event == 0 && dungeon.is_some_and(|d| !content.dungeon(d).legendary);
+            let boss_row = |t: &crate::progression::RarityTable| {
+                let row = t.row(rules.gear_danger);
+                if redistribute { crate::progression::redistributed(row, rules.gear_danger, true) } else { row }
+            };
             let boss_piece = |r: u64| match boss_tab {
-                Some(t) => item::drop_for_ppm(rules.gear_danger, true, Some(c.class), k.loot, t.row(rules.gear_danger), rules.gear.e, r),
+                Some(t) => item::drop_for_ppm(rules.gear_danger, true, Some(c.class), k.loot, boss_row(t), rules.gear.e, r),
                 None => item::drop_for_q(rules.gear_danger, true, Some(c.class), k.loot, rules.gear, r),
             };
             drops[0] = boss_piece(mix(g));
@@ -4765,8 +4772,15 @@ impl World {
                 // S59 candidate (`--rarity-candidate`, off by default): ordinary equipment's
                 // rarity (the ordinary profile; a dungeon or boss rule that sets its own keeps
                 // it) from an absolute table by danger instead of the chained profile.
+                // SB-02 candidate (`--boss-redistribution`, off): the open world's ordinary kills
+                // at danger 10-20 draw Legendary and Divine `BC_OPEN_PCT` percent as often.
+                let open = self.econ_cfg.boss_redistribution && dungeon.is_none();
                 drops[0] = match rarity.filter(|_| rules.gear.q == crate::loot::Q_ORDINARY) {
-                    Some(t) => item::drop_for_ppm(rules.gear_danger, false, Some(c.class), k.loot, t.row(rules.gear_danger), rules.gear.e, mix(g)),
+                    Some(t) => {
+                        let row = t.row(rules.gear_danger);
+                        let row = if open { crate::progression::redistributed(row, rules.gear_danger, false) } else { row };
+                        item::drop_for_ppm(rules.gear_danger, false, Some(c.class), k.loot, row, rules.gear.e, mix(g))
+                    }
                     None => item::drop_for_q(rules.gear_danger, false, Some(c.class), k.loot, rules.gear, mix(g)),
                 };
             }
@@ -4781,7 +4795,12 @@ impl World {
             for (n, l) in content.dungeon(d).loot.iter().enumerate().filter(|(_, l)| l.from == k.kind) {
                 // REV-019 candidate (`--ut-rare`, off): an Untiered row rolls on a finer scale.
                 let scale = if l.pool.is_none() { self.econ_cfg.table_scale(l.def) } else { 1000 };
-                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), scale as u32) < crate::loot::table_per_1000(l.per_1000, lucky, luck) {
+                // SB-01 candidate (`--ut-homes`, off): Untiered home rows at Austin's categories.
+                let per = match l.homes_per_1000 {
+                    Some(h) if self.econ_cfg.ut_homes => h,
+                    _ => l.per_1000,
+                };
+                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), scale as u32) < crate::loot::table_per_1000(per, lucky, luck) {
                     own.push(dungeon_row_item(&content, cfg, d, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
@@ -4796,9 +4815,15 @@ impl World {
                 let (pct, lo, hi) = crate::progression::dungeon_coin_row(danger);
                 e.coin_rolls += 1;
                 e.coin_expected += pct as i64 * (lo + hi) / 200;
+                let row = &mut e.coin_by_danger[(danger as usize).min(20)];
+                row[0] += 1;
+                row[3] += pct as i64 * (lo + hi) / 200;
                 if let Some(n) = won {
                     e.coin_stacks += 1;
                     e.coin_gold += n;
+                    let row = &mut e.coin_by_danger[(danger as usize).min(20)];
+                    row[1] += 1;
+                    row[2] += n;
                 }
             }
             if let Some(n) = won {

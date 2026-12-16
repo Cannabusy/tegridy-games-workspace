@@ -98,6 +98,17 @@ fn a_dungeon_clear_pays_coin_stacks_only_with_the_flag() {
             }
             let (pct, lo, hi) = lw_kernel::progression::dungeon_coin_row(content.dungeon(kind).danger);
             assert_eq!(w.econ.by.iter().map(|c| c.coin_expected).sum::<i64>(), if on { pct as i64 * (lo + hi) / 200 } else { 0 });
+            // SB-06: the by-danger counters hold the same roll, at the dungeon's danger only.
+            let danger = content.dungeon(kind).danger as usize;
+            for c in w.econ.by {
+                assert_eq!(c.coin_by_danger[danger], [c.coin_rolls as i64, c.coin_stacks as i64, c.coin_gold, c.coin_expected]);
+                assert_eq!(c.coin_by_danger.iter().enumerate().filter(|&(d, r)| d != danger && r[0] > 0).count(), 0);
+            }
+            if on {
+                let lines = w.econ.coin_danger_lines("t\t0\t");
+                assert_eq!(lines.lines().count(), 1, "{lines}");
+                assert_eq!(lines.split('\t').count(), 2 + lw_kernel::world::econ::COIN_DANGER_COLUMNS.len());
+            }
         }
         if on {
             assert_eq!(tele[0], n as i64, "one coin roll a clear");

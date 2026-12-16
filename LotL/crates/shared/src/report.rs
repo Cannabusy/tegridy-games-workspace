@@ -47,7 +47,9 @@ pub fn check(content: &Content, k: usize) -> Check {
     cast.sort_unstable();
     cast.dedup();
     let mut minis: Vec<u16> = d.elites.clone();
-    minis.extend(d.loot.iter().map(|l| l.from).filter(|&f| f != d.boss));
+    // Rows that roll today: a candidate-only row (`per_1000` 0, SB-01 `--ut-homes`) is not
+    // part of the dungeon until its flag is on.
+    minis.extend(d.loot.iter().filter(|l| l.per_1000 > 0).map(|l| l.from).filter(|&f| f != d.boss));
     minis.sort_unstable();
     minis.dedup();
     let attacks: Vec<&crate::monster::Attack> = boss.phases.iter().flat_map(|p| p.attacks.iter()).collect();
@@ -60,7 +62,7 @@ pub fn check(content: &Content, k: usize) -> Check {
         telegraphed: attacks.iter().filter(|a| a.warn != 0).count(),
         mechanic: boss.enrage.is_some() || boss.stagger.is_some() || boss.phases.iter().any(|p| p.shield.is_some() || p.adds.is_some() || p.hazard.is_some() || p.guard_x10 > 0 || p.becomes.is_some()),
         objective: d.objective.is_some(),
-        loot_rows: d.loot.len(),
+        loot_rows: d.loot.iter().filter(|l| l.per_1000 > 0).count(),
         plan: d.loot.iter().any(|l| is_plan(l.def)),
         feat: content.feats.iter().any(|f| f.kind == crate::feat::DUNGEON && f.of as usize == k || f.kind == crate::feat::BOSS && f.of == d.boss),
         way_in: d.in_world || d.realm_elites.is_some() || d.event && !d.dropped_by.is_empty() || d.legendary || d.overgrown() || !d.dropped_by.is_empty() && d.drop_per_1000 > 0 || content.dungeons.iter().any(|o| o.next == Some(k as u8)),

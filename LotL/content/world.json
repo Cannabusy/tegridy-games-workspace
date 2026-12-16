@@ -116,6 +116,12 @@
     },
     {
       "id": "goblin-warren",
+      "loot": [
+        {"item": "ring-ring-of-the-wanderer", "from": "orc-warlord", "per_1000": 0, "homes_per_1000": 58},
+        {"item": "plate-prospector-plate", "per_1000": 0, "homes_per_1000": 58},
+        {"item": "robe-prospector-vestment", "per_1000": 0, "homes_per_1000": 58},
+        {"item": "leather-prospector-garb", "per_1000": 0, "homes_per_1000": 58}
+      ],
       "portal": "tide",
       "style": "warren",
       "name": "Goblin Warren",
@@ -129,6 +135,11 @@
     },
     {
       "id": "orc-stronghold",
+      "loot": [
+        {"item": "plate-nullguard-plate", "per_1000": 0, "homes_per_1000": 87},
+        {"item": "robe-nullguard-vestment", "per_1000": 0, "homes_per_1000": 87},
+        {"item": "leather-nullguard-garb", "per_1000": 0, "homes_per_1000": 87}
+      ],
       "portal": "tide",
       "style": "fort",
       "name": "Orc Stronghold",
@@ -142,6 +153,11 @@
     },
     {
       "id": "renegade-keep",
+      "loot": [
+        {"item": "plate-iron-vanguard-plate", "per_1000": 0, "homes_per_1000": 231},
+        {"item": "robe-iron-vanguard-vestment", "per_1000": 0, "homes_per_1000": 231},
+        {"item": "leather-iron-vanguard-garb", "per_1000": 0, "homes_per_1000": 231}
+      ],
       "status": "automated-tests-passed",
       "portal": "tide",
       "style": "keep",
@@ -156,6 +172,11 @@
     },
     {
       "id": "demon-pit",
+      "loot": [
+        {"item": "plate-revenant-plate", "per_1000": 0, "homes_per_1000": 78},
+        {"item": "robe-revenant-vestment", "per_1000": 0, "homes_per_1000": 78},
+        {"item": "leather-revenant-garb", "per_1000": 0, "homes_per_1000": 78}
+      ],
       "portal": "ember",
       "style": "pit",
       "name": "Demon Pit",
@@ -216,6 +237,13 @@
     },
     {
       "id": "overgrown-crypt",
+      "loot": [
+        {"item": "skull-budas-blessing", "per_1000": 0, "homes_per_1000": 17},
+        {"item": "wand-benediction", "per_1000": 0, "homes_per_1000": 29},
+        {"item": "tome-testament-of-grace", "per_1000": 0, "homes_per_1000": 29},
+        {"item": "robe-saint-s-vestments", "per_1000": 0, "homes_per_1000": 29},
+        {"item": "ring-halo-of-mercy", "from": "sir-mordrake", "per_1000": 0, "homes_per_1000": 29}
+      ],
       "portal": "overgrown",
       "style": "den",
       "name": "The Overgrown Crypt",
@@ -230,6 +258,9 @@
     },
     {
       "id": "riftbloom-hollow",
+      "loot": [
+        {"item": "shuriken-star-of-the-rift", "per_1000": 0, "homes_per_1000": 14}
+      ],
       "status": "automated-tests-passed",
       "portal": "overgrown",
       "style": "warren",
@@ -248,12 +279,14 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-1", "per_1000": 4}, {"item": "plan-forge-plan-2", "per_1000": 4}, {"item": "plan-forge-plan-3", "from": "the-carrier", "per_1000": 4},
-        {"item": "poison-vial-of-black-rot", "per_1000": 6}, {"item": "dagger-patient-zero", "per_1000": 6},
-        {"item": "poison-final-infection", "per_1000": 6},
-        {"item": "leather-containment-suit", "per_1000": 6},
-        {"item": "ring-carrier-s-seal", "from": "the-carrier", "per_1000": 8},
-        {"item": "ring-last-breath", "per_1000": 3},
-        {"item": "leather-survivor-garb", "per_1000": 3}
+        {"item": "poison-vial-of-black-rot", "per_1000": 6, "homes_per_1000": 26}, {"item": "dagger-patient-zero", "per_1000": 6, "homes_per_1000": 52},
+        {"item": "poison-final-infection", "per_1000": 6, "homes_per_1000": 52},
+        {"item": "leather-containment-suit", "per_1000": 6, "homes_per_1000": 52},
+        {"item": "ring-carrier-s-seal", "from": "the-carrier", "per_1000": 8, "homes_per_1000": 52},
+        {"item": "ring-last-breath", "per_1000": 3, "homes_per_1000": 124},
+        {"item": "leather-survivor-garb", "per_1000": 3, "homes_per_1000": 206},
+        {"item": "plate-survivor-plate", "per_1000": 0, "homes_per_1000": 206},
+        {"item": "robe-survivor-vestment", "per_1000": 0, "homes_per_1000": 206}
       ],
       "portal": "tide",
       "style": "fort",
@@ -274,16 +307,19 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-8", "per_1000": 2}, {"item": "plan-forge-plan-4", "per_1000": 4}, {"item": "plan-forge-plan-5", "per_1000": 4}, {"item": "plan-forge-plan-6", "from": "the-stargazer", "per_1000": 4},
-        {"item": "staff-event-horizon", "per_1000": 5}, {"item": "staff-dead-star", "per_1000": 5},
-        {"item": "spellbook-celestial-collapse", "per_1000": 5},
-        {"item": "robe-robes-of-the-observatory", "per_1000": 5},
-        {"item": "wand-thunderstrike", "per_1000": 5},
-        {"item": "scepter-eye-of-the-tempest", "per_1000": 5},
-        {"item": "robe-stormcaller-s-mantle", "per_1000": 5},
-        {"item": "ring-orbit-of-eternity", "from": "the-stargazer", "per_1000": 8},
-        {"item": "ring-charged-halo", "from": "the-stargazer", "per_1000": 8},
-        {"item": "ring-endless-circuit", "per_1000": 3},
-        {"item": "robe-astral-conductor-vestment", "per_1000": 3}
+        {"item": "staff-event-horizon", "per_1000": 5, "homes_per_1000": 13}, {"item": "staff-dead-star", "per_1000": 5, "homes_per_1000": 19},
+        {"item": "spellbook-celestial-collapse", "per_1000": 5, "homes_per_1000": 19},
+        {"item": "robe-robes-of-the-observatory", "per_1000": 5, "homes_per_1000": 19},
+        {"item": "wand-thunderstrike", "per_1000": 5, "homes_per_1000": 19},
+        {"item": "scepter-eye-of-the-tempest", "per_1000": 5, "homes_per_1000": 19},
+        {"item": "robe-stormcaller-s-mantle", "per_1000": 5, "homes_per_1000": 19},
+        {"item": "ring-orbit-of-eternity", "from": "the-stargazer", "per_1000": 8, "homes_per_1000": 19},
+        {"item": "ring-charged-halo", "from": "the-stargazer", "per_1000": 8, "homes_per_1000": 19},
+        {"item": "ring-endless-circuit", "per_1000": 3, "homes_per_1000": 34},
+        {"item": "robe-astral-conductor-vestment", "per_1000": 3, "homes_per_1000": 67},
+        {"item": "robe-mantle-of-the-first-mage", "per_1000": 0, "homes_per_1000": 13},
+        {"item": "plate-astral-conductor-plate", "per_1000": 0, "homes_per_1000": 67},
+        {"item": "leather-astral-conductor-garb", "per_1000": 0, "homes_per_1000": 67}
       ],
       "portal": "arcane",
       "style": "keep",
@@ -306,13 +342,14 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-7", "per_1000": 4},
-        {"item": "ring-architect-s-seal", "per_1000": 6}, {"item": "greatsword-realitybreaker", "per_1000": 6}, {"item": "orb-the-origin", "per_1000": 6}, {"item": "robe-mantle-of-creation", "per_1000": 6}, {"item": "ring-riftwalker", "per_1000": 8},
-        {"item": "robe-riftwalker-vestment", "per_1000": 8},
-        {"item": "plate-riftwalker-plate", "per_1000": 8},
-        {"item": "leather-riftwalker-garb", "per_1000": 8},
-        {"item": "ring-nullstone", "per_1000": 8},
-        {"item": "ring-black-sun", "per_1000": 8},
-        {"item": "ring-echo-chamber", "from": "the-arbiter", "per_1000": 8}
+        {"item": "ring-architect-s-seal", "per_1000": 6, "homes_per_1000": 7}, {"item": "greatsword-realitybreaker", "per_1000": 6, "homes_per_1000": 2}, {"item": "orb-the-origin", "per_1000": 6, "homes_per_1000": 6}, {"item": "robe-mantle-of-creation", "per_1000": 6, "homes_per_1000": 8}, {"item": "ring-riftwalker", "per_1000": 8, "homes_per_1000": 10},
+        {"item": "robe-riftwalker-vestment", "per_1000": 8, "homes_per_1000": 20},
+        {"item": "plate-riftwalker-plate", "per_1000": 8, "homes_per_1000": 20},
+        {"item": "leather-riftwalker-garb", "per_1000": 8, "homes_per_1000": 20},
+        {"item": "ring-nullstone", "per_1000": 8, "homes_per_1000": 17},
+        {"item": "ring-black-sun", "per_1000": 8, "homes_per_1000": 17},
+        {"item": "ring-echo-chamber", "from": "the-arbiter", "per_1000": 8, "homes_per_1000": 17},
+        {"item": "greatsword-riftreaver", "from": "the-architect", "per_1000": 0, "homes_per_1000": 3}
       ],
       "portal": "arcane",
       "style": "keep",
@@ -333,10 +370,12 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-9", "per_1000": 4},
-        {"item": "wand-ancient-root", "per_1000": 6}, {"item": "charm-heart-of-the-wild", "per_1000": 6},
-        {"item": "leather-primordial-hide", "per_1000": 6}, {"item": "ring-circle-of-life", "per_1000": 6},
-        {"item": "bow-huntsman-s-oath", "from": "the-ancient-stag", "per_1000": 5},
-        {"item": "ring-hunter-s-mark", "from": "the-ancient-stag", "per_1000": 8}
+        {"item": "wand-ancient-root", "per_1000": 6, "homes_per_1000": 19}, {"item": "charm-heart-of-the-wild", "per_1000": 6, "homes_per_1000": 19},
+        {"item": "leather-primordial-hide", "per_1000": 6, "homes_per_1000": 19}, {"item": "ring-circle-of-life", "per_1000": 6, "homes_per_1000": 19},
+        {"item": "bow-huntsman-s-oath", "from": "the-ancient-stag", "per_1000": 5, "homes_per_1000": 19},
+        {"item": "ring-hunter-s-mark", "from": "the-ancient-stag", "per_1000": 8, "homes_per_1000": 19},
+        {"item": "quiver-endless-quiver", "per_1000": 0, "homes_per_1000": 19},
+        {"item": "leather-stalker-s-hide", "per_1000": 0, "homes_per_1000": 19}
       ],
       "portal": "verdant",
       "style": "den",
@@ -359,11 +398,12 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-10", "per_1000": 4},
-        {"item": "greatsword-kingsbane", "per_1000": 6}, {"item": "skull-heart-of-the-fallen", "per_1000": 6},
-        {"item": "plate-usurper-s-plate", "per_1000": 6},
-        {"item": "bow-final-verse", "per_1000": 3}, {"item": "lute-instrument-of-echoes", "per_1000": 3},
-        {"item": "robe-wandering-maestro-s-coat", "per_1000": 3}, {"item": "ring-ring-of-harmony", "per_1000": 3},
-        {"item": "ring-crownless-signet", "from": "the-usurper", "per_1000": 8}
+        {"item": "greatsword-kingsbane", "per_1000": 6, "homes_per_1000": 17}, {"item": "skull-heart-of-the-fallen", "per_1000": 6, "homes_per_1000": 17},
+        {"item": "plate-usurper-s-plate", "per_1000": 6, "homes_per_1000": 17},
+        {"item": "bow-final-verse", "per_1000": 3, "homes_per_1000": 34}, {"item": "lute-instrument-of-echoes", "per_1000": 3, "homes_per_1000": 34},
+        {"item": "robe-wandering-maestro-s-coat", "per_1000": 3, "homes_per_1000": 34}, {"item": "ring-ring-of-harmony", "per_1000": 3, "homes_per_1000": 34},
+        {"item": "ring-crownless-signet", "from": "the-usurper", "per_1000": 8, "homes_per_1000": 17},
+        {"item": "lute-lyre-of-legends", "per_1000": 0, "homes_per_1000": 17}
       ],
       "portal": "arcane",
       "style": "keep",
@@ -401,12 +441,12 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-11", "per_1000": 4},
-        {"item": "rifle-worldsplitter", "per_1000": 4},
-        {"item": "ring-ring-of-the-colossus", "per_1000": 6},
-        {"item": "ring-heart-of-the-mountain", "per_1000": 6},
-        {"item": "sword-crownbreaker", "per_1000": 4},
-        {"item": "plate-riftforged-plate", "per_1000": 5},
-        {"item": "ring-band-of-the-berserker", "per_1000": 8, "from": "gharak-the-riftborn"}
+        {"item": "rifle-worldsplitter", "per_1000": 4, "homes_per_1000": 8},
+        {"item": "ring-ring-of-the-colossus", "per_1000": 6, "homes_per_1000": 31},
+        {"item": "ring-heart-of-the-mountain", "per_1000": 6, "homes_per_1000": 78},
+        {"item": "sword-crownbreaker", "per_1000": 4, "homes_per_1000": 8},
+        {"item": "plate-riftforged-plate", "per_1000": 5, "homes_per_1000": 16},
+        {"item": "ring-band-of-the-berserker", "per_1000": 8, "from": "gharak-the-riftborn", "homes_per_1000": 31}
       ]
     },
     {
@@ -429,13 +469,14 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-12", "per_1000": 4},
-        {"item": "helm-crown-of-the-unbowed", "per_1000": 4},
-        {"item": "ring-signet-of-conquest", "per_1000": 6},
-        {"item": "helm-warlord-s-helm", "per_1000": 5},
-        {"item": "plate-bloodbound-plate", "per_1000": 5},
-        {"item": "robe-bloodbound-vestment", "per_1000": 5},
-        {"item": "leather-bloodbound-garb", "per_1000": 5},
-        {"item": "ring-bloodstone", "per_1000": 8, "from": "herald-of-ash"}
+        {"item": "helm-crown-of-the-unbowed", "per_1000": 4, "homes_per_1000": 19},
+        {"item": "ring-signet-of-conquest", "per_1000": 6, "homes_per_1000": 35},
+        {"item": "helm-warlord-s-helm", "per_1000": 5, "homes_per_1000": 35},
+        {"item": "plate-bloodbound-plate", "per_1000": 5, "homes_per_1000": 69},
+        {"item": "robe-bloodbound-vestment", "per_1000": 5, "homes_per_1000": 69},
+        {"item": "leather-bloodbound-garb", "per_1000": 5, "homes_per_1000": 69},
+        {"item": "ring-bloodstone", "per_1000": 8, "from": "herald-of-ash", "homes_per_1000": 43},
+        {"item": "plate-legionnaire-plate", "per_1000": 0, "homes_per_1000": 35}
       ]
     },
     {
@@ -458,12 +499,14 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-13", "per_1000": 4},
-        {"item": "shield-unbroken-wall", "per_1000": 4},
-        {"item": "plate-mechanist-plate", "per_1000": 5},
-        {"item": "robe-mechanist-vestment", "per_1000": 5},
-        {"item": "leather-mechanist-garb", "per_1000": 5},
-        {"item": "ring-heart-of-the-mountain", "per_1000": 4},
-        {"item": "ring-command-insignia", "per_1000": 8, "from": "the-overseer"}
+        {"item": "shield-unbroken-wall", "per_1000": 4, "homes_per_1000": 32},
+        {"item": "plate-mechanist-plate", "per_1000": 5, "homes_per_1000": 69},
+        {"item": "robe-mechanist-vestment", "per_1000": 5, "homes_per_1000": 69},
+        {"item": "leather-mechanist-garb", "per_1000": 5, "homes_per_1000": 69},
+        {"item": "ring-heart-of-the-mountain", "per_1000": 4, "homes_per_1000": 52},
+        {"item": "ring-command-insignia", "per_1000": 8, "from": "the-overseer", "homes_per_1000": 12},
+        {"item": "sword-oathkeeper", "per_1000": 0, "homes_per_1000": 32},
+        {"item": "ring-guardian-s-signet", "from": "the-overseer", "per_1000": 0, "homes_per_1000": 32}
       ]
     },
     {
@@ -486,11 +529,14 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-14", "per_1000": 4},
-        {"item": "plate-eternal-plate", "per_1000": 5},
-        {"item": "robe-shroud-of-mourning", "per_1000": 5},
-        {"item": "ring-glass-halo", "per_1000": 6},
-        {"item": "ring-tomorrow", "per_1000": 6, "from": "rimefather-enthroned"},
-        {"item": "staff-yesterday", "per_1000": 6, "from": "hoarfang"}
+        {"item": "plate-eternal-plate", "per_1000": 5, "homes_per_1000": 28},
+        {"item": "robe-shroud-of-mourning", "per_1000": 5, "homes_per_1000": 25},
+        {"item": "ring-glass-halo", "per_1000": 6, "homes_per_1000": 30},
+        {"item": "ring-tomorrow", "per_1000": 6, "from": "rimefather-enthroned", "homes_per_1000": 9},
+        {"item": "staff-yesterday", "per_1000": 6, "from": "hoarfang", "homes_per_1000": 12},
+        {"item": "skull-skull-of-the-nameless", "per_1000": 0, "homes_per_1000": 25},
+        {"item": "staff-shepherd-s-crook", "per_1000": 0, "homes_per_1000": 25},
+        {"item": "ring-soulkeeper-s-band", "from": "rimefather-enthroned", "per_1000": 0, "homes_per_1000": 25}
       ]
     },
     {
@@ -513,11 +559,13 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-15", "per_1000": 4},
-        {"item": "plate-ashen-plate", "per_1000": 5},
-        {"item": "sword-sacred-flame", "per_1000": 5},
-        {"item": "ring-crown-of-thorns", "per_1000": 6},
-        {"item": "ring-unbroken-promise", "per_1000": 6, "from": "vaela-unwed"},
-        {"item": "ring-twin-soul", "per_1000": 6, "from": "caddric-oathsworn"}
+        {"item": "plate-ashen-plate", "per_1000": 5, "homes_per_1000": 29},
+        {"item": "sword-sacred-flame", "per_1000": 5, "homes_per_1000": 29},
+        {"item": "ring-crown-of-thorns", "per_1000": 6, "homes_per_1000": 22},
+        {"item": "ring-unbroken-promise", "per_1000": 6, "from": "vaela-unwed", "homes_per_1000": 22},
+        {"item": "ring-twin-soul", "per_1000": 6, "from": "caddric-oathsworn", "homes_per_1000": 22},
+        {"item": "relic-seal-of-redemption", "per_1000": 0, "homes_per_1000": 29},
+        {"item": "ring-ring-of-faith", "from": "vaela-unwed", "per_1000": 0, "homes_per_1000": 29}
       ]
     },
     {
@@ -540,11 +588,11 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-16", "per_1000": 4},
-        {"item": "plate-wild-hunt-plate", "per_1000": 5},
-        {"item": "leather-wild-hunt-garb", "per_1000": 5},
-        {"item": "robe-wild-hunt-vestment", "per_1000": 5},
-        {"item": "charm-heart-of-the-elder-oak", "per_1000": 6, "from": "thornmother-everspring"},
-        {"item": "ring-ring-of-the-hunt", "per_1000": 6, "from": "bramblewarden"}
+        {"item": "plate-wild-hunt-plate", "per_1000": 5, "homes_per_1000": 62},
+        {"item": "leather-wild-hunt-garb", "per_1000": 5, "homes_per_1000": 62},
+        {"item": "robe-wild-hunt-vestment", "per_1000": 5, "homes_per_1000": 62},
+        {"item": "charm-heart-of-the-elder-oak", "per_1000": 6, "from": "thornmother-everspring", "homes_per_1000": 16},
+        {"item": "ring-ring-of-the-hunt", "per_1000": 6, "from": "bramblewarden", "homes_per_1000": 39}
       ]
     },
     {
@@ -567,11 +615,11 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-17", "per_1000": 4},
-        {"item": "bow-shattered-sky", "per_1000": 5},
-        {"item": "scepter-skybreaker", "per_1000": 5},
-        {"item": "leather-dustwalker-coat", "per_1000": 5},
-        {"item": "shield-disc-of-ra", "per_1000": 6, "from": "solgarath-last-noon"},
-        {"item": "quiver-quiver-of-falling-stars", "per_1000": 6, "from": "ashjaw"}
+        {"item": "bow-shattered-sky", "per_1000": 5, "homes_per_1000": 7},
+        {"item": "scepter-skybreaker", "per_1000": 5, "homes_per_1000": 15},
+        {"item": "leather-dustwalker-coat", "per_1000": 5, "homes_per_1000": 12},
+        {"item": "shield-disc-of-ra", "per_1000": 6, "from": "solgarath-last-noon", "homes_per_1000": 15},
+        {"item": "quiver-quiver-of-falling-stars", "per_1000": 6, "from": "ashjaw", "homes_per_1000": 15}
       ]
     },
     {
@@ -594,11 +642,11 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-18", "per_1000": 4},
-        {"item": "dagger-witching-hour", "per_1000": 5},
-        {"item": "prism-false-idol", "per_1000": 5},
-        {"item": "leather-coven-mother-s-robe", "per_1000": 5},
-        {"item": "ring-binding-circle", "per_1000": 6, "from": "hollow-harvester-fields"},
-        {"item": "ring-soulstone", "per_1000": 6, "from": "thresh-reeve"}
+        {"item": "dagger-witching-hour", "per_1000": 5, "homes_per_1000": 33},
+        {"item": "prism-false-idol", "per_1000": 5, "homes_per_1000": 33},
+        {"item": "leather-coven-mother-s-robe", "per_1000": 5, "homes_per_1000": 33},
+        {"item": "ring-binding-circle", "per_1000": 6, "from": "hollow-harvester-fields", "homes_per_1000": 33},
+        {"item": "ring-soulstone", "per_1000": 6, "from": "thresh-reeve", "homes_per_1000": 30}
       ]
     },
     {
@@ -606,11 +654,11 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-19", "per_1000": 4},
-        {"item": "pistol-frontier-justice", "per_1000": 6},
-        {"item": "leather-dustwalker-coat", "per_1000": 6},
-        {"item": "speedloader-hand-of-fate", "per_1000": 4},
-        {"item": "speedloader-badge-of-the-marshal", "from": "the-hangman", "per_1000": 8},
-        {"item": "ring-outlaw-s-end", "from": "marshal-graves", "per_1000": 8}
+        {"item": "pistol-frontier-justice", "per_1000": 6, "homes_per_1000": 14},
+        {"item": "leather-dustwalker-coat", "per_1000": 6, "homes_per_1000": 14},
+        {"item": "speedloader-hand-of-fate", "per_1000": 4, "homes_per_1000": 12},
+        {"item": "speedloader-badge-of-the-marshal", "from": "the-hangman", "per_1000": 8, "homes_per_1000": 14},
+        {"item": "ring-outlaw-s-end", "from": "marshal-graves", "per_1000": 8, "homes_per_1000": 14}
       ],
       "portal": "ember",
       "style": "keep",
@@ -633,11 +681,11 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-20", "per_1000": 4},
-        {"item": "rifle-final-directive", "per_1000": 6},
-        {"item": "grenade-project-overkill", "per_1000": 6},
-        {"item": "leather-black-division-carrier", "per_1000": 6},
-        {"item": "ring-command-insignia", "from": "director-zero", "per_1000": 8},
-        {"item": "relic-heart-of-the-incursion", "from": "project-cerberus", "per_1000": 8}
+        {"item": "rifle-final-directive", "per_1000": 6, "homes_per_1000": 12},
+        {"item": "grenade-project-overkill", "per_1000": 6, "homes_per_1000": 12},
+        {"item": "leather-black-division-carrier", "per_1000": 6, "homes_per_1000": 12},
+        {"item": "ring-command-insignia", "from": "director-zero", "per_1000": 8, "homes_per_1000": 12},
+        {"item": "relic-heart-of-the-incursion", "from": "project-cerberus", "per_1000": 8, "homes_per_1000": 12}
       ],
       "portal": "rift",
       "style": "fort",
@@ -660,11 +708,12 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-21", "per_1000": 4},
-        {"item": "robe-chronomancer-s-mantle", "per_1000": 6},
-        {"item": "staff-yesterday", "per_1000": 6},
-        {"item": "pistol-paradox", "per_1000": 4},
-        {"item": "ring-tomorrow", "from": "the-timekeeper", "per_1000": 8},
-        {"item": "orb-the-final-second", "from": "the-second-hand", "per_1000": 8}
+        {"item": "robe-chronomancer-s-mantle", "per_1000": 6, "homes_per_1000": 12},
+        {"item": "staff-yesterday", "per_1000": 6, "homes_per_1000": 12},
+        {"item": "pistol-paradox", "per_1000": 4, "homes_per_1000": 6},
+        {"item": "ring-tomorrow", "from": "the-timekeeper", "per_1000": 8, "homes_per_1000": 12},
+        {"item": "orb-the-final-second", "from": "the-second-hand", "per_1000": 8, "homes_per_1000": 12},
+        {"item": "katana-thousand-cuts", "per_1000": 0, "homes_per_1000": 5}
       ],
       "portal": "arcane",
       "style": "keep",
@@ -687,11 +736,16 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-22", "per_1000": 4},
-        {"item": "wand-covenant", "per_1000": 6},
-        {"item": "robe-pactbound-robes", "per_1000": 6},
-        {"item": "ring-ring-of-the-familiar", "per_1000": 4},
-        {"item": "mace-mace-of-the-gatekeeper", "from": "the-gatekeeper", "per_1000": 8},
-        {"item": "ring-otherworld-seal", "from": "the-jailer", "per_1000": 8}
+        {"item": "wand-covenant", "per_1000": 6, "homes_per_1000": 7},
+        {"item": "robe-pactbound-robes", "per_1000": 6, "homes_per_1000": 10},
+        {"item": "ring-ring-of-the-familiar", "per_1000": 4, "homes_per_1000": 16},
+        {"item": "mace-mace-of-the-gatekeeper", "from": "the-gatekeeper", "per_1000": 8, "homes_per_1000": 10},
+        {"item": "ring-otherworld-seal", "from": "the-jailer", "per_1000": 8, "homes_per_1000": 10},
+        {"item": "staff-staff-of-the-shattered-veil", "from": "the-gatekeeper", "per_1000": 0, "homes_per_1000": 5},
+        {"item": "mace-the-shepherd-s-bell", "per_1000": 0, "homes_per_1000": 13},
+        {"item": "plate-soulbound-plate", "per_1000": 0, "homes_per_1000": 55},
+        {"item": "robe-soulbound-vestment", "per_1000": 0, "homes_per_1000": 55},
+        {"item": "leather-soulbound-garb", "per_1000": 0, "homes_per_1000": 55}
       ],
       "portal": "ember",
       "style": "keep",
@@ -714,11 +768,12 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-23", "per_1000": 4},
-        {"item": "dagger-silence", "per_1000": 6},
-        {"item": "leather-shadowstitched-vest", "per_1000": 6},
-        {"item": "poison-widow-s-tear", "per_1000": 4},
-        {"item": "cloak-veil-of-nothing", "from": "the-false-one", "per_1000": 8},
-        {"item": "ring-the-missing-finger", "from": "the-doppelganger", "per_1000": 8}
+        {"item": "dagger-silence", "per_1000": 6, "homes_per_1000": 6},
+        {"item": "leather-shadowstitched-vest", "per_1000": 6, "homes_per_1000": 7},
+        {"item": "poison-widow-s-tear", "per_1000": 4, "homes_per_1000": 11},
+        {"item": "cloak-veil-of-nothing", "from": "the-false-one", "per_1000": 8, "homes_per_1000": 7},
+        {"item": "ring-the-missing-finger", "from": "the-doppelganger", "per_1000": 8, "homes_per_1000": 7},
+        {"item": "dagger-riftfang", "per_1000": 0, "homes_per_1000": 5}
       ],
       "portal": "tide",
       "style": "keep",
@@ -741,11 +796,12 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-24", "per_1000": 4},
-        {"item": "orb-eye-of-nowhere", "per_1000": 6},
-        {"item": "wand-wand-of-the-last-word", "per_1000": 6},
-        {"item": "grenade-singularity", "per_1000": 4},
-        {"item": "tome-book-of-unwritten-names", "from": "the-unmaker", "per_1000": 8},
-        {"item": "cloak-mantle-of-nobody", "from": "the-oblivion-herald", "per_1000": 8}
+        {"item": "orb-eye-of-nowhere", "per_1000": 6, "homes_per_1000": 10},
+        {"item": "wand-wand-of-the-last-word", "per_1000": 6, "homes_per_1000": 5},
+        {"item": "grenade-singularity", "per_1000": 4, "homes_per_1000": 10},
+        {"item": "tome-book-of-unwritten-names", "from": "the-unmaker", "per_1000": 8, "homes_per_1000": 10},
+        {"item": "cloak-mantle-of-nobody", "from": "the-oblivion-herald", "per_1000": 8, "homes_per_1000": 10},
+        {"item": "crossbow-voidstring", "per_1000": 0, "homes_per_1000": 5}
       ],
       "portal": "rift",
       "style": "keep",
@@ -768,12 +824,12 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-25", "per_1000": 4},
-        {"item": "bow-final-verse", "per_1000": 2},
-        {"item": "lute-instrument-of-echoes", "per_1000": 2},
-        {"item": "robe-wandering-maestro-s-coat", "per_1000": 2},
-        {"item": "ring-ring-of-harmony", "per_1000": 2},
-        {"item": "ring-broken-compass", "from": "the-hollow-bailiff", "per_1000": 6},
-        {"item": "leather-wanderer-s-shroud", "from": "the-constable", "per_1000": 6}
+        {"item": "bow-final-verse", "per_1000": 2, "homes_per_1000": 23},
+        {"item": "lute-instrument-of-echoes", "per_1000": 2, "homes_per_1000": 23},
+        {"item": "robe-wandering-maestro-s-coat", "per_1000": 2, "homes_per_1000": 23},
+        {"item": "ring-ring-of-harmony", "per_1000": 2, "homes_per_1000": 23},
+        {"item": "ring-broken-compass", "from": "the-hollow-bailiff", "per_1000": 6, "homes_per_1000": 24},
+        {"item": "leather-wanderer-s-shroud", "from": "the-constable", "per_1000": 6, "homes_per_1000": 29}
       ],
       "portal": "overgrown",
       "style": "den",
@@ -796,12 +852,16 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-26", "per_1000": 4},
-        {"item": "dagger-witching-hour", "per_1000": 4},
-        {"item": "prism-false-idol", "per_1000": 4},
-        {"item": "leather-coven-mother-s-robe", "per_1000": 4},
-        {"item": "ring-binding-circle", "per_1000": 3},
-        {"item": "prism-the-liar-s-facet", "from": "mother-malice", "per_1000": 8},
-        {"item": "spellbook-the-living-tome", "from": "sister-rot", "per_1000": 8}
+        {"item": "dagger-witching-hour", "per_1000": 4, "homes_per_1000": 26},
+        {"item": "prism-false-idol", "per_1000": 4, "homes_per_1000": 26},
+        {"item": "leather-coven-mother-s-robe", "per_1000": 4, "homes_per_1000": 26},
+        {"item": "ring-binding-circle", "per_1000": 3, "homes_per_1000": 16},
+        {"item": "prism-the-liar-s-facet", "from": "mother-malice", "per_1000": 8, "homes_per_1000": 22},
+        {"item": "spellbook-the-living-tome", "from": "sister-rot", "per_1000": 8, "homes_per_1000": 22},
+        {"item": "plate-alchemist-plate", "per_1000": 0, "homes_per_1000": 120},
+        {"item": "robe-alchemist-vestment", "per_1000": 0, "homes_per_1000": 120},
+        {"item": "ring-ring-of-equilibrium", "from": "mother-malice", "per_1000": 0, "homes_per_1000": 7},
+        {"item": "leather-alchemist-garb", "per_1000": 0, "homes_per_1000": 120}
       ],
       "portal": "tide",
       "style": "den",
@@ -824,11 +884,11 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-27", "per_1000": 4},
-        {"item": "rifle-final-directive", "per_1000": 4},
-        {"item": "grenade-project-overkill", "per_1000": 4},
-        {"item": "leather-black-division-carrier", "per_1000": 4},
-        {"item": "ring-command-insignia", "from": "captain-mercer", "per_1000": 6},
-        {"item": "sword-legionbreaker", "from": "commander-voss", "per_1000": 8}
+        {"item": "rifle-final-directive", "per_1000": 4, "homes_per_1000": 8},
+        {"item": "grenade-project-overkill", "per_1000": 4, "homes_per_1000": 8},
+        {"item": "leather-black-division-carrier", "per_1000": 4, "homes_per_1000": 8},
+        {"item": "ring-command-insignia", "from": "captain-mercer", "per_1000": 6, "homes_per_1000": 9},
+        {"item": "sword-legionbreaker", "from": "commander-voss", "per_1000": 8, "homes_per_1000": 36}
       ],
       "portal": "ember",
       "style": "fort",
@@ -851,14 +911,15 @@
       "status": "automated-tests-passed",
       "loot": [
         {"item": "plan-forge-plan-28", "per_1000": 4},
-        {"item": "katana-moonless-blade", "per_1000": 4},
-        {"item": "shuriken-falling-star", "per_1000": 4},
-        {"item": "leather-nightwalker-garb", "per_1000": 4},
-        {"item": "sheath-empty-sheath", "per_1000": 4},
-        {"item": "plate-exile-s-armor", "per_1000": 4},
-        {"item": "katana-dishonor", "from": "lord-akatsume", "per_1000": 8},
-        {"item": "ring-broken-crest", "from": "the-head-disciple", "per_1000": 6},
-        {"item": "ring-eclipse-band", "from": "the-head-disciple", "per_1000": 6}
+        {"item": "katana-moonless-blade", "per_1000": 4, "homes_per_1000": 32},
+        {"item": "shuriken-falling-star", "per_1000": 4, "homes_per_1000": 32},
+        {"item": "leather-nightwalker-garb", "per_1000": 4, "homes_per_1000": 32},
+        {"item": "sheath-empty-sheath", "per_1000": 4, "homes_per_1000": 32},
+        {"item": "plate-exile-s-armor", "per_1000": 4, "homes_per_1000": 32},
+        {"item": "katana-dishonor", "from": "lord-akatsume", "per_1000": 8, "homes_per_1000": 32},
+        {"item": "ring-broken-crest", "from": "the-head-disciple", "per_1000": 6, "homes_per_1000": 32},
+        {"item": "ring-eclipse-band", "from": "the-head-disciple", "per_1000": 6, "homes_per_1000": 32},
+        {"item": "sheath-sheath-of-the-empty-hand", "per_1000": 0, "homes_per_1000": 16}
       ],
       "portal": "ember",
       "style": "keep",

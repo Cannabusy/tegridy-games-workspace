@@ -158,6 +158,7 @@ reads them like the live file).
 | `market-prices.tsv` | 8 MB | 2 | 24 MB |
 | `items.log` (item instance events) | 8 MB | 2 | 24 MB |
 | `economy.tsv` (ECON-012 telemetry, every 10 min) | 4 MB | 2 | 12 MB |
+| `coins-by-danger.tsv` (SB-06: dungeon coin rolls, stacks, gold won and expected by mode and danger, every 10 min) | 4 MB | 2 | 12 MB |
 | `abuse.tsv` (watch flags) | 4 MB | 2 | 12 MB |
 | `currency.tsv` (ECON-011 flows and holdings) | 4 MB | 2 | 12 MB |
 | `economy-residents.tsv` | 2 MB | 2 | 6 MB |

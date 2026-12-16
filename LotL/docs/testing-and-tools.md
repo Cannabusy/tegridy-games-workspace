@@ -132,7 +132,7 @@ Untiered source candidates and the CD-03 forge candidates ([continuation-stream-
 `python3 tools/valuation/acquisition.py --test` checks the specific-item acquisition times
 (DR-08). Its
 inputs come from the ignored tests in kernel/tests/valuation.rs, and the audit package builds
-it in step 4b. See [tools/valuation/README.md](../tools/valuation/README.md).
+it in step 4b. Stream B (SB-01..05): `candidate.py` (the B+C and F1 rules read from progression.rs), `combined.py` (activity mixes, catalysts, supply, group vs solo; uses tools/valuation/measured/dr12_route.csv), each with `--test`; valuation.py and acquisition.py take `--candidate`; kernel/tests/stream_b_candidates.rs tests the three flags. See [tools/valuation/README.md](../tools/valuation/README.md).
 
 `python tools/drop-calc/build.py --test` (or `tools/drop-calc/build.bat`) writes
 `tools/drop-calc/drop-calc.html`: the game's loot code and content pack in WebAssembly, one

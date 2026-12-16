@@ -77,6 +77,16 @@ def build(pkg, out, candidate=None):
         if p > 0:
             chances.setdefault(int(r["def_id"]), []).append({"where": r["source_place"], "p": p, "qty": 1, "unit": r["unit"]})
 
+    # SB-05: one named piece's hours under the combined candidate (acquisition.py --candidate,
+    # endgame player), by rarity: median, p90, p99.
+    acq = {}
+    ap = pkg / "sb" / "dr08_specific_item_acquisition.csv"
+    if ap.exists():
+        with open(ap, encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r["profile"] == "endgame" and r["median_h"]:
+                    acq.setdefault(int(r["def_id"]), {})[r["rarity"]] = [float(r["median_h"]), float(r["p90_h"]), float(r["p99_h"])]
+
     it = []
     for x in items:
         if x["acquisition_status"] == "unused_id":
@@ -112,7 +122,7 @@ def build(pkg, out, candidate=None):
         "atlas": {"cell": atlas["cell"], "cols": atlas["cols"], "icons": atlas["icons"]},
         "tax_pct": 2,
         # DR-03: the candidate valuation (tools/valuation), when built: {def_id: {rarity|unit: [value, band, method]}}.
-        "cand": cand,
+        "cand": cand, "acq": acq,
     }
     html = (HERE / "template.html").read_text(encoding="utf-8")
     html = html.replace("/*DATA*/null", json.dumps(data, separators=(",", ":"), ensure_ascii=False)).replace("ICONS_B64", icons_b64)

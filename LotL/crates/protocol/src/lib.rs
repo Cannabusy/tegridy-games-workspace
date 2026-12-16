@@ -28,7 +28,10 @@ pub use trade::*;
 /// by default.
 /// Protocol 129 (EDIT-004, live dungeon editor): `S_LAYOUT` (the overlay an instance is laid
 /// with when it is not the content pack's) and the admin layout ops `AD_LAYOUT_*` (27-30).
-pub const PROTOCOL: u8 = 129;
+/// Protocol 130 (Stream B, SB-01..03): three economy flags, all off: `--ut-homes` (dungeon loot
+/// rows gain `homes_per_1000`), `--boss-redistribution` and `--forge-f1` (craft bit 64: the
+/// client shows the forge's catalyst count from it); the catalyst has its own chance table.
+pub const PROTOCOL: u8 = 130;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

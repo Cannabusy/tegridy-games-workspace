@@ -40,3 +40,26 @@ source combined (drops add up; the forge competes). It also writes
   why the forge beats drops, and the targeted candidates F1-F3 (`cd03_*.csv`).
 
 The audit package runs all of them in step 4b. See docs/continuation-stream-b-2026-12-16.md.
+
+## Stream B (Austin 2026-12-16 22:19 UTC, SB-01..05)
+
+Superseded for the CD-02 file names above: `ut_sources.py` now covers all 174 Untiered pieces.
+
+- `ut_sources.py --out <dir> [--write-content]`: Austin's time category per piece (judged one by
+  one, sets kept together), the candidate per-1,000 on every home row, mean/median/p90/p99 by
+  rarity and party (`sb01_ut_categories.csv`), complete-set times with duplicates
+  (`sb01_complete_sets.csv`) and the forge-plan check (`sb04_blueprints.csv`). `--write-content`
+  writes the rows into content/world.json as `homes_per_1000` (rolled only under `--ut-homes`).
+- `candidate.py`: the B+C (`--boss-redistribution`) and F1 (`--forge-f1`) rules, read from
+  progression.rs; Erlang catalyst waits.
+- `valuation.py ... --ut-sources sb01_ut_categories.csv --candidate`: the registry under the
+  combined candidate; the time value is then adjusted for liquidity (classes that can wear it),
+  substitutes (a plain piece another piece beats on every stat) and purchasing power (guide
+  held at 20B, price discovery). Columns `time_value`, `candidate_value`, `adjustment`.
+- `acquisition.py ... --ut-sources ... --candidate`: specific-item times under the candidate,
+  Untiered Legendary/Divine via the forge too (a Rare copy forges like T10).
+- `combined.py`: activity mixes 100/0..0/100 by stage, party and class composition (DR-12 route
+  clears in `measured/dr12_route.csv`), catalyst supply and Market buying, supply per 1,000
+  active hours, group vs solo (`sb02_*`, `sb03_*`, `sb04_*`).
+
+Method and results: docs/stream-b-combined-2026-12-16.md.

@@ -145,7 +145,9 @@ pub fn untiered_register(c: &Content) -> Vec<Row> {
             }
         }
         for (dn, d) in c.dungeons.iter().enumerate() {
-            for (n, l) in d.loot.iter().enumerate() {
+            // Rows that roll today: a candidate-only row (`per_1000` 0, SB-01 `--ut-homes`) is
+            // reported by tools/valuation/ut_sources.py, not here.
+            for (n, l) in d.loot.iter().enumerate().filter(|(_, l)| l.per_1000 > 0) {
                 let (hit, weight) = match l.pool {
                     None => (l.def == def, 1.0),
                     Some(p) => {
@@ -506,7 +508,7 @@ pub struct Reviewed {
 fn table_rows(c: &Content, def: DefId) -> Vec<(u8, u16, bool, u16)> {
     let mut v = Vec::new();
     for (i, d) in c.dungeons.iter().enumerate() {
-        for l in d.loot.iter().filter(|l| l.pool.is_none() && l.def == def) {
+        for l in d.loot.iter().filter(|l| l.pool.is_none() && l.def == def && l.per_1000 > 0) {
             v.push((i as u8, l.from, l.from == d.boss || (c.monster(l.from).boss && !d.elites.contains(&l.from)), l.per_1000));
         }
     }

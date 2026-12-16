@@ -1232,7 +1232,11 @@ impl Content {
                 // Nothing said: `Auto` (the dungeon's or boss's `loot_finish`, else the loot
                 // configuration's profile; `LootConfig::row_finish`).
                 let finish = read_finish(l).map_err(at)?.unwrap_or_default();
-                d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (1, 1000)).map_err(at)? as u16, finish, pool });
+                // SB-01 (`--ut-homes`): the candidate's chance; a row only the candidate rolls has
+                // `per_1000` 0.
+                let homes_per_1000 = if l.get("homes_per_1000").is_some() { Some(int(l, "homes_per_1000", 1.0, None, (0, 1000)).map_err(at)? as u16) } else { None };
+                let least = if homes_per_1000.is_some() { 0 } else { 1 };
+                d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (least, 1000)).map_err(at)? as u16, finish, pool, homes_per_1000 });
             }
             if d.loot.len() > 24 {
                 return Err(format!("world.json: dungeon \"{}\": a loot table holds 24 rows at most", d.id));
@@ -1941,6 +1945,9 @@ impl Content {
                             g.push(("from", enemy_id(l.from)));
                         }
                         g.push(("per_1000", n(l.per_1000 as f64)));
+                        if let Some(h) = l.homes_per_1000 {
+                            g.push(("homes_per_1000", n(h as f64)));
+                        }
                         g.extend(finish_fields(l.finish));
                         obj(g)
                     }).collect())));

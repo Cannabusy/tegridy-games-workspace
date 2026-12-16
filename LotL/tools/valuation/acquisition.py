@@ -34,6 +34,8 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import valuation as V  # noqa: E402
+import candidate as C  # noqa: E402
+import random
 
 # Player profiles. Assumptions, stated in the report. `realm` and `dungeon` are the share of a
 # played hour; `reach` is the highest danger the player can farm.
@@ -98,13 +100,14 @@ def quantiles(lam, fixed=None, mu=None):
     return out
 
 
-def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None):
+def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None, candidate=False):
+    """candidate: SB-02 B+C boss loot and SB-03 F1 forge together (candidate.py)."""
     pkg, out = pathlib.Path(pkg), pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     items = json.load(open(pkg / "items.json"))
     rings = {r["danger"]: r for r in json.load(open(pkg / "loot_tables.json"))["realm_rings"]}
     gear = {d: rings[d]["independent_rolls"]["ordinary_gear_per_1000"] / 1000 for d in range(1, 21)}
-    RB, RBB = rarity_table("RARITY_B"), rarity_table("RARITY_B_BOSS")
+    RB, RBB = C.rows(candidate)
     share = {"ordinary": {}, "boss": {}}
     for r in csv.DictReader(open(shares_csv)):
         share[r["kind"]].setdefault(int(r["def_id"]), {})[int(r["danger"])] = float(r["share"])
@@ -130,14 +133,19 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None):
     if ut_sources:
         # CD-02 candidate home rows for the event-pool-only Untiered pieces (ut_sources.py).
         import ut_sources as U
+        # SB-01: the candidate rows replace the item's live dungeon rows (the other sources stay).
         for i, extra in U.extra_sources(ut_sources).items():
-            ut_src.setdefault(i, []).extend(extra)
+            ut_src[i] = [s for s in ut_src.get(i, []) if s[0] != "dungeon table"] + extra
 
     def catalyst_rate(p):
-        """Divine Catalysts an hour at the best danger within reach (10x the Divine gear chance)."""
-        return max(p["kills_h"] * p["realm"] * gear[d] * RB[d - 1][4] * 10 / 1e6 for d in range(1, p["reach"] + 1))
+        """Divine Catalysts an hour at the best danger within reach: realm kills and dungeon
+        bosses (CATALYST_PPM x CATALYST_X, or CATALYST_X_F1 under the candidate)."""
+        return max(p["kills_h"] * p["realm"] * C.open_catalysts_per_kill(d, gear[d], candidate)
+                   + (CLEARS_H * p["dungeon"] * C.boss_catalysts_per_kill(d, candidate) if d in dangers else 0.0)
+                   for d in range(1, p["reach"] + 1))
 
     rows = []
+    rng = random.Random(0x5B03)
 
     def emit(x, rarity, prof, q, lam_parts, forge_h, danger):
         tot = sum(lam_parts.values())
@@ -180,13 +188,12 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None):
                         s = craft.get((t, str(r)))
                         if s:
                             fixed += s[p["craft"]]
-                            steps.append(s["catalysts"])
+                            steps.append(C.catalysts(r, candidate))
                         else:
                             fixed = None
                     ncat = sum(steps)
-                    # One catalyst wait (exponential); more than one would be Erlang: none ships.
-                    mu = cat if ncat == 1 else None
-                    q = quantiles(best[0], fixed, mu if ncat else None) if (best[0] > 0 or fixed is not None) else None
+                    # k catalysts: an Erlang(k) wait after the fixed input hours.
+                    q = C.route_quantiles(best[0], fixed, ncat, cat) if (best[0] > 0 or fixed is not None) else None
                     parts = dict(best[1])
                     emit(x, RARITY[r], prof, q, parts, fixed, best[2])
             else:
@@ -203,10 +210,20 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None):
                             lam_base["Abyss"] = lam_base.get("Abyss", 0) + pr * p["abyss_h"]
                     else:
                         lam_base["event bosses"] = lam_base.get("event bosses", 0) + pr * p["event_h"]
+                # The forge raises an Untiered piece like a T10 one (workshop::forge_plan; bars and
+                # essence clamp at tier 10): Rare copy, then the Legendary (and Divine) step.
+                rare_lam = sum(lam_base.values())
+                ok = PAYER_RING[10] <= p["reach"]
                 for r in (2, 3, 4):
                     parts = {k: v * UT_SHARE[r] for k, v in lam_base.items()}
                     lam = sum(parts.values())
-                    emit(x, RARITY[r], prof, quantiles(lam) if lam > 0 else None, parts, None, None)
+                    if r == 2 or not ok or rare_lam <= 0:
+                        emit(x, RARITY[r], prof, quantiles(lam) if lam > 0 else None, parts, None, None)
+                        continue
+                    fixed = sum(craft[(10, str(s))][p["craft"]] for s in range(3, r + 1))
+                    k = sum(C.catalysts(s, candidate) for s in range(3, r + 1))
+                    q = ut_forge_quantiles(rng, lam, rare_lam, fixed, k, catalyst_rate(p))
+                    emit(x, RARITY[r], prof, q, parts, fixed, None)
 
     fields = list(rows[0].keys())
     with open(out / "dr08_specific_item_acquisition.csv", "w", newline="") as f:
@@ -252,6 +269,18 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None):
     return rows, cands, summary
 
 
+def ut_forge_quantiles(rng, lam, rare_lam, fixed, k, mu, n=4000):
+    """First of: the rarity's own drop (Exp lam), or a Rare copy (Exp rare_lam) taken through the
+    forge (fixed hours plus k catalyst waits). Monte Carlo, n players."""
+    xs = []
+    for _ in range(n):
+        drop = rng.expovariate(lam) if lam > 0 else float("inf")
+        forge = rng.expovariate(rare_lam) + fixed + sum(rng.expovariate(mu) for _ in range(k))
+        xs.append(min(drop, forge))
+    xs.sort()
+    return [sum(xs) / n, xs[n // 2], xs[int(n * .9)], xs[int(n * .99)]]
+
+
 def test():
     m, med, p90, p99 = quantiles(0.01)
     assert abs(m - 100) < 1e-6 and abs(med - 100 * math.log(2)) < 0.01 and abs(p99 - 100 * math.log(100)) < 0.05
@@ -274,12 +303,13 @@ def main():
     ap.add_argument("--shares")
     ap.add_argument("--craft")
     ap.add_argument("--out", default=str(V.LOTL / "target" / "acquisition"))
-    ap.add_argument("--ut-sources", help="CD-02 candidate home rows (ut_sources.py CSV)")
+    ap.add_argument("--ut-sources", help="SB-01 candidate home rows (ut_sources.py sb01_ut_categories.csv); they replace the live dungeon rows")
+    ap.add_argument("--candidate", action="store_true", help="SB-02 B+C boss loot and SB-03 F1 forge (candidate.py)")
     ap.add_argument("--test", action="store_true")
     a = ap.parse_args()
     if a.test:
         return test()
-    rows, cands, s = build(a.package, a.shares, a.craft, a.out, ut_sources=a.ut_sources)
+    rows, cands, s = build(a.package, a.shares, a.craft, a.out, ut_sources=a.ut_sources, candidate=a.candidate)
     print(json.dumps({k: v for k, v in s.items() if k not in ("profiles",)}, indent=1))
 
 

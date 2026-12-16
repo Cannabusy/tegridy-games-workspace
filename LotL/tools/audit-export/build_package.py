@@ -684,15 +684,19 @@ def main():
         print(r.stdout, r.stderr)
         sys.exit("acquisition times failed")
 
-    # CD-02 / CD-03 (continuation directive 2026-12-16): candidate home rows for the 49 Untiered
-    # pieces only the event pool gave, then the valuation registry again with those rows (so no
-    # value rests on an effectively unobtainable piece), acquisition times with them (cd02/),
-    # and the forge rarity factors and targeted candidates. Candidates: nothing reads them in play.
+    # Stream B (Austin 2026-12-16 22:19 UTC, SB-01..08): Austin's time categories for all 174
+    # Untiered pieces (sb01_*, sb04_blueprints), the valuation registry under the combined
+    # candidate (SB-01 home rows, B+C boss loot, F1 forge; with liquidity, substitutes and
+    # purchasing power), acquisition times under it (sb/), the forge factors (CD-03) and the
+    # combined validation (combined.py: activity mixes, catalysts, supply). Candidates only.
+    sb01 = str(pkg / "sb01_ut_categories.csv")
+    dr12 = LOTL / "tools" / "valuation" / "measured" / "dr12_route.csv"  # DR-12 route runs (balance thread, main 77c7847)
     for cmd, what in (
-        (["ut_sources.py", "--out", str(pkg)], "UT source candidates"),
-        (["valuation.py", "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg), "--ut-sources", str(pkg / "cd02_ut_source_candidates.csv")], "valuation with CD-02 sources"),
-        (["acquisition.py", "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg / "cd02"), "--ut-sources", str(pkg / "cd02_ut_source_candidates.csv")], "acquisition with CD-02 sources"),
+        (["ut_sources.py", "--out", str(pkg)], "UT categories"),
+        (["valuation.py", "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg), "--ut-sources", sb01, "--candidate"], "valuation under the combined candidate"),
+        (["acquisition.py", "--package", str(pkg), "--shares", str(scratch / "shares.csv"), "--craft", str(scratch / "craft.csv"), "--out", str(pkg / "sb"), "--ut-sources", sb01, "--candidate"], "acquisition under the combined candidate"),
         (["forge_candidates.py", "--craft", str(scratch / "craft.csv"), "--dr08", str(pkg / "dr08_specific_item_acquisition.csv"), "--out", str(pkg)], "forge candidates"),
+        (["combined.py", "--package", str(pkg), "--craft", str(scratch / "craft.csv"), "--acq-live", str(pkg), "--acq-cand", str(pkg / "sb"), "--ut", str(pkg), "--out", str(pkg)] + (["--dr12", str(dr12)] if dr12.exists() else []), "combined validation"),
     ):
         r = subprocess.run([sys.executable, str(LOTL / "tools" / "valuation" / cmd[0])] + cmd[1:], cwd=LOTL, capture_output=True, text=True)
         if r.returncode != 0:

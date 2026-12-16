@@ -5626,3 +5626,37 @@ part of the content hash; to ship one in the game, copy `<accounts>/layouts/<id>
 `content/layouts/`. A player entering an edited instance may see the plain map for up to
 half a second before `S_LAYOUT` arrives. Rollback: revert the commit; a saved live layout
 file is simply ignored by an older server.
+
+## 2026-12-16: Stream B decisions built and validated together (SB-01..06, protocol 130)
+
+Austin's 22:19 UTC Stream B decisions ([docs/stream-b-decisions-2026-12-16.md](docs/stream-b-decisions-2026-12-16.md)).
+Everything is behind flags that are **off**; results for the reviewer and Austin in
+[docs/stream-b-combined-2026-12-16.md](docs/stream-b-combined-2026-12-16.md).
+
+- `EconConfig` gains `ut_homes` (`--ut-homes`), `boss_redistribution` (`--boss-redistribution`)
+  and `forge_f1` (`--forge-f1`, needs `--divine-catalyst`; craft bit 64, so the client's forge
+  shows 1 / 3 catalysts). `progression::BC_BOSS_PCT`/`BC_OPEN_PCT`/`redistributed` (B+C, sized
+  to 1.25x for an organised four counting trash loot), `CATALYST_PPM` (the catalyst's own table,
+  today equal to rarity B's Divine columns), `CATALYST_X_F1` = 3, `catalysts_for_f1`.
+- `World::roll_loot`: B+C applies to ordinary dungeon bosses (not event bosses, not legendary
+  dungeons) and open-world ordinary kills from danger 10; table rows roll `homes_per_1000` under
+  `--ut-homes`. Dungeon `loot` rows may carry `homes_per_1000` (content.rs parses and exports it;
+  `per_1000` 0 is allowed with it). content/world.json: every Untiered row has it, 49 new rows
+  (per_1000 0) for the pieces only the event pool gave, written by `ut_sources.py --write-content`.
+- Telemetry: `Counts::coin_by_danger`, `Econ::coin_danger_lines`, server writes
+  `coins-by-danger.tsv` every 10 minutes (rotated, 4 MB x 2).
+- Tools: `tools/valuation/candidate.py`, `combined.py` (new), `ut_sources.py` (all 174 pieces,
+  complete sets, blueprints), `valuation.py`/`acquisition.py --candidate` (and Untiered
+  Legendary/Divine via the forge; valuation adjusted for liquidity, substitutes, purchasing
+  power), dashboard shows the candidate's hours, audit package step 4b runs them;
+  `tools/valuation/measured/dr12_route.csv` (DR-12 route runs, from the balance thread).
+- The content report (`report.rs`) and the Untiered source register (`sources.rs`) count only
+  rows that roll today (`per_1000` > 0), so the candidate rows don't change them.
+- Tests: kernel/tests/stream_b_candidates.rs (7), dungeon_coins.rs (by-danger counters), tool
+  self-tests. Full `cargo test --release --workspace --no-fail-fast`: 638 passed; the 5 that
+  failed (content report, source register docs, ut_exclusive: all from the candidate rows) were
+  fixed as above and re-run green.
+
+Decisions for Austin (D1-D4 in the doc): Untiered forge removes Legendary/Divine scarcity;
+solo/open world at D10+ keeps 48%; intermediate catalysts (132 h farmed, ~17 h bought); tier gap
+under F1. Rollback: revert the commit; with the flags off nothing changes in play.

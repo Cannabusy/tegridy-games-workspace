@@ -60,6 +60,10 @@ pub struct Counts {
     pub coin_stacks: u64,
     pub coin_gold: i64,
     pub coin_expected: i64,
+    /// SB-06 (Austin 2026-12-16 22:19 UTC §6): the same four by the dungeon's danger (index
+    /// danger, 0 unused): rolls, stacks won, gold won, gold expected. Written to
+    /// coins-by-danger.tsv (`Econ::coin_danger_lines`).
+    pub coin_by_danger: [[i64; 4]; 21],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +163,22 @@ pub const COLUMNS: [&str; 28] = [
     "coin_rolls", "coin_stacks", "coin_gold", "coin_expected",
 ];
 
+/// SB-06: the columns of coins-by-danger.tsv after the time columns.
+pub const COIN_DANGER_COLUMNS: [&str; 6] = ["mode", "danger", "rolls", "stacks", "gold_won", "gold_expected"];
+
 impl Econ {
+    /// SB-06: one line per mode and danger that has rolled since the world started, in
+    /// `COIN_DANGER_COLUMNS` order after `lead` (running totals, like economy.tsv).
+    pub fn coin_danger_lines(&self, lead: &str) -> String {
+        let mut out = String::new();
+        for (m, c) in self.by.iter().enumerate() {
+            for (d, r) in c.coin_by_danger.iter().enumerate().filter(|(_, r)| r[0] > 0) {
+                out += &format!("{lead}{}\t{d}\t{}\t{}\t{}\t{}\n", MODE_NAMES[m], r[0], r[1], r[2], r[3]);
+            }
+        }
+        out
+    }
+
     /// One line per mode, tab-separated, in `COLUMNS` order after whatever `lead` is, then an
     /// `admin` line (admin gold as `gold_made`, admin items as `gear_dropped`, the rest 0).
     /// `held` is the item supply now (`World::gear_held`), `at` where it is (`World::gear_where`:

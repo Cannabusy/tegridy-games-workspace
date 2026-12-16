@@ -84,6 +84,10 @@ pub struct Loot {
     /// The row gives one item drawn from this pool (`Content::pools`) instead of `def`
     /// (world.json `"pool"` in place of `"item"`).
     pub pool: Option<u16>,
+    /// SB-01 (`--ut-homes`, off): the row's chance under Austin's Untiered acquisition
+    /// categories (world.json `"homes_per_1000"`), used instead of `per_1000` with the flag on.
+    /// A row added only for the candidate has `per_1000` 0.
+    pub homes_per_1000: Option<u16>,
 }
 
 /// Portal art, by name in world.json's dungeon `portal`. Rift is the realm's gate and the way
