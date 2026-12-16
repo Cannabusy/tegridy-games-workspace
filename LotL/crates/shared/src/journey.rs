@@ -456,7 +456,7 @@ pub fn describe(r: &Reward) -> String {
     }
     for (k, &n) in r.mats.iter().enumerate() {
         if n > 0 {
-            out.push(format!("{n} {}", item::MATERIAL_NAMES[k].to_lowercase()));
+            out.push(format!("{n} {}", item::MATERIAL_NAMES[k]));
         }
     }
     if r.item != 0 {

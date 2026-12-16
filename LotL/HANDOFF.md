@@ -4489,3 +4489,21 @@ crafting is the main route to Legendary/Divine (UPG-005).
 - Rewards hub: `--menu shop` opens the Shop tab again (the menu no longer closes the page
   before main.rs turns it into the hub). Calendar cells show two reward lines at most and the
   whole reward on hover; battle pass rewards cut short show whole on hover.
+
+## 2026-12-16: UI batch 3e, reviewer REV-011 fixes
+
+- Hideout stations (`workshop::window`): one window size (TITLE_H + 330 + footer). Item tabs
+  are one block: item, framed enchantment well ("No enchantments yet" when empty), then
+  "Requires" and the grid across the width, a one-line note; the action is in the shared
+  footer (`footer_action`: reason on the left, fixed `ACTION_W` button right). Enchanting
+  shows two pay groups and two footer buttons; Scrap's button is in the footer. The station's
+  own upgrade moved off the footer into an "Upgrade" toggle in the title bar
+  (`upgrade_view`: Tier N > Tier N+1, Unlocks, Time, Requires, footer "Upgrade to tier N",
+  or progress while upgrading). `action_block` removed.
+- Battle Pass and Calendar: rewards are icon cells with amount badges and the name on hover
+  (`missions::reward_cells`, `reward_icons`). Pass rows have three states with a word each:
+  Claimed (tick), Claim (gold edge, button), Locked / Premium (faded icons).
+- Market: an empty slot is one "+ New offer" card; a Buy or Sell choice follows
+  (`Mode::Kind`); Back from the item list returns to it.
+- Item names in title case in rewards and missions (`journey::describe`, `mission_text`).
+- Not deployed.
