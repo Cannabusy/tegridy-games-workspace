@@ -5204,3 +5204,16 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   - completion is the biggest lever;
   - 60 days issues 25% more a year than 75.
 - Modeled candidate only.
+
+## 2026-12-16: S70 DR-09, progression-path check
+
+- docs/progression-dr09-2026-12-16.md answers Austin's question about the package's 53 h / 213 h
+  station figures:
+  - the four stations share no purchase, so nothing is counted twice;
+  - the Iron Ore that kills drop while farming essence (`--kill-ore-candidate`) covers 1,641 of
+    the 2,400 Iron bars, so the totals are 206 h fresh and 80 h endgame (the package said 213 h
+    and 87 h);
+  - 81% of the hours are essence at rings 5 and 10, which overlaps ordinary play;
+  - buying everything costs 5.77M a station, 23.1M for all four, at live guides (33.7M at DR-03
+    candidate values). That is 1.3-2.6 seasons of track gold.
+- No change is proposed. A calculation from the code's constants; no code changed.

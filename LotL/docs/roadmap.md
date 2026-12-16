@@ -110,6 +110,11 @@ in-game window.
 verified in kernel/tests/egg_hatch_off.rs; the reviewer switches it on). Every egg route and the
 wait for a specific pet are in [egg-sources-dr01-2026-12-16.md](egg-sources-dr01-2026-12-16.md).
 
+**Progression-path check (S70, DR-09):** the station figures hold. The four stations share no
+purchase. Kill-dropped Iron Ore covers 68% of their Iron bars, which corrects 213 h to 206 h fresh
+and 87 h to 80 h endgame. 81% of the time is essence from ordinary play. Buying all four costs 23M
+at live guides (docs/progression-dr09-2026-12-16.md).
+
 **Seasonal reward model (S70, DR-04, modeled):** tools/econ-sim/seasonal_dr04.py runs 60, 75 and
 90-day seasons (15M free / 30M member inclusive, pass returning 75%) under no, low and high
 purchased gold, with completion, retention and adoption variants
