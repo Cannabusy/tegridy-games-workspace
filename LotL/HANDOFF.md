@@ -4467,6 +4467,15 @@ by source for measurement; `kernel/tests/loot_sources.rs` proves it changes noth
 ignored test prints a world's loot by source, live and deployed. Finding: realm elites (lair
 bosses on the boss profile) were two-thirds of live guide value. Report:
 [docs/loot-sources-loot003-2026-12-16.md](docs/loot-sources-loot003-2026-12-16.md).
+
+## 2026-12-16: S63 GATH-003/005, UPG-002/005, CRAFT-006 reports
+
+Gathering audit per resource with herb, essence and kill ore by ring
+([docs/gathering-audit-gath003-2026-12-16.md](docs/gathering-audit-gath003-2026-12-16.md)).
+Upgrade paths, drops against crafting and recipe margins
+([docs/upgrade-paths-upg002-2026-12-16.md](docs/upgrade-paths-upg002-2026-12-16.md)); the
+printing tests are the ignored ones in `kernel/tests/econ_loops.rs`. Open for the reviewer:
+crafting is the main route to Legendary/Divine (UPG-005).
 ## 2026-12-16: UI batch 3c, Trade, Report, auto-fire chip
 
 - Player trade window: the status line sits under the offers (was a hint drawn over your

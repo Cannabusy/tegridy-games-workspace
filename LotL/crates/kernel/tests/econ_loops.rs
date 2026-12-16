@@ -215,3 +215,100 @@ fn list_loop_findings() {
         println!("| {name} | {} | {} | {} |", s.len(), sh.len(), s.iter().chain(&sh).take(3).cloned().collect::<Vec<_>>().join("; "));
     }
 }
+
+/// GATH-005: kill-material income by ring (herb is not gathered; it drops like essence).
+#[test]
+#[ignore]
+fn print_kill_materials_per_hour() {
+    for (i, &(h, o, e)) in lw_kernel::loot::MATERIALS.iter().enumerate() {
+        let ko = o * lw_kernel::progression::KILL_ORE_PCT;
+        println!("| {} | {h}% / {o}% / {e}% | {} / {} / {} | {} / {} / {} | {} / {} |", i + 1, h * 7, o * 7, e * 7, h * 26, o * 26, e * 26, ko * 7 / 100, ko * 26 / 100);
+    }
+}
+
+/// UPG-005: hours to a Legendary or Divine piece by dropping it (rarity B, any piece at the
+/// danger) against making it (bench + forge path, deployed recipes), fresh and endgame.
+#[test]
+#[ignore]
+fn measure_drop_vs_craft() {
+    use lw_kernel::progression::*;
+    println!("| Tier (danger) | Craft to Legendary, fresh / endgame | Craft to Divine, fresh / endgame | Drop a Legendary (any piece), fresh / endgame | Drop a Divine (any piece), fresh / endgame | Boss kills per Legendary / Divine |");
+    println!("|---|---|---|---|---|---|");
+    for (t, d) in [(1u8, 3u8), (3, 5), (6, 10), (8, 15), (10, 20)] {
+        let metal = upgrade_metal(t);
+        let (bm, (bmetal, bbars)) = bench_cost(t);
+        let craft = |to: u8, kph: u32| {
+            let bars: u32 = (1..=to).map(|r| upgrade_bars(t, r)).sum();
+            let ess: u32 = (1..=to).map(|r| upgrade_essence(t, r)).sum::<u32>() + bm[2];
+            bars as f64 * bar_hours(metal) + bbars as f64 * bar_hours(bmetal) + ess as f64 / essence_h(PAYER_RING[t as usize], kph)
+        };
+        let row = RARITY_B.row(d);
+        let boss = RARITY_B_BOSS.row(d);
+        let gear = lw_kernel::loot::LIVE.ring_bp(d).0 as f64 / 10_000.0;
+        let drop = |r: usize, kph: f64| 1.0 / (kph * gear * row[r] as f64 / 1e6);
+        println!(
+            "| T{t} (D{d}) | {:.1} h / {:.1} h | {:.1} h / {:.1} h | {:.0} h / {:.0} h | {:.0} h / {:.0} h | {:.0} / {:.0} |",
+            craft(3, PAYER_KILLS_H),
+            craft(3, ENDGAME_KILLS_H),
+            craft(4, PAYER_KILLS_H),
+            craft(4, ENDGAME_KILLS_H),
+            drop(3, 700.0),
+            drop(3, 2600.0),
+            drop(4, 700.0),
+            drop(4, 2600.0),
+            1e6 / (1.5 * boss[3] as f64),
+            1e6 / (1.5 * boss[4] as f64)
+        );
+    }
+}
+
+/// CRAFT-006: every recipe's inputs against its output at default guide prices (deployed
+/// recipes). A margin above 0 means making it and selling it at guide earns.
+#[test]
+#[ignore]
+fn measure_recipe_margins() {
+    use lw_kernel::progression::*;
+    let c = content();
+    let p = |code: u64| town::default_price(code) as f64;
+    let ing = |m: u8| p(item::ingot(m, 1));
+    let ess = p(town::stackable(2));
+    let herb = p(town::stackable(0));
+    let pr = |name: String, cost: f64, out: f64| println!("| {name} | {:.0} | {:.0} | {:+.0}% |", cost, out, (out - cost) * 100.0 / cost.max(1.0));
+    println!("| Recipe | Inputs at guide | Output at guide | Margin |\n|---|---:|---:|---:|");
+    for m in 0..item::METALS as u8 {
+        let coal = ws::smelt_coal(m) as f64 * p(item::resource(item::RES_COAL, 1));
+        pr(format!("Smelt {} ingot", item::item(item::ingot(m, 1)).unwrap().name()), ws::SMELT_ORE as f64 * p(item::ore(m, 1)) + coal, ing(m));
+    }
+    for t in 0..=10u8 {
+        let (m, (metal, bars)) = bench_cost(t);
+        let g = item::weapon(lw_kernel::class::KNIGHT, t);
+        pr(format!("Bench T{t} weapon"), bars as f64 * ing(metal) + m[2] as f64 * ess, p(g));
+        for to in 1..=4u8 {
+            let cost = upgrade_bars(t, to) as f64 * ing(upgrade_metal(t)) + upgrade_essence(t, to) as f64 * ess;
+            let up = p(with_rarity(g, to)) - p(with_rarity(g, to - 1));
+            if t % 3 == 0 || t == 10 {
+                pr(format!("Forge T{t} weapon to rarity {to} (guide gain)"), cost, up);
+            }
+        }
+    }
+    for b in ws::BREWS.iter() {
+        pr(format!("Brew {}", item::item(item::consumable(b.kind)).unwrap().name()), b.herbs as f64 * herb + b.essence as f64 * ess, p(item::consumable(b.kind)));
+    }
+    for k in ws::COOKS.iter() {
+        let cost: f64 = k.takes().map(|(kind, n)| n as f64 * p(item::resource(kind, 1))).sum::<f64>() + k.herbs as f64 * herb + k.essence as f64 * ess;
+        let f = item::food(k.food, 1);
+        pr(format!("Cook {}", item::item(f).unwrap().name()), cost, p(f));
+    }
+    for kind in 0..=item::ROD {
+        for t in 0..item::TOOL_TIERS {
+            let (m, b) = EconConfig::B_ALL.tool(kind, t);
+            let cost = m[0] as f64 * herb + m[2] as f64 * ess + b.map_or(0.0, |(metal, n)| n as f64 * ing(metal));
+            pr(format!("Tool {}", item::item(item::tool(kind, t)).unwrap().name()), cost, p(item::tool(kind, t)));
+        }
+    }
+    for bp in &c.blueprints {
+        let (i, e) = EconConfig::B_ALL.blueprint(bp);
+        let g = item::def_gear(bp.def);
+        pr(format!("Blueprint {}", item::item(g).unwrap().name()), i as f64 * ing(bp.metal) + e as f64 * ess, p(g));
+    }
+}
