@@ -289,7 +289,7 @@ impl Windows {
         let small = &art.small;
         let j = &g.journal.state;
         let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 680, 540);
-        if crate::ui::window(c, art, ev, x, y, w, h, "Rewards", GOLD) {
+        if crate::ui::window(c, art, ev, x, y, w, h, "Rewards", crate::ui::ACCENT) {
             self.hub = false;
         }
         let note = match self.tab {
@@ -327,17 +327,29 @@ impl Windows {
         let here = near(g);
         let bx = x + w - 26 - ACTION_W;
         let mut ly = top;
+        let mut tip = None;
+        // A reward as icon cells (REV-011), with the pass points after them.
+        let mut rewards = |c: &mut Canvas, r: &jn::Reward, rx: i32, ry: i32, dim: bool| {
+            let cells = reward_cells(r);
+            let per = cells.len().max(1);
+            if let Some(t) = reward_icons(c, art, ev, rx, ry, 26, per, 8, &cells, dim) {
+                tip = Some(t);
+            }
+            if r.points > 0 {
+                let t = format!("+{} pts", r.points);
+                c.text(small, rx + cells.len().min(8) as i32 * 29 + 6, ry + 5, &t, MUTE);
+            }
+        };
         for (k, m) in j.missions.iter().enumerate() {
-            let rh = 74;
+            let rh = 80;
             c.fill(x + 14, ly, w - 28, rh, PANEL_2);
-            c.outline(x + 14, ly, w - 28, rh, if m.ready() { GOLD } else { LINE });
+            c.outline(x + 14, ly, w - 28, rh, if m.ready() { crate::ui::ACCENT } else { LINE });
             let done_color = if m.claimed { MUTE } else { FROST };
             c.text(body, x + 26, ly + 6, &clip_text(body, &mission_text(m, &g.content), bx - x - 40), done_color);
             let prog = format!("{} / {}", m.have.min(m.need), m.need);
             bar(c, x + 26, ly + 32, bx - x - 110, 12, m.have as u32, m.need as u32, if m.claimed { 0x3A5566 } else { HAZE });
             c.text(small, bx - 76, ly + 29, &prog, SOFT);
-            let reward = format!("Reward: {}", jn::describe(&jn::mission_reward(m, j.band)));
-            c.text(small, x + 26, ly + 50, &clip_text(small, &reward, bx - x - 40), RESIN);
+            rewards(c, &jn::mission_reward(m, j.band), x + 26, ly + 48, m.claimed);
             if m.claimed {
                 c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 28, "Done", HAZE);
             } else if m.ready() {
@@ -358,11 +370,11 @@ impl Windows {
         // The bonus for all three.
         let ready = j.bonus_ready();
         c.fill(x + 14, ly, w - 28, 48, PANEL_2);
-        c.outline(x + 14, ly, w - 28, 48, if ready { GOLD } else { LINE });
-        let line = format!("All three: {}", jn::describe(&jn::BONUS));
-        c.text(small, x + 26, ly + 7, &clip_text(small, &line, bx - x - 40), if j.bonus { MUTE } else { RESIN });
+        c.outline(x + 14, ly, w - 28, 48, if ready { crate::ui::ACCENT } else { LINE });
+        c.text(small, x + 26, ly + 6, "All three", if j.bonus { MUTE } else { FROST });
         let swaps = format!("Swaps left today: {}", jn::REROLLS.saturating_sub(j.rerolls));
-        c.text(small, x + 26, ly + 25, &swaps, MUTE);
+        c.text(small, x + 26, ly + 26, &swaps, MUTE);
+        rewards(c, &jn::BONUS, x + 26 + small.width(&swaps).max(small.width("All three")) + 18, ly + 11, j.bonus);
         if j.bonus {
             c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 16, "Done", HAZE);
         } else if button(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", ready && here) {
@@ -371,6 +383,9 @@ impl Windows {
         if !here {
             let t = "Claim, turn in and swap at the Wayfinder in Pocket Dim";
             c.text(small, x + 14, top + h - 30, &clip_text(small, t, w - 28), MUTE);
+        }
+        if let Some(t) = tip {
+            crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
         }
     }
 

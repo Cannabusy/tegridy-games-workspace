@@ -1194,7 +1194,10 @@ fn main() {
                 g.action(link, ACT_MODE, 0, 0);
             }
             hud.busy |= over_insure;
-            missions::banner(&mut canvas, &art, g, view_w, now);
+            // The event banner steps aside for the hub and the menu (they open at the top).
+            if !journeys.any() && page == ui::Page::Closed {
+                missions::banner(&mut canvas, &art, g, view_w, now);
+            }
             if page == ui::Page::Closed && missions::star_button(&mut canvas, &art, g, &ev) {
                 journeys.toggle();
             }

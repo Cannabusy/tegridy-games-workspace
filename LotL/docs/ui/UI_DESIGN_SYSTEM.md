@@ -20,6 +20,7 @@ short labels. Check at `--size 2560x1369` (canvas 1280x684).
 | `LINE` | 0x1C2D3D | borders, dividers |
 | `ACCENT` | 0x5FD4FF | focus, selection, primary emphasis |
 | `FROST` / `SOFT` / `MUTE` | 0xE8F4FC / 0xB6CAD8 / 0x7F97AA | strong / normal / secondary text |
+| `DIM` | 0x617385 | disabled and placeholder text (3.5:1 on the window fill; was 0x3D4E5E at 2:1) |
 | `HAZE` | 0x9DFF7A | progress fill |
 | `RESIN` | 0xFFE066 | gold amounts |
 | `EMBER` | 0xFF5A2A | danger |
@@ -32,7 +33,7 @@ Frames come from `skin.rs` (nine-slice art in `content/sprites/ui`): `Panel`, `B
 
 ## Spacing and sizes
 
-Window padding 14 px; gaps 4/6/8 px; button heights 22-24 (rows, tabs), 28 (actions), 38-46
+Spacing scale (use these steps): 4 / 6 / 8 / 14 / 24 / 48 px. Window padding 14 px; gaps 4/6/8 px; button heights 22-24 (rows, tabs), 28 (actions), 38-46
 (screen-level); requirement rows 18 px; text lines: small 16-17, body 22. Item icons 41 px in
 slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas is halved above
 2048 px wide).
@@ -41,7 +42,7 @@ slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas i
 
 | Component | Function | State coverage | Notes |
 |---|---|---|---|
-| Button | `ui::button` | normal, hover, disabled, click sound | label centred |
+| Button | `ui::button` | normal, hover, pressed (darker face, label 1 px down), disabled (`DIM`), click sound | label centred |
 | Toggle / tab | `ui::toggle` (2026-12-16) | normal, hover, selected (lit + accent foot bar), disabled | replaces "[Label]" brackets |
 | Slider | `ui::slider` | drag, hover | 0-100 |
 | Switch | `ui::switch` (Settings) | off, on (knob side + On/Off word), hover | on/off settings |
@@ -57,6 +58,8 @@ slots. Sidebar `ui::SIDEBAR` 290 px. Minimum supported window 1024x720 (canvas i
 | Footer action | `workshop::footer_action`, `workshop::requires` (to move to `ui` when a second screen uses them) | reason beside a disabled button | "Requires" + grid in the body; the action in the window footer |
 | Reward cells | `missions::reward_cells`, `reward_icons` | dim when locked, name on hover, +N | icons with amount badges instead of reward text |
 | Fixed sizes | `ui::ACTION_W/H` 150x28, `ui::ROW_W/H` 64x24, `NEED_CELL` 40 | | |
+| Trade toast | `trade::Trade::settle` | "Sending..." while a spend waits; the server's refusal reason (`town::refusal_text`, protocol 125) for 3 s | boxed, top centre, over every window |
+| Item tooltip | `ui::item_tip`, `ui::draw_tip_at`, `ui::TIP_RULE` | icon cell, rarity name, sub line, ruled sections, worn comparison | one style for every item |
 | Requirements inline | `ui::needs_inline` | same, one line, cut with "..." | list rows |
 | Disabled reason | `ui::missing_reason` | | "Missing: Iron Ore" / "Missing N requirements" |
 | Bar | `skin::Skin::bar` | value, ticks, label | |

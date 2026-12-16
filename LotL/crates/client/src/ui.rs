@@ -72,7 +72,12 @@ pub fn inside(ev: &Events, x: i32, y: i32, w: i32, h: i32) -> bool {
 pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
     let hot = enabled && inside(ev, x, y, w, h);
     skin::get().frame(c, if !enabled { Frame::ButtonOff } else if hot { Frame::ButtonHot } else { Frame::Button }, x, y, w, h);
-    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2, label, if !enabled { DIM } else if hot { FROST } else { SOFT });
+    // Pressed (held down on it): a darker face and the label a pixel lower (checklist 4.1).
+    let down = hot && ev.lmb;
+    if down {
+        c.shade(x + 1, y + 1, w - 2, h - 2, 0x000000, 70);
+    }
+    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 + down as i32, label, if !enabled { DIM } else if hot { FROST } else { SOFT });
     if hot && ev.click {
         crate::audio::ui("click");
     }
@@ -89,8 +94,12 @@ pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
     if on {
         c.fill(x + 4, y + h - 4, w - 8, 2, ACCENT);
     }
+    let down = hot && ev.lmb;
+    if down {
+        c.shade(x + 1, y + 1, w - 2, h - 2, 0x000000, 70);
+    }
     let col = if !enabled { DIM } else if on || hot { FROST } else { MUTE };
-    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 - 1, label, col);
+    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 - 1 + down as i32, label, col);
     if hot && ev.click {
         crate::audio::ui("click");
     }
@@ -2843,7 +2852,12 @@ fn controls_height() -> i32 {
 fn controls_page(c: &mut Canvas, small: &Font, ev: &Events, l: &mut Lay, s: &mut Settings) {
     let waiting = s.binding;
     let key_of = |s: &Settings, i: usize| if waiting == Some(i as u8) { "...".to_string() } else { key_name(s.keys.all().nth(i).unwrap_or(0)) };
-    let hint: &'static str = if waiting.is_some() { "Press the new key. Esc keeps the old one." } else { "Click a key, then press the new one." };
+    let note = BIND_NOTE.with(|n| *n.borrow());
+    let hint: &'static str = match (note, waiting.is_some()) {
+        (Some(n), _) => n,
+        (None, true) => "Press the new key. Esc keeps the old one.",
+        (None, false) => "Click a key, then press the new one.",
+    };
     l.section(c, small, "Quick slots");
     let ry = l.sc.y(l.y);
     l.y += SET_ROW;
@@ -2856,6 +2870,7 @@ fn controls_page(c: &mut Canvas, small: &Font, ev: &Events, l: &mut Lay, s: &mut
             let k = key_of(s, q);
             if key_cell(c, small, ev, bx, ry, KEY_W, &format!("{}", q + 1), &k, waiting == Some(q as u8)) {
                 s.binding = Some(q as u8);
+                BIND_NOTE.with(|n| *n.borrow_mut() = None);
             }
         }
     }
@@ -2873,6 +2888,7 @@ fn controls_page(c: &mut Canvas, small: &Font, ev: &Events, l: &mut Lay, s: &mut
         let k = key_of(s, i);
         if key_cell(c, small, ev, bx, by, KEY_W, &format!("{}", p + 1), &k, waiting == Some(i as u8)) {
             s.binding = Some(i as u8);
+                BIND_NOTE.with(|n| *n.borrow_mut() = None);
         }
     }
     l.y += PACK_SLOTS.div_ceil(5) as i32 * 30;
@@ -2882,6 +2898,7 @@ fn controls_page(c: &mut Canvas, small: &Font, ev: &Events, l: &mut Lay, s: &mut
         let k = key_of(s, i);
         if key_cell(c, small, ev, l.col, ry, KEY_W, "", &k, waiting == Some(i as u8)) {
             s.binding = Some(i as u8);
+                BIND_NOTE.with(|n| *n.borrow_mut() = None);
         }
     }
     l.section(c, small, "Fixed keys");
@@ -2894,16 +2911,26 @@ fn controls_page(c: &mut Canvas, small: &Font, ev: &Events, l: &mut Lay, s: &mut
         }
     }
     if let Some(i) = waiting {
-        // The first key pressed takes the binding; Esc keeps the old one.
+        // The first key pressed takes the binding; Esc keeps the old one. A key in use
+        // elsewhere swaps, and a fixed key is refused: both say so (checklist 5.4).
         if let Some(&key) = ev.pressed.first() {
             if key != KEY_ESC && !Keys::reserved(key) {
+                let clash = s.keys.all().enumerate().any(|(j, k)| j != i as usize && k == key);
                 s.keys.bind(i as usize, key);
+                BIND_NOTE.with(|n| *n.borrow_mut() = clash.then_some("That key was in use: the two swapped"));
+            } else if key != KEY_ESC {
+                BIND_NOTE.with(|n| *n.borrow_mut() = Some("That key is fixed (see Fixed keys)"));
             }
             if key == KEY_ESC || !Keys::reserved(key) {
                 s.binding = None;
             }
         }
     }
+}
+
+thread_local! {
+    /// The last rebinding's note (a swap or a refused fixed key), shown as the Controls hint.
+    static BIND_NOTE: std::cell::RefCell<Option<&'static str>> = const { std::cell::RefCell::new(None) };
 }
 
 /// In the Abyss, which of its stages (the legendary chain from `first`) you stand in: the

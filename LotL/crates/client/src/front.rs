@@ -1157,6 +1157,9 @@ impl Front {
             }
         }
         let what = if self.new_soft { "Death keeps worn gear, loses the pack. Half XP, rare loot 1 in 4." } else { "Death drops everything and ends the character. Full loot and XP." };
+        // A dark plate behind it: the backdrop is busy (checklist 3.5).
+        let ww = art.small.width(what) + 20;
+        c.shade(w / 2 - ww / 2, my + 31, ww, art.small.line + 6, 0x000000, 150);
         c.text(&art.small, w / 2 - art.small.width(what) / 2, my + 34, what, SOFT);
         if button(c, &art.body, ev, w / 2 - CTA_W / 2, by + 58, CTA_W, CTA_H, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
             let (class, name) = (self.new_class, self.account());
@@ -1232,7 +1235,14 @@ fn message(c: &mut Canvas, art: &Art, cx: i32, y: i32, error: &str, notice: &str
 fn header(c: &mut Canvas, art: &Art, w: i32, title: &str, sub: &str) {
     c.shade(0, 0, w, 84, 0x000000, 120);
     c.fill(0, 84, w, 1, LINE);
-    c.text(&art.title, (w - art.title.width(title)) / 2, 14, title, ACCENT);
+    // The display font where it fits between the top bar's buttons (two a side at most);
+    // the body font on narrow windows, so the title never runs under a button.
+    let room = w - 2 * (22 + 2 * NAV_W + 12) - 24;
+    if art.title.width(title) <= room {
+        c.text(&art.title, (w - art.title.width(title)) / 2, 14, title, ACCENT);
+    } else {
+        c.text(&art.body, (w - art.body.width(title)) / 2, 22, title, ACCENT);
+    }
     c.text(&art.small, (w - art.small.width(sub)) / 2, 58, sub, SOFT);
 }
 
