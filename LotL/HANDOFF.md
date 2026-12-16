@@ -5359,3 +5359,8 @@ passed). Gold/h table in docs/dungeon-coins-econ010-2026-12-16.md.
   - 0 ids claimed twice in either scan.
 - Register: PERSIST-009 Done, PERSIST-014 Done (live with protocol 127), DR-10 Done.
   CLIENT-007 is Deferred to the UI polish pass.
+
+## 2026-12-16 18:40 UTC: Austin's continuation directive saved (reviewer)
+Austin's post-protocol 127 continuation directive is saved word for word in
+docs/continuation-directive-2026-12-16.md, and register rows CD-01 to CD-08 track it with their
+owners. Nothing activated. Live: 5d91bc5 (Market rarity and Table B coins on).

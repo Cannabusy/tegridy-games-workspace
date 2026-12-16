@@ -583,6 +583,21 @@ Approved directions authorize implementation and testing only. Activation of any
 | DR-14 | Approval = implement and test, not activate; keep private deploy rules; no wipes, item loss or currency resets; no public or Steam release; verify every deploy | all | PROC-013, PROC-016 | Active |
 | DR-15 | Next review package at the next integration milestone: update only the affected sections of the 3588ee7 package | Reviewer | - | Open |
 
+## CD: Austin's post-protocol 127 continuation (docs/continuation-directive-2026-12-16.md)
+
+Austin 2026-12-16 18:35 UTC. DR-01 to DR-15 stay in force. Approval means implement and test; no new economy candidate, monetization change, wipe or public release without his authorization.
+
+| Id | Requirement | Owner | Rows | Status |
+|---|---|---|---|---|
+| CD-01 | Keep tools/persist-suite.sh and run it before persistence or protocol releases; no repeated full audits; finish remaining approved stability rows; CLIENT-007 deferred until real Windows measurements; move engineering effort to DR-12 | Stream A | PERSIST-009, CLIENT-007, DR-12 | Open |
+| CD-02 | Individual home sources for the 49 event-pool-only Untiered items (median ~86K h) from existing bosses, events and encounters; no new equipment, identities kept; Austin's mean-time bands (Accessible 5-20 h ... Mythical 1,000-3,000+ h) as reference; per-item utility, desirability, difficulty, class fit, competition, alternatives; candidate table before activation | Stream B | DR-08, REV-037 | Open |
+| CD-03 | Forge rarity: why specific Legendary (1-12 h) and Divine (7-37 h) forge so fast; separate essence, ore/refined, enemy resource drops, Divine Catalyst, base gear, upgrade requirements, trading; targeted rarity-step corrections only; no blanket recipe or gathering raise; deployed gathering and station values kept; candidates before activation | Stream B | UPG-005, REV-037 | Open |
+| CD-04 | Valuation registry (2,835 rows) recomputed with the CD-02 sources; no values from unobtainable items; identity, rarity, utility and supply differences kept; offline dashboard + registry + acquisition analysis delivered together; unit vs stack price explicit; revised guide values and --uncapped-values stay off; no floors, ceilings, buy limits or Market manipulation | Stream B | DR-03 | Open |
+| CD-05 | Live economy validation with Market rarity and Table B coins on: currency creation and destruction, item creation, completed trades, resident wealth; observed coin issuance vs real clear rates; luck, residents and other reward paths don't multiply coins; humans separated from residents and admin tests; seasonal, sinks and monetization stay off | Stream B | ECON-011, RES-004, DR-05 | Open |
+| CD-06 | DR-12 resumed: Druid and Bard balance first; three endgame builds per class measured on damage, survivability, mobility, CC, group utility, resource efficiency, per encounter; no homogenizing; D11-20 loot scaling and progression from credible runs; Convergence and Abyss encounter work; live world/dungeon editor (EDIT rows); improve existing content before adding | Balance classes and endgame dungeons | DR-12, EDIT | Open |
+| CD-07 | DR-11 finish: corrected Untiered icons (family, type and slot correct; 2d-art bundles; recolour allowed; each icon checked alone and in equipment and inventory views); remove world-label F-key hint; distinct coin-stack art for the three largest gold packs; forge footer faint text; status effects on live enemies; grenade and physical ability sprites in normal play; no redesign of finished screens without a defect | Sprite thread (icons, sprites), UI thread (polish) | FX-014, UX-102, DR-11 | Open (FX-014 Partial, REV-052) |
+| CD-08 | DR-15 package: update only changed sections: requirement status and deployed build; valuation registry and dashboard; 49 Untiered home sources; specific-item acquisition times; forge findings and candidates; seasonal budget options; early live telemetry if representative; class balance work; corrected icon sheets and visual defects; decisions needing Austin | Reviewer | DR-15 | Open |
+
 ## Amendment and P121 section map
 
 Every section of A and of P121 maps to at least one row.
