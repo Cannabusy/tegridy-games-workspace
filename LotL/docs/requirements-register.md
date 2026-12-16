@@ -33,18 +33,18 @@ deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, prot
 
 ## Summary
 
-Counts at this commit (239 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (240 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
-| P1 | 49 | 9 | 6 | 3 | 0 | 0 | 67 |
+| P1 | 49 | 9 | 7 | 3 | 0 | 0 | 68 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
 | P3 | 14 | 13 | 21 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **136** | **44** | **51** | **5** | **2** | **1** | **239** |
+| **All** | **136** | **44** | **52** | **5** | **2** | **1** | **240** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
