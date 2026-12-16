@@ -895,8 +895,13 @@ impl Trade {
         } else {
             c.text(&art.small, x + PAD, mid, "Your bank is as big as it gets.", SOFT);
         }
-        if let Some(code) = hover.map(|k| st.vault[k]).filter(|&v| v != 0 && self.bank_drag.is_none()) {
-            self.tip = crate::ui::item_tip(g, code);
+        if let Some(k) = hover.filter(|&k| st.vault[k] != 0 && self.bank_drag.is_none()) {
+            self.tip = crate::ui::item_tip(g, st.vault[k]);
+            // Which copy it is (PERSIST-008), as on worn and carried gear.
+            if let (Some(t), Some(&id)) = (self.tip.as_mut(), st.vault_ids.get(k).filter(|&&id| id != 0)) {
+                t.lines.push((crate::ui::TIP_RULE.to_string(), 0));
+                t.lines.push((crate::ui::serial_text(id), crate::ui::MUTE));
+            }
         }
     }
 

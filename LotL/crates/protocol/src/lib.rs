@@ -87,7 +87,10 @@ pub const S_REFUSED: u8 = 3;
 /// potions and tinctures, 4 the Potion of Recall since protocol 121; count u8), bags, then per bag:
 /// x, y (u32, 1/16 tile, `wire32`), items[8]`, then the prestige picks per stat (u8 x 8; an older server
 /// sends none), the elixirs drunk (u8 x 8), the Elixir of Fortune's seconds left (u16) and the
-/// insured items (count u8, then Gear each). Every item is a u64 `Gear`: base id and enchantments.
+/// insured items (count u8, then Gear each), the food eaten (u8, u16 seconds), the mode byte and,
+/// since stream A batch 5 (2026-12-16, PERSIST-008), the instance id of each worn and pack slot
+/// (u64 x 24, 0: none; an older server sends none, an older client reads past them). Every item
+/// is a u64 `Gear`: base id and enchantments.
 pub const S_INV: u8 = 4;
 pub const INV_HEAD: usize = 1 + 8 * (4 + 20) + 2 * 3;
 pub const BAG_BYTES: usize = 8 + 8 * 8;
@@ -129,6 +132,9 @@ pub const S_GATHER: u8 = 0x26;
 /// The account's permanent record (collection log, bosses, dungeons, class mastery), sent
 /// when the player asks (`ACT_RECORD`): `lw_shared::legacy::Legacy::encode`.
 pub const S_LEGACY: u8 = 0x27;
+/// The player's own latest Market fills (protocol 127 bundle), sent after each fill and when
+/// they ask (`ACT_MARKET_HISTORY`, on opening the Market): `trade::MarketHistory::encode`.
+pub const S_MARKET_HISTORY: u8 = 0x2A;
 
 pub const REFUSED_FULL: u8 = 1;
 pub const REFUSED_ONLINE: u8 = 2;
@@ -171,6 +177,8 @@ pub const ACT_MODE: u8 = 11;
 /// Teleport to waystone `a` of the realm you are out in (`lw_kernel::world::Command::Waystone`;
 /// it must have been reached there, and the teleport cooldown must be over).
 pub const ACT_WAYSTONE: u8 = 12;
+/// Ask for your Market history (`S_MARKET_HISTORY`): the Market window does, when it opens.
+pub const ACT_MARKET_HISTORY: u8 = 13;
 pub const SPLIT_AMOUNTS: [i64; 6] = [0, 1_000, 10_000, 100_000, 1_000_000, 10_000_000];
 /// Pets: `a` is what to do (`lw_kernel::world::pets::PET_*`), `b` which egg, pet or rarity.
 pub const ACT_PET: u8 = 0x20;

@@ -93,6 +93,15 @@ jobs:
           Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
           $summary | Out-File -FilePath logs\summary.md -Encoding utf8
           $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          # The same as annotations, which the GitHub API serves inline (artifacts are blob links).
+          Write-Host ("::notice title=Windows timing summary::" + (($summary -join "`n") -replace '%','%25' -replace "`r",'' -replace "`n",'%0A'))
+          foreach ($f in Get-ChildItem logs\*.startup.log) {
+            Write-Host ("::notice title=$($f.BaseName)::" + ((Get-Content $f -Raw) -replace '%','%25' -replace "`r",'' -replace "`n",'%0A'))
+          }
+          foreach ($f in Get-ChildItem logs\*.out) {
+            $tail = (Get-Content $f -Tail 8) -join "`n"
+            if ($tail) { Write-Host ("::notice title=$($f.BaseName) output::" + ($tail -replace '%','%25' -replace "`r",'' -replace "`n",'%0A')) }
+          }
           foreach ($f in Get-ChildItem logs\*.startup.log) {
             "`n### $($f.BaseName)`n``````" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
             Get-Content $f | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

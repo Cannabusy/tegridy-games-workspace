@@ -78,12 +78,26 @@ turn one off; saves are untouched either way.
 Before the publish step replaces anything, it keeps a **rollback point** (Austin, 2026-12-15:
 preserve rollback builds and save backups): the running build (server, content, web,
 worlds.cfg, server.args, VERSION) in `~/rollback/<old commit>-<time>/` and every save in
-`~/backups/pre-release-<time>-<old commit>.tgz`; the five newest of each are kept. To roll
-back by hand on the VPS: first run `cd ~/live && ./server --rollback-check` with the build that is live (DR-02 guard, stream A). Exit 1 lists the saved Market offers whose code is not a plain listing code, which a protocol-126-or-older build would misread as Common. If it says so, do not swap the binary: turn `--market-rarity` off in `server.args` instead, or restore the `pre-release` backup. Then `sudo systemctl stop lotl`, copy the rollback folder's files over
-`~/live/` (never `data/`), restore the matching `pre-release` saves if the newer build wrote
-saves the old one cannot read (a lower protocol reads newer fields as absent; see
-docs/protocol.md), then `sudo systemctl start lotl`. Launchers keep the newer client until a
-release with the older commit is published.
+`~/backups/pre-release-<time>-<old commit>.tgz`; the five newest of each are kept.
+
+**Rolling back** (DR-02 guard, stream A): dispatch the release workflow with `build_ref` set to
+the earlier commit's full sha. That builds and publishes the older server and client together
+(an old server lets in only its own client), and before anything changes its **Market rollback
+guard** step runs: when the build being released reads only plain Market codes (no
+`town::listing`, protocol 126 and before) and the live build knows `--rollback-check`, it runs
+`cd ~/live && ./server --rollback-check` on the VPS. That check reads every saved Market offer
+(account files and an unfinished save batch in `characters/journal/`) and every guide price
+(`data/guides.tsv` and each world folder's); exit 1 lists the rarity-keyed ones, which an older
+build would misread as Common, and the release stops there. Recovery is then turning
+`--market-rarity` off in `server.args` (offers stay in their books and still fill and collect),
+or restoring a `pre-release` backup; never a conversion.
+
+By hand on the VPS (when GitHub cannot reach it): run the same check first and stop on exit 1.
+Then `sudo systemctl stop lotl`, copy the rollback folder's files over `~/live/` (never
+`data/`), restore the matching `pre-release` saves if the newer build wrote saves the old one
+cannot read (a lower protocol reads newer fields as absent; see docs/protocol.md), then
+`sudo systemctl start lotl`. Launchers keep the newer client, which the older server refuses,
+until a release of the older commit is published, so the workflow is the normal way.
 
 Secrets: `VPS_HOST`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`. Every release restarts the server, and
 because of the build check every player must update through the launcher.

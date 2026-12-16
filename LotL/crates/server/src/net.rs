@@ -82,6 +82,8 @@ struct Conn {
     dps_rev: u32,
     gather_rev: u32,
     legacy_rev: u32,
+    /// The Market history last sent.
+    history_rev: u32,
     /// The player-to-player trade state last sent.
     barter_rev: u32,
     /// The realms' map revision last sent (`S_REALMS`; none yet: `None`).
@@ -169,6 +171,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 dps_rev: 0,
                 gather_rev: 0,
                 legacy_rev: 0,
+                history_rev: 0,
                 barter_rev: 0,
                 map_rev: None,
                 live_rev: None,
@@ -223,6 +226,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                     c.dps_rev = 0;
                     c.gather_rev = 0;
                     c.legacy_rev = 0;
+                    c.history_rev = 0;
                     c.barter_rev = 0;
                     c.map_rev = None;
                     c.live_rev = None;
@@ -311,6 +315,13 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.legacy(ch)) {
                     if rev != c.legacy_rev {
                         c.legacy_rev = rev;
+                        ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
+                    }
+                }
+                // Their Market history: after each fill, and when they open the Market.
+                if let Some((rev, bytes)) = c.ch.and_then(|ch| frame.pets.history(ch)) {
+                    if rev != c.history_rev {
+                        c.history_rev = rev;
                         ws::write_frame(&mut c.out, ws::OP_BINARY, bytes, None);
                     }
                 }

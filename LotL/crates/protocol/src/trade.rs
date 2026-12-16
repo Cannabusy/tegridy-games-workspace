@@ -199,6 +199,10 @@ pub struct TradeState {
     /// The last refused request: why (`town::REFUSE_*` in lw-shared; 0 none) and a count that
     /// changes with every refusal (protocol 125, REV-016).
     pub refused: (u8, u8),
+    /// The instance id of each bank slot, as `vault` (0: none), for the owner only
+    /// (PERSIST-008, 2026-12-16). Last in the message: an older server sends none (empty), an
+    /// older client reads past them.
+    pub vault_ids: Vec<u64>,
 }
 
 /// `QuoteRec::limit` for a thing with no buy limit (equipment since 2026-12-14).
@@ -264,6 +268,10 @@ impl TradeState {
         }
         out.push(self.refused.0);
         out.push(self.refused.1);
+        out.push(self.vault_ids.len().min(255) as u8);
+        for v in self.vault_ids.iter().take(255) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
     }
 
     pub fn decode(b: &[u8]) -> Option<Self> {
@@ -285,7 +293,59 @@ impl TradeState {
         let n = r.u8()?;
         let board = (0..n).map(|_| r.quote()).collect::<Option<_>>()?;
         let refused = (r.u8()?, r.u8()?);
-        Some(TradeState { bank, vault, offers, quote, board, refused })
+        let vault_ids = match r.u8() {
+            Some(n) => (0..n).map(|_| r.u64()).collect::<Option<_>>().unwrap_or_default(),
+            None => Vec::new(),
+        };
+        Some(TradeState { bank, vault, offers, quote, board, refused, vault_ids })
+    }
+}
+
+/// One of the player's own Market fills (`S_MARKET_HISTORY`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MarketFill {
+    /// The code as the Market's book keys it: a plain listing code, or with `--market-rarity`
+    /// one that keeps the rarity (`lw_shared::town`).
+    pub code: u64,
+    pub qty: u32,
+    /// Gold each.
+    pub price: u64,
+    /// The player's side: bought (true) or sold.
+    pub buy: bool,
+    /// When, in unix seconds (the server's clock).
+    pub unix: u32,
+}
+
+/// `MARKET_FILL_BYTES` per fill: code u64, qty u32, price u64, flags u8 (bit 0 bought), unix u32.
+pub const MARKET_FILL_BYTES: usize = 25;
+
+/// The player's latest fills, oldest first (at most 255; the server keeps 20).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MarketHistory {
+    pub fills: Vec<MarketFill>,
+}
+
+impl MarketHistory {
+    pub fn encode(&self, out: &mut Vec<u8>) {
+        out.push(crate::S_MARKET_HISTORY);
+        out.push(self.fills.len().min(255) as u8);
+        for f in self.fills.iter().take(255) {
+            out.extend_from_slice(&f.code.to_le_bytes());
+            out.extend_from_slice(&f.qty.to_le_bytes());
+            out.extend_from_slice(&f.price.to_le_bytes());
+            out.push(f.buy as u8);
+            out.extend_from_slice(&f.unix.to_le_bytes());
+        }
+    }
+
+    pub fn decode(b: &[u8]) -> Option<Self> {
+        let mut r = Reader(b, 0);
+        if r.u8()? != crate::S_MARKET_HISTORY {
+            return None;
+        }
+        let n = r.u8()?;
+        let fills = (0..n).map(|_| Some(MarketFill { code: r.u64()?, qty: r.u32()?, price: r.u64()?, buy: r.u8()? & 1 != 0, unix: r.u32()? })).collect::<Option<_>>()?;
+        Some(MarketHistory { fills })
     }
 }
 
@@ -307,11 +367,21 @@ mod tests {
             quote: QuoteRec { code: 9, bid: 90, bid_qty: 1, ask: 4_300_000_110, ask_qty: 2, last: 100, volume: 7, guide: 9_000_000_105, limit: NO_LIMIT },
             board: vec![QuoteRec::default(); 3],
             refused: (3, 7),
+            vault_ids: (100..148).collect(),
         };
         let mut out = Vec::new();
         st.encode(&mut out);
-        assert_eq!(TradeState::decode(&out), Some(st));
-        assert_eq!(TradeState::decode(&out[..out.len() - 1]), None);
+        assert_eq!(TradeState::decode(&out), Some(st.clone()));
+        // An older server's message ends at the refusal: no ids.
+        let old = out.len() - 1 - 8 * 48;
+        assert_eq!(TradeState::decode(&out[..old]), Some(TradeState { vault_ids: Vec::new(), ..st }));
+        assert_eq!(TradeState::decode(&out[..old - 1]), None);
+        let h = MarketHistory { fills: vec![MarketFill { code: 0x8000_0003, qty: 40, price: 6_000_000_027, buy: true, unix: 1_797_000_000 }, MarketFill { code: 9, qty: 1, price: 5, buy: false, unix: 7 }] };
+        let mut out = Vec::new();
+        h.encode(&mut out);
+        assert_eq!(out.len(), 2 + 2 * MARKET_FILL_BYTES);
+        assert_eq!(MarketHistory::decode(&out), Some(h));
+        assert_eq!(MarketHistory::decode(&out[..out.len() - 1]), None);
         let mut b = BarterState { rev: 9, offer_rev: 4, partner: 77, ended: 0, note: 2, open: true, ..Default::default() };
         b.mine.items[3] = 0xABCD;
         b.mine.slots = [255; BARTER_SLOTS];

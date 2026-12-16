@@ -30,10 +30,12 @@ pub struct PetFrame {
     gathers: Vec<(u32, u32, u32)>,
     /// Each online visitor's permanent record, for a few ticks after they ask for it.
     legacies: Vec<(u32, u32, u32)>,
+    /// Each online visitor's own latest Market fills, once they have one or asked.
+    histories: Vec<(u32, u32, u32)>,
 }
 
 pub fn build(world: &World) -> PetFrame {
-    let mut f = PetFrame { legacies: vec![(0, 0, 0); world.chars.len()], gathers: vec![(0, 0, 0); world.chars.len()], at: vec![(0, 0, 0); world.pets.len()], shops: vec![(0, 0, 0); world.chars.len()], barters: vec![(0, 0, 0); world.chars.len()], journeys: vec![(0, 0, 0); world.chars.len()], meters: vec![(0, 0, 0); world.chars.len()], ..PetFrame::default() };
+    let mut f = PetFrame { histories: vec![(0, 0, 0); world.chars.len()], legacies: vec![(0, 0, 0); world.chars.len()], gathers: vec![(0, 0, 0); world.chars.len()], at: vec![(0, 0, 0); world.pets.len()], shops: vec![(0, 0, 0); world.chars.len()], barters: vec![(0, 0, 0); world.chars.len()], journeys: vec![(0, 0, 0); world.chars.len()], meters: vec![(0, 0, 0); world.chars.len()], ..PetFrame::default() };
     let event = world.event_view();
     for c in world.chars.iter().filter(|c| c.online && c.kind == Kind::Visitor) {
         let rev = world.barter_rev_of(c.id);
@@ -59,6 +61,18 @@ pub fn build(world: &World) -> PetFrame {
             let from = f.bytes.len();
             view.encode(S_GATHER, &mut f.bytes);
             f.gathers[c.id as usize] = (rev, from as u32, (f.bytes.len() - from) as u32);
+        }
+        // Market history: ticks become the server's clock, counted back from now.
+        let rev = world.exchange.recent_rev.get(c.id as usize).copied().unwrap_or(0);
+        if rev != 0 {
+            let now = crate::game::unix_now();
+            let fills = world.exchange.recent[c.id as usize]
+                .iter()
+                .map(|r| MarketFill { code: r.code, qty: r.qty, price: r.price.max(0) as u64, buy: r.buy, unix: (now - (world.tick as i64 - r.tick).max(0) / lw_kernel::config::TICK_HZ as i64).clamp(0, u32::MAX as i64) as u32 })
+                .collect();
+            let from = f.bytes.len();
+            MarketHistory { fills }.encode(&mut f.bytes);
+            f.histories[c.id as usize] = (rev, from as u32, (f.bytes.len() - from) as u32);
         }
         if let Some((rev, l)) = world.legacy_asked(c.id) {
             let from = f.bytes.len();
@@ -139,6 +153,12 @@ impl PetFrame {
     }
 
     /// A character's permanent record message and the number of the asking.
+    /// A character's Market history message and its revision.
+    pub fn history(&self, ch: u32) -> Option<(u32, &[u8])> {
+        let &(rev, at, len) = self.histories.get(ch as usize)?;
+        (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
+    }
+
     pub fn legacy(&self, ch: u32) -> Option<(u32, &[u8])> {
         let &(rev, at, len) = self.legacies.get(ch as usize)?;
         (len > 0).then(|| (rev, &self.bytes[at as usize..(at + len) as usize]))
