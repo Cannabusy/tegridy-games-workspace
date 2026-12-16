@@ -67,8 +67,8 @@ fn restoring_market_offers_never_loses_what_they_hold() {
     let mut w = world();
     let id = player(&mut w, 32, false);
     let potion = town::stackable(lw_kernel::config::POTION);
-    let buy = |qty: u32, price: i64| Offer { code: potion, buy: true, qty, done: 0, price, value: 0, gold: 0, items: 0, aborted: false };
-    let sell = |qty: u32, price: i64| Offer { code: potion, buy: false, qty, done: 0, price, value: 0, gold: 0, items: 0, aborted: false };
+    let buy = |qty: u32, price: i64| Offer { code: potion, buy: true, qty, done: 0, price, value: 0, gold: 0, items: 0, aborted: false, placed: -1 };
+    let sell = |qty: u32, price: i64| Offer { code: potion, buy: false, qty, done: 0, price, value: 0, gold: 0, items: 0, aborted: false, placed: -1 };
     // A coin is not something the Market lists: an offer of one cannot go back in a book.
     let coin = item::coins(500);
     assert!(!town::tradeable(town::plain(coin)));
@@ -76,7 +76,7 @@ fn restoring_market_offers_never_loses_what_they_hold() {
         (3, buy(10, 1_000)),                                                       // fine
         (3, buy(5, 2_000)),                                                        // the same slot again
         (99, sell(7, 5_000)),                                                       // no such slot
-        (5, Offer { code: coin, buy: false, qty: 1, done: 1, price: 9, value: 9, gold: 4_321, items: 0, aborted: false }), // cannot be listed
+        (5, Offer { code: coin, buy: false, qty: 1, done: 1, price: 9, value: 9, gold: 4_321, items: 0, aborted: false, placed: -1 }), // cannot be listed
     ];
     let want_gold: i64 = saved.iter().map(|(_, o)| o.held_gold()).sum();
     let want_goods: u64 = saved.iter().map(|(_, o)| o.held_items() as u64).sum();
@@ -502,7 +502,7 @@ fn the_price_limit_is_technical_and_checked() {
         assert_eq!(gold(&w), before);
         assert!(w.exchange.offers[id as usize].iter().all(|o| o.code == 0));
     }
-    let o = Offer { code: sword, buy: true, qty: town::MAX_QTY, done: 0, price: town::MAX_PRICE, value: 0, gold: 0, items: 0, aborted: false };
+    let o = Offer { code: sword, buy: true, qty: town::MAX_QTY, done: 0, price: town::MAX_PRICE, value: 0, gold: 0, items: 0, aborted: false, placed: -1 };
     assert_eq!(lw_kernel::exchange::offer_parse(&lw_kernel::exchange::offer_text(&o)), Some(o));
     let mut e = lw_kernel::exchange::Exchange::new();
     for _ in 0..3 {

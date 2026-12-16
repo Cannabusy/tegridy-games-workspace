@@ -396,7 +396,7 @@ mod tests {
                     assert_eq!(item::def_id(code), d.def, "{} listed", d.key);
                 }
                 listed += 1;
-                let o = exchange::Offer { code, buy: slot % 2 == 0, qty: 3, done: 1, price: 50, value: 50, gold: 0, items: 1, aborted: false };
+                let o = exchange::Offer { code, buy: slot % 2 == 0, qty: 3, done: 1, price: 50, value: 50, gold: 0, items: 1, aborted: false, placed: -1 };
                 assert_eq!(exchange::offer_parse(&exchange::offer_text(&o)), Some(o));
                 if s.offers.len() < 8 {
                     s.offers.push((s.offers.len(), o));
@@ -458,7 +458,7 @@ mod tests {
         assert_eq!(take_field(&mut extra, "pets").as_deref(), Some("3,4"));
         assert_eq!(extra, "\tfame=900");
         // The bank and exchange offers come back exactly.
-        let o = lw_kernel::exchange::Offer { code: 9, buy: true, qty: 3, done: 1, price: 50, value: 50, gold: 0, items: 1, aborted: false };
+        let o = lw_kernel::exchange::Offer { code: 9, buy: true, qty: 3, done: 1, price: 50, value: 50, gold: 0, items: 1, aborted: false, placed: -1 };
         let t = Saved { vault: (0..48).collect(), offers: vec![(2, o), (7, o)], ..s.clone() };
         assert_eq!(parse(line(&t).trim_end_matches('\n')), Some(t.clone()));
         // A save from before coins (no econ=2): carried gold banked, every amount scaled,

@@ -45,6 +45,9 @@ pub struct Offer {
     pub gold: i64,
     pub items: u32,
     pub aborted: bool,
+    /// The tick it was placed (MKT-003, the order's creation time in `market-trades.tsv`); -1
+    /// for an offer restored from a save, whose tick belonged to an earlier run. Not saved.
+    pub placed: i64,
 }
 
 impl Offer {
@@ -106,6 +109,17 @@ pub struct Trade {
     pub tax: i64,
     pub buyer: u32,
     pub seller: u32,
+    /// MKT-003 (P121 §29): the trade's number in this run (from 1), each side's offer (slot and
+    /// the tick it was placed, -1 if restored from a save), whether this trade completed it, and
+    /// which side arrived and took the other's resting offer.
+    pub id: u64,
+    pub buy_slot: u8,
+    pub sell_slot: u8,
+    pub buy_placed: i64,
+    pub sell_placed: i64,
+    pub buy_complete: bool,
+    pub sell_complete: bool,
+    pub taker_buy: bool,
 }
 
 /// Trades kept waiting for the server to take them; past this the newest are counted in
@@ -139,6 +153,8 @@ pub struct Exchange {
     /// Completed trades not yet taken by the server, and how many did not fit.
     pub trades: Vec<Trade>,
     pub trades_dropped: u64,
+    /// Trades made in this run: the last `Trade::id` handed out.
+    pub trade_serial: u64,
     /// Egg trades not yet counted by the world's egg telemetry (`pet_econ.rs`, S46): buyer,
     /// seller, code, quantity, gold before tax. The world empties it every tick.
     pub egg_fills: Vec<(u32, u32, u64, u32, i64)>,
@@ -312,7 +328,7 @@ impl Exchange {
         if !tradeable(code) || qty == 0 || qty > MAX_QTY || price <= 0 || price > MAX_PRICE {
             return Err(Refusal::BadOffer);
         }
-        self.offers[who as usize][slot] = Offer { code, buy, qty, price, ..Offer::default() };
+        self.offers[who as usize][slot] = Offer { code, buy, qty, price, placed: self.clock, ..Offer::default() };
         self.fill(who, slot);
         Ok(())
     }
@@ -359,8 +375,26 @@ impl Exchange {
             if egg_of(code).is_some() || code & STACKABLE == 0 && crate::item::item(code).is_some_and(|it| it.egg_rarity().is_some()) {
                 self.egg_fills.push((b.0, s.0, code, q, p * q as i64));
             }
+            self.trade_serial += 1;
             if self.trades.len() < TRADES_KEPT {
-                self.trades.push(Trade { tick: self.clock, code, qty: q, price: p, tax, buyer: b.0, seller: s.0 });
+                let (bo, so) = (self.offers[b.0 as usize][b.1], self.offers[s.0 as usize][s.1]);
+                self.trades.push(Trade {
+                    tick: self.clock,
+                    code,
+                    qty: q,
+                    price: p,
+                    tax,
+                    buyer: b.0,
+                    seller: s.0,
+                    id: self.trade_serial,
+                    buy_slot: b.1 as u8,
+                    sell_slot: s.1 as u8,
+                    buy_placed: bo.placed,
+                    sell_placed: so.placed,
+                    buy_complete: bo.done >= bo.qty,
+                    sell_complete: so.done >= so.qty,
+                    taker_buy: buy,
+                });
             } else {
                 self.trades_dropped += 1;
             }
@@ -546,7 +580,7 @@ pub fn offer_parse(s: &str) -> Option<Offer> {
     if f.len() != 9 || f.iter().any(|&v| v < 0) {
         return None;
     }
-    let o = Offer { code: f[0] as u64, buy: f[1] != 0, qty: f[2] as u32, done: f[3] as u32, price: f[4], value: f[5], gold: f[6], items: f[7] as u32, aborted: f[8] != 0 };
+    let o = Offer { code: f[0] as u64, buy: f[1] != 0, qty: f[2] as u32, done: f[3] as u32, price: f[4], value: f[5], gold: f[6], items: f[7] as u32, aborted: f[8] != 0, placed: -1 };
     if o.code == 0 || o.done > o.qty {
         return None;
     }
@@ -625,9 +659,29 @@ mod tests {
         assert_eq!(e.books[&10].last, 100);
         e.check().unwrap();
         for o in e.offers.iter().flatten().filter(|o| o.code != 0) {
-            assert_eq!(offer_parse(&offer_text(o)), Some(*o));
+            // The placing tick belongs to this run and is not saved (MKT-003).
+            assert_eq!(offer_parse(&offer_text(o)), Some(Offer { placed: -1, ..*o }));
         }
         assert_eq!(offer_parse("1:2:3"), None);
+    }
+
+    /// MKT-003 (P121 §29): each trade carries its number in the run, both offers (slot, when
+    /// placed, whether this trade completed them) and the side that took the resting offer.
+    #[test]
+    fn trades_carry_their_orders() {
+        let mut e = ex(3);
+        e.clock = 100;
+        e.place(0, 2, 10, false, 3, 1000).unwrap();
+        e.clock = 160;
+        e.place(1, 5, 10, true, 2, 1200).unwrap();
+        e.clock = 200;
+        e.place(2, 0, 10, true, 1, 1000).unwrap();
+        let t = &e.trades;
+        assert_eq!(t.len(), 2);
+        assert_eq!((t[0].id, t[0].buy_slot, t[0].sell_slot, t[0].buy_placed, t[0].sell_placed), (1, 5, 2, 160, 100));
+        assert_eq!((t[0].buy_complete, t[0].sell_complete, t[0].taker_buy), (true, false, true));
+        assert_eq!((t[1].id, t[1].buyer, t[1].sell_complete, t[1].tick), (2, 2, true, 200));
+        assert_eq!(e.trade_serial, 2);
     }
 
     #[test]
@@ -732,10 +786,10 @@ mod tests {
     /// read back as nothing, and the gold or goods it held were gone.
     #[test]
     fn a_saved_offer_past_the_limits_keeps_what_it_holds() {
-        let buy = Offer { code: stackable(0), buy: true, qty: 3, done: 1, price: MAX_PRICE + 1, value: 0, gold: 7, items: 1, aborted: false };
+        let buy = Offer { code: stackable(0), buy: true, qty: 3, done: 1, price: MAX_PRICE + 1, value: 0, gold: 7, items: 1, aborted: false, placed: -1 };
         let back = offer_parse(&offer_text(&buy)).expect("it reads back");
         assert_eq!((back.held_gold(), back.held_items(), back.live()), (buy.held_gold(), buy.held_items(), false));
-        let sell = Offer { code: stackable(0), buy: false, qty: MAX_QTY + 5, done: 2, price: 10, value: 20, gold: 19, items: 0, aborted: false };
+        let sell = Offer { code: stackable(0), buy: false, qty: MAX_QTY + 5, done: 2, price: 10, value: 20, gold: 19, items: 0, aborted: false, placed: -1 };
         let back = offer_parse(&offer_text(&sell)).expect("it reads back");
         assert_eq!((back.held_gold(), back.held_items(), back.live()), (sell.held_gold(), sell.held_items(), false));
     }

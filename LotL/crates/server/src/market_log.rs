@@ -8,7 +8,17 @@
 use lw_kernel::exchange::Trade;
 use std::collections::BTreeMap;
 
-pub const TRADES_HEADER: &str = "unix_time\tworld_secs\tcode\titem\tqty\tprice_each\ttotal\ttax\tbuyer\tseller\n";
+pub const TRADES_HEADER: &str = "unix_time\tworld_secs\tcode\titem\tqty\tprice_each\ttotal\ttax\tbuyer\tseller\ttrade_id\tdef\tnet_to_seller\tbuy_order\tsell_order\tbuy_placed_secs\tsell_placed_secs\tbuy_completed_secs\tsell_completed_secs\ttaker\tbuyer_kind\tseller_kind\tworld\tbuild\tecon\n";
+
+/// What `trade_lines` needs besides the trades (MKT-003, P121 §29): this run's start (with a
+/// trade's number, a unique transaction id), the world's name, the build and the economy
+/// configuration it runs.
+pub struct LogCtx {
+    pub run: u64,
+    pub world: String,
+    pub build: String,
+    pub econ: String,
+}
 pub const PRICES_HEADER: &str = "unix_time\tcode\titem\ttrades\tqty\tlow\thigh\tavg\tguide\n";
 
 /// A thing's name for the logs (blank if the code is not an item).
@@ -17,21 +27,46 @@ pub fn item_name(code: u64) -> String {
 }
 
 /// One line per trade. `world_secs` comes from the trade's tick; `who` names a character's
-/// account.
-pub fn trade_lines(trades: &[Trade], unix: i64, tick_hz: u32, who: impl Fn(u32) -> String) -> String {
+/// account and `kind` says whether it is a human, a resident or an admin-touched (tester)
+/// character. The trade id is `<run start>-<number>`: unique across restarts, and the same
+/// trade is never taken from the kernel twice, so no line is written twice. An offer restored
+/// from a save has no placing time in this run (blank); an offer the trade did not complete has
+/// no completion time (blank).
+pub fn trade_lines(trades: &[Trade], unix: i64, tick_hz: u32, ctx: &LogCtx, who: impl Fn(u32) -> String, kind: impl Fn(u32) -> &'static str) -> String {
     let mut out = String::new();
+    let secs = |tick: i64| if tick < 0 { String::new() } else { (tick / tick_hz as i64).to_string() };
     for t in trades {
+        let total = t.price.saturating_mul(t.qty as i64);
+        let def = lw_kernel::item::item(t.code).filter(|_| t.code & lw_kernel::town::STACKABLE == 0).and_then(|it| lw_kernel::item::def_key(it.design())).unwrap_or_default();
         out += &format!(
-            "{unix}\t{}\t{:x}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "{unix}\t{}\t{:x}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}-{}\t{}\t{}\t{}:{}\t{}:{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             t.tick / tick_hz as i64,
             t.code,
             item_name(t.code),
             t.qty,
             t.price,
-            t.price.saturating_mul(t.qty as i64),
+            total,
             t.tax,
             who(t.buyer),
-            who(t.seller)
+            who(t.seller),
+            ctx.run,
+            t.id,
+            def,
+            total - t.tax,
+            t.buyer,
+            t.buy_slot,
+            t.seller,
+            t.sell_slot,
+            secs(t.buy_placed),
+            secs(t.sell_placed),
+            if t.buy_complete { secs(t.tick) } else { String::new() },
+            if t.sell_complete { secs(t.tick) } else { String::new() },
+            if t.taker_buy { "buy" } else { "sell" },
+            kind(t.buyer),
+            kind(t.seller),
+            ctx.world.replace('\t', " "),
+            ctx.build,
+            ctx.econ,
         );
     }
     out
@@ -72,15 +107,20 @@ mod tests {
     #[test]
     fn trades_and_hourly_prices_are_written_as_lines() {
         let sword = lw_kernel::item::weapon(lw_kernel::class::KNIGHT, 2);
-        let t = |price: i64, qty: u32| Trade { tick: 300, code: sword, qty, price, tax: 10, buyer: 1, seller: 2 };
+        let t = |price: i64, qty: u32| Trade { tick: 300, code: sword, qty, price, tax: 10, buyer: 1, seller: 2, id: 7, buy_slot: 0, sell_slot: 3, buy_placed: 60, sell_placed: -1, buy_complete: true, sell_complete: false, taker_buy: true };
         let trades = [t(1_000, 1), t(3_000, 3)];
-        let text = trade_lines(&trades, 1_800_000_000, 30, |c| format!("acct{c}"));
+        let ctx = LogCtx { run: 1_799_999_000, world: "Elder".into(), build: "b1".into(), econ: "live".into() };
+        let kind = |c: u32| if c == 1 { "human" } else { "resident" };
+        let text = trade_lines(&trades, 1_800_000_000, 30, &ctx, |c| format!("acct{c}"), kind);
         let first: Vec<&str> = text.lines().next().unwrap().split('\t').collect();
         assert_eq!(first.len(), TRADES_HEADER.trim_end().split('\t').count());
         assert_eq!((first[1], first[4], first[5], first[6], first[8], first[9]), ("10", "1", "1000", "1000", "acct1", "acct2"));
         assert!(!first[3].is_empty(), "the item is named");
+        // MKT-003: id, stable identity, net, orders, their times, taker, who, where, build, config.
+        assert_eq!(&first[10..], ["1799999000-7", first[11], "990", "1:0", "2:3", "2", "", "10", "", "buy", "human", "resident", "Elder", "b1", "live"]);
+        assert!(!first[11].is_empty(), "the design's stable key");
         // A price past 32 bits is written whole.
-        let big = trade_lines(&[t(3_000_000_000, 2)], 0, 30, |_| String::new());
+        let big = trade_lines(&[t(3_000_000_000, 2)], 0, 30, &ctx, |_| String::new(), kind);
         assert!(big.contains("\t3000000000\t6000000000\t"));
         let mut p = Prices::default();
         for x in &trades {

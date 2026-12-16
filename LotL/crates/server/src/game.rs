@@ -361,6 +361,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     }
     // The Market's history (`market_log`): every trade, and each hour's prices.
     let trades_path = cfg.data.join("market-trades.tsv");
+    // A file with an older header (MKT-003 appended columns) is set aside whole.
+    let first = std::fs::read_to_string(&trades_path).ok().and_then(|t| t.lines().next().map(str::to_string));
+    if first.is_some_and(|f| f != crate::market_log::TRADES_HEADER.trim_end()) {
+        let _ = std::fs::rename(&trades_path, cfg.data.join(format!("market-trades.tsv.{}", unix_now())));
+    }
     let trades_new = !trades_path.exists();
     let trades_log = persist::appender(trades_path);
     if trades_new {
@@ -373,6 +378,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         let _ = prices_log.send(crate::market_log::PRICES_HEADER.to_string());
     }
     let mut prices = crate::market_log::Prices::default();
+    let trade_ctx = crate::market_log::LogCtx { run: unix_now() as u64, world: world_name.clone(), build: lw_protocol::auth::BUILD.to_string(), econ: h.world.econ_cfg.describe() };
     if !dupes_text.is_empty() {
         let _ = items_log.send(dupes_text);
     }
@@ -1123,7 +1129,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             for t in &trades {
                 prices.add(t);
             }
-            let text = crate::market_log::trade_lines(&trades, unix_now(), TICK_HZ, |c| owners.of.get(&c).cloned().unwrap_or_else(|| "-".into()));
+            let kind = |c: u32| match h.world.chars.get(c as usize) {
+                Some(ch) if ch.kind != lw_kernel::world::Kind::Visitor => "resident",
+                Some(ch) if ch.tester => "admin",
+                Some(_) => "human",
+                None => "-",
+            };
+            let text = crate::market_log::trade_lines(&trades, unix_now(), TICK_HZ, &trade_ctx, |c| owners.of.get(&c).cloned().unwrap_or_else(|| "-".into()), kind);
             let _ = trades_log.send(text);
         }
         if h.world.tick % (TICK_HZ * 3600) == 0 && h.world.tick > 0 {

@@ -123,6 +123,15 @@ no owner (`PUBLIC`) counts on the permadeath row; `egg_listed` counts listings, 
 - `market-trades.tsv`: every completed trade, written within a second: `unix_time, world_secs,
   code (hex), item, qty, price_each, total, tax, buyer, seller` (accounts). Taken from
   `Exchange::trades`; a crash can lose at most the last second's trades.
+  MKT-003 (2026-12-16, P121 §29) appends: `trade_id` (`<run start unix>-<number>`, unique across
+  restarts; each trade leaves the kernel once, so no line is written twice), `def` (the design's
+  stable key), `net_to_seller` (total less tax), `buy_order` and `sell_order` (`character:slot`),
+  `buy_placed_secs` and `sell_placed_secs` (blank for an offer restored from a save),
+  `buy_completed_secs` and `sell_completed_secs` (blank if this trade did not complete it),
+  `taker` (`buy` or `sell`: the side that arrived and took the resting offer), `buyer_kind` and
+  `seller_kind` (`human`, `resident`, `admin`), `world`, `build` and `econ` (the economy flags).
+  A file with an older header is moved aside to `market-trades.tsv.<unix time>` on start.
+  The file names accounts, so it is private server data, not public analytics.
 - `market-prices.tsv`: each hour, one line per thing that traded: `unix_time, code, item,
   trades, qty, low, high, avg, guide` (the guide price at the end of the hour).
 - Both only grow and are never read by the game. Prices are 64-bit everywhere (kernel i64,

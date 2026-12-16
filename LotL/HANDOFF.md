@@ -4532,6 +4532,14 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 MKT-003, Market trade records carry the P121 §29 fields
+
+`exchange::Trade` gains id (run serial), both offers' slots, placing ticks (`Offer::placed`, not
+saved: -1 after a restore), completion flags and the taker side. `market-trades.tsv` appends
+trade_id, def, net_to_seller, buy/sell order, placed and completed seconds, taker,
+buyer/seller kind, world, build, econ (`market_log::LogCtx`); an older-header file is moved aside.
+Tests: exchange `trades_carry_their_orders`, market_log line test.
+
 ## 2026-12-16: S69 ECON-012, item lifecycle columns in economy.tsv
 
 Six columns appended after `calendar_gold` (`econ::COLUMNS` 24): held_carried, held_bank,

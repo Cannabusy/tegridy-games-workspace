@@ -92,6 +92,9 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Market trade records (S69, 2026-12-16, MKT-003):** market-trades.tsv carries every P121 §29
+field. See [economy-config.md](economy-config.md).
+
 **Item lifecycle telemetry (S69, 2026-12-16, ECON-012):** economy.tsv counts where gear is held
 and what is consumed, destroyed or listed plain. See [economy-config.md](economy-config.md).
 
