@@ -194,7 +194,9 @@ fn reward_icons(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, 
         }
         let look = if dim { Look { alpha: 90, ..Look::PLAIN } } else { Look::PLAIN };
         match icon.and_then(|g| art.icon(g)) {
-            Some(sp) => c.blit_scaled(sp, cx + s / 2, cy + s / 2, (s - 4) as f32 / crate::assets::ICON_FIT as f32, &look),
+            // Fit the picture itself, not the 41 px icon box: a tall thin bottle would otherwise
+            // shrink to a sliver in a 26 px cell.
+            Some(sp) => c.blit_scaled(sp, cx + s / 2, cy + s / 2, (s - 4) as f32 / sp.w.max(sp.h).clamp(1, crate::assets::ICON_FIT as i32) as f32, &look),
             None => {
                 c.text(small, cx + (s - small.width("XP")) / 2, cy + (s - small.line) / 2, "XP", if dim { MUTE } else { HAZE });
             }
@@ -496,12 +498,13 @@ impl Windows {
             crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
         }
         let fy = top + h - 40;
-        if button(c, small, ev, x + crate::ui::PAD, fy, 90, ROW_H + 2, "< Tiers", self.page > 0) {
+        use crate::ui::{ACTION_H, ACTION_W};
+        if button(c, small, ev, x + crate::ui::PAD, fy, ACTION_W, ACTION_H, "< Tiers", self.page > 0) {
             self.page -= 1;
         }
         let label = format!("Tiers {}-{}", self.page * per + 1, ((self.page + 1) * per).min(jn::PASS_TIERS));
-        c.text(small, x + (w - small.width(&label)) / 2, fy + 5, &label, SOFT);
-        if button(c, small, ev, x + w - 104, fy, 90, ROW_H + 2, "Tiers >", self.page + 1 < pages) {
+        c.text(small, x + (w - small.width(&label)) / 2, fy + (ACTION_H - small.line) / 2, &label, SOFT);
+        if button(c, small, ev, x + w - crate::ui::PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Tiers >", self.page + 1 < pages) {
             self.page += 1;
         }
     }

@@ -841,7 +841,13 @@ impl Trade {
             let hot = inside(ev, bx, by, cw, ch);
             crate::skin::slot(c, bx, by, cw, ch, hot);
             c.text(&art.body, bx + (cw - art.body.width(p.name)) / 2, by + 12, p.name, 0xFFD24A);
-            coin_at(c, art, bx + cw / 2, by + 66, 1.9 + 0.2 * i as f32);
+            // The coin-stack picture grows with the pack (the stack pictures go from a few coins
+            // to the big pile), so the six cards don't all show one coin.
+            const STACKS: [i64; 6] = [100, 10_000, 100_000, 1_000_000, 1_000_000, 1_000_000];
+            match art.icon(lw_shared::item::coins(STACKS[i.min(5)])) {
+                Some(sp) => c.blit_scaled(sp, bx + cw / 2, by + 66, (44 + 4 * i as i32) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+                None => coin_at(c, art, bx + cw / 2, by + 66, 1.9 + 0.2 * i as f32),
+            }
             let amount = gold_text(p.gold as u64);
             c.text(&art.body, bx + (cw - art.body.width(&amount)) / 2, by + 98, &amount, FROST);
             c.text(&art.small, bx + (cw - art.small.width("Gold")) / 2, by + 120, "Gold", MUTE);

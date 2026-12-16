@@ -120,8 +120,11 @@ fn texture(kind: usize) -> Vec<u32> {
                     let slab = if k == FLOOR { 32 } else { 64 };
                     let tone = (hash((x / slab) as u32, (y / slab) as u32, seed) % 100) as f32 / 100.0 - 0.5;
                     c = shade(c, 1.0 + tone * 0.08);
-                    if x % slab == 0 || y % slab == 0 {
-                        c = shade(c, 0.72);
+                    // Joints 3 texels wide: at the farthest zoom a screen pixel spans about 2.3
+                    // texels, so a 1-texel joint was hit on some rows and missed on others and
+                    // showed as stray dark lines in one direction only (gallery defect 6).
+                    if x % slab < 3 || y % slab < 3 {
+                        c = shade(c, 0.84);
                     }
                 }
                 ASH => {
@@ -156,7 +159,7 @@ fn texture(kind: usize) -> Vec<u32> {
                     let slab = 32;
                     let tone = (hash((x / slab) as u32, (y / slab) as u32, seed) % 100) as f32 / 100.0 - 0.5;
                     c = shade(c, 1.0 + tone * 0.16);
-                    if (x % slab == 0 || y % slab == 0) && tiled_noise(seed ^ 16, x, y, 16) > 0.45 {
+                    if (x % slab < 3 || y % slab < 3) && tiled_noise(seed ^ 16, x, y, 16) > 0.45 {
                         c = shade(c, 0.7);
                     }
                     if h % 53 < 2 {
@@ -166,10 +169,12 @@ fn texture(kind: usize) -> Vec<u32> {
                 WALL => {
                     let row = y / 16;
                     let off = if row % 2 == 0 { 0 } else { 16 };
-                    if y % 16 == 0 || (x + off) % 32 == 0 {
-                        c = shade(c, 0.6);
-                    } else if y % 16 == 1 {
-                        c = shade(c, 1.25);
+                    // Mortar 3 texels wide so it shows on every course at any zoom (1 texel
+                    // aliased into stray lines).
+                    if y % 16 < 3 || (x + off) % 32 < 3 {
+                        c = shade(c, 0.7);
+                    } else if y % 16 == 3 {
+                        c = shade(c, 1.2);
                     }
                 }
                 _ => {}
