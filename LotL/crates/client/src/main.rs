@@ -708,9 +708,14 @@ fn main() {
                 }
             }
             ev.keys[0x10] = false;
+            // A listed key is also held down for its frame (Space casts the ability).
+            for &(k, _, _) in &args.keys {
+                ev.keys[k as usize] = false;
+            }
             for &(k, shift, f) in &args.keys {
                 if frames == f {
                     ev.pressed.push(k);
+                    ev.keys[k as usize] = true;
                     ev.keys[0x10] = shift;
                 }
             }
@@ -811,7 +816,12 @@ fn main() {
                 }
                 if let (Some(p), true) = (&g.admin, now - last_said > 1.0) {
                     let target = p.players.iter().find(|q| q.ch != p.me).map_or(p.me, |q| q.ch);
-                    if let Some(list) = args.admin_do.take() {
+                    // `realm;...`: wait until out of Pocket Dim and the hideout first (spawning
+                    // is refused in safe places; UX-102 live-enemy shots).
+                    if args.admin_do.as_deref().is_some_and(|l| l.starts_with("realm;")) && !g.in_lobby() && !g.map.in_hideout(g.pos) {
+                        args.admin_do = args.admin_do.take().map(|l| l["realm;".len()..].to_string());
+                    }
+                    if let Some(list) = args.admin_do.take_if(|l| !l.starts_with("realm;")) {
                         let (first, rest) = list.split_once(';').map_or((list.as_str(), None), |(a, b)| (a, Some(b.to_string())));
                         // `op:arg:text[:target]`: the target is the first other player unless given.
                         let mut f = first.splitn(4, ':');

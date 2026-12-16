@@ -5359,3 +5359,13 @@ passed). Gold/h table in docs/dungeon-coins-econ010-2026-12-16.md.
   - 0 ids claimed twice in either scan.
 - Register: PERSIST-009 Done, PERSIST-014 Done (live with protocol 127), DR-10 Done.
   CLIENT-007 is Deferred to the UI polish pass.
+
+## 2026-12-16: Austin's continuation §7 UI checks (stream C, CD-07)
+
+- The F-key hint removal (eb51fdf) and the gold-pack art (8841e27) are both in the verified
+  release 5d91bc5.
+- Faint text behind the forge footer: none on the Weapon, Scrap, Smelt or Plans tabs at
+  2560x1369. The opaque `WINDOW_FILL` base (REV-040) fixed it.
+- UX-102, statuses on a live enemy: still unverified. Headless aids were added for it
+  (`--keys` holds the key down, `--admin-do "realm;..."`), but no run caught a marked enemy,
+  because each realm is new. It needs a real play session (see UI_BACKLOG).

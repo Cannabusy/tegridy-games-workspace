@@ -190,3 +190,7 @@ the machine with the server, so their tick numbers are a smoke check, not a capa
 The release workflow's `run_tests` already runs every test in quick mode's list (`cargo test`),
 so quick mode needs no CI job of its own. Run the full suite (with the socket run) before any
 release that changes persistence, save fields or the protocol (REV-053).
+
+- Headless `--keys k@f` also holds the key down for frame f (so `space@f` casts the ability).
+  `--admin-do "realm;..."` waits until the character has left Pocket Dim and the hideout before
+  sending the rest (for example `11:4:` spawns enemy kind 4 beside you).
