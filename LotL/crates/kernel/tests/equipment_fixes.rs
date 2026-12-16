@@ -52,6 +52,57 @@ fn every_bullet_of_a_piercing_volley_pierces() {
     }
 }
 
+/// B1, the party case (DR-12, 2026-12-16): a piercing bullet strikes a big enemy once however
+/// many other piercing bullets are inside it at the same time. Eight Archers with five-arrow
+/// piercing bows, all Berserk, standing on one spot against the pack's largest enemy body: the
+/// eight together deal eight times what one deals alone. With a memory of eight bullets this
+/// was about 2.5 times too much for two bows on a boss-sized body.
+#[test]
+fn a_party_of_piercing_bows_strikes_a_big_enemy_once_a_bullet() {
+    let (content, dk) = bench_content();
+    let mut c = (*content).clone();
+    let big = c.monsters.iter().map(|m| m.radius_x10).max().unwrap();
+    c.monsters[dk as usize].radius_x10 = big;
+    let content = Arc::new(c);
+    let bow = gear(&content, "bow-shattered-sky");
+    let mut m = item::Mods::unpack(bow);
+    m.ench[0] = item::Ench { kind: item::ENCHANTS.iter().position(|e| e.name == "Piercing").unwrap() as u8, grade: 1 };
+    let mut equip = kit(ARCHER);
+    equip[0] = item::plain_gear(bow) | m.pack();
+    let run = |n: usize| -> i64 {
+        let mut w = arena(&content, 7);
+        let me = w.terrain.realm();
+        let ids: Vec<u32> = (0..n).map(|k| hero(&mut w, ARCHER, equip, 7 + k as u64, me)).collect();
+        let at = [V2::new(me.x + tiles(3), me.y)];
+        let ms = [dummy(&mut w, dk, 13, at[0])];
+        for _ in 0..70 {
+            w.step();
+            refill(&mut w, &ms, &at);
+        }
+        let mut done = 0;
+        for _ in 0..5 * TICK_HZ {
+            for &id in &ids {
+                let c = &mut w.chars[id as usize];
+                (c.input.aim, c.input.reach, c.input.fire, c.input.ability) = (me.angle_to(at[0]), 12, true, false);
+                lw_kernel::status::give(&mut c.status, lw_kernel::status::BERSERK, 30);
+            }
+            w.step();
+            done += refill(&mut w, &ms, &at);
+            for &id in &ids {
+                let c = &mut w.chars[id as usize];
+                (c.pos, c.last_pos) = (me, me);
+            }
+        }
+        done
+    };
+    let one = run(1);
+    let eight = run(8);
+    println!("one piercing bow {one}, eight {eight} ({:.2} each of one)", eight as f64 / one as f64 / 8.0);
+    assert!(one > 0);
+    let r = eight as f64 / one as f64 / 8.0;
+    assert!(r < 1.05 && r > 0.85, "eight bows did {r:.2} of eight times one");
+}
+
 /// B2: a weapon pattern with fewer shots than the wielder's own keeps the wielder's volley:
 /// Riftreaver's one cleave is three blades' worth for the Death Knight, Warrior and Samurai,
 /// and unchanged for the Paladin (whose one slash it was measured against). Patterns that do

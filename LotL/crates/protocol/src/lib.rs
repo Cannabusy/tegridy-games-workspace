@@ -23,7 +23,10 @@ pub use trade::*;
 /// Protocol 126 (REV-019): craft byte bit 4, `--ut-rare` (blueprints take a Divine Catalyst).
 /// Protocol 127 (DR-02): craft byte bit 5, `--market-rarity` (the Market keeps rarity on listings;
 /// `town::listing` reads saved offers with their rarity whatever the switch says).
-pub const PROTOCOL: u8 = 127;
+/// Protocol 128 (DR-12): two live tuning knobs (`druid_forms_c`, `inspired_dmg`; the tuning
+/// table grows), the `form-claw` shot and the `wolf-c`, `bear-c`, `hawk-c` form rows, all off
+/// by default.
+pub const PROTOCOL: u8 = 128;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

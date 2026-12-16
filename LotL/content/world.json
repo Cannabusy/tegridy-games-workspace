@@ -1224,7 +1224,10 @@
     {"id": "wolf", "name": "Wolf", "skin": "form-wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
     {"id": "bear", "name": "Bear", "skin": "form-bear", "speed_pct": 85, "fire_rate_pct": 80, "damage_pct": 60, "defense": 12, "immune": ["slowed", "dazed"], "weapon": {"shot": "claw", "shots": 3, "spread_deg": 18}},
     {"id": "hawk", "name": "Hawk", "skin": "sky-predator", "speed_pct": 120, "fire_rate_pct": 110, "damage_pct": 80, "weapon": {"shot": "arrow", "shots": 2, "spread_deg": 8}},
-    {"id": "critter", "name": "Critter", "speed_pct": 80, "fire_rate_pct": 60, "damage_pct": 30, "defense": -5, "casts": false, "hexed": true, "weapon": {"shot": "slime-blob", "shots": 1}}
+    {"id": "critter", "name": "Critter", "speed_pct": 80, "fire_rate_pct": 60, "damage_pct": 30, "defense": -5, "casts": false, "hexed": true, "weapon": {"shot": "slime-blob", "shots": 1}},
+    {"id": "wolf-c", "name": "Wolf", "skin": "form-wolf", "speed_pct": 140, "fire_rate_pct": 135, "damage_pct": 150, "defense": 10, "immune": ["slowed"], "weapon": {"shot": "form-claw", "shots": 1}},
+    {"id": "bear-c", "name": "Bear", "skin": "form-bear", "speed_pct": 90, "fire_rate_pct": 80, "damage_pct": 75, "defense": 30, "immune": ["slowed", "dazed", "stunned", "paralyzed"], "weapon": {"shot": "form-claw", "shots": 3, "spread_deg": 18}},
+    {"id": "hawk-c", "name": "Hawk", "skin": "sky-predator", "speed_pct": 120, "fire_rate_pct": 110, "damage_pct": 60, "weapon": {"shot": "arrow", "shots": 2, "spread_deg": 8}}
   ],
   "sets": [
     {"id": "the-unseen", "name": "The Unseen", "pieces": ["dagger-silence", "cloak-veil-of-nothing", "leather-shadowstitched-vest", "ring-the-missing-finger"], "bonuses": [{"pieces": 2, "stats": {"spd": 4, "dex": 4}}, {"pieces": 3, "stats": {"spd": 3, "dex": 3, "mp": 40}}, {"pieces": 4, "weapon_damage_pct": 5, "proc": {"on": "ability", "every": 1, "device": "set-phantom-blades", "power_pct": 60}}]},

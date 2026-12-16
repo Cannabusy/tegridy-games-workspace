@@ -359,8 +359,11 @@ pub const PARTY_HP_EVERY: u32 = 30;
 
 /// How many enemy bullets a character remembers passing through it (`Character::pierced_by`).
 pub const PIERCE_MEMORY: usize = 16;
-/// How many piercing player bullets a monster remembers passing through it
-/// (`Monster::struck_by`): a piercing bullet strikes each monster under it once, however many
-/// overlap (bug B1, 2026-12-15). Eight covers several players' piercing volleys landing on one
-/// monster in the few ticks a bullet takes to cross it.
-pub const MON_PIERCE_MEMORY: usize = 8;
+/// How many piercing player volleys a monster remembers passing through it, each with the
+/// bullets of it that struck (`Monster::struck_by`): a piercing bullet strikes each monster
+/// under it once, however many overlap (bug B1, 2026-12-15). Volleys, not bullets (DR-12,
+/// 2026-12-16): a memory of eight bullets overflowed on a big body when several piercing
+/// weapons fired into it at once (two bows struck a boss-sized body 2.5 times too often), so
+/// bullets struck again. Twenty-four volleys cover eight piercing weapons at full fire rate
+/// for the ticks a bullet takes to cross the largest body.
+pub const MON_PIERCE_MEMORY: usize = 24;

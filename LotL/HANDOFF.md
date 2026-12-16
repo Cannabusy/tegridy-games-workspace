@@ -5415,3 +5415,42 @@ owners. Nothing activated. Live: 5d91bc5 (Market rarity and Table B coins on).
   run once an enemy's status mark is drawn in the play area and logs it. A Death Knight casting
   Soul Reap in the realm under the deployed flags caught "Cursed" on an Ashpelt Wolf (shots in
   project files previews/s7/ux102-*). UX-102 is closed.
+
+## 2026-12-16: DR-12 gameplay batch (CD-06, "Balance classes and endgame dungeons")
+
+What changed and why (requirement IDs in brackets; reports in docs/):
+
+- **Bug fix, live once released [STAB-013]**: a piercing bullet struck a big enemy again and
+  again when many piercing bullets were inside it (each enemy remembered only the last 8
+  bullets). Now it remembers the last 24 piercing volleys and which bullets of each struck
+  (`Monster::struck`/`strike`, `Volley::volley_key`, `MON_PIERCE_MEMORY` 24). Bard + Archer
+  under War Song had dealt 2.5x their real damage to a boss-sized body; four-Archer end dungeons
+  17/24 become 10/24. Guard: equipment_fixes.rs `a_party_of_piercing_bows_strikes_a_big_enemy_once_a_bullet`.
+- **Druid [CLASS-001]**: every Charm measured live and against a candidate. Live melee forms
+  have a 1.6-tile claw (a third of any melee weapon) and lose to the wand; Hawk is best at
+  everything. Candidate `druid_forms_c` (dev client Combat tab, **0 = off**): 1 = `wolf-c`,
+  `bear-c` (3.3-tile `form-claw`, Wolf the top single-target form, Bear the tank), 2 = also
+  `hawk-c` (Hawk 80% to 60%). docs/class-druid-bard-dr12-2026-12-16.md.
+- **Bard [CLASS-002]**: Ballad adds 0 party damage at every size; War Song is the support style;
+  own damage 784 vs Archer 1,379. Candidate `inspired_dmg` (**0 = off**; proposal 20): Inspired
+  also adds that percent to weapon damage (Bard included).
+- **Danger 10-20 dungeons [LOOT-013, DUNG-002]**: all 12 measured (four and eight, three
+  controllers). Rewards climb with danger, but a dungeon boss pays about a tenth of open-world
+  farming at the same danger per hour: options a-c for the economy thread and Austin, nothing
+  changed. Convergence still 0/6 for a four without perfect dodging.
+  docs/dungeon-progression-dr12-2026-12-16.md.
+- **Three builds per class [CLASS-004]**: measured for all 20 classes; flags (Druid, Bard, Mage,
+  Samurai and Soldier third builds, dominated set builds) in docs/class-builds-dr12-2026-12-16.md.
+- Harness: combat_investigation.rs `dr12_druid`, `dr12_bard`, `dr12_song_pairs`,
+  `dr12_buff_worth`, `dr12_dungeons`, `dr12_builds`; `Kit::tune` carries knobs into a world;
+  `brain_run_kits` runs a mixed resident party. CSVs in project files `dr12/`.
+
+Protocol 128: the tuning table grows by two knobs (`tune::DRUID_FORMS_C` 75,
+`tune::INSPIRED_DMG` 76; class knobs move up by two on the wire), new shot `form-claw` and form
+rows `wolf-c`, `bear-c`, `hawk-c` appended (no ids moved). No save format change. Both knobs
+default to 0, so a world nobody tunes plays as before except for the pierce fix.
+
+Not done: Convergence route-planning controller (DUNG-002); editor overlay step 1 (EDIT-002,
+spans shared + client + server, better as its own batch); Bear form close-range control (needs
+a form on-hit status rule); a designed third build per class. Rollback: revert the commit; the
+knobs are 0 by default and tuning.cfg ignores unknown keys.

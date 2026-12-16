@@ -84,6 +84,11 @@ unchanged). Where each is applied (`World::tune`, `crates/kernel/src/world.rs`):
   set equipment, stat elixirs, forge plans, gathering, boss materials, event, currency, quest,
   seasonal). A category at -5% ("All" in the in-game panel) follows All rewards. Where each is
   applied: gameplay.md "Permadeath or softcore". 75 global knobs now.
+- **Combat candidates of DR-12** (protocol 128, both 0 = off by default): `druid_forms_c`
+  (1: a Druid's Wolf and Bear Charms give the `wolf-c` and `bear-c` rows of world.json's
+  `forms`, with the 3.3-tile `form-claw`; 2: the Hawk Charm gives `hawk-c` too) and
+  `inspired_dmg` (Inspired, the Bard's Ballad, also adds that percent to weapon damage).
+  Measured in docs/class-druid-bard-dr12-2026-12-16.md. 77 global knobs now.
 
 Boosts multiply on top: XP, Loot (gear and potions), Materials, Daily gold. The server ends them
 by the clock (`Tune::expire`), the kernel only sees the percentage.

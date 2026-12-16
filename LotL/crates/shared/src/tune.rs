@@ -132,6 +132,13 @@ const G: i32 = crate::town::GOLD_SCALE as i32;
 /// below zero ("follows All rewards": shown as -5%, one step under 0). `Tune::mode_pct` reads them. A reward is put in one
 /// category and scaled once.
 pub const MODE_BASE: usize = 47;
+// Combat candidates of DR-12 (2026-12-16), after the mode knobs; both off by default, so a
+// world nobody has tuned plays as before. docs/class-druid-bard-dr12-2026-12-16.md.
+/// 1: a Druid's Wolf and Bear Charms give the candidate rows `wolf-c` and `bear-c` of
+/// world.json's `forms` instead of `wolf` and `bear`; 2: the Hawk Charm gives `hawk-c` too.
+pub const DRUID_FORMS_C: usize = 75;
+/// Inspired (the Bard's Ballad) also adds this percent to weapon damage (0: range only).
+pub const INSPIRED_DMG: usize = 76;
 pub const MODE_FIELDS: usize = 14;
 pub const M_ALL: usize = 0;
 pub const M_XP: usize = 1;
@@ -148,7 +155,7 @@ pub const M_GOLD: usize = 11;
 pub const M_QUEST: usize = 12;
 pub const M_SEASON: usize = 13;
 
-pub const KNOBS: [Knob; 75] = [
+pub const KNOBS: [Knob; 77] = [
     k("xp", T_WORLD, "XP", 100, 0, 1000, 10, Unit::Pct),
     k("enemy_hp", T_WORLD, "Enemy health", 100, 10, 1000, 10, Unit::Pct),
     k("enemy_dmg", T_WORLD, "Enemy damage", 100, 0, 1000, 10, Unit::Pct),
@@ -223,6 +230,8 @@ pub const KNOBS: [Knob; 75] = [
     k("sc_gold", T_SOFTCORE, "Currency", -5, -5, 1000, 5, Unit::Pct),
     k("sc_quest", T_SOFTCORE, "Quest rewards", -5, -5, 1000, 5, Unit::Pct),
     k("sc_season", T_SOFTCORE, "Seasonal rewards", -5, -5, 1000, 5, Unit::Pct),
+    k("druid_forms_c", T_COMBAT, "Druid form candidate (1 Wolf+Bear, 2 +Hawk)", 0, 0, 2, 1, Unit::Num),
+    k("inspired_dmg", T_COMBAT, "Inspired weapon damage", 0, 0, 100, 5, Unit::Pct),
 ];
 
 /// Per class, on top of the Combat tab's: weapon damage, fire rate, ability damage.

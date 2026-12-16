@@ -192,6 +192,8 @@ struct Kit {
     level: u16,
     elixirs: Elixirs,
     label: String,
+    /// Live tuning knobs set on the world this kit is put into (DR-12 candidates).
+    tune: Vec<(usize, i32)>,
 }
 
 impl Kit {
@@ -204,7 +206,7 @@ impl Kit {
 
     fn of(class: u8, equip: [Gear; 4], max: bool, label: &str) -> Kit {
         let elixirs = std::array::from_fn(|k| if max { elixir_cap(class, k) } else { elixir_cap(class, k) / 2 });
-        Kit { class, equip, level: MAX_LEVEL, elixirs, label: label.into() }
+        Kit { class, equip, level: MAX_LEVEL, elixirs, label: label.into(), tune: Vec::new() }
     }
 
     /// The class's own four-piece set, if it has one (as `class_bench.rs`).
@@ -253,6 +255,9 @@ fn worn_name(class: u8, g: Gear) -> &'static str {
 
 /// A character wearing `k` at `at`, full health and mana, nothing on it, the starting potions.
 fn hero(w: &mut World, k: &Kit, seed: u64, at: V2) -> u32 {
+    for &(i, v) in &k.tune {
+        w.tune.set(i, v);
+    }
     let id = w.add_character(Kind::Visitor, seed, k.class);
     w.set_online(id, true);
     w.grant_maturity(id, k.level, item::MAX_TIER.min(MAX_WEAPON));
@@ -1094,6 +1099,11 @@ struct Run {
 /// abilities stay the brain's).
 /// `ability`: false keeps the ability key up (the brain still plays everything else).
 fn brain_run(content: &Arc<Content>, k: &Kit, dungeon: &str, seed: u64, limit_s: u32, dodge_sk: Option<Skill>, ability: bool) -> Run {
+    brain_run_kits(content, std::slice::from_ref(k), dungeon, seed, limit_s, dodge_sk, ability)
+}
+
+/// `brain_run` with a mixed party: resident `n` wears `kits[n % kits.len()]`.
+fn brain_run_kits(content: &Arc<Content>, kits: &[Kit], dungeon: &str, seed: u64, limit_s: u32, dodge_sk: Option<Skill>, ability: bool) -> Run {
     let kind = content.dungeons.iter().position(|d| d.id == dungeon).unwrap() as u8;
     let mut h = Harness::new(WorldConfig::for_seats(seed, 4), content.clone(), 0);
     h.world.sites.clear();
@@ -1103,7 +1113,13 @@ fn brain_run(content: &Arc<Content>, k: &Kit, dungeon: &str, seed: u64, limit_s:
     let inst = h.world.instances[slot];
     let entrance = h.world.terrain.pockets[slot].entrance;
     let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| h.world.chars[i].kind == Kind::Resident).collect();
-    for &id in &ids {
+    for k in kits {
+        for &(i, v) in &k.tune {
+            h.world.tune.set(i, v);
+        }
+    }
+    for (n, &id) in ids.iter().enumerate() {
+        let k = &kits[n % kits.len()];
         h.world.chars[id].class = k.class;
         h.world.grant_maturity(id as u32, k.level, item::MAX_TIER.min(MAX_WEAPON));
         let c = &mut h.world.chars[id];
@@ -2130,4 +2146,556 @@ fn encounters_s53() {
         }
     }
     println!("\n{} runs in {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+// ---- DR-12: Druid forms and Bard songs, live against the candidates (P121 sections 7-8) --------
+
+/// A kit with live tuning knobs set (the DR-12 candidates), and a label naming them.
+fn tuned(mut k: Kit, knobs: &[(usize, i32)], name: &str) -> Kit {
+    k.tune = knobs.to_vec();
+    if !name.is_empty() {
+        k.label = format!("{} [{name}]", k.label);
+    }
+    k
+}
+
+/// What one character does to dummies of `kind` at `at10` (tenths of a tile from it) standing
+/// still for `secs_n` seconds after the settle, ability allowed: damage a second (all dummies),
+/// the share of ticks in a form, mana spent a second, casts, and the share of ticks the status
+/// `watch` was on it.
+#[derive(Default, Clone, Debug)]
+struct Solo {
+    dps: f64,
+    form_pct: f64,
+    mana_s: f64,
+    casts: u32,
+    watch_pct: f64,
+}
+
+fn solo(content: &Arc<Content>, kind: u16, k: &Kit, at10: &[(i32, i32)], secs_n: u32, watch: u8) -> Solo {
+    let mut w = arena(content, 107);
+    let me = w.terrain.realm();
+    let id = hero(&mut w, k, 107, me);
+    let at: Vec<V2> = at10.iter().map(|&(x, y)| V2::new(me.x + tenths(x), me.y + tenths(y))).collect();
+    let ms: Vec<usize> = at.iter().map(|&p| dummy(&mut w, kind, 14, p)).collect();
+    for _ in 0..70 {
+        w.step();
+        refill(&mut w, &ms, &at);
+    }
+    let mut r = Solo::default();
+    let (mut total, mut form_t, mut watch_t, mut spent) = (0i64, 0u32, 0u32, 0i64);
+    for t in 0..secs_n * TICK_HZ {
+        baseline(&mut w, id, &[], STILL, t);
+        let (cd0, mp0) = (w.chars[id as usize].ability_cd, w.chars[id as usize].mp);
+        w.step();
+        let c = &w.chars[id as usize];
+        r.casts += (c.ability_cd > cd0) as u32;
+        spent += (mp0 - c.mp).max(0) as i64;
+        form_t += (c.form != 0) as u32;
+        watch_t += (watch != NO_STATUS && status::has(c.smask(), watch)) as u32;
+        total += refill(&mut w, &ms, &at);
+        let c = &mut w.chars[id as usize];
+        (c.pos, c.last_pos) = (me, me);
+    }
+    let n = (secs_n * TICK_HZ) as f64;
+    r.dps = total as f64 / secs_n as f64;
+    r.form_pct = 100.0 * form_t as f64 / n;
+    r.watch_pct = 100.0 * watch_t as f64 / n;
+    r.mana_s = spent as f64 / secs_n as f64;
+    r
+}
+
+/// A party in a column one tile apart (the first kit in the middle), 4 tiles from one dummy of
+/// `kind`, the baseline policy with allies, `secs_n` seconds: the party's damage a second, the
+/// share of ally-ticks (everyone but the first) with status `watch`, and the first member's
+/// mana spent a second. `cast`: the first member may use its ability.
+fn party_run(content: &Arc<Content>, kind: u16, kits: &[Kit], secs_n: u32, watch: u8, cast: bool) -> (f64, f64, f64) {
+    let mut w = arena(content, 107);
+    let me = w.terrain.realm();
+    let n = kits.len() as i32;
+    // Middle first: 0, +1, -1, +2, -2 ...
+    let spots: Vec<V2> = (0..n).map(|k| { let off = (k + 1) / 2 * if k % 2 == 1 { 1 } else { -1 }; V2::new(me.x, me.y + tiles(off)) }).collect();
+    let ids: Vec<u32> = kits.iter().zip(&spots).enumerate().map(|(k, (kit, &p))| hero(&mut w, kit, 107 + k as u64, p)).collect();
+    let at = [V2::new(me.x + tiles(4), me.y)];
+    let m = dummy(&mut w, kind, 14, at[0]);
+    for _ in 0..70 {
+        w.step();
+        refill(&mut w, &[m], &at);
+    }
+    let (mut total, mut watch_t, mut spent) = (0i64, 0u64, 0i64);
+    for t in 0..secs_n * TICK_HZ {
+        for &i in &ids {
+            let others: Vec<u32> = ids.iter().copied().filter(|&o| o != i).collect();
+            baseline(&mut w, i, &others, STILL, t);
+        }
+        if !cast {
+            w.chars[ids[0] as usize].input.ability = false;
+        }
+        let mp0 = w.chars[ids[0] as usize].mp;
+        w.step();
+        spent += (mp0 - w.chars[ids[0] as usize].mp).max(0) as i64;
+        total += refill(&mut w, &[m], &at);
+        for &i in &ids[1..] {
+            watch_t += (watch != NO_STATUS && status::has(w.chars[i as usize].smask(), watch)) as u64;
+        }
+        for (k, &i) in ids.iter().enumerate() {
+            let c = &mut w.chars[i as usize];
+            (c.pos, c.last_pos) = (spots[k], spots[k]);
+        }
+    }
+    let allies = (ids.len() as u64 - 1).max(1) * (secs_n * TICK_HZ) as u64;
+    (total as f64 / secs_n as f64, 100.0 * watch_t as f64 / allies as f64, spent as f64 / secs_n as f64)
+}
+
+/// Bosses alone and parties of four through dungeons for a list of kits: (boss clears, boss
+/// runs, deaths, mean seconds of the clears, health lost per second alive) with the human-like
+/// controller against the four end bosses (3 seeds, 600 s); and per dungeon set (four of the
+/// kit, then the kit with Knight, Priest and Archer) the clears out of runs and deaths, resident
+/// brain, 8 shared seeds, the three end dungeons.
+struct Enc {
+    boss_cleared: usize,
+    boss_runs: usize,
+    boss_deaths: u32,
+    boss_secs: f64,
+    boss_lost_s: f64,
+    same4: (usize, usize, u32),
+    mixed4: (usize, usize, u32),
+    same4_dodge: (usize, usize, u32),
+}
+
+const END_BOSSES: [(&str, &str); 4] = [("the-architect", "convergence"), ("the-fallen-king", "crownless-keep"), ("the-last-astronomer", "dead-observatory"), ("the-first-beast", "primordial-grove")];
+const END_DUNGEONS: [&str; 3] = ["primordial-grove", "dead-observatory", "crownless-keep"];
+
+fn encounters(content: &Arc<Content>, big: u16, kits: &[(Kit, bool)]) -> Vec<Enc> {
+    encounters_with(content, big, kits, false)
+}
+
+/// `encounters`; `as_is`: the bosses are fought in the kit itself, not the endgame build.
+fn encounters_with(content: &Arc<Content>, big: u16, kits: &[(Kit, bool)], as_is: bool) -> Vec<Enc> {
+    // Bosses: the kit's own class at the endgame build (the better of T10 and its set), with
+    // its style and knobs carried over.
+    let mut bjobs = Vec::new();
+    for (ki, (k, ab)) in kits.iter().enumerate() {
+        let mut e = if as_is { k.clone() } else { endgame(content, k.class, big) };
+        e.equip[1] = (e.equip[1] & !item::Mods { variant: 3, ..Default::default() }.pack()) | (k.equip[1] & item::Mods { variant: 3, ..Default::default() }.pack());
+        e.tune = k.tune.clone();
+        for &(b, d) in &END_BOSSES {
+            for s in 0..3u64 {
+                bjobs.push((ki, e.clone(), *ab, b, d, 1000 + s));
+            }
+        }
+    }
+    let bres = par(bjobs.len(), |i| {
+        let (_, k, ab, b, d, seed) = &bjobs[i];
+        fight(content, &[k.clone()], b, d, *seed, Ctl::Skilled(Skill { no_form: !*ab, ..HUMANLIKE }), false, 600)
+    });
+    let mates = [KNIGHT, PRIEST_CLASS, ARCHER];
+    let mut djobs = Vec::new();
+    for (ki, _) in kits.iter().enumerate() {
+        for (di, &d) in END_DUNGEONS.iter().enumerate() {
+            for s in 0..8u64 {
+                for mode in 0..3u8 {
+                    djobs.push((ki, d, 0xE000 + di as u64 * 16 + s, mode));
+                }
+            }
+        }
+    }
+    let dres = par(djobs.len(), |i| {
+        let (ki, d, seed, mode) = djobs[i];
+        let (k, ab) = &kits[ki];
+        match mode {
+            0 => brain_run(content, k, d, seed, 900, None, *ab),
+            1 => {
+                let mut ks = vec![k.clone()];
+                ks.extend(mates.iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)));
+                // The ability key is the kit's own choice for everyone (the mates cast too when it does).
+                brain_run_kits(content, &ks, d, seed, 900, None, *ab)
+            }
+            _ => brain_run(content, k, d, seed, 900, Some(HUMANLIKE), *ab),
+        }
+    });
+    (0..kits.len()).map(|ki| {
+        let fs: Vec<&Fight> = bjobs.iter().zip(&bres).filter(|(j, _)| j.0 == ki).map(|(_, f)| f).collect();
+        let lost: i64 = fs.iter().map(|f| f.taken.values().map(|v| v.0).sum::<i64>() + f.ground).sum();
+        let alive: u32 = fs.iter().map(|f| f.alive_ticks).sum();
+        let dset = |mode: u8| -> (usize, usize, u32) {
+            let rs: Vec<&Run> = djobs.iter().zip(&dres).filter(|(j, _)| j.0 == ki && j.3 == mode).map(|(_, r)| r).collect();
+            (rs.iter().filter(|r| r.cleared).count(), rs.len(), rs.iter().map(|r| r.deaths).sum())
+        };
+        let cleared: Vec<&&Fight> = fs.iter().filter(|f| f.cleared).collect();
+        Enc {
+            boss_cleared: cleared.len(),
+            boss_runs: fs.len(),
+            boss_deaths: fs.iter().map(|f| f.deaths).sum(),
+            boss_secs: mean(&cleared.iter().map(|f| f.secs).collect::<Vec<_>>()),
+            boss_lost_s: lost as f64 / (alive.max(1) as f64 / TICK_HZ as f64),
+            same4: dset(0),
+            mixed4: dset(1),
+            same4_dodge: dset(2),
+        }
+    }).collect()
+}
+
+fn frac(x: (usize, usize, u32)) -> String {
+    format!("{}/{} ({} deaths)", x.0, x.1, x.2)
+}
+
+/// DR-12, P121 section 7: every Druid Charm (Wolf, Bear, Hawk, Serpent) and no form, live and
+/// with the melee-form candidate (`druid_forms_c`): reach, speed, Defence, single-target and
+/// five-target damage, form uptime, mana, bosses alone and dungeon parties. T10 mid build for
+/// the dummies and dungeons, the endgame build for the bosses. About 10 minutes on 3 threads.
+/// `cargo test --release -p lw-kernel --test combat_investigation dr12_druid -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_druid() {
+    let t0 = std::time::Instant::now();
+    let (content, small, big) = inv_content();
+    let variants: [(&str, Vec<(usize, i32)>); 2] = [("live", vec![]), ("candidate", vec![(lw_kernel::tune::DRUID_FORMS_C, 2)])];
+    let mut kits: Vec<(Kit, bool, &str)> = Vec::new();
+    for (vn, knobs) in &variants {
+        for s in 0..4 {
+            if *vn == "candidate" && s == 3 {
+                continue; // Serpent has no candidate row: the same as live.
+            }
+            kits.push((tuned(Kit::tiered(DRUID, item::MAX_TIER, false).style(s), knobs, vn), true, vn));
+        }
+    }
+    kits.push((Kit::tiered(DRUID, item::MAX_TIER, false), false, "live"));
+    for c in [KNIGHT, SAMURAI, ARCHER] {
+        kits.push((Kit::tiered(c, item::MAX_TIER, false), true, "reference"));
+    }
+    // The form a kit takes, and its reach, speed and Defence.
+    let form_of = |k: &Kit, ab: bool| -> Option<lw_kernel::form::FormDef> {
+        if !ab || k.class != DRUID {
+            return None;
+        }
+        let a = item::worn_ability(k.class, k.equip[1]);
+        if a.form.0.is_empty() {
+            return None;
+        }
+        let cand = k.tune.iter().find(|&&(i, _)| i == lw_kernel::tune::DRUID_FORMS_C).map_or(0, |x| x.1);
+        let cand = cand == 2 || (cand == 1 && a.form.0 != "hawk");
+        let id = if cand && content.form_id(&format!("{}-c", a.form.0)) > 0 { format!("{}-c", a.form.0) } else { a.form.0.to_string() };
+        content.forms.iter().find(|f| f.id == id).cloned()
+    };
+    // Dummies at 80% of the reach in a form (the claw has to touch), else 2.5 tiles.
+    let dist = |k: &Kit, ab: bool| -> i32 {
+        match form_of(k, ab).and_then(|f| f.weapon) {
+            Some((s, _, _)) => ((content.shot(s).range() * 8 / 10) as i64 * 10 / ONE as i64) as i32,
+            None => 25,
+        }
+    };
+    let solo_res = par(kits.len() * 2, |i| {
+        let (k, ab, _) = &kits[i / 2];
+        let d = dist(k, *ab).max(6);
+        let mut k = k.clone();
+        if !*ab {
+            k.equip[1] = 0;
+        }
+        if i % 2 == 0 {
+            solo(&content, big, &k, &[(d, 0)], 60, NO_STATUS)
+        } else {
+            let s = 12.0 / 6.0;
+            let pts: Vec<(i32, i32)> = [(0.0, 0.0), (5.0 * s, -6.0 * s), (5.0 * s, 6.0 * s), (10.0 * s, -3.0 * s), (10.0 * s, 3.0 * s)].iter().map(|&(x, y): &(f64, f64)| ((d as f64 + x).round() as i32, y.round() as i32)).collect();
+            solo(&content, small, &k, &pts, 60, NO_STATUS)
+        }
+    });
+    let enc = encounters(&content, big, &kits.iter().map(|(k, ab, _)| (k.clone(), *ab)).collect::<Vec<_>>());
+    println!("\n| Class | Charm | Config | Reach (tiles) | Move speed | Defence added | One target DPS | Five targets DPS | Form uptime | Mana a second | Bosses alone, human-like: cleared | deaths | lost per s alive | Four of it: end dungeons | With Knight, Priest, Archer | Four of it, human-like dodge |");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    let mut rows = Vec::new();
+    for (ki, (k, ab, vn)) in kits.iter().enumerate() {
+        let f = form_of(k, *ab);
+        let reach = match f.as_ref().and_then(|f| f.weapon) {
+            Some((s, _, _)) => content.shot(s).range(),
+            None => item::weapon_reach(&content, k.class, k.equip[0]),
+        } as f64 / ONE as f64;
+        let (one, five) = (&solo_res[ki * 2], &solo_res[ki * 2 + 1]);
+        let e = &enc[ki];
+        let charm = if *ab { worn_name(k.class, k.equip[1]).to_string() } else { "(none cast)".into() };
+        println!(
+            "| {} | {charm} | {vn} | {reach:.1} | {}% | {} | {:.0} | {:.0} | {:.0}% | {:.1} | {}/{} | {} | {:.0} | {} | {} | {} |",
+            class(k.class).name,
+            f.as_ref().map_or(100, |f| f.speed_pct),
+            f.as_ref().map_or(0, |f| f.def_add),
+            one.dps,
+            five.dps,
+            one.form_pct,
+            one.mana_s,
+            e.boss_cleared,
+            e.boss_runs,
+            e.boss_deaths,
+            e.boss_lost_s,
+            frac(e.same4),
+            frac(e.mixed4),
+            frac(e.same4_dodge)
+        );
+        rows.push(format!("{},{},{vn},{reach:.2},{},{},{:.1},{:.1},{:.1},{:.2},{},{},{},{:.1},{:.1},{},{},{},{},{},{},{},{},{}", q(class(k.class).name), q(&charm), f.as_ref().map_or(100, |f| f.speed_pct), f.as_ref().map_or(0, |f| f.def_add), one.dps, five.dps, one.form_pct, one.mana_s, e.boss_cleared, e.boss_runs, e.boss_deaths, e.boss_secs, e.boss_lost_s, e.same4.0, e.same4.1, e.same4.2, e.mixed4.0, e.mixed4.1, e.mixed4.2, e.same4_dodge.0, e.same4_dodge.1, e.same4_dodge.2));
+    }
+    write_csv("dr12_druid.csv", "class,charm,config,reach_tiles,speed_pct,def_add,one_target_dps,five_target_dps,form_uptime_pct,mana_per_s,boss_cleared,boss_runs,boss_deaths,boss_clear_secs,boss_lost_per_s_alive,same4_cleared,same4_runs,same4_deaths,mixed4_cleared,mixed4_runs,mixed4_deaths,same4_dodge_cleared,same4_dodge_runs,same4_dodge_deaths", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// DR-12, P121 section 8: the Bard in each Lute style and not casting, live and with Inspired
+/// adding weapon damage (`inspired_dmg` 15 and 25): its own damage, what its song adds to
+/// parties of two, four and eight (against the same party with the Bard not casting, and with
+/// an Archer in its place), buff uptime on allies, mana, bosses alone and dungeon parties.
+/// About 8 minutes on 3 threads.
+/// `cargo test --release -p lw-kernel --test combat_investigation dr12_bard -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_bard() {
+    let t0 = std::time::Instant::now();
+    let (content, _, big) = inv_content();
+    let knob = lw_kernel::tune::INSPIRED_DMG;
+    let variants: [(&str, Vec<(usize, i32)>); 3] = [("live", vec![]), ("Inspired +15%", vec![(knob, 15)]), ("Inspired +25%", vec![(knob, 25)])];
+    let mut kits: Vec<(Kit, bool, &str)> = Vec::new();
+    for (vn, knobs) in &variants {
+        for s in 0..4 {
+            if *vn != "live" && s != 0 {
+                continue; // Only Ballad gives Inspired.
+            }
+            kits.push((tuned(Kit::tiered(BARD, item::MAX_TIER, false).style(s), knobs, vn), true, vn));
+        }
+    }
+    kits.push((Kit::tiered(BARD, item::MAX_TIER, false), false, "live"));
+    let groups: [(&str, Vec<u8>); 3] = [("2", vec![KNIGHT]), ("4", vec![KNIGHT, ARCHER, WIZARD]), ("8", vec![KNIGHT, ARCHER, WIZARD, PALADIN, WARRIOR, NINJA, SORCERER])];
+    // Per kit: own DPS; per group: party DPS casting, not casting, the status uptime on allies,
+    // the Bard's mana a second. Then the same parties with an Archer in the Bard's place.
+    let mut jobs: Vec<(usize, usize, bool)> = Vec::new();
+    for ki in 0..kits.len() {
+        for gi in 0..groups.len() {
+            jobs.push((ki, gi, true));
+            jobs.push((ki, gi, false));
+        }
+    }
+    let watch = |k: &Kit| item::worn_ability(k.class, k.equip[1]).on_allies.0;
+    let pres = par(jobs.len(), |j| {
+        let (ki, gi, cast) = jobs[j];
+        let k = &kits[ki].0;
+        let mut p = vec![k.clone()];
+        p.extend(groups[gi].1.iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)));
+        party_run(&content, big, &p, 60, watch(k), cast && kits[ki].1)
+    });
+    let archer = par(groups.len(), |gi| {
+        let mut p = vec![Kit::tiered(ARCHER, item::MAX_TIER, false)];
+        p.extend(groups[gi].1.iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)));
+        party_run(&content, big, &p, 60, NO_STATUS, true).0
+    });
+    let own = par(kits.len(), |ki| {
+        let (k, ab, _) = &kits[ki];
+        let mut k = k.clone();
+        if !*ab {
+            k.equip[1] = 0;
+        }
+        solo(&content, big, &k, &[(25, 0)], 60, watch(&k))
+    });
+    let enc = encounters(&content, big, &kits.iter().map(|(k, ab, _)| (k.clone(), *ab)).collect::<Vec<_>>());
+    println!("\nArcher in the Bard's place, party DPS: {}", groups.iter().zip(&archer).map(|(g, a)| format!("{} players {a:.0}", g.0)).collect::<Vec<_>>().join("; "));
+    println!("\n| Lute | Config | Own DPS (alone) | Song on self | Mana a second | 2: added by the song | 4: added | 8: added | Ally uptime (4) | Party DPS (4) vs Archer's party | Bosses alone, human-like | deaths | lost per s alive | Four Bards: end dungeons | Bard + Knight, Priest, Archer | Four, human-like dodge |");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    let mut rows = Vec::new();
+    for (ki, (k, ab, vn)) in kits.iter().enumerate() {
+        let get = |gi: usize, cast: bool| pres[jobs.iter().position(|&j| j == (ki, gi, cast)).unwrap()];
+        let added: Vec<f64> = (0..groups.len()).map(|gi| get(gi, true).0 - get(gi, false).0).collect();
+        let e = &enc[ki];
+        let lute = if *ab { worn_name(k.class, k.equip[1]).to_string() } else { "(not cast)".into() };
+        let (p4, up4, mana4) = get(1, true);
+        println!(
+            "| {lute} | {vn} | {:.0} | {:.0}% | {:.1} | {:.0} | {:.0} | {:.0} | {up4:.0}% | {p4:.0} vs {:.0} | {}/{} | {} | {:.0} | {} | {} | {} |",
+            own[ki].dps, own[ki].watch_pct, mana4, added[0], added[1], added[2], archer[1], e.boss_cleared, e.boss_runs, e.boss_deaths, e.boss_lost_s, frac(e.same4), frac(e.mixed4), frac(e.same4_dodge)
+        );
+        rows.push(format!("{},{vn},{:.1},{:.1},{mana4:.2},{:.1},{:.1},{:.1},{up4:.1},{p4:.1},{:.1},{},{},{},{:.1},{},{},{},{},{},{},{},{},{}", q(&lute), own[ki].dps, own[ki].watch_pct, added[0], added[1], added[2], archer[1], e.boss_cleared, e.boss_runs, e.boss_deaths, e.boss_lost_s, e.same4.0, e.same4.1, e.same4.2, e.mixed4.0, e.mixed4.1, e.mixed4.2, e.same4_dodge.0, e.same4_dodge.1, e.same4_dodge.2));
+    }
+    write_csv("dr12_bard.csv", "lute,config,own_dps,song_on_self_pct,mana_per_s_party4,added_2,added_4,added_8,ally_uptime_4_pct,party4_dps,archer_party4_dps,boss_cleared,boss_runs,boss_deaths,boss_lost_per_s_alive,same4_cleared,same4_runs,same4_deaths,mixed4_cleared,mixed4_runs,mixed4_deaths,same4_dodge_cleared,same4_dodge_runs,same4_dodge_deaths", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// DR-12: every dungeon of danger 10 and up (the Abyss stages aside; `abyss_finale.rs` measures
+/// them through a real collapse) played by a mixed party of four and of eight at level 20 in
+/// the T10 kit, 6 worlds each, with the resident brain alone, with the human-like dodge and
+/// with the perfect dodge laid over it. Clears, median clear seconds and deaths, to set the
+/// clears an hour behind the danger 11-20 loot scaling (docs/dungeon-progression-dr12-2026-12-16.md).
+/// About 6 minutes on 3 threads.
+/// `cargo test --release -p lw-kernel --test combat_investigation dr12_dungeons -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_dungeons() {
+    let t0 = std::time::Instant::now();
+    let content = Arc::new(Content::shipped());
+    let parties = standard_parties();
+    let picked = [2usize, 5];
+    let variants: [(&str, Option<Skill>); 3] = [("brain", None), ("brain + human-like dodge", Some(HUMANLIKE)), ("brain + perfect dodge", Some(PERFECT))];
+    let dungeons: Vec<(String, u8, u8)> = content.dungeons.iter().filter(|d| !d.legendary && d.danger.max(d.tier) >= 10).map(|d| (d.id.clone(), d.danger.max(d.tier), d.tier)).collect();
+    let mut jobs = Vec::new();
+    for di in 0..dungeons.len() {
+        for vi in 0..variants.len() {
+            for &pi in &picked {
+                for salt in 0..6u64 {
+                    jobs.push((di, vi, pi, salt));
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (di, vi, pi, salt) = jobs[j];
+        enc_run(&content, &dungeons[di].0, parties[pi].1, MAX_LEVEL, item::MAX_TIER, salt, variants[vi].1, None, 900)
+    });
+    let mut rows = Vec::new();
+    for (&(di, vi, pi, salt), r) in jobs.iter().zip(&res) {
+        rows.push(format!("{},{},{},{},{},{salt},{},{},{},{}", dungeons[di].0, dungeons[di].1, dungeons[di].2, q(variants[vi].0), q(parties[pi].0), r.cleared as u8, r.secs, r.deaths, r.boss_left_pct));
+    }
+    write_csv("dr12_dungeons.csv", "dungeon,danger,tier,controller,party,salt,cleared,secs,deaths,boss_left_pct", &rows);
+    println!("\n| Dungeon | Danger | Controller | Four: cleared | median s | deaths/run | Eight: cleared | median s | deaths/run |\n|---|---|---|---|---|---|---|---|---|");
+    for (di, (d, danger, _)) in dungeons.iter().enumerate() {
+        for (vi, v) in variants.iter().enumerate() {
+            let cell = |pi: usize| {
+                let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == di && j.1 == vi && j.2 == pi).map(|(_, r)| r).collect();
+                let mut cs: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+                cs.sort();
+                let med = if cs.is_empty() { "-".to_string() } else { format!("{}", cs[cs.len() / 2]) };
+                format!("{}/{} | {med} | {:.2}", cs.len(), rs.len(), rs.iter().map(|r| r.deaths).sum::<u32>() as f64 / rs.len() as f64)
+            };
+            println!("| {d} | {danger} | {} | {} | {} |", v.0, cell(2), cell(5));
+        }
+    }
+    println!("{} runs in {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 diagnostic: what Berserk and Inspired (with `inspired_dmg` 25) are each worth to one
+/// character on the boss-sized dummy, held on it every tick, weapon and ability as usual.
+#[test]
+#[ignore]
+fn dr12_buff_worth() {
+    let (content, _, big) = inv_content();
+    let cases: Vec<(u8, u8, i32)> = [KNIGHT, ARCHER, WIZARD, PALADIN, WARRIOR, NINJA, SORCERER].iter().flat_map(|&c| [(c, NO_STATUS, 0), (c, status::BERSERK, 0), (c, status::INSPIRED, 25), (c, status::INSPIRED, 0)]).collect();
+    let res = par(cases.len(), |i| {
+        let (c, st, knob) = cases[i];
+        let k = Kit::tiered(c, item::MAX_TIER, false);
+        let mut w = arena(&content, 107);
+        w.tune.set(lw_kernel::tune::INSPIRED_DMG, knob);
+        let me = w.terrain.realm();
+        let id = hero(&mut w, &k, 107, me);
+        let at = [V2::new(me.x + tiles(4), me.y)];
+        let m = dummy(&mut w, big, 14, at[0]);
+        for _ in 0..70 {
+            w.step();
+            refill(&mut w, &[m], &at);
+        }
+        let (mut total, mut weapon_only) = (0i64, 0i64);
+        for pass in 0..2 {
+            for t in 0..60 * TICK_HZ {
+                baseline(&mut w, id, &[], STILL, t);
+                if pass == 1 {
+                    w.chars[id as usize].input.ability = false;
+                }
+                if st != NO_STATUS {
+                    status::give(&mut w.chars[id as usize].status, st, 30);
+                }
+                w.step();
+                let d = refill(&mut w, &[m], &at);
+                if pass == 0 { total += d } else { weapon_only += d }
+                let c = &mut w.chars[id as usize];
+                (c.pos, c.last_pos) = (me, me);
+            }
+        }
+        (total as f64 / 60.0, weapon_only as f64 / 60.0)
+    });
+    println!("| Class | Status | DPS | Weapon only |\n|---|---|---|---|");
+    for ((c, st, knob), (a, b)) in cases.iter().zip(&res) {
+        let name = match (*st, *knob) { (NO_STATUS, _) => "none".to_string(), (s, 0) if s == status::BERSERK => "Berserk".into(), (_, 0) => "Inspired (range only)".into(), _ => format!("Inspired +{knob}%") };
+        println!("| {} | {name} | {a:.0} | {b:.0} |", class(*c).name);
+    }
+}
+
+/// DR-12 diagnostic: War Song and Ballad (+25%) with each mate of the four-party alone.
+#[test]
+#[ignore]
+fn dr12_song_pairs() {
+    let (content, _, big) = inv_content();
+    let mut jobs = Vec::new();
+    for mates in [vec![KNIGHT], vec![ARCHER], vec![WIZARD], vec![KNIGHT, ARCHER], vec![KNIGHT, WIZARD], vec![ARCHER, WIZARD], vec![KNIGHT, ARCHER, WIZARD]] {
+        for (s, knob) in [(2u8, 0), (0, 25)] {
+            for cast in [true, false] {
+                jobs.push((mates.clone(), s, knob, cast));
+            }
+        }
+    }
+    let res = par(jobs.len(), |i| {
+        let (mates, s, knob, cast) = &jobs[i];
+        let mut p = vec![tuned(Kit::tiered(BARD, item::MAX_TIER, false).style(*s), &[(lw_kernel::tune::INSPIRED_DMG, *knob)], "")];
+        p.extend(mates.iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)));
+        party_run(&content, big, &p, 60, NO_STATUS, *cast).0
+    });
+    for (i, (mates, s, _, cast)) in jobs.iter().enumerate() {
+        if *cast {
+            println!("{:?} style {s}: added {:.0} (cast {:.0}, not {:.0})", mates.iter().map(|&c| class(c).name).collect::<Vec<_>>(), res[i] - res[i + 1], res[i], res[i + 1]);
+        }
+    }
+}
+
+/// DR-12 (CLASS-004): every playable class's three endgame builds from `builds.rs` (tier 10
+/// with an attack ring and the standard ability; its class set; another weapon family with a
+/// shared set and ability style 1), measured on what each build is for: one-target and
+/// five-target damage, mana a second, move speed, Defence, health, whether the ability
+/// controls (stun or a status on enemies), bosses alone with the human-like controller, four
+/// of the build through the end dungeons and the build with Knight, Priest and Archer. About
+/// 15 minutes on 4 threads. `LOTL_INV_CLASSES` limits the classes.
+/// `cargo test --release -p lw-kernel --test combat_investigation dr12_builds -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_builds() {
+    let t0 = std::time::Instant::now();
+    let (content, small, big) = inv_content();
+    let shared: Vec<_> = content.sets.iter().filter(|s| s.pieces.len() == 4 && s.thresholds.last().is_some_and(|t| t.pieces == 2)).collect();
+    let mut kits: Vec<(Kit, bool)> = Vec::new();
+    for c in only_classes() {
+        let n = PLAYABLE.iter().position(|&x| x == c).unwrap();
+        let mut sharp = Kit::tiered(c, item::MAX_TIER, true);
+        sharp.equip[3] = item::ring(ATT as u8, item::RING_MAX_TIER);
+        sharp.label = "damage: T10, attack ring".into();
+        kits.push((sharp, true));
+        if let Some(mut set) = Kit::set(&content, c, true) {
+            set.label = "class set".into();
+            kits.push((set, true));
+        }
+        let family = item::WEAPON_ALSO[c as usize][0];
+        let sh = shared[n % shared.len()];
+        let mut other = Kit::tiered(c, item::MAX_TIER, true).style(1);
+        other.equip[0] = item::weapon_in(family, item::MAX_TIER);
+        for &d in &sh.pieces {
+            let it = item::item(item::def_gear(d)).unwrap();
+            if it.fits(c, it.slot) {
+                other.equip[it.slot as usize] = it.gear();
+            }
+        }
+        other.label = format!("{} {}, {}, {}", "T10", item::WEAPON_KINDS[family as usize], worn_name(c, other.equip[1]), sh.name);
+        kits.push((other, true));
+    }
+    let solo_res = par(kits.len() * 2, |i| {
+        let (k, _) = &kits[i / 2];
+        if i % 2 == 0 {
+            solo(&content, big, k, &[(25, 0)], 60, NO_STATUS)
+        } else {
+            solo(&content, small, k, &cluster_at(12), 60, NO_STATUS)
+        }
+    });
+    let enc = encounters_with(&content, big, &kits, true);
+    println!("\n| Class | Build | Health | Defence | Speed | Ability controls | One target DPS | Five targets DPS | Mana a second | Bosses alone (human-like) | lost per s alive | Four of it: end dungeons | With Knight, Priest, Archer |");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    let mut rows = Vec::new();
+    for (ki, (k, _)) in kits.iter().enumerate() {
+        let mut w = arena(&content, 1);
+        let at = w.terrain.realm();
+        let id = hero(&mut w, k, 1, at);
+        let ch = &w.chars[id as usize];
+        let (hp, def, spd) = (ch.max_hp(), ch.stats[DEF], ch.stats[2]);
+        let a = item::worn_ability(k.class, k.equip[1]);
+        let controls = if a.stun > 0 { "stun".to_string() } else if a.on_hit.0 != NO_STATUS { status::NAMES.get(a.on_hit.0 as usize).copied().unwrap_or("status").to_string() } else { "-".into() };
+        let (one, five, e) = (&solo_res[ki * 2], &solo_res[ki * 2 + 1], &enc[ki]);
+        println!("| {} | {} | {hp} | {def} | {spd} | {controls} | {:.0} | {:.0} | {:.1} | {}/{} | {:.0} | {} | {} |", class(k.class).name, k.label, one.dps, five.dps, one.mana_s, e.boss_cleared, e.boss_runs, e.boss_lost_s, frac(e.same4), frac(e.mixed4));
+        rows.push(format!("{},{},{},{hp},{def},{spd},{},{:.1},{:.1},{:.2},{},{},{},{:.1},{:.1},{},{},{},{},{},{}", q(class(k.class).name), q(&k.label), q(&k.names()), q(&controls), one.dps, five.dps, one.mana_s, e.boss_cleared, e.boss_runs, e.boss_deaths, e.boss_secs, e.boss_lost_s, e.same4.0, e.same4.1, e.same4.2, e.mixed4.0, e.mixed4.1, e.mixed4.2));
+    }
+    write_csv("dr12_builds.csv", "class,build,wears,health,defence,speed,ability_controls,one_target_dps,five_target_dps,mana_per_s,boss_cleared,boss_runs,boss_deaths,boss_clear_secs,boss_lost_per_s_alive,same4_cleared,same4_runs,same4_deaths,mixed4_cleared,mixed4_runs,mixed4_deaths", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
 }

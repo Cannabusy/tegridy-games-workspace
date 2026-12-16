@@ -982,9 +982,11 @@ pub struct Monster {
     /// enemy row it was before the first.
     pub forms: u8,
     pub first_kind: u16,
-    /// The last piercing player bullets that struck it (`Volley::bullet_key`): a piercing
-    /// bullet strikes each monster once, however many it passes through at the same time.
+    /// The last piercing player volleys that struck it (`Volley::volley_key`) and, for each,
+    /// which of its bullets did: a piercing bullet strikes each monster once, however many it
+    /// passes through at the same time and however many other piercing bullets are inside it.
     pub struck_by: [u32; MON_PIERCE_MEMORY],
+    pub struck_bits: [u64; MON_PIERCE_MEMORY],
 }
 
 /// One firing event. Every bullet in it is a pure function of these fields and the tick,
@@ -1036,9 +1038,27 @@ pub const V_WEAPON: u8 = 8;
 pub const V_CHAIN: u8 = 0x20;
 
 impl Monster {
+    /// Whether bullet `bit` of the piercing volley `key` has struck it.
+    #[inline]
+    pub fn struck(&self, key: u32, bit: u64) -> bool {
+        self.struck_by.iter().position(|&k| k == key).is_some_and(|i| self.struck_bits[i] & bit != 0)
+    }
+
+    /// Remember that bullet `bit` of the piercing volley `key` struck it: the volley's entry if
+    /// it has one, else a new entry in place of the oldest.
+    pub fn strike(&mut self, key: u32, bit: u64) {
+        if let Some(i) = self.struck_by.iter().position(|&k| k == key) {
+            self.struck_bits[i] |= bit;
+        } else {
+            self.struck_by.rotate_right(1);
+            self.struck_bits.rotate_right(1);
+            (self.struck_by[0], self.struck_bits[0]) = (key, bit);
+        }
+    }
+
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u16, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, chain: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind, struck_by: [0; MON_PIERCE_MEMORY] };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, chain: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind, struck_by: [0; MON_PIERCE_MEMORY], struck_bits: [0; MON_PIERCE_MEMORY] };
         m.hp = m.max_hp(content);
         m
     }
@@ -1095,6 +1115,12 @@ impl Volley {
         // taken for that attack's bullet and lost (S39, 2026-12-15).
         let k = (self.start as u64) << 32 ^ (self.origin.x as u32 as u64) << 16 ^ self.origin.y as u32 as u64 ^ (self.base as u64) << 48 ^ (self.owner as u64) << 8 ^ b as u64 ^ (self.shot as u64) << 22 ^ ((self.flags & devices::V_DEVICE) as u64) << 56;
         (crate::rng::mix(k) >> 16) as u32 | 1
+    }
+
+    /// A number for the whole volley (its bullet 0's key): with a bullet's index, what a
+    /// monster remembers of the piercing bullets that struck it (`Monster::struck_by`).
+    pub fn volley_key(&self) -> u32 {
+        self.bullet_key(0)
     }
 
     #[inline]
@@ -2783,6 +2809,8 @@ impl World {
                 let far = status::far(((spec.life_pct - 100) / 10).min(7) as u8, c.smask());
                 // Weak: Attack counts for nothing. Damaging: a quarter more.
                 let (att, damaging) = status::attack(c.stats[ATT], c.smask());
+                // DR-12 candidate (`inspired_dmg`, 0 by default): Inspired also hits harder.
+                let damaging = if status::has(c.smask(), status::INSPIRED) { damaging * (100 + tune.get(tn::INSPIRED_DMG)) / 100 } else { damaging };
                 let shot = Volley {
                     origin: c.pos,
                     start: tick,
@@ -2952,7 +2980,14 @@ impl World {
                     self.spawned.push(cast.origin);
                 }
                 // The form it gives. Hexed is not shaken off by changing shape.
-                if let (n @ 1.., false) = (content.form_id(a.form.0), c.form_hexed) {
+                // DR-12 candidate (`druid_forms_c`, 0 by default): the `-c` row of a form where
+                // the pack has one (1: Wolf and Bear; 2: Hawk too).
+                let cand = match (tune.get(tn::DRUID_FORMS_C), a.form.0) {
+                    (_, "") | (0, _) => 0,
+                    (1, "hawk") => 0,
+                    _ => content.form_id(&format!("{}-c", a.form.0)),
+                };
+                if let (n @ 1.., false) = (if cand > 0 { cand } else { content.form_id(a.form.0) }, c.form_hexed) {
                     (c.form, c.form_until) = (n, tick + status::ticks(a.form.1 as u32) as u32);
                 }
                 // What it leaves standing: placed once everyone has moved (below).
@@ -3581,13 +3616,13 @@ impl World {
                     // passes through once (bug B1: it used to remember only two, and only the
                     // first three bullets pierced).
                     let pierce = v.flags & V_PIERCE != 0 && !chained;
-                    let key = if pierce { v.bullet_key(b) } else { 0 };
+                    let (key, kbit) = if pierce { (v.volley_key(), 1u64 << b) } else { (0, 0) };
                     let mons = &self.monsters;
                     self.mon_grid.query(min, max, |id| {
                         let m = &mons[id as usize];
                         // The query reaches far enough for a boss; each monster is tested at its own size.
                         let reach = sd.radius() + content.monster(m.kind).radius();
-                        if hit == NONE && !(pierce && m.struck_by.contains(&key)) && !(chained && v.pierced.contains(&id)) && m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, reach) {
+                        if hit == NONE && !(pierce && m.struck(key, kbit)) && !(chained && v.pierced.contains(&id)) && m.respawn_at == 0 && !status::has(status::mask(&m.status), status::BANISHED) && seg_hit(p0, p1, m.pos, reach) {
                             hit = id;
                         }
                     });
@@ -3597,9 +3632,7 @@ impl World {
                     }
                     if hit != NONE {
                         if pierce {
-                            let m = &mut self.monsters[hit as usize];
-                            m.struck_by.rotate_right(1);
-                            m.struck_by[0] = key;
+                            self.monsters[hit as usize].strike(key, kbit);
                         } else {
                             live &= !bit;
                         }
