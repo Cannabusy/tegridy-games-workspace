@@ -76,22 +76,28 @@ impl Insurance {
             crate::ui::space_prompt(c, art, ev, view_w, p);
             return false;
         }
-        let (w, h) = (420, 130);
-        let (x, y) = ((view_w - w) / 2, (vh - h) / 2 - 30);
+        use crate::ui::{ACTION_H, ACTION_W};
+        let (x, y, w, h) = crate::ui::window_at(view_w, vh, 420, 140);
         let over = ev.mouse.0 >= x && ev.mouse.0 < x + w && ev.mouse.1 >= y && ev.mouse.1 < y + h;
         if crate::ui::window(c, art, ev, x, y, w, h, "Character mode", HAZE) {
             self.esc();
             return over;
         }
         let note = if g.soft { "Softcore keeps worn gear through death." } else { "Permadeath loses worn and carried gear on death." };
-        c.text(small, x + 14, y + 48, &clip_text(small, note, w - 28), SOFT);
+        c.text(small, x + 14, y + 50, &clip_text(small, note, w - 28), SOFT);
         // A permadeath character may convert to softcore, once, for good (asked twice: it
         // cannot be undone). There is no way back.
-        c.fill(x + 14, y + h - 48, w - 28, 1, LINE);
-        c.text(small, x + 14, y + h - 34, if g.mode_swapped { "Softcore (converted)" } else if g.soft { "Softcore" } else { "Permadeath" }, FROST);
+        let fy = y + h - 42;
+        c.fill(x + 10, fy - 10, w - 20, 1, LINE);
+        let mode = if g.mode_swapped { "Softcore (converted)" } else if g.soft { "Softcore" } else { "Permadeath" };
+        c.text(small, x + 14, fy + (ACTION_H - small.line) / 2, mode, FROST);
+        if self.confirm {
+            let t = "No way back";
+            c.text(small, x + w - 14 - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, crate::ui::EMBER);
+        }
         if !g.soft {
-            let label = if self.confirm { "Confirm: no way back" } else { "Convert to Softcore" };
-            if button(c, small, ev, x + w - 14 - 220, y + h - 40, 220, 28, label, true) {
+            let label = if self.confirm { "Confirm" } else { "Convert to Softcore" };
+            if button(c, small, ev, x + w - 14 - ACTION_W, fy, ACTION_W, ACTION_H, label, true) {
                 if self.confirm {
                     self.switch = true;
                 }
