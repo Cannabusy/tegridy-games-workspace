@@ -4142,7 +4142,10 @@ Merged to main with parts 1 and 2. Client and content only, protocol 121 unchang
   `LOTL_FX_SHOTS`, writes `fx.png`).
   - Fixed: `fx-hit-holy` and `fx-hit-arcane` began after their strongest frames, so each
     showed one faint flash. They now start at 0.06 and are 1.1 tiles.
-  - Fixed: `sf-bleeding` is now 1.3 tiles and tinted blood red.
+  - Fixed (REV-042): `sf-bleeding` was a few drops at the feet. It is now
+    `status/bleeding-pulse`, built by `tools/compose_bleeding.py` from PVFX drips plus an
+    `impacts/blood-splat` spurt at the chest every 0.8 s
+    (`previews/fx-006/fx010-bleeding-before-after.png`).
   - Before/after: `previews/fx-006/fx010-before-after.png`.
   - Every other effect reads clearly and has its own look.
 - FX-014: no licensed art exists in 2d-art or the project archives for what is left:
@@ -5180,3 +5183,7 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   artifact. A runner is a reference, not a player's PC, so the row stays Partial.
 - Register: STAB-005 Done; P1 and All summary rows recounted (they had drifted by other
   threads' rows).
+- REV-040 approved the DR-11 batch. Follow-ups: gathering-spot and objective labels no longer say
+  "[F]" (no key hints); the six gold packs each have their own picture from the game's art
+  (pouch, coin pile, open chest, big pile, two prop stack piles); `ui::window` lays an opaque
+  `WINDOW_FILL` base under the panel art, so world name tags no longer ghost through windows.

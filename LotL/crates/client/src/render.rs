@@ -704,7 +704,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                             c.fill(sx - w / 2 - 1, top - h - 5, w + 2, h + 2, 0x101010);
                             c.fill(sx - w / 2, top - h - 4, (w as f32 * p) as i32, h, 0xFFD36A);
                         }
-                        None => art.tag(c, sx, top - art.tag.line - 4, &format!("{}  [F]", def.name), 0xFFFFFF),
+                        None => art.tag(c, sx, top - art.tag.line - 4, &def.name, 0xFFFFFF),
                     }
                 } else if def.objective > 0 {
                     art.tag(c, sx, top - art.tag.line - 4, &def.name, 0xFFD36A);

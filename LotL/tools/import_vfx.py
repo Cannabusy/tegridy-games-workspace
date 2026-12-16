@@ -231,7 +231,7 @@ STATUS_FX = [
     ("sf-weak", "ui/debuff-arrow", 0.6),
     ("sf-exposed", "status/target-mark", 1.0),
     ("sf-broken", "ui/guard-break", 0.8),
-    ("sf-bleeding", "status/bleeding", 1.3),
+    ("sf-bleeding", "status/bleeding-pulse", 1.8),
     ("sf-paralyzed", "status/electrified", 1.1),
     ("sf-poisoned", "status/poisoned", 1.2),
     ("sf-stasis", "status/frozen-chill", 0.9),
@@ -481,8 +481,6 @@ def main():
 
 # Loops recoloured on import: key -> (tint, strength).
 TINT = {"sf-weak": ("#F0A030", 0.85),
-        # FX-010 (2026-12-16): the drops read as dark specks on enemies; bright blood red.
-        "sf-bleeding": ("#FF2030", 0.6),
         # Drawn tinted by the client (a potion's colour, the warp colour): made white first.
         "warp": ("#FFFFFF", 1.0), "sparkle": ("#FFFFFF", 1.0)}
 

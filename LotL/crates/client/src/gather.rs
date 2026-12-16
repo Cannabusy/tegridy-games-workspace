@@ -116,6 +116,6 @@ pub fn draw(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, node: Node,
         c.fill(sx - w / 2 - 1, top - h - 1, w + 2, h + 2, 0x101010);
         c.fill(sx - w / 2, top - h, (w as f32 * p) as i32, h, 0xFFD36A);
     } else if near(g) == Some(node) {
-        art.tag(c, sx, top - art.tag.line, &format!("{}  [F]", node.name()), 0xFFFFFF);
+        art.tag(c, sx, top - art.tag.line, &node.name(), 0xFFFFFF);
     }
 }

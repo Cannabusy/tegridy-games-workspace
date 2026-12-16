@@ -864,12 +864,20 @@ impl Trade {
             let hot = inside(ev, bx, by, cw, ch);
             crate::skin::slot(c, bx, by, cw, ch, hot);
             c.text(&art.body, bx + (cw - art.body.width(p.name)) / 2, by + 12, p.name, 0xFFD24A);
-            // The coin-stack picture grows with the pack (the stack pictures go from a few coins
-            // to the big pile), so the six cards don't all show one coin.
-            const STACKS: [i64; 6] = [100, 10_000, 100_000, 1_000_000, 1_000_000, 1_000_000];
-            match art.icon(lw_shared::item::coins(STACKS[i.min(5)])) {
-                Some(sp) => c.blit_scaled(sp, bx + cw / 2, by + 66, (44 + 4 * i as i32) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
-                None => coin_at(c, art, bx + cw / 2, by + 66, 1.9 + 0.2 * i as f32),
+            // Each pack its own picture from the game's art (REV-040): the gold pouch, a coin pile,
+            // the open chest full of gold, the big pile, then two kinds of tall stacks.
+            let (cx, cy) = (bx + cw / 2, by + 66);
+            let fit = |c: &mut Canvas, sp: &lw_draw::gfx::Sprite, px: i32| c.blit_scaled(sp, cx, cy, px as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN);
+            let drawn = match i {
+                0 => art.named_icon("pouch").map(|sp| fit(c, sp, 76)).is_some(),
+                1 => art.icon(lw_shared::item::coins(10_000)).map(|sp| fit(c, sp, 50)).is_some(),
+                2 => art.props.chest.as_ref().map(|p| p.draw(c, 1, cx, cy + 24, 52.0, 1.0, &Look::PLAIN)).is_some(),
+                3 => art.icon(lw_shared::item::coins(1_000_000)).map(|sp| fit(c, sp, 56)).is_some(),
+                4 => art.props.coins.as_ref().map(|p| p.draw(c, 3, cx, cy + 26, 60.0, 1.0, &Look::PLAIN)).is_some(),
+                _ => art.props.coins.as_ref().map(|p| p.draw(c, 4, cx, cy + 26, 60.0, 1.0, &Look::PLAIN)).is_some(),
+            };
+            if !drawn {
+                coin_at(c, art, cx, cy, 1.9 + 0.2 * i as f32);
             }
             let amount = gold_text(p.gold as u64);
             c.text(&art.body, bx + (cw - art.body.width(&amount)) / 2, by + 98, &amount, FROST);
