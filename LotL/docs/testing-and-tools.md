@@ -134,6 +134,9 @@ against a real `World`, kill for kill. Details and limits: [tools/drop-calc/READ
 - `python3 tools/econ-sim/econ_sim.py --out report.md [--csv all.csv] [--config c.json]` runs the
   modeled economy simulation (ECON-013); `--test` checks conservation and the scenario logic.
   Results: [economy-simulation-econ013-2026-12-16.md](economy-simulation-econ013-2026-12-16.md).
+- `python3 tools/econ-report/econ_report.py --currency currency.tsv [--economy ...] [--hours 24]`
+  is the administrative economy report (ECON-014) with alerts; `--test` checks it.
+  [README](../tools/econ-report/README.md).
 
 ## Offline economy dashboard
 

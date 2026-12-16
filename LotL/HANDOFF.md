@@ -4848,3 +4848,17 @@ success, server active). `--ut-exclusive` (REV-019) rides the next release.
     Austin.
   - ECON-017 evidence updated.
 
+## 2026-12-16: S69 ECON-014 administrative economy report (offline)
+
+- tools/econ-report/econ_report.py is stdlib only and reuses market_report. It reads
+  currency.tsv, economy.tsv, economy-residents.tsv, abuse.tsv and market-stats.tsv (rotated
+  files too) and covers every P121 §39 measure, with configurable alerts that only print. There
+  is no in-game window (REV-033). The logs' counters restart with the server; `grown()` adds up
+  the increase within each run.
+- kernel econ.rs: `HOLDINGS` grows from 11 to 22 columns, adding the wealth distribution
+  (`wealth_stats`: count, p25-p99, max, top 1% and 10% shares, Gini in per-mille) and
+  `rare_held`. currency.tsv's header changed, so the old file is rotated at start.
+- Tests: `currency_accounting::wealth_distribution_columns`, and the ignored `sample_logs` that
+  writes sample logs; `econ_report.py --test`.
+- Register: ECON-014 is Done.
+

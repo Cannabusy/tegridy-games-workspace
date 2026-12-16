@@ -99,6 +99,11 @@ tools/econ-sim models populations from 10 to 10,000 players over 30 days to 10 y
 The §19 monthly-vs-seasonal budget decision stays Austin's. The research references (ECON-018) are
 in [research-references-econ018-2026-12-16.md](research-references-econ018-2026-12-16.md).
 
+**Administrative economy report (S69, 2026-12-16, ECON-014):** tools/econ-report reads the
+server logs offline and reports supply, issuance, sinks, wealth distribution, items, resident
+stock, spreads, shocks, price indices and abuse, with alerts that only print. There is no
+in-game window.
+
 **Economic audit rebuilt (S69, 2026-12-16, ECON-015 partial):** the audit package was rebuilt at
 0c114af (validation 21/21, 574 tests passed). It now has a §40 index (`economic_audit_index.md`),
 approved vs experimental candidates, the dashboard and the S69 reports. Guide prices and the

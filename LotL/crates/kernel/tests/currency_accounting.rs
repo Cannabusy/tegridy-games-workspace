@@ -108,3 +108,54 @@ fn residents_balances_by_origin() {
     flows_match_ledger(&w);
     w.audit().unwrap();
 }
+
+#[test]
+fn wealth_distribution_columns() {
+    // ECON-014: percentiles, top shares and Gini (per-mille) from players' gold.
+    let s = econ::wealth_stats(vec![100, 0, 0, 0]);
+    assert_eq!(s, [4, 0, 0, 0, 0, 0, 100, 1000, 1000, 750]);
+    let even = econ::wealth_stats(vec![10; 200]);
+    assert_eq!((even[2], even[7], even[8], even[9]), (10, 10, 100, 0), "equal wealth: top 1% holds 1%, top 10% holds 10%, Gini 0");
+    assert_eq!(econ::wealth_stats(Vec::new()), [0; 10]);
+    let mut w = world();
+    let a = player(&mut w, 41);
+    w.chars[a as usize].bank += 1_000;
+    w.ledger.gold_minted += 1_000;
+    w.econ.flow[econ::F_ADMIN] += 1_000;
+    let h = holdings(&w);
+    let at = |k: &str| h[HOLDINGS.iter().position(|&x| x == k).unwrap()];
+    assert_eq!((at("wealth_players"), at("wealth_median"), at("unreconciled")), (1, 1_000, 0));
+}
+
+/// Writes sample `currency.tsv`, `economy.tsv` and `economy-residents.tsv` from a matured world of
+/// residents, a line every 10 game minutes, to the folder in ECON_LOGS_OUT (tools/econ-report
+/// reads them). Run by hand:
+/// `ECON_LOGS_OUT=/tmp/econ cargo test --release -p lw-kernel --test currency_accounting sample_logs -- --ignored`
+#[test]
+#[ignore]
+fn sample_logs() {
+    use lw_kernel::harness::Harness;
+    let out = std::path::PathBuf::from(std::env::var("ECON_LOGS_OUT").unwrap_or_else(|_| "/tmp/econ-logs".into()));
+    std::fs::create_dir_all(&out).unwrap();
+    let mut h = Harness::new(WorldConfig::for_seats(48, 60), Arc::new(Content::shipped()), 0);
+    h.mature();
+    let lead = |w: &World| format!("{}\t{}\t", 1_765_000_000 + w.tick / TICK_HZ, w.tick / TICK_HZ);
+    let (mut cur, mut eco, mut res) = (
+        format!("unix_time\tworld_secs\t{}\t{}\n", FLOWS.join("\t"), HOLDINGS.join("\t")),
+        format!("unix_time\tworld_secs\t{}\t{}\n", econ::COLUMNS.join("\t"), lw_kernel::world::pet_econ::PetEcon::header()),
+        format!("unix_time\tworld_secs\t{}\n", RESIDENT_COLUMNS.join("\t")),
+    );
+    for _ in 0..6 {
+        for _ in 0..TICK_HZ * 600 {
+            h.step();
+        }
+        let l = lead(&h.world);
+        cur += &h.world.currency_line(&l, 7 * 86_400);
+        eco += &h.world.economy_lines(&l);
+        res += &h.world.watch_report(&l);
+    }
+    std::fs::write(out.join("currency.tsv"), cur).unwrap();
+    std::fs::write(out.join("economy.tsv"), eco).unwrap();
+    std::fs::write(out.join("economy-residents.tsv"), res).unwrap();
+    flows_match_ledger(&h.world);
+}

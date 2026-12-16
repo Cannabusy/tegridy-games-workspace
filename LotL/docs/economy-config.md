@@ -222,6 +222,11 @@ start, all characters: players, residents and testers), then where the gold is n
 | on_ground | Coins in loot bags on the ground |
 | supply | Minted minus burned |
 | unreconciled | Supply minus everything held above: 0 unless a bug (the same check as `World::audit`) |
+| wealth_players, wealth_p25, wealth_median, wealth_p75, wealth_p90, wealth_p99, wealth_max | ECON-014: players' (not testers') gold per character (carried, bank, escrow): count and percentiles |
+| top1_share_permille, top10_share_permille, gini_permille | ECON-014: share the richest 1% / 10% hold, and the Gini coefficient, in per-mille |
+| rare_held | ECON-014: rare gear players hold (T7+, Untiered, set pieces; worn, carried, banked) |
+
+`tools/econ-report` reads this file (and the others) into the administrative report (ECON-014).
 
 Not separate yet because they do not exist in the game: weekly missions, membership rewards,
 direct paid currency other than the gold packs (`--free-gold` only), refunds. Each gets its own

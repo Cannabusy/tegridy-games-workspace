@@ -105,9 +105,35 @@ pub const B_STATIONS: usize = 24;
 pub const B_OTHER: usize = 25;
 
 /// Where the gold is now (ECON-011, P121 §36), after the flows on a `currency.tsv` line.
-pub const HOLDINGS: [&str; 11] = [
+pub const HOLDINGS: [&str; 22] = [
     "human_carried", "human_bank", "human_escrow", "human_active", "resident_carried", "resident_bank", "resident_escrow", "tester_held", "on_ground", "supply", "unreconciled",
+    // ECON-014 (P121 §39): the players' (not testers') wealth distribution in gold (carried, bank
+    // and escrow per character), the share the richest 1% and 10% hold, the Gini coefficient in
+    // per-mille, and the rare gear they hold (T7+, Untiered, set pieces: worn, carried, banked).
+    "wealth_players", "wealth_p25", "wealth_median", "wealth_p75", "wealth_p90", "wealth_p99", "wealth_max", "top1_share_permille", "top10_share_permille", "gini_permille", "rare_held",
 ];
+
+/// The wealth columns of `HOLDINGS` from players' gold (any order): count, p25, median, p75,
+/// p90, p99, max, the top 1% and top 10% shares and the Gini coefficient (both per-mille).
+pub fn wealth_stats(mut w: Vec<i64>) -> [i64; 10] {
+    if w.is_empty() {
+        return [0; 10];
+    }
+    w.sort_unstable();
+    let n = w.len();
+    let at = |q: usize| w[((n - 1) * q / 100).min(n - 1)];
+    let total: i128 = w.iter().map(|&x| x.max(0) as i128).sum();
+    let top = |k: usize| -> i64 {
+        if total == 0 {
+            return 0;
+        }
+        let k = k.max(1).min(n);
+        (w[n - k..].iter().map(|&x| x.max(0) as i128).sum::<i128>() * 1000 / total) as i64
+    };
+    // Gini = sum_i (2i - n - 1) x_i / (n * sum x), x sorted ascending, i from 1.
+    let gini = if total == 0 { 0 } else { (w.iter().enumerate().map(|(i, &x)| (2 * (i as i128 + 1) - n as i128 - 1) * x.max(0) as i128).sum::<i128>() * 1000 / (n as i128 * total)) as i64 };
+    [n as i64, at(25), at(50), at(75), at(90), at(99), w[n - 1], top(n.div_ceil(100)), top(n.div_ceil(10)), gini]
+}
 
 impl Default for Econ {
     fn default() -> Econ {
@@ -188,6 +214,9 @@ impl World {
     pub fn currency_line(&self, lead: &str, active_secs: u64) -> String {
         let mut h = [0i64; HOLDINGS.len()];
         let active_ticks = active_secs as i64 * TICK_HZ as i64;
+        let mut wealth = Vec::new();
+        let mut rare = 0i64;
+        let is_rare = |g: &Gear| *g != 0 && matches!(crate::loot::loot_category(*g, false), Some(tn::M_RARE | tn::M_UT | tn::M_SET));
         for c in &self.chars {
             let escrow = self.exchange.offers.get(c.id as usize).map_or(0, |s| s.iter().fold(0i64, |a, o| a.saturating_add(o.held_gold()))) + self.market.escrow_gold_of(c.id);
             let (carried, bank) = (c.pack_coins(), c.bank);
@@ -202,6 +231,10 @@ impl World {
             h[k] += carried;
             h[k + 1] += bank;
             h[k + 2] += escrow;
+            if k == 0 && c.kind == Kind::Visitor {
+                wealth.push(carried + bank + escrow);
+                rare += (c.equip.iter().filter(|g| is_rare(g)).count() + c.pack.iter().filter(|g| is_rare(g)).count() + self.vaults.get(c.id as usize).map_or(0, |v| v.iter().filter(|g| is_rare(g)).count())) as i64;
+            }
             let away = self.away_since.get(c.id as usize).copied().unwrap_or(0);
             if k == 0 && (c.online || (self.tick as i64 - away) <= active_ticks) {
                 h[3] += carried + bank + escrow;
@@ -211,6 +244,8 @@ impl World {
         h[9] = self.money_supply();
         let held = h[0] + h[1] + h[2] + h[4] + h[5] + h[6] + h[7] + h[8];
         h[10] = h[9] - held;
+        h[11..21].copy_from_slice(&wealth_stats(wealth));
+        h[21] = rare;
         let mut out = lead.to_string();
         for v in self.econ.flow.iter().chain(h.iter()) {
             out += &format!("{v}\t");
