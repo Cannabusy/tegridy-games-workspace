@@ -314,12 +314,18 @@ pub fn rarity_worth(plain: i64, it: &item::Item) -> i64 {
 pub const PLAN_PRICE: i64 = 60_000_000;
 pub const FOOD_PRICES: [i64; item::FOOD_KINDS] = [300, 1_000, 1_600, 4_500, 45_000, 16_000];
 
+/// The Divine catalyst's guide (Claude's first pass, provisional): a tenth of what the Divine
+/// step adds to a T6 weapon's guide.
+pub const CATALYST_PRICE: i64 = 25_000_000;
+
 pub fn resource_price(kind: u8) -> i64 {
     const ORE: [i64; item::METALS] = [120, 196, 400, 900, 2_000, 5_000, 12_000];
     const FISH: [i64; item::FISH] = [100, 180, 350, 800, 1_800, 4_000, 9_000, 20_000];
     match kind {
         k if k < item::RES_COAL => ORE[if k == 0 { 0 } else { k as usize + 1 }],
         item::RES_COAL => 150,
+        // REV-010 candidate: provisional, Austin sets values (ECON-006).
+        item::RES_CATALYST => CATALYST_PRICE,
         k if k < item::RES_FISH => ORE[(k - item::RES_INGOT) as usize] * 5 / 2,
         k => FISH[(k - item::RES_FISH) as usize % item::FISH],
     }

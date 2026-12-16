@@ -411,6 +411,7 @@
     {"def": 538, "key": "food-spiced-salmon", "name": "Spiced Salmon", "family": "Food", "slot": "food", "class": "other", "version": 1},
     {"def": 539, "key": "food-abyssal-fish-fillet", "name": "Abyssal Fish Fillet", "family": "Food", "slot": "food", "class": "other", "version": 1},
     {"def": 540, "key": "food-hunter-s-feast", "name": "Hunter's Feast", "family": "Food", "slot": "food", "class": "other", "version": 1},
+    {"def": 541, "key": "resource-divine-catalyst", "name": "Divine Catalyst", "family": "Resource", "slot": "resource", "class": "other", "version": 1},
     {"def": 544, "key": "tool-copper-pickaxe", "name": "Copper Pickaxe", "family": "Tool", "slot": "other", "class": "other", "version": 1},
     {"def": 545, "key": "tool-iron-pickaxe", "name": "Iron Pickaxe", "family": "Tool", "slot": "other", "class": "other", "version": 1},
     {"def": 546, "key": "tool-silver-pickaxe", "name": "Silver Pickaxe", "family": "Tool", "slot": "other", "class": "other", "version": 1},

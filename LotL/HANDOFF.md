@@ -4497,3 +4497,12 @@ pass and calendar eggs; protocol 123 appends `EggConfig::client_byte` to `S_WORK
 window lists only the eggs the Pet Sitter sells and the pass shows the capped egg. Tests
 `kernel/tests/egg_sources.rs`. Source list (Abyss last boss still guaranteed):
 [docs/egg-sources-rev011-2026-12-16.md](docs/egg-sources-rev011-2026-12-16.md).
+
+## 2026-12-16: S65 REV-010, the Divine Catalyst (candidate `--divine-catalyst`, off)
+
+New resource `item::RES_CATALYST` (kind 28, id 0x21D, items.json `resource-divine-catalyst`,
+icon `res/28` by `tools/import_catalyst_icon.py`); drops at `progression::CATALYST_X` (10) times
+rarity B's Divine chance (`catalyst_chance`, `World::roll_loot`); the forge's Divine step takes
+one (`EconConfig::forge_catalysts`); craft byte bit 3 tells the client (protocol 124). Tests
+`kernel/tests/divine_catalyst.rs`; measurement and screenshot:
+[docs/divine-catalyst-rev010-2026-12-16.md](docs/divine-catalyst-rev010-2026-12-16.md).
