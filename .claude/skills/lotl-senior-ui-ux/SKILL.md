@@ -12,6 +12,15 @@ Act as a senior game UI engineer, interaction designer, accessibility specialist
 4. Maintain UI_BACKLOG.md with stable IDs, original feedback, reproduction, severity, root cause, affected screens, acceptance criteria, status, commit and evidence. Never silently drop or close an issue. Record deferred and blocked work separately. Reconcile older notes at every handoff.
 5. Fix shared root causes before screen-specific symptoms. Work in small reviewable batches with before/after evidence. Avoid unrelated changes and preserve concurrent work.
 
+## Austin's production rules (2026-12-16 feedback; check every batch)
+- Windows: no coloured accent strip on top, no square shade/backdrop behind the rounded frame. The frame is the whole chrome.
+- No how-to, explanatory or placeholder text anywhere: no "Test build", no "Click X to...", no "Drag to a quick slot", no lore taglines, no second line under empty states. A label names a thing; it does not teach.
+- Tooltips describe the actual item. Every stack/code path maps to its real item (a Health Potion stack shows the potion, never "Crafting material"). Hover every item in every window and read the text.
+- A selected-item detail pane shows the full tooltip: name in rarity colour, type line, stats, description, price.
+- Text fits its container at every state: size status cells to the widest word they can show ("Claimed"), wrap long text, never let it cross a row or window edge.
+- One art family per icon set (gold packs, tabs, rewards). Never mix styles in one row; prefer the earlier consistent set over a new mixed one.
+- Before calling a batch done, render every window touched AND hover/select its items; a build or test pass is not evidence.
+
 ## Design system
 Use existing LotL palette and pixel art. Establish semantic tokens for surfaces, borders, text, rarity, success, warning, failure, focus, selection and disabled states. Derive spacing, typography, icon sizes, slot sizes, padding and button heights from a coherent scale (4 logical pixels is a candidate, not a mandate). Keep pixel sprites nearest-neighbor and aligned; keep text legible. Use consistent title bars, tabs, close buttons, content areas, footers and modal layering. Reserve bright accents for meaningful actions or rarity. Avoid excessive gradients, decoration, empty space and competing primary actions. Do not copy RotMG assets.
 

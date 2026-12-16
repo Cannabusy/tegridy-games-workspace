@@ -766,7 +766,6 @@ impl Front {
         let (px, py) = ((w - pw) / 2, ((h - ph) / 2 + 40).max(150));
         title(c, art, w / 2, py - 128, now);
         skin::panel(c, px, py, pw, ph);
-        c.fill(px, py, pw, 2, ACCENT);
 
         // Two tabs: sign in, or make an account.
         for (i, label) in ["Sign in", "Create account"].iter().enumerate() {
@@ -851,7 +850,7 @@ impl Front {
         if button(c, &art.body, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
             self.submit_login(now);
         }
-        let note = if self.creating { "Name: 3-16 letters or digits. Password: 6 or more characters." } else { "New here? Create an account above." };
+        let note = if self.creating { "Name: 3-16 letters or digits. Password: 6 or more characters." } else { "" };
         c.text(&art.small, px + (pw - art.small.width(note)) / 2, y + 60, note, MUTE);
         message(c, art, w / 2, py + ph + 16, &self.error, &self.notice);
     }
@@ -1260,8 +1259,6 @@ fn title(c: &mut Canvas, art: &Art, cx: i32, y: i32, now: f64) {
     }
     let name = "LAND OF THE LOST";
     c.label(&art.title, cx - art.title.width(name) / 2, y + 22, name, FROST);
-    let sub = "Every portal leads into the unknown.";
-    c.label(&art.small, cx - art.small.width(sub) / 2, y + 104, sub, SOFT);
 }
 
 /// The loading screen, in the launcher splash's style: the turning portal and the game's name

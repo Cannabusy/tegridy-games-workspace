@@ -712,8 +712,6 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 680, 566);
     let hover = inside(ev, x, y, w, h);
     let closed = crate::ui::window(c, art, ev, x, y, w, h, "Pets", crate::ui::PETS);
-    let where_ = if at_sitter { "At the incubator" } else { "Visit the incubator in your hideout to buy, hatch and train" };
-    c.text(small, x + 70, y + 16, where_, if at_sitter { HAZE } else { MUTE });
     crate::ui::title_note(c, art, x, y, w, &format!("{} gold", lw_shared::item::short_gold(gold as i64)), RESIN);
     let mut act = None;
     if closed {
@@ -788,7 +786,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         }
     } else {
         // Empty state: centred, short.
-        let (a, b) = ("No pets yet", "Hatch an egg in the incubator.");
+        let (a, b) = ("No pets yet", "");
         c.text(body, dx + (dw - body.width(a)) / 2, dy + dh / 2 - 22, a, SOFT);
         c.text(small, dx + (dw - small.width(b)) / 2, dy + dh / 2 + 4, b, MUTE);
     }
