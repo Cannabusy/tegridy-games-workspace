@@ -4058,3 +4058,46 @@ had art; other classes had the same gap. Branch `p121a/fx`, client and content o
   at its top (most common: nothing drawn on cast for self-buffs and forms, enemy statuses not
   shown on the enemy, devices vanishing with no expiry effect, Druid forms with no form skin,
   Bolt Case with no item icon).
+
+### S58 part 3 (2026-12-16, Austin: "we have sprites for all of these ability spawns")
+
+Merged to main with parts 1 and 2. Client and content only, protocol 121 unchanged.
+
+- Decoy (Mirror Step) is now a small Hideout training dummy (mannequin 1, 0.95 tiles), as Austin
+  asked. Sentry turret is the mounted ballista turret from SmallScaleInt's 2D Fantasy Dungeon
+  pack (`Animations/Traps/Turret1`, eight facings; source frames in `art-src/small/turret/`); it
+  turns to the nearest enemy in its reach (client-side pick: `Prop::facings`,
+  `Prop::facing_frame`, `render.rs` Device arm). The old rusty pipe gun is no longer used
+  (`import_small.py` no longer writes `dv-turret`). Searched every zip and upload for a modern
+  sentry/gun turret: none exists; this is the only turret sprite in Austin's packs.
+- New PVFX (CC0) effects, `tools/import_vfx.py` `BURST_FX`, `STATUS_FX`, `GONE`
+  (`--only effects`): a device going plays its index "gone" burst (`VfxKind::Gone`, puff for
+  summons/decoy/trap, wreck for turret/drones, dispel for auras; bombs keep their explosion);
+  steps (Witch blink, Samurai dash) show start/end bursts for you and for other players, and a
+  step of your own no longer counts as a portal (no warp beam, entities and shots kept:
+  `game::step_reach`, `step_fx`); Speedy, Invisible, Damaging, Berserk taking hold on you and a
+  form change each play a burst; stunned enemies show the stun-stars art; you show haste at your
+  feet while Speedy, a shield bubble while Warded, a shimmer while Invisible.
+- Druid forms wear skins: Wolf `grey-wolf`, Bear `beast-brown-bear`, Hawk `sky-predator`
+  (`world.json` forms). Only you see your form: other players' forms are not on the wire.
+- Matrix now: 40 PLACEHOLDER (was 86). Left: enemy statuses other than Stunned, and other
+  players' statuses (protocol 121 does not send them; needs a protocol change), and 4 abilities
+  with no item icon (Bolt Case and others: waiting on Austin's art).
+- Tests: `cargo test --release --workspace`; `device_art_tests`, `fx_matrix` (regenerated).
+
+## 2026-12-16: Requirements register (amendment A §1)
+
+- New `docs/requirements-register.md`: the permanent traceability register Austin asked for in
+  `docs/DIRECTIVE-AMENDMENT-P121-A.md` §1. 225 rows in areas DOC, PROC, STAB, PERSIST, CLIENT, BUG,
+  NET, FX, LOOT, PET, GATH, CRAFT, UPG, ECON, RES, MKT, MON, BENCH, CLASS, DUNG, EDIT, CONTENT,
+  UI, DEPLOY, LORE, each with source, priority (A §9 P0-P4), status, files, commit, acceptance,
+  verification, evidence, limits, dependencies and state; a map of every A and P121 section to
+  rows; 13 recorded conflicts with precedence; 18 superseded rulings.
+- Counts: Done 88, Partial 45, Open 86, Experimental-off 3, Deferred 2, Superseded 1.
+- Findings while checking code by grep: aim assist defaults to on (`ui.rs` Settings), against
+  Register 3 K (STAB-011); forge rarity upgrades cost raw ore only, not ingots (CRAFT-001/002);
+  residents still get daily gold (RES-001); gold pouches still drop (ECON-010);
+  `unresolved_decisions.md` item 29 and `proposed_changes_and_migrations.md` item 8 are stale.
+- Docs only; no code or content changed. FX and economy work on `p121a/fx` and `p121a/econ`
+  is recorded as Open (in progress) until merged with evidence.
+- Every session: update the register in the same commit as the work; nothing Done without evidence.

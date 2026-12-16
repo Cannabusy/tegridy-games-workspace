@@ -91,6 +91,10 @@ portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deploye
 **Ability physical objects (S58, 2026-12-16, branch `p121a/fx`, protocol 121 unchanged):**
 thrown grenades, bombs, decoys, summoned spirits and boss eyes drawn as the things themselves
 (upright art over their ground ring); a grenade on its fuse shows its blast reach filling.
+Part 3: the decoy is a small training dummy, the Sentry a ballista turret that turns to its
+target; devices puff, wreck or dispel as they go; steps and dashes, buffs taking hold and form
+changes have effects; stun stars, haste, shield and cloak art; Druid forms have skins. Left:
+enemy and other players' statuses (need protocol), 4 missing item icons.
 See [fx-coverage-matrix.md](fx-coverage-matrix.md). Not deployed.
 
 **Phase A stability, part 2 (S57, 2026-12-16, branch `p121/phase-a`, protocol 121 unchanged):**

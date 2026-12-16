@@ -329,6 +329,18 @@ at the bottom middle): snare-trap = the traps pack's large bear trap (still), tu
 gun (6 frames), mine = the mine drone idle (3 frames), seeker = the electric drone charging
 (4 frames). Sources in `art-src/small/`.
 
+S58 (2026-12-16): physical objects, see [fx-coverage-matrix.md](fx-coverage-matrix.md). Austin
+asked for the decoy as a small training dummy and a real turret: decoy = `props/dummies/
+mannequin1-idle.png` (ours); turret = SmallScaleInt "2D Fantasy Dungeon" `Animations/Traps/
+Turret1/CB1-8.png` (8 facings, licence: use in games allowed, no redistribution as assets;
+copied to `art-src/small/turret/`), replacing the traps pack's rusty gun. Effects added from
+PVFX Foundry (CC0, Austin's 2d-art `effects.zip`, same pack): impacts/death-poof,
+explosions/small-explosion, arcane/dispel, arcane/blink-out, arcane/teleport-in,
+smoke/dash-dust, movement/air-dash-burst, wind/air-burst, smoke/smoke-bomb, status/berserk,
+nature/nature-cast, status/stun-stars, status/haste, scifi/cloak-shimmer (plus
+status/power-up-aura and holy/shield-bubble again) as `props/fx-*.png` and `props/sf-*.png`.
+The list below is from 2026-12-14 and is out of date: every device now has art.
+
 Still drawn as markers (no fitting art picked yet): decoy, frag-grenade, bomblet, cluster-bomb, fire-bomb, swarmling, guardian, leech-wisp,
 sentinel-eye, containment-control, observatory-instrument, set-phantom-blades, set-echo,
 set-war-cry, set-retaliation, set-moon-slash, set-exile-cut, set-overkill, secondary-*.

@@ -5,6 +5,8 @@ built, shipped and run, which rules Austin has set, and what is done, in progres
 Read this folder before starting any work on the game, so nothing gets missed, forgotten or done
 twice.
 
+**Requirements: [requirements-register.md](requirements-register.md) is the permanent register (2026-12-16, Amendment A); keep it current with every commit.**
+
 **Current state (2026-12-15): content frozen** for the consolidated balancing and economic
 audit, at protocol 119, after the Protocol 107 completion review work and the dungeon branch
 (danger 1-20) were integrated into `main`. What is built and measured is listed in
