@@ -1260,6 +1260,10 @@ fn main() {
             for req in stations.frame(&mut canvas, &art, g, &ev, view_w, now) {
                 g.trade_req(link, &req);
             }
+            // DR-02: the Market opened (or its History was clicked): ask for the player's fills.
+            if std::mem::take(&mut stations.want_history) {
+                g.action(link, ACT_MARKET_HISTORY, 0, 0);
+            }
             // The hub's Shop tab: the gold packs, drawn in the hub's content area.
             if let Some(rect) = journeys.shop_rect {
                 for req in stations.gold_panel(&mut canvas, &art, &ev, rect) {

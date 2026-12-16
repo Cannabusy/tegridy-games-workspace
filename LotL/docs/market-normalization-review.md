@@ -205,9 +205,11 @@ when the world sends `market_rarity`):
 - checked end to end on a local server with the flag on: list (enchanted Rare), abort and
   collect (back as Rare), buy and collect (Rare), and the Rare book trading while the others
   stay at their own guides. Shots in project files previews/dr02/.
-- Not built: a per-player trade history list. The server logs trades (market-trades.tsv with
-  the rarity column) but sends the client only the quote's last price and volume, so a history
-  view needs a new server message (stream A review).
+- History: once stream A added `S_MARKET_HISTORY` (af45792), the footer of the offer slots got
+  a History button that opens the player's last 20 fills, newest first. Each fill shows when,
+  bought or sold, the item, its rarity, the quantity, the price each and the total. The client
+  asks for the fills (`ACT_MARKET_HISTORY`) when the Market opens and when History is clicked.
+  Checked with a real fill; the fills were still there after logging back in.
 - Found: `exchange.buy_room` subtracts from `NO_LIMIT` for gear with no buy limit, so the quote
   says 4294967293 after one buy. The client now shows "none" for anything near `NO_LIMIT`; the
   server-side fix is the economy thread's.

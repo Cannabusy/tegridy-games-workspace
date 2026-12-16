@@ -5279,3 +5279,14 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   numbers as annotations. Austin sends his own startup.log.
 - UX-102 (enemy statuses on the wire) needs no 127 change: protocol 122's snapshot status
   marks already carry them (FX-002, S58). The UI backlog row is stale.
+
+## 2026-12-16: DR-02 Market history view (stream C)
+
+- trade.rs: a History button in the Market slots footer and a `Mode::History` table showing the
+  last 20 fills (when, bought or sold, item, rarity, qty, each, total), newest first, from
+  `Game::market_history`. `Trade::want_history` makes main send `ACT_MARKET_HISTORY` when the
+  Market opens or History is clicked. All of it only with the `market_rarity` flag on.
+- Verified on a local server with `--market-rarity` added for the run only: a real fill showed
+  up and was still there after logging back in; an account with no trades shows the empty state.
+- UX-102 is now partly fixed: statuses are on the wire and drawn. A shot of a mark on a live
+  enemy is still needed (see UI_BACKLOG).
