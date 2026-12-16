@@ -5265,6 +5265,13 @@ change and no protocol bump. One additive save field (`bags=`) and two optional 
   unchanged): list, abort, collect, buy, collect, rarity books valued apart. Flag off renders
   as before. Shots: project files previews/dr02/. lw-client tests 40 passed.
 
+## 2026-12-16: CD-02 sized from DR-12's measured clear rates; boss-loot recommendation
+
+`ut_sources.py` now sizes each home row from the dungeon's measured clear rate (DR-12 after the
+piercing fix, mixed eight) and reports a mixed four beside it. docs/continuation-stream-b
+"Update 20:00 UTC" gives the combined recommendation for the boss-gear gap: (b+c), supply-neutral.
+Nothing live changes.
+
 ## 2026-12-16: Stream B, continuation directive CD-02 to CD-05 (candidates; telemetry ships)
 
 See docs/continuation-stream-b-2026-12-16.md.
