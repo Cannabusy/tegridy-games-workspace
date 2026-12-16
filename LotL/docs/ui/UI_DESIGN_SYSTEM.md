@@ -62,6 +62,8 @@ quantity stepper, confirmation dialog, empty state, shared `wrap`/`clock` helper
 
 - An action button says the verb ("Craft", "Raise to Rare", "Upgrade to tier 2"). What it
   needs sits beside or under it in a requirements block, read from the same data the server
-  checks (`lw_shared::workshop`, the pack). Never invent a cost.
+  checks: `g.workshop.econ` (the server's active crafting config, sent in S_WORKSHOP) for
+  forge, bench, upgrade, blueprint and scrap costs; `lw_shared::workshop` for tools, brews,
+  cooks, smelt and enchant; the pack for owned counts. Never invent a cost.
 - Destroying something takes two presses (Scrap: "Scrap" then "Confirm scrap").
 - Long text gets its own bounded box that scrolls; headers and actions stay put.
