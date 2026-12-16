@@ -2589,11 +2589,25 @@ impl World {
             let crafting = matches!(cmd, Command::Workshop { .. } | Command::Upgrade | Command::Craft { .. });
             let held = |w: &World| w.chars.get(id as usize).map_or(0, |c| c.pack.iter().filter(|&&g| g != 0).count() as u64 + c.inv[HERB] as u64 + c.inv[ORE] as u64 + c.inv[ESSENCE] as u64);
             let had = if crafting { held(self) } else { 0 };
+            // ECON-012: a pack item used up by using it (not an egg, which moves to the basket),
+            // and gear listed with its rarity or enchantments wiped.
+            let use_slot = match cmd {
+                Command::UseItem { slot } => self.chars.get(id as usize).and_then(|c| c.pack.get(slot as usize).copied()).filter(|&g| g != 0 && item::item(g).is_some_and(|it| it.egg_rarity().is_none())).map(|g| (slot, g)),
+                _ => None,
+            };
+            let wiped = match cmd {
+                Command::Offer { code, buy: false, .. } if code != town::plain(code) && item::item(code).is_some_and(|it| it.slot <= item::RING) => Some(self.live_sells(id)),
+                _ => None,
+            };
             self.apply(id, cmd);
             self.sync_stock(id);
             let (made, removed, traded) = (self.ledger.gold_minted - before.0, self.ledger.gold_burned - before.1, (self.exchange.traded.0 - before.2 .0, self.exchange.traded.1 - before.2 .1));
             let used = if crafting { had.saturating_sub(held(self)) } else { 0 };
+            let consumed = use_slot.is_some_and(|(slot, g)| self.chars.get(id as usize).is_some_and(|c| c.pack.get(slot as usize) != Some(&g)));
+            let normalized = wiped.is_some_and(|n| self.live_sells(id) > n);
             if let Some(e) = self.econ_of(id) {
+                e.consumed += consumed as u64;
+                e.normalized += normalized as u64;
                 e.gold_made += made;
                 e.gold_removed += removed;
                 e.market_units += traded.0;
@@ -3660,6 +3674,7 @@ impl World {
                     }
                     // Coins left on the ground (a permadeath's) go with the bag.
                     self.ledger.gold_burned += bag_coins(&self.bags[i]);
+                    self.bag_gear_destroyed(i);
                     let (owner, eggs) = (self.bags[i].owner, pet_econ::eggs_in(self.bags[i].items.iter()));
                     self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
                     self.bags.swap_remove(i);
@@ -5503,6 +5518,7 @@ impl World {
         if self.bags.iter().filter(|b| b.owner == owner).count() >= BAGS_PER_OWNER {
             if let Some(oldest) = (0..self.bags.len()).filter(|&i| self.bags[i].owner == owner).min_by_key(|&i| self.bags[i].expires) {
                 self.ledger.gold_burned += bag_coins(&self.bags[oldest]);
+                self.bag_gear_destroyed(oldest);
                 let eggs = pet_econ::eggs_in(self.bags[oldest].items.iter());
                 self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
                 self.bags.swap_remove(oldest);

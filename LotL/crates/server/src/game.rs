@@ -332,11 +332,18 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // The economy by character mode (`lw_kernel::world::econ`): the running counters, every ten
     // minutes, one line per mode with the time. Rates per hour are differences between lines.
     let econ_path = cfg.data.join("economy.tsv");
+    // The egg and pet columns (`pet_econ.rs`, S46) come after `econ.rs`'s.
+    let econ_header = format!("unix_time\tworld_secs\t{}\t{}", lw_kernel::world::econ::COLUMNS.join("\t"), lw_kernel::world::pet_econ::PetEcon::header());
+    // A file written with other columns (ECON-012 appended some) is set aside whole, so no file
+    // ever mixes two layouts: `economy.tsv.<unix time>` keeps the old history as it was.
+    let first = std::fs::read_to_string(&econ_path).ok().and_then(|t| t.lines().next().map(str::to_string));
+    if first.is_some_and(|f| f != econ_header) {
+        let _ = std::fs::rename(&econ_path, cfg.data.join(format!("economy.tsv.{}", unix_now())));
+    }
     let econ_new = !econ_path.exists();
     let econ_log = persist::appender(econ_path);
     if econ_new {
-        // The egg and pet columns (`pet_econ.rs`, S46) come after `econ.rs`'s.
-        let _ = econ_log.send(format!("unix_time\tworld_secs\t{}\t{}\n", lw_kernel::world::econ::COLUMNS.join("\t"), lw_kernel::world::pet_econ::PetEcon::header()));
+        let _ = econ_log.send(format!("{econ_header}\n"));
     }
     // The residents' economy (`lw_kernel::world::watch`, S48): one line every ten minutes, apart
     // from the players' modes; and the abuse signals, each as it is raised. Logging only.

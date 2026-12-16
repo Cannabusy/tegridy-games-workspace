@@ -4532,6 +4532,14 @@ dispatched with the approved economy (server.args) and effects work. UI-005 stay
 - Text fonts' word space is at least 5/18 of the line height ("4.4 tiles").
 - Not deployed.
 
+## 2026-12-16: S69 ECON-012, item lifecycle columns in economy.tsv
+
+Six columns appended after `calendar_gold` (`econ::COLUMNS` 24): held_carried, held_bank,
+held_escrow (`World::gear_where`), consumed (pack items used up by `UseItem`; eggs not), destroyed
+(worn gear in unopened bags that expire or are pushed out, `bag_gear_destroyed`), normalized (gear
+listed with rarity or enchantments wiped). The server moves an `economy.tsv` with an older header
+aside to `economy.tsv.<unix time>`. Tests `kernel/tests/item_lifecycle.rs`. Logging only.
+
 ## 2026-12-16: S69 ECON-005, value per active hour by activity (report)
 
 [docs/profitability-econ005-2026-12-16.md](docs/profitability-econ005-2026-12-16.md), from the new

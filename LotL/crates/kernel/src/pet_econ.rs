@@ -423,7 +423,7 @@ impl World {
 
     /// The lines for `economy.tsv` with this module's columns appended (`PetEcon::extend_lines`).
     pub fn economy_lines(&self, lead: &str) -> String {
-        let base = self.econ.lines(lead, self.gear_held());
+        let base = self.econ.lines(lead, self.gear_held(), self.gear_where());
         self.pet_econ.extend_lines(&base, lead, &self.egg_stock())
     }
 }

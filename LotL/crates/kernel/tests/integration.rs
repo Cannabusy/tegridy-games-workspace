@@ -572,7 +572,7 @@ fn the_economy_is_counted_by_mode_and_testers_are_left_out() {
     let (soft, hard) = (w.econ.by[SOFTCORE], w.econ.by[PERMADEATH]);
     assert!(soft.gold_made > before.by[SOFTCORE].gold_made && soft.kills == 1 && soft.deaths == 1 && soft.lost_to_death >= 2 && soft.played_secs >= 2, "{soft:?}");
     assert_eq!(hard, before.by[PERMADEATH], "nothing of it is on the other mode's line");
-    println!("{}", w.econ.lines("", w.gear_held()));
+    println!("{}", w.econ.lines("", w.gear_held(), w.gear_where()));
     // A tester: god mode or the free shop marks the character, and nothing counts after.
     let (mut w, id, _, _) = doomed(false);
     w.mark_tester(id);

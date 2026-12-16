@@ -42,9 +42,9 @@ Recount with the script in note 2 of DOC when rows change.
 | P0 | 57 | 10 | 1 | 0 | 0 | 0 | 68 |
 | P1 | 49 | 9 | 6 | 3 | 0 | 0 | 67 |
 | P2 | 12 | 6 | 19 | 0 | 0 | 0 | 37 |
-| P3 | 12 | 15 | 21 | 2 | 1 | 1 | 52 |
+| P3 | 13 | 14 | 21 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **134** | **46** | **51** | **5** | **2** | **1** | **239** |
+| **All** | **135** | **45** | **51** | **5** | **2** | **1** | **239** |
 
 Most important open or partial work (A §9 order): FX-002, LOOT-001, LOOT-002, GATH-001,
 CRAFT-001, CRAFT-002, RES-001, STAB-003, PERSIST-008.
@@ -352,7 +352,7 @@ Notes:
 | ECON-009 | Currency issuance: gold primary, 1M gold about $1; all values provisional | P121 §15; D1339 Gold; MEM 2026-12-15 | P3 | Done | town::GOLD_SCALE | - | Scale in code | grep | LMEM 2026-12-12 coin item 250 | Values provisional | - | active |
 | ECON-010 | Replace renewable gold pouches with dungeon-only coin stacks; keep existing pouches | P121 §16 | P3 | Experimental-off | progression.rs `DUNGEON_COINS`, world.rs `roll_loot` | S69 | Disabled candidate; pouches kept | Test | `--dungeon-coins` (off): no kill pouches; the clearing boss of an ordinary dungeon gives each player a personal §16 coin roll (34,500 expected at D20), no luck, mode currency multiplier, minted into the ledger in the bag; `kernel/tests/dungeon_coins.rs` 3 passed; measured 1.4-5x the stage gold targets from danger 7 with 5 min between clears ([dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md)) | Table numbers vs gold targets (Austin, ECON-025); bags not saved across restarts; enemy coin tables not built | - | active |
 | ECON-011 | Currency accounting: creation, transfer, removal by wallet type | P121 §36; CR C2, C3 | P3 | Partial | kernel econ.rs, economy.tsv | - | Every listed flow separate | Read TSV columns | Telemetry by mode, admin apart (CR #5), calendar gold (S12), tax burn (S13), admin gold (S11) | Human vs resident vs sequestered split partly (S48) | - | active |
-| ECON-012 | Item lifecycle accounting (generated, held, listed, destroyed) | P121 §37 | P3 | Partial | kernel econ | - | All listed counts | Read TSV | Destroyed items in telemetry (S7) | Others | - | active |
+| ECON-012 | Item lifecycle accounting (generated, held, listed, destroyed) | P121 §37 | P3 | Done | kernel econ.rs, economy.tsv | S69 | All listed counts | Read TSV | Every §37 count has a column: gear_dropped; held_carried / held_bank / held_escrow (new) and residents' gear_held; consumed, destroyed, normalized (new); used_in_crafting; lost_to_death; admin line; restored has no procedure to count. `kernel/tests/item_lifecycle.rs` 4 passed; old-layout economy.tsv moved aside on start ([economy-config.md](economy-config.md)) | Consumed counts pack use only (quick-slot potions not); resident line lacks the three new counters | - | active |
 | ECON-013 | Configurable economy simulation, population scenarios, short and long term | P121 §38 | P3 | Open | tools | - | Simulation runs scenarios | Run | gold-generation-model.md is a model, not a simulation | - | ECON-001 | active |
 | ECON-014 | Administrative economy dashboard (reporting infrastructure) | P121 §39 | P3 | Open | - | - | Reports listed in §39 | Review | - | Conflict C4 | ECON-011 | active |
 | ECON-015 | Comprehensive economic audit from latest source | P121 §40 | P3 | Open | tools/audit-export | - | Audit covers §40 list | Read | Package a3bdb64 is the last | Rebuild at 8bf5ec9+ (HP) | ECON-006 | active |

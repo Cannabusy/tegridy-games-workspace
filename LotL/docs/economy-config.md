@@ -56,6 +56,16 @@ minutes, one line per mode: `unix_time, world_secs, mode`, then
 | gathered | Units taken from veins and fishing spots |
 | gear_held | Item supply now: gear worn, carried and banked by the mode's characters in this world |
 | calendar_gold | The part of `gold_made` the login calendar paid (counted since 2026-12-14; finding 1) |
+| held_carried, held_bank, held_escrow | ECON-012 (2026-12-16): where `gear_held` is (worn or carried, bank), and gear the Market holds for the mode's sell offers |
+| consumed | ECON-012: pack items used up by using them (potions, elixirs, food, pouches, plans); an egg moved to the basket is not |
+| destroyed | ECON-012: worn gear in a loot bag that expired or was pushed out unopened (coins in it are burned in the ledger, as before) |
+| normalized | ECON-012: gear listed on the Market with its rarity or enchantments wiped (`town::plain`) |
+
+The six ECON-012 columns come after `calendar_gold` and before the egg and pet columns. A server
+that finds `economy.tsv` with another header moves it aside to `economy.tsv.<unix time>` and starts
+a new file, so no file mixes two layouts. Items held by residents are on the resident line
+(`economy-residents.tsv`, `gear_held`). Items introduced by admin tools are the `admin` line.
+There is no restoration procedure yet, so nothing is counted as restored.
 
 After the two mode lines comes an `admin` line: admin gold in `gold_made`, admin-made items in
 `gear_dropped`, every other column 0. They are in the ledger and never in a mode's counters.

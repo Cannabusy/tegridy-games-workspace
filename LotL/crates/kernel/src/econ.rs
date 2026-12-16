@@ -44,6 +44,13 @@ pub struct Counts {
     pub gathered: u64,
     /// The part of `gold_made` the login calendar paid (it pays outside `World::step`).
     pub calendar_gold: i64,
+    /// Item lifecycle (P121 §37, ECON-012): pack items used up by using them (potions,
+    /// elixirs, food, pouches, plans; an egg moved to the basket is not), worn gear destroyed
+    /// in a loot bag that expired or was pushed out unopened, and gear listed on the Market
+    /// with its rarity or enchantments wiped (`town::plain`).
+    pub consumed: u64,
+    pub destroyed: u64,
+    pub normalized: u64,
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
@@ -55,21 +62,28 @@ pub struct Econ {
     pub admin_items: u64,
 }
 
-pub const COLUMNS: [&str; 18] = ["mode", "played_secs", "levels", "kills", "gold_made", "gold_removed", "gear_dropped", "rare_dropped", "lost_to_death", "used_in_crafting", "deaths", "clears", "clear_secs", "market_units", "market_gold", "gathered", "gear_held", "calendar_gold"];
+pub const COLUMNS: [&str; 24] = [
+    "mode", "played_secs", "levels", "kills", "gold_made", "gold_removed", "gear_dropped", "rare_dropped", "lost_to_death", "used_in_crafting", "deaths", "clears", "clear_secs", "market_units", "market_gold", "gathered", "gear_held", "calendar_gold",
+    // ECON-012 (appended): where the players' gear is now (worn or carried, in the bank, held
+    // by the Market for their sell offers), then the lifecycle counters.
+    "held_carried", "held_bank", "held_escrow", "consumed", "destroyed", "normalized",
+];
 
 impl Econ {
     /// One line per mode, tab-separated, in `COLUMNS` order after whatever `lead` is, then an
     /// `admin` line (admin gold as `gold_made`, admin items as `gear_dropped`, the rest 0).
-    /// `held` is the item supply now (`World::gear_held`).
-    pub fn lines(&self, lead: &str, held: [u64; 2]) -> String {
+    /// `held` is the item supply now (`World::gear_held`), `at` where it is (`World::gear_where`:
+    /// carried, bank, Market escrow).
+    pub fn lines(&self, lead: &str, held: [u64; 2], at: [[u64; 3]; 2]) -> String {
         let mut out = String::new();
         for (m, c) in self.by.iter().enumerate() {
             out += &format!(
-                "{lead}{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
-                MODE_NAMES[m], c.played_secs, c.levels, c.kills, c.gold_made, c.gold_removed, c.gear_dropped, c.rare_dropped, c.lost_to_death, c.used_in_crafting, c.deaths, c.clears, c.clear_secs, c.market_units, c.market_gold, c.gathered, held[m], c.calendar_gold
+                "{lead}{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+                MODE_NAMES[m], c.played_secs, c.levels, c.kills, c.gold_made, c.gold_removed, c.gear_dropped, c.rare_dropped, c.lost_to_death, c.used_in_crafting, c.deaths, c.clears, c.clear_secs, c.market_units, c.market_gold, c.gathered, held[m], c.calendar_gold,
+                at[m][0], at[m][1], at[m][2], c.consumed, c.destroyed, c.normalized
             );
         }
-        out += &format!("{lead}admin\t0\t0\t0\t{}\t0\t{}\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n", self.admin_gold, self.admin_items);
+        out += &format!("{lead}admin\t0\t0\t0\t{}\t0\t{}\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\t0\n", self.admin_gold, self.admin_items);
         out
     }
 }
@@ -116,6 +130,36 @@ impl World {
             out[c.soft as usize] += (c.equip.iter().filter(gear).count() + c.pack.iter().filter(gear).count() + self.vaults[c.id as usize].iter().filter(gear).count()) as u64;
         }
         out
+    }
+
+    /// Where the players' worn gear is now, by mode: worn or carried, in the bank, and held by
+    /// the Market for their sell offers (ECON-012). The first two sum to `gear_held`.
+    pub fn gear_where(&self) -> [[u64; 3]; 2] {
+        let gear = |g: &Gear| item::item(*g).is_some_and(|it| it.slot <= item::RING);
+        let mut out = [[0; 3]; 2];
+        for c in self.chars.iter().filter(|c| c.kind == Kind::Visitor && !c.tester) {
+            let m = &mut out[c.soft as usize];
+            m[0] += (c.equip.iter().filter(|g| gear(g)).count() + c.pack.iter().filter(|g| gear(g)).count()) as u64;
+            m[1] += self.vaults[c.id as usize].iter().filter(|g| gear(g)).count() as u64;
+            m[2] += self.exchange.offers.get(c.id as usize).map_or(0, |os| os.iter().filter(|o| o.code != 0 && !o.buy && gear(&o.code)).map(|o| o.held_items() as u64).sum());
+        }
+        out
+    }
+
+    /// How many sell offers `id` has standing (ECON-012: did an offer go up).
+    pub(super) fn live_sells(&self, id: u32) -> usize {
+        self.exchange.offers.get(id as usize).map_or(0, |os| os.iter().filter(|o| o.code != 0 && !o.buy).count())
+    }
+
+    /// Bag `i` is about to go unopened (expired, or pushed out by a newer one): its worn gear
+    /// is destroyed, counted for its owner (ECON-012).
+    pub(super) fn bag_gear_destroyed(&mut self, i: usize) {
+        let (owner, n) = (self.bags[i].owner, self.bags[i].items.iter().filter(|&&g| item::item(g).is_some_and(|it| it.slot <= item::RING)).count() as u64);
+        if n > 0 {
+            if let Some(e) = self.econ_of(owner) {
+                e.destroyed += n;
+            }
+        }
     }
 
     /// Once a second: time played, by mode.

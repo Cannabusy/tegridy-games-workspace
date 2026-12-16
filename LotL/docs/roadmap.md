@@ -92,6 +92,9 @@ built monster sprites are held to a budget (`LOTL_SPRITE_MB`, default 1024 MB); 
 for a while are let go and built again when next met; a dungeon's monsters are built as its
 portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deployed.
 
+**Item lifecycle telemetry (S69, 2026-12-16, ECON-012):** economy.tsv counts where gear is held
+and what is consumed, destroyed or listed plain. See [economy-config.md](economy-config.md).
+
 **Profitability by activity (S69, 2026-12-16, ECON-005, report):** combat past danger 4 is far
 above P121 §17 at guide prices; gathering near it. See
 [profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md).
