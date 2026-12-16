@@ -338,6 +338,9 @@ status/poisoned, status/frozen-chill, arcane/time-stop, status/petrified, status
 holy/divine-beam (was the older Holy Nova / Dark Spell / Heaven's Fury sheets). Bolt Case
 icons 0-6 = craftpix-net-912769 arrow-and-bolt icons Icon26, 28, 30, 35, 37, 39, 42.
 
+Bleeding (2026-12-16, FX-010): `sf-bleeding` = `tools/compose_bleeding.py` (PVFX status/bleeding
+drips 1.5x + impacts/blood-splat spurt twice a loop) -> art-src/vfx/pvfx/status/bleeding-pulse.
+
 Sentry turrets (2026-12-16): `art-src/turrets/austin-ai-turrets.png` (Austin's AI sheet, 36
 types x 8 views) -> `tools/slice_turrets.py` (PICKS: which view is which facing; the sheet's
 labels are wrong) -> `art-src/turrets/<name>/f0-7.png` -> `import_vfx.py` OBJECTS ->
