@@ -17093,6 +17093,30 @@
           "gain": 1
         }
       ]
+    },
+    {
+      "id": "form-wolf",
+      "rig": "grey-wolf",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/grey-wolf",
+          "tint": "#FFE6A8",
+          "gain": 1.4
+        }
+      ]
+    },
+    {
+      "id": "form-bear",
+      "rig": "beast-brown-bear",
+      "scale": 1,
+      "layers": [
+        {
+          "folder": "chars/beast-brown-bear",
+          "tint": "#FFD898",
+          "gain": 3.0
+        }
+      ]
     }
   ]
 }

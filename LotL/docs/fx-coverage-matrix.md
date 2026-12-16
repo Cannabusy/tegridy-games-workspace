@@ -7,7 +7,7 @@ PLACEHOLDER: nothing fitting is drawn. PROCEDURAL: shapes drawn in code stand in
 (a cast ring, impact sparks, a status pulse). Telegraphs (reach, blast and warning rings)
 are geometric on purpose and are kept (amendment section 8).
 
-Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
+Totals: 88 abilities, 84 PLACEHOLDER stage entries, 96 PROCEDURAL.
 
 ## Remaining placeholders, most common first
 
@@ -23,12 +23,12 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 | 5 | status: Weak on enemies: (not shown on the enemy) |
 | 4 | icon: no item icon |
 | 4 | status: Exposed on enemies: (not shown on the enemy) |
-| 3 | form: no form skin |
 | 3 | status: Armor Broken on enemies: (not shown on the enemy) |
 | 3 | status: Bleeding on enemies: (not shown on the enemy) |
 | 3 | status: Paralyzed on enemies: (not shown on the enemy) |
 | 2 | status: Invisible on self: (not shown in the world) |
 | 2 | status: Poisoned on enemies: (not shown on the enemy) |
+| 1 | form: no form skin |
 | 1 | status: Inspired on allies: (not shown in the world) |
 | 1 | status: Speedy on allies: (not shown in the world) |
 | 1 | status: Stasis on enemies: (not shown on the enemy) |
@@ -518,10 +518,10 @@ Totals: 88 abilities, 86 PLACEHOLDER stage entries, 96 PROCEDURAL.
 |---|---|---|---|
 | Wolf Form (base) | Charm | icon | Charm item icons |
 |  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | form | PLACEHOLDER: no form skin |
+|  |  | form | form wolf (skin 201) |
 | Bear Form (the Bear) | Charm | icon | Charm item icons |
 |  |  | cast | PLACEHOLDER: nothing drawn when cast |
-|  |  | form | PLACEHOLDER: no form skin |
+|  |  | form | form bear (skin 202) |
 | Hawk Form (the Hawk) | Charm | icon | Charm item icons |
 |  |  | cast | PLACEHOLDER: nothing drawn when cast |
 |  |  | form | PLACEHOLDER: no form skin |

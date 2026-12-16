@@ -90,7 +90,8 @@ portal comes near. See [phase-a-stability.md](phase-a-stability.md). Not deploye
 
 **Ability physical objects (S58, 2026-12-16, branch `p121a/fx`, protocol 121 unchanged):**
 thrown grenades, bombs, decoys, summoned spirits and boss eyes drawn as the things themselves
-(upright art over their ground ring); a grenade on its fuse shows its blast reach filling.
+(upright art over their ground ring); a grenade on its fuse shows its blast reach filling;
+the Druid's Wolf and Bear forms show the animal.
 See [fx-coverage-matrix.md](fx-coverage-matrix.md). Not deployed.
 
 **Phase A stability, part 2 (S57, 2026-12-16, branch `p121/phase-a`, protocol 121 unchanged):**

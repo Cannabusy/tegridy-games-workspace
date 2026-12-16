@@ -4058,3 +4058,10 @@ had art; other classes had the same gap. Branch `p121a/fx`, client and content o
   at its top (most common: nothing drawn on cast for self-buffs and forms, enemy statuses not
   shown on the enemy, devices vanishing with no expiry effect, Druid forms with no form skin,
   Bolt Case with no item icon).
+- Druid forms: Wolf and Bear now wear a form skin (they drew the Druid unchanged). New skins
+  appended to `content/skins.json` (no index renumbered): `form-wolf` (the grey wolf sheet tinted
+  tawny gold) and `form-bear` (the brown bear sheet, near black, lifted to a warm brown), so a
+  Druid in form reads as an animal yet not as the realm's grey wolves or black bears, and stands
+  out on grass (a green tint was tried and vanished into it). Presentation only: the kernel never
+  reads a form's skin. Hawk has no fitting bird sheet yet (`sky-predator` lacks its Flight clip)
+  and stays a PLACEHOLDER.
