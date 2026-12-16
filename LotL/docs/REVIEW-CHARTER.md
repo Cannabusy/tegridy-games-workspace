@@ -86,6 +86,8 @@ of people on release." UI work passes only as a whole-client design system, not 
 - Nothing on the HUD blocks play or dodging. Buffs and statuses are icons only, with the name
   (and time left) on hover, sitting no higher than the chat's bottom line (Austin 07:11 UTC).
 - The right-side HUD (inventory, gear, etc.) is the quality reference. Every window must reach it.
+- Judged line by line against [UI-REVIEW-CHECKLIST.md](UI-REVIEW-CHECKLIST.md) (design system,
+  layout, HUD, interaction, accessibility, Settings), built from published game UI practice.
 - Evidence: 2560x1369 screenshots of every window a batch touches. Release only with Austin's OK.
 
 ### 3.3 Game rules

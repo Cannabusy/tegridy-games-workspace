@@ -4333,3 +4333,10 @@ distinct Weak/Cursed marks). Not released: main carries UI work awaiting Austin'
 Austin's UI direction (fixed button sizes, scalable requirement lists, one hub window for
 pass/calendar/missions/shop behind an icon button, professional Settings, every window up to the
 right-side HUD) is now charter 3.2b and register PROC-014; passed to the UI thread.
+
+## 2026-12-16: UI review checklist
+
+`docs/UI-REVIEW-CHECKLIST.md`: the reviewer's pass/fail list for UI batches (spacing and type
+scales, colour tokens, shared components, fixed button sizes, scalable lists, clear HUD centre,
+five control states, tooltips, contrast 4.5:1, not colour alone, professional Settings), with
+sources. Linked from charter 3.2b.
