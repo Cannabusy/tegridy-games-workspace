@@ -490,8 +490,7 @@ The switch is a server.args line, so removing it reverts the change. It gives In
     with one Bard. That is coverage, not compounding.
   - Four Ballad Bards: +26% (117k to 147k), still below the three alone plus a Wizard.
   - The most a weapon gains is 1.2x, or 1.5x with Damaging (1.25 x 1.2).
-- **Known gap:** Ballad's ability text still says only "their shots fly farther". It needs a
-  text line once the switch is live; I left that to the reviewer and UI.
+- **Ballad text** (REV-085): now "All nearby are Inspired: shots fly farther and, if enabled, hit harder", true with the switch on or off. (Earlier it said only "their shots fly farther".)
 
 ### Druid Wolf and Bear from danger 12 (`dr12_druid_diag`, solo, 10 worlds a cell)
 
@@ -561,3 +560,26 @@ Enemy health grows 70% for each member past the first.
   The scaling formula is not the cause, because the other builds handle it. It points at four
   melee players crowding one target or the controller's melee spacing. That needs a melee-group
   look before any change to `PARTY_HP_PCT`.
+
+### Melee spacing (REV-085, `dr12_melee_spacing`, 1/2/4 of one build, 6 worlds)
+
+This is **not melee spacing and not `PARTY_HP_PCT`**: four Samurai (Greatsword) scale fine
+(Convergence 4/6 alone → 6/6 as four, 58k a member). The fall-off belongs to the Rogue damage
+build's ability, **Vanish** (style 0). Measured with Vanish, by party size 1 → 2 → 4:
+- members fire 73% → 32% → 17% of their alive time in Convergence;
+- the controller spends 5% → 21% → 25% of its time falling back;
+- point-blank damage stays low (0-11%).
+
+The same build with Ambush instead (style 1) holds up: 69% → 64% → 54% firing, Convergence 6/6
+as four, Crownless Keep 110-114 s at every size.
+
+Cause: while party members are invisible, ordinary enemies lose their target. The route
+controller then sees no fight and regroups. An enemy that has lost every target heals 10% of
+its health a second (bosses only after `BOSS_CALM_SECS`), so trash heals back between Vanishes.
+
+Reading: a Vanish Rogue is an escape build. In a group, Ambush is its damage pick (the class
+set and the sprinter already play that way). Two questions for review, with no change made:
+- whether to keep the instant heal of an enemy that loses every target to invisibility;
+- whether the controller should hold position through a Vanish.
+
+Group support (`dr12_group_support`) already covers all 20 playable classes, 73 builds.

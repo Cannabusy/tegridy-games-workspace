@@ -435,7 +435,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [120, 120, 12, 2, 13, 10, 8, 14],
         gain: [(21, 28), (5, 10), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 2, spread: deg(5), dmg: (10, 15), rate_pct: 100 },
-        ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: their shots fly farther", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
+        ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: shots fly farther and, if enabled, hit harder", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
     },
     ClassDef {
         name: "Rogue",
