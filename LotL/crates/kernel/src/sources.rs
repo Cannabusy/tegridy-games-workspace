@@ -195,7 +195,8 @@ pub fn untiered_register(c: &Content) -> Vec<Row> {
                 sources.push(Source { kind: "content pool", place: format!("{place} ({} pool {})", lw_shared::loot::pool_kind_name(pool.kind), pool.id), chance: Some(r.per_1000 as f64 / 1000.0 * share), unit: if r.bosses_only { "per boss kill" } else { "per kill" }, note: format!("{} per 1,000, weight {w} of {}", r.per_1000, pool.total_weight()) });
             }
         }
-        for (row, b) in c.blueprints.iter().enumerate().filter(|(_, b)| b.def == def) {
+        // (A candidate's blueprint, `--older-dungeon-loot`, is not a source of the live game.)
+        for (row, b) in c.blueprints.iter().enumerate().filter(|(_, b)| b.def == def && !b.candidate) {
             let cost = format!("{} {} ingots, {} essence{}, Forge tier {}", b.ingots, item::METAL_NAMES.get(b.metal as usize).copied().unwrap_or("?"), b.essence, b.component.map_or(String::new(), |d| format!(", uses up {}", name_of(d))), b.tier);
             let plan = item::plan(row as u8);
             let plan_drops: Vec<String> = plan

@@ -75,6 +75,9 @@ pub struct Sim {
     pub ut_blank: Option<std::collections::BTreeSet<lw_shared::item::DefId>>,
     /// REV-019 candidate (`--ut-rare`): Untiered table rows `UT_ROW_DIV` times rarer.
     pub ut_rare: bool,
+    /// The PC-02/PC-04 candidate (`--older-dungeon-loot`): the older dungeons' own rows and
+    /// plans, and one piece from each Abyss stage boss before the throne.
+    pub older: bool,
 }
 
 /// One looter's settings.
@@ -111,7 +114,32 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None, ut_rare: false }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None, ut_rare: false, older: false }
+    }
+
+    /// Where a kill of `kind` in dungeon `d` reads its `older_loot` rows from, and the stage
+    /// piece's rarity row when `kind` is an Abyss stage boss before the throne. The Abyss is
+    /// one instance of its first stage, so only a stage's boss reads that stage's rows.
+    fn older_from(&self, d: u8, kind: u16) -> (u8, Option<lw_shared::progression::Ppm>) {
+        let dd = self.content.dungeon(d);
+        if !dd.legendary {
+            return (d, None);
+        }
+        let (mut head, mut stage) = (d, 0usize);
+        while let Some(prev) = self.content.dungeons.iter().position(|x| x.legendary && x.next == Some(head)).filter(|_| stage < 8) {
+            head = prev as u8;
+            stage += 1;
+        }
+        if dd.boss != kind {
+            return (head, None);
+        }
+        let rows = &lw_shared::progression::ABYSS_STAGE_PIECE;
+        (d, dd.next.map(|_| rows[stage.min(rows.len() - 1)]))
+    }
+
+    /// The scale an `older_loot` row rolls against (`EconConfig::table_scale`).
+    fn older_scale(&self, def: item::DefId) -> u64 {
+        if self.ut_rare { lw_shared::progression::EconConfig { ut_rare: true, ..lw_shared::progression::EconConfig::LIVE }.table_scale(def) } else { 1000 }
     }
 
     /// One kill of `p` (at realm ring `ring` where it stands in the realm), rolled by one
@@ -239,6 +267,20 @@ impl Sim {
                 }
             }
         }
+        // PC-02/PC-04 candidate (`World::roll_loot`): the dungeon's `older_loot` rows on rolls of
+        // their own, and one piece from an Abyss stage boss before the throne.
+        if let Some(d) = p.dungeon.filter(|_| self.older && !p.final_boss) {
+            let (from, stage) = self.older_from(d, p.kind);
+            for (n, l) in self.content.dungeon(from).older_loot.iter().enumerate().filter(|(_, l)| l.from == p.kind) {
+                let scale = if l.pool.is_none() { self.older_scale(l.def) } else { 1000 };
+                if below(mix(g ^ 0x01DE_7AB1E ^ (n as u64 + 1) << 20), scale as u32) < loot::table_per_1000(l.per_1000, lucky, luck) {
+                    own.push(dungeon_row_item(&self.content, self.cfg, from, l, mix(g ^ 0x01DE_7AB2E ^ (n as u64 + 1) << 20)));
+                }
+            }
+            if let Some(row) = stage.filter(|_| p.boss) {
+                own.push(item::drop_stage_piece(Some(who.class), row, mix(g ^ 0x57A6_E01D)));
+            }
+        }
         // The content's pools (none in the pack yet). The calculator does not place a realm
         // kill in a region, so region pools are left out here.
         if !self.content.pool_rolls.is_empty() {
@@ -322,7 +364,7 @@ pub fn places(c: &Content) -> Vec<Place> {
                 kind: k,
                 tier: dd.tier.clamp(1, 10),
                 danger: dd.danger.max(dd.tier),
-                boss: def.boss,
+                boss: def.boss_loot, // DUNG-007: a loot-neutral miniboss rolls as an ordinary monster
                 dungeon: Some(d as u8),
                 realm: false,
                 final_boss: final_stage && k == dd.boss,
@@ -572,6 +614,22 @@ impl Sim {
                 };
                 let scale = if l.pool.is_none() && self.ut_rare { lw_shared::progression::EconConfig { ut_rare: true, ..lw_shared::progression::EconConfig::LIVE }.table_scale(l.def) } else { 1000 };
                 add(&format!("table: {name}"), c as f64 / scale as f64, "per kill", &format!("own row; {finish}{}", if scale > 1000 { "; --ut-rare: /25" } else { "" }));
+            }
+        }
+        if let Some(d) = p.dungeon.filter(|_| self.older && !p.final_boss) {
+            let (from, stage) = self.older_from(d, p.kind);
+            let fd = self.content.dungeon(from);
+            for l in fd.older_loot.iter().filter(|l| l.from == p.kind) {
+                let c = loot::table_per_1000(l.per_1000, lucky, luck).min(1000);
+                let name = match l.pool {
+                    Some(pool) => format!("pool {}", self.content.pools[pool as usize].id),
+                    None => item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name()),
+                };
+                let scale = if l.pool.is_none() { self.older_scale(l.def) } else { 1000 };
+                add(&format!("candidate row: {name}"), c as f64 / scale as f64, "per kill", &format!("--older-dungeon-loot; own row{}", if scale > 1000 { "; --ut-rare scale" } else { "" }));
+            }
+            if let Some(row) = stage.filter(|_| p.boss) {
+                add("stage piece (your class)", 1.0, "per kill", &format!("--older-dungeon-loot; Uncommon {}%, Rare {}%, no Legendary or Divine", row[1] / 10_000, row[2] / 10_000));
             }
         }
         let egg = (pet::egg_chance(tier, p.boss) * (100 + who.forager) / 100).min(10_000);
@@ -927,6 +985,12 @@ mod wasm {
         with(|s| s.ut_rare = on != 0);
     }
 
+    /// The PC-02/PC-04 candidate (`--older-dungeon-loot`): 0 off (live), 1 on.
+    #[no_mangle]
+    pub extern "C" fn set_older(on: u32) {
+        with(|s| s.older = on != 0);
+    }
+
     /// The LOOT-011/014 candidate (`--ut-exclusive`): 0 off (live), 1 on.
     #[no_mangle]
     pub extern "C" fn set_ut_exclusive(on: u32) {
@@ -1176,15 +1240,28 @@ mod tests {
     /// REV-019: with `--ut-rare` on both sides, every dungeon kill still matches.
     #[test]
     fn exact_match_dungeons_ut_rare() {
-        exact_match_dungeons_with(&loot::LIVE, true);
+        exact_match_dungeons_with(&loot::LIVE, true, false);
+    }
+
+    /// PC-02: with `--older-dungeon-loot` (and `--ut-rare`, as live) on both sides, every
+    /// dungeon kill still matches; and an Abyss stage boss gives its piece, the throne none.
+    #[test]
+    fn exact_match_dungeons_older() {
+        exact_match_dungeons_with(&loot::LIVE, true, true);
+        let sim = Sim { older: true, ..Sim::new() };
+        let who = Looter { class: class::KNIGHT, lucky: 100, soft: false, forager: 0 };
+        for (i, p) in sim.places.iter().enumerate().filter(|(_, p)| p.dungeon.is_some_and(|d| sim.content.dungeon(d).legendary) && p.boss) {
+            let stage = sim.exact_json(i, 1, who).contains("stage piece");
+            assert_eq!(stage, sim.content.dungeon(p.dungeon.unwrap()).boss == p.kind && !p.final_boss, "{}", p.label);
+        }
     }
 
     fn exact_match_dungeons_in(cfg: &'static loot::LootConfig) {
-        exact_match_dungeons_with(cfg, false);
+        exact_match_dungeons_with(cfg, false, false);
     }
 
-    fn exact_match_dungeons_with(cfg: &'static loot::LootConfig, ut_rare: bool) {
-        let sim = Sim { cfg, ut_rare, ..Sim::new() };
+    fn exact_match_dungeons_with(cfg: &'static loot::LootConfig, ut_rare: bool, older: bool) {
+        let sim = Sim { cfg, ut_rare, older, ..Sim::new() };
         let mut n = 0;
         for (d, dd) in sim.content.dungeons.iter().enumerate() {
             if dd.legendary {
@@ -1193,6 +1270,7 @@ mod tests {
             let (mut w, id) = world();
             w.loot = cfg;
             w.econ_cfg.ut_rare = ut_rare;
+            w.econ_cfg.older_dungeon_loot = older;
             w.chars[id as usize].luck = u32::MAX / 2;
             let at = lw_kernel::fx::V2::new(w.terrain.realm().x, w.terrain.realm().y);
             if !w.open_instance(d as u8, at, 600, 0) {

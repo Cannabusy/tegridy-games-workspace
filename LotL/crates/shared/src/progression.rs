@@ -421,7 +421,22 @@ pub struct EconConfig {
     /// of world.json `forms`, the live `bear` row plus `"inflict"`). Bosses shrug Daze off
     /// (`status::BOSS_IMMUNE`). Not an economy switch; it rides on the same server.args path.
     pub bear_daze: bool,
+    /// PC-02/PC-04 candidate (`--older-dungeon-loot`, off; Austin 2026-12-17 18:00 UTC §2, §4):
+    /// the seven rebuilt older dungeons roll their `older_loot` rows (world.json; their own
+    /// Untiered row, forge plan and signature row), blueprints marked `"candidate"` exist, and
+    /// the Abyss's stage bosses (not its throne) give each looter the stage's rows and one piece
+    /// for their class on `ABYSS_STAGE_PIECE`. Off, none of those rows, blueprints or pieces
+    /// exist for the game. The finale (`finale`, `FINALE_*`) is never touched.
+    pub older_dungeon_loot: bool,
 }
+
+/// PC-04 (`--older-dungeon-loot`): the rarity of the one piece a looter gets from the Abyss's
+/// stage bosses, in stage order (the Abyssal Gate, the Halls of Cinder): Uncommon or Rare, never
+/// Legendary or Divine. Those stay on the throne (`FINALE_OWN`, `FINALE_OTHER`), so a party that
+/// leaves after the stages takes no jackpot with it. The Halls' row is the richer by more than
+/// the Halls take longer, so going on always pays more per second than stopping (tested with
+/// the measured stage times; docs/older-dungeon-rewards-2026-12-17.md).
+pub const ABYSS_STAGE_PIECE: [Ppm; 2] = [[0, 900_000, 100_000, 0, 0], [0, 400_000, 600_000, 0, 0]];
 
 /// SB-02 (`--boss-redistribution`): Legendary and Divine multipliers in percent for a boss of an
 /// ordinary dungeon at danger 10-20, sized so an organised four's measured clear rate (DR-12
@@ -581,10 +596,10 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, older_dungeon_loot: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, older_dungeon_loot: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, older_dungeon_loot: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -618,6 +633,7 @@ impl EconConfig {
             boss_redistribution: on("--boss-redistribution"),
             forge_f1: on("--forge-f1") && on("--divine-catalyst"),
             bear_daze: on("--bear-daze"),
+            older_dungeon_loot: on("--older-dungeon-loot"),
         }
     }
 
@@ -674,6 +690,9 @@ impl EconConfig {
         if self.bear_daze {
             v.push("Bear form claws Daze 1 s".to_string());
         }
+        if self.older_dungeon_loot {
+            v.push("older dungeon loot rows, their forge plans and Abyss stage rewards".to_string());
+        }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
 
@@ -682,14 +701,15 @@ impl EconConfig {
     /// The crafting switches as one byte for the client (`S_WORKSHOP`, appended after the
     /// stations; an old server sends none and the client reads it as live): bit 0 forge in
     /// bars, bit 1 recipes by tier, bit 2 scrap from the recipe, bit 3 the Divine catalyst.
+    /// Bit 7 (protocol 137): `--older-dungeon-loot`, so the Plans tab lists its blueprints.
     pub fn craft_bits(&self) -> u8 {
-        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4 | (self.market_rarity as u8) << 5 | (self.forge_f1 as u8) << 6
+        self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4 | (self.market_rarity as u8) << 5 | (self.forge_f1 as u8) << 6 | (self.older_dungeon_loot as u8) << 7
     }
 
     /// The other side of `craft_bits`: a configuration with only those switches (the client
     /// shows costs; it never rolls loot or gathers).
     pub fn from_craft_bits(b: u8) -> EconConfig {
-        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ut_rare: b & 16 != 0, market_rarity: b & 32 != 0, forge_f1: b & 64 != 0 && b & 8 != 0, ..EconConfig::LIVE }
+        EconConfig { upgrade_bars: b & 1 != 0, recipes: b & 2 != 0, scrap: b & 4 != 0, catalyst_x: if b & 8 != 0 { CATALYST_X } else { 0 }, ut_rare: b & 16 != 0, market_rarity: b & 32 != 0, forge_f1: b & 64 != 0 && b & 8 != 0, older_dungeon_loot: b & 128 != 0, ..EconConfig::LIVE }
     }
 
     /// The forge's next rarity for `g` with a forge of `tier`: the rarity it goes to, kill
@@ -702,6 +722,12 @@ impl EconConfig {
         } else {
             Ok((to, [0, ore, 0], None))
         }
+    }
+
+    /// Is this blueprint part of the game? A row marked `"candidate"` (world.json) only under
+    /// `--older-dungeon-loot`: off, it cannot be forged, is not listed and sets no scrap.
+    pub fn blueprint_on(&self, bp: &crate::workshop::Blueprint) -> bool {
+        !bp.candidate || self.older_dungeon_loot
     }
 
     /// Does a blueprint use up a copy of its plan (`--ut-rare`)?
@@ -781,7 +807,7 @@ impl EconConfig {
     pub fn recipe_of(&self, g: crate::item::Gear, blueprints: &[crate::workshop::Blueprint]) -> Option<(crate::workshop::Cost, Option<(u8, u32)>, Option<(u8, u32)>)> {
         let it = item::item(g).filter(|it| it.slot <= item::RING)?;
         let def = item::def_id(g);
-        let (mut m, made_bars) = if let Some(bp) = blueprints.iter().find(|b| b.def == def) {
+        let (mut m, made_bars) = if let Some(bp) = blueprints.iter().find(|b| b.def == def && self.blueprint_on(b)) {
             let (ing, ess) = self.blueprint(bp);
             ([0, 0, ess], Some((bp.metal, ing)))
         } else {
@@ -828,7 +854,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 17] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze"];
+    pub const FLAGS: [&'static str; 18] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze", "--older-dungeon-loot"];
 }
 
 #[cfg(test)]

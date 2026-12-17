@@ -4816,6 +4816,26 @@ impl World {
                 }
             }
         }
+        // PC-02/PC-04 candidate (`--older-dungeon-loot`, off): the dungeon's `older_loot` rows,
+        // rolled like its table on rolls of their own. In the Abyss the rows are those of the
+        // stage whose boss this is, and a stage boss before the throne also gives each looter
+        // one piece for their class with no Legendary or Divine (`ABYSS_STAGE_PIECE`). The
+        // throne's own reward (`final_boss`, `legendary_stage_cleared`) is not touched.
+        if let Some(d) = dungeon.filter(|_| self.econ_cfg.older_dungeon_loot && !k.final_boss) {
+            let chain = if content.dungeon(d).legendary { self.legendary_chain(d) } else { vec![d] };
+            let stage = chain.iter().position(|&s| content.dungeon(s).boss == k.kind);
+            let from = stage.map_or(d, |s| chain[s]);
+            for (n, l) in content.dungeon(from).older_loot.iter().enumerate().filter(|(_, l)| l.from == k.kind) {
+                let scale = if l.pool.is_none() { self.econ_cfg.table_scale(l.def) } else { 1000 };
+                if below(mix(g ^ 0x01DE_7AB1E ^ (n as u64 + 1) << 20), scale as u32) < crate::loot::table_per_1000(l.per_1000, lucky, luck) {
+                    own.push(dungeon_row_item(&content, cfg, from, l, mix(g ^ 0x01DE_7AB2E ^ (n as u64 + 1) << 20)));
+                }
+            }
+            if let Some(s) = stage.filter(|&s| content.dungeon(d).legendary && k.boss && !k.final_boss && s + 1 < chain.len()) {
+                let class = self.chars[who as usize].class;
+                own.push(item::drop_stage_piece(Some(class), crate::progression::ABYSS_STAGE_PIECE[s.min(crate::progression::ABYSS_STAGE_PIECE.len() - 1)], mix(g ^ 0x57A6_E01D)));
+            }
+        }
         // ECON-010 candidate (`--dungeon-coins`, off): the boss that clears an ordinary dungeon
         // gives each player who loots it a personal roll for a coin stack by the dungeon's
         // danger (P121 §16), on no luck bonus. Its gold is minted when it lands in the bag.

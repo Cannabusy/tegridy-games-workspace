@@ -23,9 +23,28 @@ fn abyss_run(party: usize, seed: u64) -> (Option<u32>, u8, u32) {
 
 /// `abyss_run`, with the REV-012 finale row on or off; also the throne boss's pieces as logged.
 fn abyss_run_with(party: usize, seed: u64, finale: bool) -> (Option<u32>, u8, u32, Vec<lw_kernel::item::Gear>) {
+    let r = abyss_run_full(party, seed, finale, false);
+    (r.done, r.gates, r.deaths, r.finale)
+}
+
+/// What one collapse and clear gave: seconds to the throne boss's death, the gates opened, the
+/// second each gate opened (a stage boss's death), deaths, the throne's pieces and everything
+/// the table path logged (`LOOT_SRC_TABLE`: with `--older-dungeon-loot`, the stage pieces).
+struct AbyssRun {
+    done: Option<u32>,
+    gates: u8,
+    gate_secs: [Option<u32>; 3],
+    deaths: u32,
+    finale: Vec<lw_kernel::item::Gear>,
+    table: Vec<lw_kernel::item::Gear>,
+}
+
+/// `abyss_run_with`, also with the PC-04 stage rewards (`--older-dungeon-loot`) on or off.
+fn abyss_run_full(party: usize, seed: u64, finale: bool, older: bool) -> AbyssRun {
     let content = pack();
     let mut h = Harness::new(WorldConfig::for_seats(0xAB55 + seed, party as u32), content, 0);
     h.world.econ_cfg.finale = finale;
+    h.world.econ_cfg.older_dungeon_loot = older;
     h.world.sites.clear();
     let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| h.world.chars[i].kind == Kind::Resident).collect();
     let realm_at = h.world.terrain.realm();
@@ -53,8 +72,14 @@ fn abyss_run_with(party: usize, seed: u64, finale: bool) -> (Option<u32>, u8, u3
     let slot = h.world.terrain.pocket_at(h.world.chars[ids[0]].pos).expect("dragged into the Abyss");
     let limit = secs(h.world.tune.get(lw_kernel::tune::ABYSS_SECS) as u32);
     let mut done = None;
+    let mut gate_secs = [None; 3];
     while h.world.tick - tick0 < limit {
         h.step();
+        let open = h.world.gates_open[slot.min(h.world.gates_open.len() - 1)];
+        for (g, at) in gate_secs.iter_mut().enumerate().filter(|(g, at)| at.is_none() && open & 1 << g != 0) {
+            let _ = g;
+            *at = Some((h.world.tick - tick0) / TICK_HZ);
+        }
         if std::env::var("ABYSS_TRACE").is_ok() && (h.world.tick - tick0) % secs(60) == 0 {
             let w = &h.world;
             let h_gates_len = w.gates_open.len();
@@ -69,8 +94,10 @@ fn abyss_run_with(party: usize, seed: u64, finale: bool) -> (Option<u32>, u8, u3
         }
     }
     let deaths = ids.iter().map(|&i| h.world.chars[i].deaths).sum();
-    let pieces = h.world.loot_log.as_ref().unwrap().iter().filter(|e| e.0 == LOOT_SRC_FINAL).map(|e| e.4).collect();
-    (done, h.world.gates_open[slot.min(h.world.gates_open.len() - 1)], deaths, pieces)
+    let log = h.world.loot_log.as_ref().unwrap();
+    let pieces = log.iter().filter(|e| e.0 == LOOT_SRC_FINAL).map(|e| e.4).collect();
+    let table = log.iter().filter(|e| e.0 == lw_kernel::world::LOOT_SRC_TABLE).map(|e| e.4).collect();
+    AbyssRun { done, gates: h.world.gates_open[slot.min(h.world.gates_open.len() - 1)], gate_secs, deaths, finale: pieces, table }
 }
 
 use lw_kernel::item;
@@ -135,6 +162,38 @@ fn a_real_clear_uses_the_row() {
     for k in 0..3 {
         let (x, y) = (item::item(off[k]).unwrap(), item::item(on[k]).unwrap());
         assert_eq!((x.tier, x.slot, x.kind, item::base(off[k])), (y.tier, y.slot, y.kind, item::base(on[k])));
+    }
+}
+
+/// PC-04 (`--older-dungeon-loot`): through the game, with the stage rewards on, the throne
+/// hands out exactly the pieces it does with them off (the approved finale is not touched),
+/// and the stage bosses leave pieces that are never Legendary or Divine.
+#[test]
+fn stage_rewards_leave_the_real_finale_alone() {
+    let off = abyss_run_full(8, 0, true, false);
+    let on = abyss_run_full(8, 0, true, true);
+    assert!(off.done.is_some() && on.done.is_some(), "an endgame eight clears the Abyss");
+    assert_eq!(off.finale, on.finale, "the same throne pieces, rarity and all");
+    assert!(off.table.is_empty(), "no stage reward with the flag off: {:?}", off.table);
+    assert!(on.table.len() >= 2, "each stage boss left its looters a piece: {:?}", on.table);
+    for &g in &on.table {
+        let it = item::item(g).expect("a piece");
+        assert!(it.slot <= item::RING && !it.untiered() && (1..=2).contains(&it.mods.rarity), "{}: Uncommon or Rare only", it.name());
+    }
+}
+
+/// PC-04: when each stage boss falls (its gate opens), for the stage-against-finale per-hour
+/// table of docs/older-dungeon-rewards-2026-12-17.md.
+#[test]
+#[ignore]
+fn measure_abyss_stage_times() {
+    println!("party,world,gate_s,halls_s,throne_s,cleared_s,stage_pieces");
+    for party in [5usize, 8] {
+        for seed in 0..10u64 {
+            let r = abyss_run_full(party, seed, true, true);
+            let s = |x: Option<u32>| x.map_or(String::new(), |v| v.to_string());
+            println!("{party},{seed},{},{},{},{},{}", s(r.gate_secs[0]), s(r.gate_secs[1]), s(r.gate_secs[2]), s(r.done), r.table.len());
+        }
     }
 }
 

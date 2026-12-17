@@ -131,6 +131,16 @@ pub fn markdown(content: &Content) -> String {
             if lacks.is_empty() { "nothing".to_string() } else { lacks.join(", ") }
         ));
     }
+    // PC-02 candidate rows: listed apart, never counted above, because they roll only under
+    // their flag (`DungeonDef::older_loot`, `--older-dungeon-loot`).
+    if content.dungeons.iter().any(|d| !d.older_loot.is_empty()) {
+        out.push_str("\n## Candidate rows (`--older-dungeon-loot`, off by default)\n\nThese rows roll only on a server started with the flag, so they are not counted above.\n\n| Dungeon | Candidate rows | Of them forge plans |\n|---|---|---|\n");
+        let is_plan = |def| crate::item::item(crate::item::def_gear(def)).is_some_and(|it| it.slot == crate::item::PLAN);
+        for &k in order.iter().filter(|&&k| !content.dungeons[k].older_loot.is_empty()) {
+            let d = &content.dungeons[k];
+            out.push_str(&format!("| {} | {} | {} |\n", d.name, d.older_loot.len(), d.older_loot.iter().filter(|l| l.pool.is_none() && is_plan(l.def)).count()));
+        }
+    }
     out.push_str("\n## Dungeons by danger\n\n| Danger | Dungeons |\n|---|---|\n");
     for danger in 1..=crate::dungeon::MAX_DANGER {
         let names: Vec<&str> = content.dungeons.iter().filter(|d| d.danger == danger).map(|d| d.name.as_str()).collect();

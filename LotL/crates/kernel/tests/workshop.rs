@@ -388,7 +388,8 @@ fn a_plan_teaches_its_blueprint_and_a_rare_recipe_needs_one() {
         assert_eq!((it.slot, it.kind as usize, item::def_gear(item::def_id(g))), (item::PLAN, n, g));
         assert_eq!(it.name(), format!("Plan: {}", item::item(item::def_gear(bp.def)).unwrap().name()));
         assert!(lw_kernel::town::tradeable(g) && lw_kernel::town::default_price(g) == lw_kernel::town::PLAN_PRICE && lw_kernel::town::catalogue().contains(&g));
-        let sources = content.dungeons.iter().flat_map(|d| d.loot.iter()).filter(|l| l.def == item::def_id(g)).count();
+        // (A candidate's plan, `--older-dungeon-loot`, has its one source among the candidate rows.)
+        let sources = content.dungeons.iter().flat_map(|d| d.loot.iter().chain(&d.older_loot)).filter(|l| l.def == item::def_id(g)).count();
         assert_eq!(sources, 1, "{} drops in one dungeon", it.name());
     }
     // The ordinary one: unknown, read, known; the paper is gone and a second copy stays.

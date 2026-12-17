@@ -73,6 +73,9 @@ pub struct Blueprint {
     pub kills: u16,
     /// The Forge tier it needs.
     pub tier: u8,
+    /// A candidate's row (world.json `"candidate": true`): part of the game only under
+    /// `--older-dungeon-loot` (`EconConfig::blueprint_on`). Its plan keeps its id either way.
+    pub candidate: bool,
     /// The row as written, so a pack saved by a tool keeps it word for word.
     pub src: String,
 }

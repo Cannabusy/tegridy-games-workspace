@@ -1,0 +1,421 @@
+source,dungeon,name,danger,tier,party,classes,level,gear_tier,salt,world_seed,cleared,seconds,deaths,fled,hits_taken,boss_health_left_pct,objective_done,minions_left
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,0,3335,1,49,0,0,41,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,1,1051911,1,57,0,0,79,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,2,2100487,1,42,0,0,51,0,1,4
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,3,3149063,1,60,0,0,113,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,4,4197639,1,58,0,0,79,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,5,5246215,1,47,0,0,62,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,6,6294791,1,43,0,0,45,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,7,7343367,1,58,0,0,43,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,8,8391943,1,50,0,0,81,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,solo knight,Knight,5,2,9,9440519,1,71,0,0,63,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,0,3336,1,65,0,0,113,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,1,1051912,1,47,0,0,75,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,2,2100488,1,33,0,0,73,0,1,5
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,3,3149064,1,70,1,0,190,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,4,4197640,1,43,0,0,91,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,5,5246216,1,58,0,0,126,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,6,6294792,1,45,0,0,122,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,7,7343368,1,52,0,0,111,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,8,8391944,1,54,0,0,91,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,knight + paladin,Knight+Paladin,5,2,9,9440520,1,54,0,0,111,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,0,3338,1,40,1,0,143,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,1,1051914,1,52,1,0,147,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,2,2100490,1,52,0,0,180,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,3,3149066,1,46,1,0,110,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,4,4197642,1,44,1,0,190,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,5,5246218,1,36,1,0,107,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,6,6294794,1,54,1,0,134,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,7,7343370,1,56,2,0,146,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,8,8391946,1,287,0,0,137,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed four,Knight+Paladin+Archer+Mage,5,2,9,9440522,1,32,0,0,128,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,0,3338,1,24,1,0,59,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,1,1051914,1,35,1,0,38,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,2,2100490,1,23,0,0,66,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,3,3149066,1,36,0,0,58,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,4,4197642,1,24,0,0,84,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,5,5246218,1,19,0,0,46,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,6,6294794,1,31,0,0,50,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,7,7343370,1,26,0,0,56,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,8,8391946,1,29,0,0,44,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,ranged four,Archer+Mage+Wizard+Hunter,5,2,9,9440522,1,23,0,0,67,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,0,3338,1,27,0,0,82,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,1,1051914,1,29,0,0,95,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,2,2100490,1,26,0,0,97,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,3,3149066,1,33,0,0,116,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,4,4197642,1,24,0,0,105,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,5,5246218,1,23,0,0,66,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,6,6294794,1,33,0,0,109,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,7,7343370,1,33,0,0,100,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,8,8391946,1,31,0,0,84,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,melee four,Knight+Warrior+Samurai+Ninja,5,2,9,9440522,1,25,0,0,83,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,0,3342,1,30,0,0,112,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,1,1051918,1,28,0,0,144,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,2,2100494,1,36,1,0,163,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,3,3149070,1,27,0,0,189,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,4,4197646,1,33,0,0,146,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,5,5246222,1,27,0,0,135,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,6,6294798,1,36,0,0,146,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,7,7343374,1,40,1,0,151,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,8,8391950,1,30,0,0,103,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",wolf-den,Wolf Den,2,2,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,5,2,9,9440526,1,36,0,0,121,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,0,3335,1,55,0,0,128,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,1,1051911,1,55,0,0,95,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,2,2100487,0,28,1,0,100,85,1,7
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,3,3149063,1,70,0,0,121,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,4,4197639,1,55,0,0,103,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,5,5246215,1,77,0,0,76,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,6,6294791,1,74,0,0,112,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,7,7343367,1,62,0,0,108,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,8,8391943,1,51,0,0,85,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,solo knight,Knight,8,3,9,9440519,1,70,0,0,92,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,0,3336,1,65,1,0,112,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,1,1051912,1,69,1,0,182,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,2,2100488,1,61,0,0,122,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,3,3149064,1,59,1,0,107,0,1,5
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,4,4197640,1,61,1,0,159,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,5,5246216,1,63,0,0,143,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,6,6294792,1,73,0,0,173,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,7,7343368,1,49,1,0,110,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,8,8391944,0,64,2,0,140,5,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,knight + paladin,Knight+Paladin,8,3,9,9440520,1,64,1,0,168,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,0,3338,0,47,4,0,206,43,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,1,1051914,1,62,2,0,190,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,2,2100490,1,86,2,0,226,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,3,3149066,1,44,1,0,152,0,1,4
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,4,4197642,1,75,0,0,198,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,5,5246218,1,59,3,0,226,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,6,6294794,1,73,1,0,188,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,7,7343370,1,74,3,0,203,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,8,8391946,1,103,1,0,219,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,9,9440522,1,62,1,0,192,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,0,3338,1,45,0,0,113,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,1,1051914,1,46,1,0,86,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,2,2100490,1,48,0,0,100,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,3,3149066,1,35,1,0,105,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,4,4197642,1,63,0,0,120,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,5,5246218,1,29,1,0,73,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,6,6294794,1,49,1,0,88,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,7,7343370,1,42,1,0,102,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,8,8391946,1,66,0,0,92,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,9,9440522,1,52,0,0,90,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,0,3338,1,40,1,0,167,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,1,1051914,1,39,0,0,154,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,2,2100490,1,45,0,0,155,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,3,3149066,1,40,0,0,152,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,4,4197642,1,39,1,0,189,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,5,5246218,1,46,1,0,187,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,6,6294794,1,40,0,0,169,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,7,7343370,1,34,0,0,136,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,8,8391946,1,41,1,0,220,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,9,9440522,1,36,0,0,147,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,0,3342,1,50,2,0,208,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,1,1051918,1,45,0,0,226,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,2,2100494,1,40,3,0,294,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,3,3149070,1,38,0,0,196,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,4,4197646,1,54,1,0,208,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,5,5246222,1,51,5,0,335,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,6,6294798,1,31,0,0,240,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,7,7343374,1,51,0,0,222,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,8,8391950,1,57,0,0,223,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",goblin-warren,Goblin Warren,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,9,9440526,1,44,0,0,261,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,0,3335,1,68,0,0,40,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,1,1051911,1,68,0,0,46,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,2,2100487,1,52,0,0,61,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,3,3149063,0,18,1,0,40,100,0,9
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,4,4197639,0,24,1,0,35,100,0,8
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,5,5246215,1,76,0,0,84,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,6,6294791,1,49,0,0,33,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,7,7343367,1,55,0,0,63,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,8,8391943,1,62,0,0,40,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,solo knight,Knight,8,3,9,9440519,1,56,0,0,42,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,0,3336,1,61,0,0,125,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,1,1051912,1,59,0,0,107,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,2,2100488,1,58,0,0,80,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,3,3149064,1,51,0,0,56,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,4,4197640,0,43,2,0,105,29,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,5,5246216,1,70,1,0,89,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,6,6294792,1,56,0,0,51,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,7,7343368,1,58,0,0,60,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,8,8391944,1,57,0,0,57,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,knight + paladin,Knight+Paladin,8,3,9,9440520,1,67,0,0,140,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,0,3338,1,61,0,0,104,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,1,1051914,1,61,1,0,131,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,2,2100490,1,53,0,0,111,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,3,3149066,1,46,2,0,146,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,4,4197642,1,61,1,0,118,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,5,5246218,1,69,2,0,175,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,6,6294794,1,52,0,0,129,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,7,7343370,1,56,1,0,112,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,8,8391946,1,62,2,0,138,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed four,Knight+Paladin+Archer+Mage,8,3,9,9440522,1,43,1,0,100,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,0,3338,1,38,0,0,50,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,1,1051914,0,32,4,0,66,100,0,6
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,2,2100490,1,45,0,0,61,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,3,3149066,1,41,2,0,83,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,4,4197642,1,41,1,0,60,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,5,5246218,1,44,2,0,59,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,6,6294794,1,53,2,0,97,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,7,7343370,1,44,0,0,56,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,8,8391946,1,78,2,0,80,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,ranged four,Archer+Mage+Wizard+Hunter,8,3,9,9440522,1,45,1,0,58,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,0,3338,1,40,0,0,75,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,1,1051914,1,36,0,0,87,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,2,2100490,1,42,0,0,82,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,3,3149066,1,25,0,0,60,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,4,4197642,1,41,0,0,84,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,5,5246218,1,32,0,0,90,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,6,6294794,1,35,1,0,77,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,7,7343370,1,38,0,0,70,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,8,8391946,1,44,0,0,105,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,melee four,Knight+Warrior+Samurai+Ninja,8,3,9,9440522,1,32,0,0,69,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,0,3342,1,35,0,0,82,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,1,1051918,1,32,0,0,131,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,2,2100494,1,30,0,0,136,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,3,3149070,1,32,0,0,111,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,4,4197646,1,42,0,0,126,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,5,5246222,1,39,0,0,162,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,6,6294798,1,41,1,0,136,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,7,7343374,1,40,1,0,149,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,8,8391950,1,35,0,0,106,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",orc-stronghold,Orc Stronghold,3,3,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,8,3,9,9440526,1,45,0,0,172,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,0,3335,1,112,0,0,93,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,1,1051911,1,105,0,0,98,0,1,4
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,2,2100487,1,95,0,0,110,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,3,3149063,0,600,0,1,147,60,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,4,4197639,1,129,0,0,119,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,5,5246215,1,91,0,0,95,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,6,6294791,1,109,0,0,126,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,7,7343367,1,93,0,0,89,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,8,8391943,1,131,0,0,107,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,solo knight,Knight,12,4,9,9440519,1,82,0,0,172,0,1,5
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,0,3336,1,74,0,0,167,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,1,1051912,1,83,0,0,210,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,2,2100488,1,80,0,0,205,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,3,3149064,1,101,0,0,113,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,4,4197640,1,114,0,0,156,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,5,5246216,1,92,0,0,142,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,6,6294792,1,123,0,0,160,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,7,7343368,1,118,0,0,118,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,8,8391944,1,76,0,0,163,0,1,4
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,knight + paladin,Knight+Paladin,12,4,9,9440520,1,106,0,0,230,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,0,3338,1,82,1,0,261,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,1,1051914,1,91,0,0,231,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,2,2100490,1,65,1,0,263,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,3,3149066,1,83,0,0,259,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,4,4197642,1,104,0,0,198,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,5,5246218,1,99,1,0,270,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,6,6294794,1,91,1,0,305,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,7,7343370,1,95,1,0,198,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,8,8391946,1,87,0,0,191,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed four,Knight+Paladin+Archer+Mage,12,4,9,9440522,1,74,0,0,254,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,0,3338,1,47,0,0,67,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,1,1051914,1,67,0,0,112,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,2,2100490,1,61,0,0,95,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,3,3149066,1,50,1,0,135,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,4,4197642,1,56,2,0,133,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,5,5246218,1,49,1,0,121,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,6,6294794,1,67,2,0,181,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,7,7343370,1,52,0,0,122,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,8,8391946,1,69,0,0,117,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,ranged four,Archer+Mage+Wizard+Hunter,12,4,9,9440522,1,50,0,0,113,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,0,3338,1,53,0,0,208,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,1,1051914,1,61,0,0,209,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,2,2100490,1,54,0,0,225,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,3,3149066,1,63,0,0,177,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,4,4197642,1,60,0,0,186,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,5,5246218,1,69,0,0,166,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,6,6294794,1,54,0,0,187,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,7,7343370,1,53,0,0,165,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,8,8391946,1,65,0,0,197,0,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,melee four,Knight+Warrior+Samurai+Ninja,12,4,9,9440522,1,80,0,0,291,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,0,3342,1,42,0,0,300,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,1,1051918,1,56,0,0,209,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,2,2100494,1,90,1,0,337,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,3,3149070,1,55,1,0,330,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,4,4197646,1,68,0,0,239,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,5,5246222,0,600,0,8,276,100,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,6,6294798,1,62,1,0,288,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,7,7343374,1,60,0,0,230,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,8,8391950,1,58,0,0,275,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",renegade-keep,Renegade Keep,4,4,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,4,9,9440526,1,52,0,0,217,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,0,3335,0,21,1,0,63,100,0,8
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,1,1051911,0,38,1,0,105,100,1,6
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,2,2100487,0,23,1,0,64,100,0,8
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,3,3149063,0,28,1,0,84,100,0,9
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,4,4197639,0,53,1,0,144,100,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,5,5246215,0,39,1,0,162,100,1,8
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,6,6294791,0,33,1,0,82,100,0,8
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,7,7343367,0,45,1,0,136,100,0,6
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,8,8391943,0,24,1,0,100,100,0,10
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,solo knight,Knight,12,5,9,9440519,1,174,0,0,227,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,0,3336,1,84,0,0,263,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,1,1051912,1,104,1,0,323,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,2,2100488,0,36,2,0,102,100,0,7
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,3,3149064,1,95,0,0,264,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,4,4197640,1,131,1,0,325,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,5,5246216,0,39,2,0,160,100,1,5
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,6,6294792,0,31,2,0,116,99,1,6
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,7,7343368,0,55,2,0,256,85,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,8,8391944,0,87,2,0,344,49,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,knight + paladin,Knight+Paladin,12,5,9,9440520,1,105,1,0,228,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,0,3338,0,36,4,0,196,100,0,6
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,1,1051914,1,91,2,0,328,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,2,2100490,1,99,3,0,438,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,3,3149066,0,38,4,0,207,100,0,6
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,4,4197642,1,97,1,0,392,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,5,5246218,1,101,4,0,335,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,6,6294794,1,105,3,0,365,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,7,7343370,1,82,2,0,439,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,8,8391946,1,100,3,0,362,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed four,Knight+Paladin+Archer+Mage,12,5,9,9440522,0,48,4,0,232,95,1,6
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,0,3338,1,45,3,0,114,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,1,1051914,0,48,4,0,141,31,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,2,2100490,1,62,2,0,219,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,3,3149066,0,7,4,0,76,100,0,10
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,4,4197642,0,26,4,0,103,100,0,6
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,5,5246218,1,51,3,0,129,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,6,6294794,1,75,2,0,201,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,7,7343370,0,13,4,0,80,100,0,10
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,8,8391946,0,37,4,0,115,26,1,3
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,ranged four,Archer+Mage+Wizard+Hunter,12,5,9,9440522,1,52,3,0,146,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,0,3338,1,91,4,0,378,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,1,1051914,1,55,1,0,289,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,2,2100490,1,77,2,0,327,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,3,3149066,0,41,4,0,232,98,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,4,4197642,1,71,2,0,273,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,5,5246218,1,63,1,0,369,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,6,6294794,0,102,3,1,344,7,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,7,7343370,1,240,1,0,497,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,8,8391946,1,90,3,0,335,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,melee four,Knight+Warrior+Samurai+Ninja,12,5,9,9440522,1,60,2,0,252,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,0,3342,1,58,5,0,444,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,1,1051918,1,113,7,0,530,0,0,1
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,2,2100494,1,77,5,0,477,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,3,3149070,1,81,5,0,538,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,4,4197646,1,52,1,0,427,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,5,5246222,1,84,4,0,466,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,6,6294798,0,29,8,0,281,100,0,5
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,7,7343374,1,62,0,0,409,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,8,8391950,1,51,4,0,351,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",demon-pit,Demon Pit,5,5,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,12,5,9,9440526,1,67,7,0,469,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,0,3335,1,105,0,0,144,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,1,1051911,1,88,0,0,106,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,2,2100487,1,67,0,0,131,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,3,3149063,1,99,0,0,145,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,4,4197639,1,85,0,0,155,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,5,5246215,1,84,0,0,209,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,6,6294791,1,80,0,0,143,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,7,7343367,1,82,0,0,167,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,8,8391943,1,72,0,0,134,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,solo knight,Knight,16,7,9,9440519,0,18,1,0,67,100,0,9
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,0,3336,1,64,0,0,292,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,1,1051912,1,66,0,0,167,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,2,2100488,1,64,0,0,337,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,3,3149064,0,72,2,0,219,11,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,4,4197640,1,80,1,0,264,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,5,5246216,1,67,0,0,271,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,6,6294792,1,78,1,0,391,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,7,7343368,1,94,1,0,202,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,8,8391944,1,75,0,0,216,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,knight + paladin,Knight+Paladin,16,7,9,9440520,1,69,0,0,250,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,0,3338,1,60,1,0,301,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,1,1051914,1,58,1,0,253,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,2,2100490,1,50,0,0,283,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,3,3149066,1,65,0,0,243,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,4,4197642,1,50,1,0,333,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,5,5246218,1,58,1,0,359,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,6,6294794,1,73,1,0,324,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,7,7343370,1,59,0,0,301,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,8,8391946,1,59,1,0,255,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed four,Knight+Paladin+Archer+Mage,16,7,9,9440522,1,56,0,0,211,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,0,3338,1,29,0,0,60,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,1,1051914,1,42,0,0,112,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,2,2100490,1,52,3,0,208,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,3,3149066,1,35,0,0,104,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,4,4197642,0,39,4,0,122,10,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,5,5246218,1,39,0,0,140,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,6,6294794,1,37,0,0,106,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,7,7343370,1,32,0,0,100,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,8,8391946,1,51,1,0,138,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,ranged four,Archer+Mage+Wizard+Hunter,16,7,9,9440522,1,35,2,0,142,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,0,3338,1,38,0,0,193,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,1,1051914,1,112,0,0,230,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,2,2100490,1,47,0,0,205,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,3,3149066,1,43,0,0,220,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,4,4197642,1,42,0,0,297,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,5,5246218,1,40,0,0,198,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,6,6294794,1,38,0,0,175,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,7,7343370,1,36,0,0,186,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,8,8391946,1,37,0,0,194,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,melee four,Knight+Warrior+Samurai+Ninja,16,7,9,9440522,1,38,0,0,256,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,0,3342,1,37,0,0,308,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,1,1051918,1,38,0,0,280,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,2,2100494,1,41,0,0,289,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,3,3149070,1,34,0,0,264,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,4,4197646,1,40,0,0,312,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,5,5246222,1,42,0,0,239,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,6,6294798,1,40,1,0,280,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,7,7343374,1,38,0,0,292,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,8,8391950,1,37,0,0,289,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",overgrown-crypt,The Overgrown Crypt,9,9,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,16,7,9,9440526,1,38,0,0,295,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,0,3335,1,90,0,0,168,0,1,2
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,1,1051911,0,900,0,0,136,17,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,2,2100487,1,666,0,0,190,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,3,3149063,0,26,1,0,86,100,0,9
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,4,4197639,1,99,0,0,186,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,5,5246215,0,640,1,0,230,21,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,6,6294791,1,85,0,0,122,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,7,7343367,0,900,0,0,154,14,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,8,8391943,0,69,1,0,209,19,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,solo knight,Knight,20,10,9,9440519,1,115,0,0,165,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,0,3336,1,628,3,0,395,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,1,1051912,0,18,2,0,106,100,0,9
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,2,2100488,1,78,0,0,221,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,3,3149064,0,22,2,0,144,100,0,8
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,4,4197640,0,22,2,0,151,100,1,6
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,5,5246216,1,65,0,0,162,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,6,6294792,1,97,1,0,263,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,7,7343368,1,58,0,0,159,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,8,8391944,1,85,3,0,216,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,knight + paladin,Knight+Paladin,20,10,9,9440520,1,681,1,0,347,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,0,3338,1,45,2,0,270,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,1,1051914,1,79,1,0,223,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,2,2100490,1,55,0,0,216,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,3,3149066,1,51,0,0,230,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,4,4197642,1,57,0,0,236,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,5,5246218,1,50,1,0,221,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,6,6294794,1,59,0,0,230,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,7,7343370,1,81,2,0,335,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,8,8391946,0,76,4,0,380,17,1,4
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed four,Knight+Paladin+Archer+Mage,20,10,9,9440522,1,83,1,0,332,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,0,3338,1,35,1,0,88,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,1,1051914,1,43,1,0,116,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,2,2100490,1,55,0,0,197,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,3,3149066,1,35,0,0,116,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,4,4197642,1,36,0,0,164,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,5,5246218,1,45,0,0,128,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,6,6294794,1,36,0,0,132,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,7,7343370,1,32,1,0,130,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,8,8391946,1,36,0,0,99,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,ranged four,Archer+Mage+Wizard+Hunter,20,10,9,9440522,1,57,1,0,158,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,0,3338,1,35,0,0,242,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,1,1051914,1,39,0,0,199,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,2,2100490,1,38,0,0,206,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,3,3149066,1,43,1,0,173,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,4,4197642,1,45,0,0,197,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,5,5246218,1,60,3,0,294,0,0,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,6,6294794,1,34,1,0,270,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,7,7343370,1,35,0,0,192,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,8,8391946,1,49,1,0,211,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,melee four,Knight+Warrior+Samurai+Ninja,20,10,9,9440522,0,17,4,0,146,100,0,5
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,0,3342,1,38,1,0,317,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,1,1051918,1,37,1,0,291,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,2,2100494,1,36,2,0,270,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,3,3149070,1,29,1,0,235,0,1,1
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,4,4197646,1,39,0,0,233,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,5,5246222,1,54,3,0,308,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,6,6294798,1,35,0,0,285,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,7,7343374,1,43,1,0,333,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,8,8391950,1,35,4,0,347,0,1,0
+"measured, resident brain controller (bots dodge poorly; not human times)",riftbloom-hollow,Riftbloom Hollow,10,10,mixed eight,Knight+Paladin+Archer+Mage+Warrior+Necromancer+Hunter+Wizard,20,10,9,9440526,1,34,0,0,225,0,1,0

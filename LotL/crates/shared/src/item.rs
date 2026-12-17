@@ -280,7 +280,7 @@ const KEY_END: u8 = KEY_BASE + KEY_FIRST;
 /// The Potion of Recall's one id.
 pub const RECALL_POTION: Id = 0x230;
 const PLAN_BASE: Id = 0x280;
-pub const PLANS: Id = 28;
+pub const PLANS: Id = 35;
 const PLAN_END: Id = plan_id(PLANS - 1) + 1;
 
 /// The id of blueprint row `row`'s plan.
@@ -2542,6 +2542,17 @@ pub fn drop_final_boss_with(for_class: Option<u8>, finale: bool, r: u64) -> [Gea
         out[i] = base | roll_mods_with((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, pick, crate::loot::Enchants::Full, mix(rr ^ 0x00D5)).pack();
     }
     out
+}
+
+/// PC-04 (`--older-dungeon-loot`): the one piece a looter gets from a stage boss of the Abyss:
+/// for their own class, `FINAL_TIER` like the throne's (abilities and rings lower, as for every
+/// drop), its rarity from `row` (`progression::ABYSS_STAGE_PIECE`: no Legendary, no Divine).
+pub fn drop_stage_piece(for_class: Option<u8>, row: crate::progression::Ppm, r: u64) -> Gear {
+    let bias = &LOOT_BIAS[LOOT_ANY as usize];
+    let rr = mix(r ^ 0x57A6E);
+    let base = piece(themed_class(for_class, bias, 100, rr), FINAL_TIER, bias.slots, rr);
+    let it = item(base).expect("dropped items exist");
+    base | roll_mods_with((it.slot == WEAPON).then_some(it.kind), it.slot, it.tier, Rarity::Ppm(row), crate::loot::Enchants::Full, mix(rr ^ 0x00D5)).pack()
 }
 
 /// One kill of a world event's boss in this many drops an Untiered item (per player who

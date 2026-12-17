@@ -1082,6 +1082,7 @@ fn read_dungeon(o: &Json, enemies: &[&str], devices: &[&str]) -> Result<DungeonD
         next: None,
         // Read once the item registry is (`Content::parse`).
         loot: Vec::new(),
+        older_loot: Vec::new(),
         rule: read_rule(o, false)?,
         boss_rules: {
             let mut v = Vec::new();
@@ -1223,8 +1224,11 @@ impl Content {
         }
         // Dungeon loot tables name items by their text ids and enemies by theirs.
         for (d, o) in dungeons.iter_mut().zip(world.get("dungeons").map(Json::items).unwrap_or(&[])) {
-            for (n, l) in o.get("loot").map(Json::items).unwrap_or(&[]).iter().enumerate() {
-                let at = |e: String| format!("world.json: dungeon \"{}\": loot {}: {e}", d.id, n + 1);
+            // `"older_loot"` (PC-02/PC-04, `--older-dungeon-loot`): the same rows, in their own list.
+            let lists = [("loot", o.get("loot")), ("older_loot", o.get("older_loot"))];
+            for (list, n, l) in lists.iter().flat_map(|&(name, v)| v.map(Json::items).unwrap_or(&[]).iter().enumerate().map(move |(n, l)| (name, n, l))) {
+                let older = list == "older_loot";
+                let at = |e: String| format!("world.json: dungeon \"{}\": {list} {}: {e}", d.id, n + 1);
                 let (def, pool) = match (l.get("item"), l.get("pool")) {
                     (Some(_), None) => {
                         let key = text(l, "item").map_err(at)?;
@@ -1241,9 +1245,17 @@ impl Content {
                 // `per_1000` 0.
                 let homes_per_1000 = if l.get("homes_per_1000").is_some() { Some(int(l, "homes_per_1000", 1.0, None, (0, 1000)).map_err(at)? as u16) } else { None };
                 let least = if homes_per_1000.is_some() { 0 } else { 1 };
-                d.loot.push(crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (least, 1000)).map_err(at)? as u16, finish, pool, homes_per_1000 });
+                let row = crate::dungeon::Loot { from, def, per_1000: int(l, "per_1000", 1.0, None, (least, 1000)).map_err(at)? as u16, finish, pool, homes_per_1000 };
+                if older {
+                    if homes_per_1000.is_some() {
+                        return Err(at("an \"older_loot\" row takes no \"homes_per_1000\"".into()));
+                    }
+                    d.older_loot.push(row);
+                } else {
+                    d.loot.push(row);
+                }
             }
-            if d.loot.len() > 24 {
+            if d.loot.len() > 24 || d.older_loot.len() > 24 {
                 return Err(format!("world.json: dungeon \"{}\": a loot table holds 24 rows at most", d.id));
             }
         }
@@ -1270,6 +1282,7 @@ impl Content {
                 boss: find(&enemy_ids, o, "boss", "enemy")? as u16,
                 kills: int(o, "kills", 1.0, None, (0, 1000))? as u16,
                 tier: int(o, "forge_tier", 1.0, Some(1), (1, crate::workshop::MAX_TIER as i64))? as u8,
+                candidate: flag(o, "candidate"),
                 src: o.write(),
             })
         })?;
@@ -1943,8 +1956,8 @@ impl Content {
                         obj(g)
                     }).collect())));
                 }
-                if !d.loot.is_empty() {
-                    f.push(("loot", Json::Arr(d.loot.iter().map(|l| {
+                for (list, rows) in [("loot", &d.loot), ("older_loot", &d.older_loot)].into_iter().filter(|(_, rows)| !rows.is_empty()) {
+                    f.push((list, Json::Arr(rows.iter().map(|l| {
                         let mut g = match l.pool {
                             Some(p) => vec![("pool", s(&self.pools[p as usize].id))],
                             None => vec![("item", s(&crate::item::def_key(l.def).unwrap_or_default()))],

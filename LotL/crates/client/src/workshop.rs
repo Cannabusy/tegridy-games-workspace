@@ -685,12 +685,15 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     }
     g.workshop.plan_wait -= 1;
     let content = g.content.clone();
-    let pages = content.blueprints.len().div_ceil(ROWS).max(1) as u8;
+    // A candidate's blueprints (`--older-dungeon-loot`) are listed only when the server runs it.
+    let econ = g.workshop.econ;
+    let listed = || content.blueprints.iter().enumerate().filter(|(_, bp)| econ.blueprint_on(bp));
+    let pages = listed().count().div_ceil(ROWS).max(1) as u8;
     g.workshop.plan_page = g.workshop.plan_page.min(pages - 1);
     let page = g.workshop.plan_page as usize;
     let room = g.pack.contains(&0);
     let mut out = None;
-    for (row, (k, bp)) in content.blueprints.iter().enumerate().skip(page * ROWS).take(ROWS).enumerate() {
+    for (row, (k, bp)) in listed().skip(page * ROWS).take(ROWS).enumerate() {
         let ry = y + row as i32 * 44;
         c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, 40, 0x0D1620);
         let made = item::def_gear(bp.def);

@@ -315,7 +315,8 @@ impl World {
             }
             ws::OP_BLUEPRINT => {
                 let content = self.content.clone();
-                let Some(bp) = content.blueprints.get(a as usize).filter(|r| r.tier <= tier) else { return };
+                // A candidate's blueprint (`--older-dungeon-loot`, off) does not exist with its flag off.
+                let Some(bp) = content.blueprints.get(a as usize).filter(|r| r.tier <= tier && self.econ_cfg.blueprint_on(r)) else { return };
                 // REV-019 candidate (`--ut-rare`): the blueprint uses up a copy of its plan, and
                 // holding one is as good as knowing it.
                 let plan_code = item::plan(a).filter(|_| self.econ_cfg.blueprint_takes_plan());

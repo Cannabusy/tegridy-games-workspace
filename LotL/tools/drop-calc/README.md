@@ -53,6 +53,13 @@ Added for CRAFT-005 (S69, REV-019): a **REV-019 Untiered rows /25** switch (`--u
 dungeon tables' Untiered item rows roll 25 times less often and plan rows 20 times; the row roll
 and the exact panel both use `EconConfig::table_scale`.
 
+Added for PC-02/PC-04 (2026-12-17): a **PC-02 older dungeon rows and Abyss stage pieces** switch
+(`--older-dungeon-loot`): the seven older dungeons' candidate rows (`"older_loot"` in world.json)
+roll on rolls of their own after the dungeon's table, on the same scale as the table's rows, and an
+Abyss stage boss before the throne gives one piece for the looter's class from
+`progression::ABYSS_STAGE_PIECE`. The exact panel lists them as "candidate row" and "stage piece";
+`exact_match_dungeons_older` holds the rows to the kernel kill for kill.
+
 Changed for ECON-003 (S69, 2026-12-16): the Economy panel compares **old live** against
 **deployed** (what `deploy/server.args` switches on): rarity B for kills and bosses (the never
 deployed P121-A candidate stays in brackets in the every-danger table), deployed gathering and

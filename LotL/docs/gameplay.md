@@ -1296,6 +1296,8 @@ rows (tested). All numbers are Claude's provisional picks. The icon is a drawn s
 (`tools/make_plan.py`). Tested (`workshop.rs` `a_plan_teaches_its_blueprint_and_a_rare_recipe_needs_one`);
 the tooltip was seen on screen, the icon in a pack and a Market sale by hand were not.
 
+**Candidate, off by default (`--older-dungeon-loot`, PC-02/PC-04, protocol 137; [older-dungeon-rewards-2026-12-17.md](older-dungeon-rewards-2026-12-17.md)).** A dungeon may carry an `"older_loot"` list beside `"loot"` (same row form, no `homes_per_1000`): the rows roll only with the flag, on rolls of their own after the table, on the same scale. A blueprint row marked `"candidate": true` exists only with the flag (`EconConfig::blueprint_on`: not learnt, forged, listed, searched or scrapped against without it). Shipped: rows 29-35, plan-only, one for each of the seven rebuilt older dungeons (Wild Hunt Garb at Wolf Den, Ring of the Wanderer at Goblin Warren, Nullguard Garb at Orc Stronghold, Iron Vanguard Plate at Renegade Keep, Revenant Vestment at Demon Pit, Benediction at The Overgrown Crypt, Star of the Rift at Riftbloom Hollow), each plan on its dungeon's boss; Wolf Den's boss also rolls the three Wild Hunt armours (39 each). In the Abyss each looter of a stage boss before the throne gets one T8 piece for their class with no Legendary or Divine (`progression::ABYSS_STAGE_PIECE`); the throne's finale row is untouched. Tested in `kernel/tests/older_dungeon_loot.rs`.
+
 **Production counts**: everything made at a station (blueprint pieces, bench gear, tools,
 ingots, brews, food) is counted per design on the account's record (`Legacy.made`), and the
 Record window's **Made** tab shows it (seen with demo data).

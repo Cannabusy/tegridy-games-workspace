@@ -65,3 +65,16 @@ Superseded for the CD-02 file names above: `ut_sources.py` now covers all 174 Un
 Method and results: docs/stream-b-combined-2026-12-16.md.
 
 2026-12-17 (Austin's D1-D4): catalysts by tier (`candidate.F1_CATALYSTS`), x2 at danger 10-15 under F1; combined.py adds `POPULATIONS` (four population mixes in sb04_supply.csv) and `sb03_ut_forge_by_category.csv`.
+
+## Older dungeon rewards (PC-02/PC-04, 2026-12-17)
+
+`older_dungeons.py --out <dir>` writes the tables of
+[docs/older-dungeon-rewards-2026-12-17.md](../../docs/older-dungeon-rewards-2026-12-17.md) from
+`content/world.json` (live `loot` rows, candidate `older_loot` rows) and the measured files
+`measured/dung007_clears.csv` (420 DUNG-007 bot runs), `measured/pc02_kernel_rates.csv`
+(`older_dungeon_loot.rs` `print_kernel_rates`), `measured/pc04_abyss_stage_times.csv`
+(`abyss_finale.rs` `measure_abyss_stage_times`) and `measured/pc04_abyss_worth.csv`:
+`pc02_clear_rates`, `pc02_rows`, `pc02_combined`, `pc02_supply_d1_10`, `pc04_abyss_stages`,
+`pc04_abyss_leave_or_finish`. `--test` checks that no category moves out of band on SB-01's
+basis, that no plan undercuts its piece, that Legendary and Divine do not change, and that
+finishing the Abyss beats every way of leaving early.

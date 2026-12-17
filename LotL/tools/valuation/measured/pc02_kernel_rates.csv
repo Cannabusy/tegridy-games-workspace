@@ -1,0 +1,8 @@
+dungeon,danger,tier,minions,gear_bp,dungeon_loot_pct,ordinary_legendary_ppm,ordinary_divine_ppm,boss_legendary_ppm,boss_divine_ppm,catalyst_per_kill,catalyst_per_boss,coin_pct,coin_low,coin_high
+wolf-den,2,2,12,500,150,57,1,100,3,2.250e-7,1.200e-5,2,1000,18000
+goblin-warren,3,3,12,600,150,66,2,115,4,5.400e-7,1.800e-5,2,1000,18500
+orc-stronghold,3,3,12,600,150,66,2,115,4,5.400e-7,1.800e-5,2,1000,18500
+renegade-keep,4,4,12,600,150,76,2,132,5,5.400e-7,2.100e-5,2,1000,19000
+demon-pit,5,5,12,700,150,87,3,152,7,9.450e-7,3.000e-5,2,4000,71500
+overgrown-crypt,9,9,12,1000,150,152,7,265,18,3.150e-6,8.100e-5,3,4500,86500
+riftbloom-hollow,10,10,12,1100,150,175,9,304,23,8.910e-6,2.040e-4,3,4500,86500

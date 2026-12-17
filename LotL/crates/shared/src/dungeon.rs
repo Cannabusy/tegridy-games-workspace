@@ -57,6 +57,11 @@ pub struct DungeonDef {
     /// Its own loot table: what its enemies may leave besides the ordinary drops. Each row
     /// is rolled on its own, for every looter of the kill.
     pub loot: Vec<Loot>,
+    /// PC-02/PC-04 candidate rows (world.json `"older_loot"`, the same row syntax as `"loot"`):
+    /// rolled like `loot`, but only under `--older-dungeon-loot`. Kept apart so the live table,
+    /// its row numbers and everything that reads it stay exactly as they are with the flag off.
+    /// A stage of the legendary dungeon rolls its own rows when its own boss falls.
+    pub older_loot: Vec<Loot>,
     /// Its own reward rule (`loot::LootRule`: which input picks its rewards, how its gear and
     /// rows come out), and its bosses' (by enemy). World.json `"chances_by"`, `"gear_tier_by"`,
     /// `"gear_finish"`, `"loot_finish"` on the dungeon, and `"boss_loot": [{"enemy", ...the

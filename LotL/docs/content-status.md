@@ -42,6 +42,20 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Uncreation | 19 | 10 | 4 | 1 | 4 | 3 of 9 | 6 | Automated tests passed | nothing |
 | Convergence | 20 | 10 | 4 | 1 | 5 | 3 of 12 | 12 | Automated tests passed | an objective |
 
+## Candidate rows (`--older-dungeon-loot`, off by default)
+
+These rows roll only on a server started with the flag, so they are not counted above.
+
+| Dungeon | Candidate rows | Of them forge plans |
+|---|---|---|
+| Wolf Den | 4 | 1 |
+| Goblin Warren | 1 | 1 |
+| Orc Stronghold | 1 | 1 |
+| Renegade Keep | 1 | 1 |
+| Demon Pit | 1 | 1 |
+| The Overgrown Crypt | 1 | 1 |
+| Riftbloom Hollow | 1 | 1 |
+
 ## Dungeons by danger
 
 | Danger | Dungeons |

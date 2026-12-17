@@ -18,6 +18,28 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 19:30 UTC (economy): older dungeon rewards and Abyss stage rewards, candidate (PC-02, PC-04)
+
+- **Off by default; nothing is active.** New flag `--older-dungeon-loot`
+  (`EconConfig::older_dungeon_loot`, in `FLAGS`; not in deploy/server.args). Protocol 137: seven
+  plan items and blueprint rows appended, `older_loot` on dungeons, workshop switch bit 7.
+  `LIVE_HASH` passes with no re-pin.
+- Content: `"older_loot"` rows on the seven older dungeons' bosses (one forge plan each for a
+  piece at home there; Wolf Den also the three Wild Hunt armours), and seven `"candidate": true`
+  plan-only blueprints. No new equipment. With the flag off the blueprints do not exist for
+  learning, forging, the Plans tab, Market search, scrapping or the source register.
+- Abyss: `progression::ABYSS_STAGE_PIECE`: each looter of a stage boss before the throne gets one
+  T8 class piece, no Legendary or Divine. `FINALE_*` and the throne's roll are untouched.
+- Analysis and CSVs: docs/older-dungeon-rewards-2026-12-17.md, tools/valuation/older_dungeons.py,
+  /mnt/project-files/older-dungeon-rewards/. Drop calculator has the switch and an exactness test.
+- Also fixed: the drop calculator rolled DUNG-007's loot-neutral minibosses as bosses (its
+  exactness test failed on this branch).
+- Tests run: older_dungeon_loot 6, abyss_finale 4, econ_progression 13, workshop 14,
+  stream_b_candidates 8, source_register 5, the content-report test, drop-calc 10,
+  older_dungeons.py --test. The full workspace suite was not run here.
+- For Austin (through the lead): the five open questions in section 9 of the doc.
+
+
 ## 2026-12-17 18:10 UTC (reviewer): Austin's continuation decisions saved
 
 - Austin's 18:00 UTC "Private Beta Continuation Decisions" saved word for word in
@@ -25,6 +47,7 @@ Keep adding a dated section here for each round of work, and update the matching
   freeze at 17:57 UTC; ff36fe9 (DUNG-007 part 2, REV-083, and the BUILD-001 test gate) is
   releasing. Owners: dungeon thread PC-02..04, PC-06, editor part of PC-07; class thread PC-05
   and Druid balance; reviewer the rest and the independent review of the reward tables.
+
 
 ## 2026-12-17 17:00 UTC (reviewer): BUILD-001 faster release builds
 

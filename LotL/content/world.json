@@ -103,6 +103,7 @@
   "dungeons": [
     {
       "id": "wolf-den",
+      "older_loot": [{"item": "leather-wild-hunt-garb", "per_1000": 39}, {"item": "plate-wild-hunt-plate", "per_1000": 39}, {"item": "robe-wild-hunt-vestment", "per_1000": 39}, {"item": "plan-forge-plan-29", "per_1000": 4}],
       "portal": "verdant",
       "style": "den",
       "name": "Wolf Den",
@@ -119,6 +120,7 @@
     },
     {
       "id": "goblin-warren",
+      "older_loot": [{"item": "plan-forge-plan-30", "per_1000": 2}],
       "loot": [
         {"item": "ring-ring-of-the-wanderer", "from": "orc-warlord", "per_1000": 0, "homes_per_1000": 58},
         {"item": "plate-prospector-plate", "per_1000": 0, "homes_per_1000": 58},
@@ -141,6 +143,7 @@
     },
     {
       "id": "orc-stronghold",
+      "older_loot": [{"item": "plan-forge-plan-31", "per_1000": 4}],
       "loot": [
         {"item": "plate-nullguard-plate", "per_1000": 0, "homes_per_1000": 87},
         {"item": "robe-nullguard-vestment", "per_1000": 0, "homes_per_1000": 87},
@@ -162,6 +165,7 @@
     },
     {
       "id": "renegade-keep",
+      "older_loot": [{"item": "plan-forge-plan-32", "per_1000": 4}],
       "loot": [
         {"item": "plate-iron-vanguard-plate", "per_1000": 0, "homes_per_1000": 231},
         {"item": "robe-iron-vanguard-vestment", "per_1000": 0, "homes_per_1000": 231},
@@ -184,6 +188,7 @@
     },
     {
       "id": "demon-pit",
+      "older_loot": [{"item": "plan-forge-plan-33", "per_1000": 4}],
       "loot": [
         {"item": "plate-revenant-plate", "per_1000": 0, "homes_per_1000": 78},
         {"item": "robe-revenant-vestment", "per_1000": 0, "homes_per_1000": 78},
@@ -252,6 +257,7 @@
     },
     {
       "id": "overgrown-crypt",
+      "older_loot": [{"item": "plan-forge-plan-34", "per_1000": 4}],
       "loot": [
         {"item": "skull-budas-blessing", "per_1000": 0, "homes_per_1000": 17},
         {"item": "wand-benediction", "per_1000": 0, "homes_per_1000": 29},
@@ -275,6 +281,7 @@
     },
     {
       "id": "riftbloom-hollow",
+      "older_loot": [{"item": "plan-forge-plan-35", "per_1000": 2}],
       "loot": [
         {"item": "shuriken-star-of-the-rift", "per_1000": 0, "homes_per_1000": 14}
       ],
@@ -1424,7 +1431,14 @@
     {"item": "ring-broken-compass", "boss": "the-hollow-bailiff", "kills": 10, "metal": "gold", "ingots": 20, "essence": 20, "component": "ring-silver-ring-of-spd", "forge_tier": 2},
     {"item": "prism-the-liar-s-facet", "boss": "mother-malice", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "prism-prism-of-lies", "forge_tier": 2},
     {"item": "sword-legionbreaker", "boss": "commander-voss", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "sword-crusader-sword", "forge_tier": 2},
-    {"item": "katana-dishonor", "boss": "lord-akatsume", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "katana-shadow-katana", "forge_tier": 2}
+    {"item": "katana-dishonor", "boss": "lord-akatsume", "kills": 10, "metal": "gold", "ingots": 25, "essence": 25, "component": "katana-shadow-katana", "forge_tier": 2},
+    {"item": "leather-wild-hunt-garb", "boss": "old-grizzly", "kills": 0, "metal": "silver", "ingots": 20, "essence": 20, "component": "leather-cuir-bouilli", "forge_tier": 2, "candidate": true},
+    {"item": "ring-ring-of-the-wanderer", "boss": "orc-warlord", "kills": 0, "metal": "silver", "ingots": 25, "essence": 15, "component": "ring-silver-ring-of-spd", "forge_tier": 2, "candidate": true},
+    {"item": "leather-nullguard-garb", "boss": "orc-warlord", "kills": 0, "metal": "silver", "ingots": 25, "essence": 20, "component": "leather-studded-leather", "forge_tier": 2, "candidate": true},
+    {"item": "plate-iron-vanguard-plate", "boss": "renegade-commander", "kills": 0, "metal": "gold", "ingots": 20, "essence": 20, "component": "plate-plate-harness", "forge_tier": 2, "candidate": true},
+    {"item": "robe-revenant-vestment", "boss": "demon-lord", "kills": 0, "metal": "gold", "ingots": 20, "essence": 20, "component": "robe-magister-s-robe", "forge_tier": 2, "candidate": true},
+    {"item": "wand-benediction", "boss": "sir-mordrake", "kills": 0, "metal": "gold", "ingots": 25, "essence": 25, "component": "wand-wand-of-the-deep", "forge_tier": 2, "candidate": true},
+    {"item": "shuriken-star-of-the-rift", "boss": "tomb-king", "kills": 0, "metal": "crimsonite", "ingots": 30, "essence": 30, "component": "shuriken-jade-star", "forge_tier": 3, "candidate": true}
   ],
   "feats": [
     {"id": "first-blood", "name": "Slay a boss", "kind": "bosses", "count": 1},

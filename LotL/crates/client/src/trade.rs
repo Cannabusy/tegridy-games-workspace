@@ -1354,7 +1354,10 @@ impl Trade {
             for code in town::catalogue() {
                 let tab = if town::egg_of(code).is_some() { 6 } else if code & STACKABLE != 0 { 0 } else { item::item(code).map_or(9, |it| if matches!(it.slot, item::TOKEN | item::ELIXIR) { 0 } else { it.slot + 1 }) };
                 let keyed = code & STACKABLE == 0 && item::item(code).is_some_and(|it| it.slot == item::KEY && it.kind as usize >= g.content.dungeons.len());
-                if tab == self.ex.tab && !keyed {
+                // The plan of a candidate's blueprint (`--older-dungeon-loot`) is listed only when
+                // the server runs it.
+                let off_plan = code & STACKABLE == 0 && item::item(code).is_some_and(|it| it.slot == item::PLAN && g.content.blueprints.get(it.kind as usize).is_some_and(|b| !g.workshop.econ.blueprint_on(b)));
+                if tab == self.ex.tab && !keyed && !off_plan {
                     let code = if kept_rarity(g, town::listing(code)).is_some() { at_rarity(code, self.ex.rfilter.min(4)) } else { code };
                     choices.push((code, 0));
                 }
