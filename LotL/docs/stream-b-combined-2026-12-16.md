@@ -1,5 +1,8 @@
 # Stream B combined candidate: results for review (2026-12-16)
 
+> **Updated 2026-12-17 with Austin's D1-D4 (ED-01..05): see the last section. Its numbers
+> replace the B+C, F1, supply and valuation figures in the sections above.**
+
 Austin's Stream B decisions (22:19 UTC, [stream-b-decisions-2026-12-16.md](stream-b-decisions-2026-12-16.md),
 register SB-01..08). Built and tested; **every flag is off**, nothing is active. Clear rates are
 the DR-12 route controller's (human-like, 5 min between runs, pierce fix; Convergence clears 5/5
@@ -159,3 +162,81 @@ own line). Table B stays unless a verified problem shows.
   Market carries intermediate players), or raise `CATALYST_PPM` at danger 10-15 ~2x.
 - **D4 Tier gap under F1**: catalysts by item tier (e.g. T6-7: 1/2, T8: 1/3, T9-10: 2/4) would
   restore it (T6 Divine ~60 h, T10 ~145 h median, estimated from the catalyst wait). Recommended.
+
+## Update 2026-12-17: Austin's D1-D4 built in (ED-01..05, protocol 131)
+
+Austin's answers (repo [economy-decisions-2026-12-17.md](economy-decisions-2026-12-17.md)) are
+in the candidates; every flag is still off. Rerun on the same measured clears
+(`sb0*_*.csv` in the audit package at this commit).
+
+**What changed in code.** `F1_CATALYSTS` by item tier: T6-T7 1/2, T8 1/3, T9-T10 2/4,
+Untiered 3/10 (T0-T5 take T6-T7's 1/2; Austin named none). `F1_CATALYST_DANGER_PCT`: under
+F1 the catalyst drops twice as often at danger 10-15 (live `--divine-catalyst` unchanged).
+`BC_OPEN_PCT` 65; `BC_BOSS_PCT` resized to (430,290) .. (1,360,900) so an organised four still
+gets ~1.25x. Gathering, stations, lower steps and certain success are unchanged.
+
+**D2 dungeon hour / open-world hour** (`sb04_group_vs_solo.csv`): organised four 1.27 (D14),
+mixed four 1.26, knight + paladin 1.24, melee four 1.21 (D20); ranged four 1.52, mixed eight
+1.59; solo knight at Convergence 0.18. Legendary+ per hour after / before for an endgame solo
+player: 0.65 open world only (was 0.48), 0.76 at a 50/50 split (was 0.56); a four at 50/50
+gets 1.34x, an intermediate four 1.17x.
+
+**D3/D4 named piece, median / p90 hours** (`sb03_forge_tiers.csv`, candidate):
+
+| Tier | Endgame Legendary | Endgame Divine | Intermediate Legendary | Intermediate Divine |
+|---|---|---|---|---|
+| T6-T7 | 16-17 / 50 | 61-63 / 117 | 46-48 / 148 | 177-180 / 347 |
+| T8 | 18 / 50 | 86 / 148 | (T8 out of reach) | |
+| T9 | 38 / 82 | 132 / 206 | | |
+| T10 | 40 / 82 | 143 / 218 | | |
+| Untiered | 176 / 462 | 460 / 844 | 676 (drop only) | 6,764 (drop only) |
+
+The tier gap is back (T6 Divine 61 h vs T10 143 h). T9-T10 now sit above the earlier 91-114 h
+Divine target: that is D4's second catalyst on each step, as intended, not a drift.
+Intermediate players are self-sufficient: a catalyst every 66 h at D14 (50/50) instead of 132,
+so a T6 Legendary in ~46 h and a Divine in ~177 h without the Market; buying one costs ~17 h of
+income, so trading still speeds it up (`sb03_catalysts.csv`).
+
+**D1 Untiered by category** (`sb03_ut_forge_by_category.csv`, endgame, mean h):
+
+| Category | Rare | Legendary 3 / Divine 10 | Divine / Rare | with 2/6 instead |
+|---|---:|---|---:|---:|
+| Accessible | 15 | 78 / 286 | 19x | 12x |
+| Uncommon | 43 | 106 / 315 | 7x | 5x |
+| Rare | 96 | 159 / 368 | 3.8x | 2.7x |
+| Exceptional | 225 | 287 / 496 | 2.2x | 1.7x |
+| Mega-rare | 566 | 629 / 838 | 1.5x | 1.3x |
+| Mythical | 2,066 | 2,129 / 2,338 | 1.1x | 1.1x |
+
+Recommendation: **keep 3/10 for every category.** The drops' own ratio is 2.5x (Legendary)
+and 25x (Divine); Accessible and Uncommon pieces already sit below it with 3/10, and lower
+counts would make a Divine Accessible piece a ~180 h item, cheaper than a T10 Divine. The
+weak spot is the other end: a Mythical Divine is only 1.1x its Rare. That is a question for
+later, not a reason to lower the cheap end.
+
+**Supply per 1,000 active hours across populations** (`sb04_supply.csv`; drops, then the most
+the forge can add, live -> candidate):
+
+| Population | Legendary+ dropped | Divine dropped | Catalysts | Most forged Legendary / Divine |
+|---|---|---|---|---|
+| Default (40/35/25, groups 40-50% in dungeons) | 27.7 -> 34.6 | 3.1 -> 3.9 | 31 -> 11.1 | unlimited / 31 -> 7.4 / 2.5 |
+| Low population, mostly solo (10% in dungeons) | 44.0 -> 29.0 | 4.9 -> 3.2 | 49 -> 17.1 | unlimited / 49 -> 11.0 / 3.7 |
+| Endgame-heavy (20/30/50) | 46.1 -> 59.6 | 5.5 -> 7.1 | 55 -> 18.1 | unlimited / 55 -> 10.6 / 3.5 |
+| Group-heavy (75% in dungeons) | 16.5 -> 36.8 | 1.9 -> 4.1 | 19 -> 7.0 | unlimited / 19 -> 4.7 / 1.6 |
+
+Read: dropped generic Legendary/Divine rises 25% in the default mix (65% open world plus 1.25x
+dungeons) and more than doubles if groups move most of their time into dungeons. A mostly solo
+low-population server gets a third less than today. **Total Divine supply falls in every
+mix**, because the forge was the open tap: drops plus the most the forge can make go from
+34 to 6.4 (default), 54 to 6.9 (solo), 61 to 10.6 (endgame-heavy), and 21 to 5.7
+(group-heavy) per 1,000 h. Forged Legendary goes from unlimited (bars and essence only) to
+5-11. Material point for the reviewer: dungeon-heavy play doubles *dropped* generic gear, but
+everything that can be made, by drops and forge together, still goes down.
+
+**Valuation** (`valuation_candidate.csv`): bands Abundant 393, Useful 860, Desirable 195,
+Scarce 438, Exceptional 547, Rare best-in-slot 211, Mega-rare 128, Mythical jackpot 45, Beyond
+Mythical 0. The catalyst is valued at 29M (cheapest maker: danger 12, ~42 h). Untiered
+Divines gained (3+10 catalysts), still none past 20B.
+
+**UT complete sets** (Rare copies; unchanged by D1-D4): 31 h (Survivor) to 1,030 h (The Unseen),
+all in `sb01_complete_sets.csv`.

@@ -27,12 +27,34 @@ fn the_flags_are_off_live_and_parse() {
     assert!(shown.forge_f1);
 }
 
+/// Austin's D1/D4 (2026-12-17): catalysts by item tier, certain success, lower steps free.
 #[test]
-fn f1_takes_one_catalyst_to_legendary_and_three_to_divine() {
-    let g = |r: u8| item::weapon(0, 6) | Mods { rarity: r, ..Mods::default() }.pack();
+fn f1_takes_catalysts_by_tier() {
     let f1 = EconConfig { forge_f1: true, catalyst_x: CATALYST_X_F1, ..EconConfig::B_ALL };
-    assert_eq!((0..5u8).map(|r| f1.forge_catalysts(g(r))).collect::<Vec<_>>(), vec![0, 0, 1, 3, 0]);
-    assert_eq!((0..5u8).map(|r| EconConfig::B_CAT.forge_catalysts(g(r))).collect::<Vec<_>>(), vec![0, 0, 0, 1, 0], "live catalyst rule unchanged");
+    let at = |g: item::Gear| (0..5u8).map(|r| f1.forge_catalysts(g | Mods { rarity: r, ..Mods::default() }.pack())).collect::<Vec<_>>();
+    assert_eq!(at(item::weapon(0, 6)), vec![0, 0, 1, 2, 0], "T6");
+    assert_eq!(at(item::weapon(0, 7)), vec![0, 0, 1, 2, 0], "T7");
+    assert_eq!(at(item::weapon(0, 8)), vec![0, 0, 1, 3, 0], "T8");
+    assert_eq!(at(item::weapon(0, 9)), vec![0, 0, 2, 4, 0], "T9");
+    assert_eq!(at(item::weapon(0, 10)), vec![0, 0, 2, 4, 0], "T10");
+    let c = Content::shipped();
+    let ut = item::def_gear(c.items.by_key("greatsword-riftreaver").expect("Riftreaver").def);
+    assert_eq!(item::item(ut).unwrap().tier, item::UT_TIER);
+    assert_eq!(at(ut), vec![0, 0, 3, 10, 0], "Untiered");
+    let g6 = item::weapon(0, 6) | Mods { rarity: 3, ..Mods::default() }.pack();
+    assert_eq!(EconConfig::B_CAT.forge_catalysts(g6), 1, "live catalyst rule unchanged");
+    assert_eq!(EconConfig::B_CAT.forge_catalysts(ut | Mods { rarity: 2, ..Mods::default() }.pack()), 0);
+}
+
+/// Austin's D3: under F1 the catalyst drops twice as often at danger 10-15; live is unchanged.
+#[test]
+fn f1_doubles_the_catalyst_at_danger_10_to_15_only() {
+    let f1 = EconConfig { forge_f1: true, catalyst_x: CATALYST_X_F1, ..EconConfig::B_ALL };
+    for d in 1..=20u8 {
+        let want = if (10..=15).contains(&d) { 2 * CATALYST_X_F1 } else { CATALYST_X_F1 };
+        assert_eq!(f1.catalyst_x_at(d), want, "danger {d}");
+        assert_eq!(EconConfig::B_CAT.catalyst_x_at(d), CATALYST_X, "live, danger {d}");
+    }
 }
 
 #[test]

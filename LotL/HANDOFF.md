@@ -5719,3 +5719,20 @@ Everything is behind flags that are **off**; results for the reviewer and Austin
 Decisions for Austin (D1-D4 in the doc): Untiered forge removes Legendary/Divine scarcity;
 solo/open world at D10+ keeps 48%; intermediate catalysts (132 h farmed, ~17 h bought); tier gap
 under F1. Rollback: revert the commit; with the flags off nothing changes in play.
+
+## 2026-12-17: Austin's D1-D4 in the Stream B candidates (ED-01..05, protocol 131)
+
+Austin's answers ([docs/economy-decisions-2026-12-17.md](docs/economy-decisions-2026-12-17.md)).
+Flags still off; results in the last section of
+[docs/stream-b-combined-2026-12-16.md](docs/stream-b-combined-2026-12-16.md).
+
+- `progression::F1_CATALYSTS` (catalysts by item tier under `--forge-f1`: T0-T7 1/2, T8 1/3,
+  T9-T10 2/4, Untiered 3/10), `catalysts_for_f1(tier, to)`; `F1_CATALYST_DANGER_PCT` and
+  `EconConfig::catalyst_x_at` (x2 at danger 10-15 under F1; `World::roll_loot` uses it);
+  `BC_OPEN_PCT` 65, `BC_BOSS_PCT` resized for 1.25x.
+- Tools: candidate.py reads the new tables; acquisition/valuation use catalysts by tier;
+  combined.py adds four population mixes (`sb04_supply.csv`) and the Untiered-by-category
+  forge check (`sb03_ut_forge_by_category.csv`).
+- Tests: stream_b_candidates.rs `f1_takes_catalysts_by_tier`,
+  `f1_doubles_the_catalyst_at_danger_10_to_15_only` (8 tests). Full `cargo test --release
+  --workspace --no-fail-fast`: 645 passed, 0 failed, 86 ignored.

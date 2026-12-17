@@ -139,27 +139,32 @@ def activity(gear, comps):
     return out
 
 
+KIT_TIERS = {"T6-T7": 6, "T8": 8, "T9-T10": 10, "Untiered": 11}
+# The tier a stage mostly forges (supply): intermediate players T6-T7, endgame T9-T10.
+FORGE_TIER = {"intermediate": 6, "endgame": 10}
+
+
 def catalyst_table(gear, comps, craft, hour_gold):
     out = []
-    endgame_cl = dict(parties("endgame", comps)).get("mixed four") or U.clears("convergence")
-    # The Market price of a catalyst is set by its cheapest maker: an endgame player's hours.
     for f1 in (False, True):
-        best_end = max(catalysts_h("endgame", endgame_cl, gear, f1, m) for m in MIXES)
-        price = hour_gold(20) / best_end
+        # The Market price of a catalyst is set by its cheapest maker: the stage whose hour is
+        # worth least per catalyst.
+        price = min(hour_gold(ASSUME["danger"][st_]) / max(catalysts_h(st_, dict(parties(st_, comps)).get("mixed four") or U.clears(ASSUME["dungeon"][st_]), gear, f1, m) for m in MIXES)
+                    for st_ in ("intermediate", "endgame"))
         for stage in ("intermediate", "endgame"):
             cl = dict(parties(stage, comps)).get("mixed four") or U.clears(ASSUME["dungeon"][stage])
             for m in MIXES:
                 c = catalysts_h(stage, cl, gear, f1, m)
-                need_l, need_d = C.catalysts(3, f1), C.catalysts(3, f1) + C.catalysts(4, f1)
                 buy_h = price / hour_gold(ASSUME["danger"][stage])  # active hours of own income for one catalyst
-                out.append({
-                    "rule": "F1 (X=3, Legendary 1, Divine 3)" if f1 else "live (X=10, Divine 1)", "stage": stage, "dungeon_share": f"{m:.0%}",
-                    "catalysts_h": round(c, 4), "hours_per_catalyst": round(1 / c, 1) if c else "",
-                    "catalysts_rare_to_legendary": need_l, "catalysts_rare_to_divine": need_d,
-                    "four_divine_pieces_catalysts": 4 * need_d, "four_divine_pieces_catalyst_hours": round(4 * need_d / c) if c else "",
-                    "market_price_gold": V.round_sig(price), "own_income_hours_to_buy_one": round(buy_h, 1),
-                    "cheaper_to_buy": "yes" if c and buy_h < 1 / c else "no",
-                })
+                row = {"rule": "F1 + D1-D4 (X=3, x2 at D10-15, by tier)" if f1 else "live (X=10, Divine 1)", "stage": stage, "dungeon_share": f"{m:.0%}",
+                       "catalysts_h": round(c, 4), "hours_per_catalyst": round(1 / c, 1) if c else "",
+                       "market_price_gold": V.round_sig(price), "own_income_hours_to_buy_one": round(buy_h, 1),
+                       "cheaper_to_buy": "yes" if c and buy_h < 1 / c else "no"}
+                for name, t in KIT_TIERS.items():
+                    need = C.catalysts(3, f1, t) + C.catalysts(4, f1, t)
+                    row[f"rare_to_divine_catalysts_{name}"] = need
+                    row[f"four_divine_pieces_catalyst_hours_{name}"] = round(4 * need / c) if c else ""
+                out.append(row)
     return out
 
 
@@ -182,46 +187,82 @@ def forge_tiers(acq_live, acq_cand):
     return out
 
 
+# Population compositions (Austin's D2: recalculate across compositions and activity splits).
+# share of active hours by stage; each stage's dungeon share; who runs the dungeon time
+# ("four" = an organised four's clears, "solo" = a solo player's measured clears).
+POPULATIONS = {
+    "default (40/35/25, groups 40-50% in dungeons)": ({"intermediate": 0.35, "endgame": 0.25}, {"intermediate": 0.40, "endgame": 0.50}, "four"),
+    "low population, mostly solo (10% in dungeons)": ({"intermediate": 0.35, "endgame": 0.25}, {"intermediate": 0.10, "endgame": 0.10}, "solo"),
+    "endgame-heavy (20/30/50)": ({"intermediate": 0.30, "endgame": 0.50}, {"intermediate": 0.40, "endgame": 0.50}, "four"),
+    "group-heavy (75% in dungeons)": ({"intermediate": 0.35, "endgame": 0.25}, {"intermediate": 0.75, "endgame": 0.75}, "four"),
+}
+
+
 def supply(gear, comps, ut_rows):
-    """Per 1,000 active hours of the population."""
-    pop = ASSUME["population"]
+    """Per 1,000 active hours of the population, for each population composition."""
     soft = ASSUME["softcore_share"]
     mode = (1 - soft) + soft * ASSUME["softcore_rare_pct"] / 100
     res = []
-    for rule, bc, f1, shift in (("live", False, False, 0.0), ("candidate (B+C, F1)", True, True, 0.0),
-                                ("candidate, groups move 25 points more into dungeons", True, True, 0.25)):
-        tot = collections.Counter()
-        for stage in ("intermediate", "endgame"):
-            hrs = 1000 * pop[stage]
-            cl = dict(parties(stage, comps)).get("mixed four") or U.clears(ASSUME["dungeon"][stage])
-            m = min(1.0, ASSUME["dungeon_share_now"][stage] + shift)
-            r = rates(stage, cl, gear, bc)
-            tot["drop_legendary_plus"] += hrs * mode * ((1 - m) * r[0] + m * r[2])
-            tot["drop_divine"] += hrs * mode * ((1 - m) * r[1] + m * r[3])
-            tot["catalysts"] += hrs * mode * catalysts_h(stage, cl, gear, f1, m)
-        # Forged, if every catalyst is spent: live 1 Divine each; F1 a Legendary takes 1, a
-        # Divine 1+3. Shown as the two ends: all on Legendary steps, all on Rare-to-Divine.
-        if f1:
-            tot["forged_legendary_max"] = tot["catalysts"]
-            tot["forged_divine_max"] = tot["catalysts"] / 4
-        else:
-            tot["forged_legendary_max"] = float("inf")  # no catalyst: bars and essence only
-            tot["forged_divine_max"] = tot["catalysts"]
-        tot["drop_divine_share_of_legendary_plus"] = tot["drop_divine"] / tot["drop_legendary_plus"]
-        for k, v in tot.items():
-            res.append({"rule": rule, "measure": k, "per_1000_active_h": "unlimited (no catalyst)" if v == float("inf") else round(v, 3)})
-    # Untiered pieces by category (Rare copies, organised four at the home; the population's
-    # endgame hours split over the 174 pieces' homes is not modelled: a per-player figure).
+    for pname, (pop, share, who) in POPULATIONS.items():
+        for rule, bc, f1 in (("live", False, False), ("candidate", True, True)):
+            tot = collections.Counter()
+            for stage in ("intermediate", "endgame"):
+                hrs = 1000 * pop[stage]
+                ps = dict(parties(stage, comps))
+                if who == "solo":
+                    cl = ps.get("solo knight") or ps.get("solo") or 0.0
+                else:
+                    cl = ps.get("mixed four") or U.clears(ASSUME["dungeon"][stage])
+                m = share[stage] if cl else 0.0
+                r = rates(stage, cl, gear, bc)
+                tot["drop_legendary_plus"] += hrs * mode * ((1 - m) * r[0] + m * r[2])
+                tot["drop_divine"] += hrs * mode * ((1 - m) * r[1] + m * r[3])
+                cats = hrs * mode * catalysts_h(stage, cl, gear, f1, m)
+                tot["catalysts"] += cats
+                # Forged if every catalyst is spent at the stage's usual tier: the two ends,
+                # all on Legendary steps or all on Rare-to-Divine. Live: Legendary needs none.
+                t = FORGE_TIER[stage]
+                need_l, need_d = C.catalysts(3, f1, t), C.catalysts(3, f1, t) + C.catalysts(4, f1, t)
+                tot["forged_legendary_max"] += cats / need_l if need_l else float("inf")
+                tot["forged_divine_max"] += cats / need_d
+            tot["drop_divine_share_of_legendary_plus"] = tot["drop_divine"] / tot["drop_legendary_plus"]
+            for k, v in tot.items():
+                res.append({"population": pname, "rule": rule, "measure": k, "per_1000_active_h": "unlimited (no catalyst)" if v == float("inf") else round(v, 3)})
+    # Untiered pieces by category (Rare copies, organised four at the home; a per-player figure).
     cats = collections.Counter()
     for r in ut_rows:
         cats[r["category"]] += 1000 / float(r["Rare_mean_h"])
     for c, v in sorted(cats.items()):
-        res.append({"rule": "candidate (SB-01)", "measure": f"ut_{c.lower()}_rare_copies_per_1000h_if_one_player_farmed_every_home", "per_1000_active_h": round(v, 2)})
+        res.append({"population": "", "rule": "candidate (SB-01)", "measure": f"ut_{c.lower()}_rare_copies_per_1000h_if_one_player_farmed_every_home", "per_1000_active_h": round(v, 2)})
     # Destruction: permadeath deaths take the worn pieces.
+    pop = ASSUME["population"]
     for rate in ASSUME["permadeath_deaths_per_100h"]:
         lost = sum(1000 * pop[s] * (1 - soft) * rate / 100 * ASSUME["worn_legendary_plus"][s] for s in ("intermediate", "endgame"))
-        res.append({"rule": "both", "measure": f"legendary_plus_destroyed_at_{rate}_permadeath_deaths_per_100h", "per_1000_active_h": round(lost, 2)})
+        res.append({"population": "default", "rule": "both", "measure": f"legendary_plus_destroyed_at_{rate}_permadeath_deaths_per_100h", "per_1000_active_h": round(lost, 2)})
     return res
+
+
+def ut_forge_by_category(ut_rows, gear, comps):
+    """Austin's D1: should Accessible and Uncommon Untiered pieces take fewer catalysts? For each
+    category, the Rare mean and the extra hours the forge's catalysts add at endgame (50/50
+    split, organised four) for 3/10 and for a lighter 2/6, against the drops' own ratios
+    (Legendary 2.5x, Divine 25x a Rare)."""
+    cl = dict(parties("endgame", comps)).get("mixed four") or U.clears("convergence")
+    rate = catalysts_h("endgame", cl, gear, True, 0.5)
+    out = []
+    by = collections.defaultdict(list)
+    for r in ut_rows:
+        by[r["category"]].append(float(r["Rare_mean_h"]))
+    for cat, xs in by.items():
+        rare = st.mean(xs)
+        row = {"category": cat, "pieces": len(xs), "rare_mean_h": round(rare)}
+        for label, (l, d) in (("3_10", (3, 10)), ("2_6", (2, 6))):
+            row[f"legendary_mean_h_{label}"] = round(rare + l / rate)
+            row[f"divine_mean_h_{label}"] = round(rare + (l + d) / rate)
+            row[f"divine_over_rare_{label}"] = round((rare + (l + d) / rate) / rare, 1)
+        out.append(row)
+    order = ["Accessible", "Uncommon", "Rare", "Exceptional", "Mega-rare", "Mythical"]
+    return sorted(out, key=lambda r: order.index(r["category"]))
 
 
 def group_vs_solo(gear, comps):
@@ -258,13 +299,14 @@ def build(pkg, craft_csv, acq_live, acq_cand, ut_dir, out, dr12=None):
     tiers = forge_tiers(acq_live, acq_cand)
     sup = supply(gear, comps, ut_rows)
     gvs = group_vs_solo(gear, comps)
+    utc = ut_forge_by_category(ut_rows, gear, comps)
     for name, rows in (("sb02_activity_mix.csv", act), ("sb03_catalysts.csv", cat), ("sb03_forge_tiers.csv", tiers),
-                       ("sb04_supply.csv", sup), ("sb04_group_vs_solo.csv", gvs)):
+                       ("sb04_supply.csv", sup), ("sb04_group_vs_solo.csv", gvs), ("sb03_ut_forge_by_category.csv", utc)):
         write(out / name, rows)
     json.dump({"assumptions": ASSUME, "clears_by_comp": {f"{k[0]}|{k[1]}": v for k, v in comps.items()},
                "bc_boss_pct": C.BC_BOSS_PCT, "bc_open_pct": C.BC_OPEN_PCT, "catalyst_x": C.CATALYST_X, "catalyst_x_f1": C.CATALYST_X_F1},
               open(out / "sb04_inputs.json", "w"), indent=1)
-    return act, cat, tiers, sup, gvs
+    return act, cat, tiers, sup, gvs, utc
 
 
 def test():
@@ -275,10 +317,13 @@ def test():
     o2 = rates("endgame", 6.3, gear, True)
     assert abs(o2[0] / o1[0] - C.BC_OPEN_PCT / 100) < 0.01, (o1, o2)
     assert o2[2] > o1[2] * 3
-    # F1 catalysts are 3/10 of live.
+    # F1 catalysts are 3/10 of live at danger 20 (D3 doubles 10-15 only).
     a = catalysts_h("endgame", 6.3, gear, False, 0.5)
     b = catalysts_h("endgame", 6.3, gear, True, 0.5)
     assert abs(b / a - C.CATALYST_X_F1 / C.CATALYST_X) < 1e-9
+    a = catalysts_h("intermediate", 10.1, gear, False, 0.5)
+    b = catalysts_h("intermediate", 10.1, gear, True, 0.5)
+    assert abs(b / a - 2 * C.CATALYST_X_F1 / C.CATALYST_X) < 1e-9
     print("combined: self-test passed")
 
 

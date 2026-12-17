@@ -193,6 +193,8 @@ recommended), the registry revalued with those homes, and live coin telemetry in
 of it waits on Austin except the telemetry. See
 [continuation-stream-b-2026-12-16.md](continuation-stream-b-2026-12-16.md).
 
+**Austin's D1-D4 (2026-12-17, ED-01..05, protocol 131):** catalysts by tier (Untiered 3/10), open world 65% with boss multipliers resized, catalysts x2 at danger 10-15 under F1. Rerun done; with the reviewer for private activation of `--ut-homes`, `--boss-redistribution`, `--forge-f1` (see the last section of [stream-b-combined-2026-12-16.md](stream-b-combined-2026-12-16.md)).
+
 **Stream B decisions (Austin 2026-12-16 22:19 UTC, SB-01..06, protocol 130):** Untiered time
 categories for all 174 pieces (`--ut-homes`), boss loot B+C (`--boss-redistribution`, sized to
 1.25x for an organised four), forge F1 (`--forge-f1`) with the catalyst's own table, the

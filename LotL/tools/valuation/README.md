@@ -63,3 +63,5 @@ Superseded for the CD-02 file names above: `ut_sources.py` now covers all 174 Un
   active hours, group vs solo (`sb02_*`, `sb03_*`, `sb04_*`).
 
 Method and results: docs/stream-b-combined-2026-12-16.md.
+
+2026-12-17 (Austin's D1-D4): catalysts by tier (`candidate.F1_CATALYSTS`), x2 at danger 10-15 under F1; combined.py adds `POPULATIONS` (four population mixes in sb04_supply.csv) and `sb03_ut_forge_by_category.csv`.

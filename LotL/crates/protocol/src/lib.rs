@@ -31,7 +31,10 @@ pub use trade::*;
 /// Protocol 130 (Stream B, SB-01..03): three economy flags, all off: `--ut-homes` (dungeon loot
 /// rows gain `homes_per_1000`), `--boss-redistribution` and `--forge-f1` (craft bit 64: the
 /// client shows the forge's catalyst count from it); the catalyst has its own chance table.
-pub const PROTOCOL: u8 = 130;
+/// Protocol 131 (Austin's D1-D4, ED-01..04): under `--forge-f1` the forge takes catalysts by item
+/// tier (`progression::F1_CATALYSTS`; the client shows them from the same table) and catalysts
+/// drop twice as often at danger 10-15; `BC_OPEN_PCT` 65 with `BC_BOSS_PCT` resized. All off.
+pub const PROTOCOL: u8 = 131;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 
