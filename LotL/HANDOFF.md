@@ -5820,7 +5820,8 @@ Tests: shared `dungeon_slots_keep_their_generated_maps_in_the_middle`,
 `slot_count_and_abyss_rows_are_what_they_were_before_slots_grew`, `blocking_props_stand_like_rock`;
 kernel `a_live_layout_grows_into_the_rock_and_solid_props_block`.
 
-Verification: full `cargo test --release --workspace` 648 passed, 0 failed, 86 ignored.
+Verification: full `cargo test --release --workspace` 648 passed, 0 failed, 86 ignored; again
+after merging main c5a08aa (protocol 131 economy batch): 651 passed, 0 failed, 86 ignored.
 Real server (accounts copied from yesterday's EDIT-006 run, so Wolf Den's saved 6-edit layout
 from protocol 130 was on disk): an admin inside Wolf Den dug a T-shaped room into the rock west
 of the old 40-tile edge, joined it to the den, placed a solid and a plain prop by the entrance,
