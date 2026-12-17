@@ -6174,3 +6174,17 @@ Malgrath (stagger, 3 marks). No HP or damage raised; Convergence untouched.
   once for the batch: 662 passed, 4 failed (these), then the four binaries rerun: all pass.
 - Not seen on screen: a headless client could not be sent into an Overgrown dungeon (no key
   route); the device art uses the same `dv-<device>` path seen working in part 1.
+
+## 2026-12-17: Renegade Keep portal source, Part 2 seen in a client, Demon Pit findings (DUNG-007)
+
+Austin 18:00 UTC "Private Beta Continuation Decisions" §3/§6 (this thread also owns §2, §4, §7).
+- §3 Renegade Keep: `dropped_by` the five Renegade Wastes kinds at 15/1000 (Quarantine Sector's
+  rule); keys kept. New ignored `dungeon_runs::measure_dropped_portals`: 175 residents, 1 world
+  hour, Renegade Keep 3 portals, Quarantine Sector 2. content-status regenerated (Renegade Keep
+  lacks only its loot table and forge plan now).
+- §6 Part 2 objectives seen on a real server and client: project files dung-007/overgrown-crypt.png
+  (Mossy Grave Shrines, Ossuary Warden) and riftbloom-hollow.png (Riftblooms, Bloomwarden's
+  cone). Getting a headless client into an Overgrown dungeon: LOTL_LANDING on its site works
+  for the Crypt (sites print at server start); for Riftbloom the shot used a local build with
+  the Overgrown key refusal removed (not committed).
+- §6 Demon Pit: investigated, no change; findings and the six experiments in world.md.

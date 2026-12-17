@@ -350,6 +350,22 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   median 41 to 51 s; Riftbloom 87% to 83%, 41 to 47 s (within the ±12% batch spread);
   Abyss party of 5 10/10 both, median about 210 to 207 s; party of 8 10/10, 159 to 158 s.
   Layouts unchanged (`den`, `warren`, the Abyss's own).
+  **Access (Austin 2026-12-17 18:00 §3).** Renegade Keep now opens naturally: the five
+  Renegade Wastes kinds leave its portal 15 times in 1000 (as Quarantine Sector's Ruined Town
+  kinds do); keys still work. `dungeon_runs::measure_dropped_portals` (ignored), 175 residents,
+  one world hour: Renegade Keep 3 portals, Quarantine Sector 2, Goblin Warren 12, Witchmire 4.
+  A headless client walked into one.
+  **Demon Pit (§6), investigated, not changed.** Failed runs wipe in the first 15-45 s with 6-10
+  of 12 enemies left and the boss untouched: the opening fight on the ledge (the miniboss and
+  4-6 enemies within 5 s) is what fails, not the boss. Ten-world experiments, cleared rate
+  against 55-58% as shipped: miniboss kept out of the boss's sight 55%; more imps in the cast
+  58%; no objective 42%; every home moved onto the ledge 18%; a spire in the well blocking
+  fire across the lava 57%; Demon Lord sight 12 to 8 tiles 65% (within the ±12% batch spread).
+  So it is not placement, the seal or sight lines; what is left is the cast's attack output:
+  two of its three kinds fire 5-bullet aimed fans (demon-spawn every 34 ticks, hellbeast every
+  39), about 1.5-2x the nominal output of Renegade Keep's and Quarantine Sector's minions at the
+  same level, and ranged parties (which kite along the narrow ledge) clear 2-4 in 10. Changing
+  those patterns is a damage change, left for Austin. Results: project files dung-007/demon-pit/.
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
   [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
 

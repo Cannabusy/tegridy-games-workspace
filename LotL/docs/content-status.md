@@ -12,7 +12,7 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Wolf Den | 2 | 2 | 3 | 1 | 3 | 3 of 7 | 0 | Content configured | its own loot table, a forge plan |
 | Goblin Warren | 3 | 3 | 3 | 1 | 3 | 3 of 7 | 0 | Content configured | its own loot table, a forge plan |
 | Orc Stronghold | 3 | 3 | 3 | 1 | 3 | 3 of 7 | 0 | Content configured | its own loot table, a forge plan |
-| Renegade Keep | 4 | 4 | 3 | 1 | 3 | 3 of 8 | 0 | Automated tests passed | its own loot table, a forge plan, a portal source (key only) |
+| Renegade Keep | 4 | 4 | 3 | 1 | 3 | 3 of 8 | 0 | Automated tests passed | its own loot table, a forge plan |
 | Quarantine Sector | 4 | 4 | 4 | 1 | 3 | 3 of 8 | 10 | Automated tests passed | nothing |
 | Demon Pit | 5 | 5 | 3 | 1 | 3 | 3 of 8 | 0 | Content configured | its own loot table, a forge plan |
 | Witchmire | 6 | 5 | 4 | 1 | 4 | 2 of 8 | 7 | Automated tests passed | nothing |
