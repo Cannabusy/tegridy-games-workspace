@@ -62,3 +62,9 @@
 --boss-redistribution
 --forge-f1
 --bear-daze
+#
+# REV-085 (2026-12-17): Austin's 18:12 UTC approval after review (PC-11, CLASS-002). Inspired (the
+# Bard's Ballad) also adds 20% weapon damage. One status bit, so Bards never stack it (x1.2 cap,
+# x1.5 with Damaging). Delete the line to turn it off. --druid-wolf-c / --druid-bear-c stay off
+# until Austin's Bear Daze feedback (PC-01, PC-12).
+--inspired-dmg
