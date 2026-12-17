@@ -434,6 +434,11 @@ S44.
 
 ### Boss Divine 0.758% against 0.735%: sampling noise
 
+**Rerun 2026-12-17 at e60d811 (protocol 130), BUG-006 closed:** `cargo test --release -p lw-kernel
+--test loot_rng -- --include-ignored` (4 passed, 23 s, default 400,000 kills per seed and danger):
+Divine 0.7357% (bench stream, 19.2M pieces, 95% CI 0.7319-0.7395%, z 0.35) and 0.7354% (game
+stream, 19.2M, 0.7316-0.7393%, z 0.22) against 0.7350%; all 28 checks p 0.036-0.97.
+
 S42 measured 0.758% Divine on boss pieces against an exact 0.735% and could not explain it.
 Re-derived from the S44 CSV and checked against the kernel's own rolls:
 

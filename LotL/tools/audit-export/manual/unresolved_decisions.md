@@ -27,8 +27,9 @@ built and off by default.
    "Flagged": 94 proposed boss-exclusive, 25 proposed dungeon) and **L2**, the acquisition
    review batches A-G (`docs/acquisition-review.md`): which to apply, and whether moved items
    redistribute their odds or keep them. Proposals only; no probability moved.
-5. **Boss Divine rate**: 0.758% measured against 0.735% exact; not yet shown to be within
-   sampling error.
+5. **Boss Divine rate**: resolved 2026-12-17 (BUG-006 Done). The loot_rng audit rerun at
+   e60d811 measures 0.7357% and 0.7354% against 0.7350% exact (z 0.35 and 0.22); the 0.758% was
+   sampling noise. No decision needed.
 
 ## Equipment (S50 measurements not yet run)
 

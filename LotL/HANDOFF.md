@@ -5719,3 +5719,28 @@ Everything is behind flags that are **off**; results for the reviewer and Austin
 Decisions for Austin (D1-D4 in the doc): Untiered forge removes Legendary/Divine scarcity;
 solo/open world at D10+ keeps 48%; intermediate catalysts (132 h farmed, ~17 h bought); tier gap
 under F1. Rollback: revert the commit; with the flags off nothing changes in play.
+
+## 2026-12-17: P0 close-out, aim assist default, register reconciliation (ED-06 priorities 1, 2, 7, 8)
+
+Austin 2026-12-17 08:43 UTC (ED-06). Thread "Finish P0 work and aim assist default".
+
+- **STAB-011 Done.** `Settings::default().aim_assist` is now `false` (crates/client/src/ui.rs).
+  Old `settings.cfg` files always wrote the previous default, so their `aim_assist` line is only
+  honoured when the file also has `aim_set=1` (written by every save from now on); old files load
+  off once. Still toggled in Settings > General; Defaults resets it to off. Test
+  `ui::tests::aim_assist_is_off_by_default_and_a_choice_is_kept`; headless shot with an old file
+  in project files `previews/stab-011/`. Limit: a player who had deliberately turned it on must
+  turn it on again. No protocol change, client only.
+- **BUG-006 Done.** `loot_rng` rerun at e60d811 (protocol 130), `--include-ignored`, 4 passed:
+  boss Divine 0.7357% / 0.7354% against 0.7350% (z 0.35 / 0.22); conflict C1 and UD 5 closed.
+- **Register reconciled** against REV-001..068 and the release runs: DR-11, CD-01 and CD-07 Done
+  (all their parts carry REV approvals); STAB-013 marked live; summary recounted (P0: 67 Done,
+  DOC-001 Partial, CLIENT-007 Deferred); header records the **live build 8fccfc9** (run
+  49960907514, dispatched by Austin 02:37 UTC; it includes the UX-105 UI batch REV-067 had held).
+- **Human testing prep:** [docs/human-playtest-readiness.md](docs/human-playtest-readiness.md):
+  build and flags under test, what testers exercise per row, what to collect, gaps (no SSH-free
+  log pull; do not upload logs as Actions artifacts since the repo is public; rollback drill
+  DEPLOY-004 still untried).
+- Tests: lw-client 43 passed; `music_fades_in_crossfades_and_falls_silent` failed once while the
+  RNG audit loaded the machine and passed alone (timing-sensitive, unrelated).
+- Not released: STAB-011 waits for the reviewer and the next private release.

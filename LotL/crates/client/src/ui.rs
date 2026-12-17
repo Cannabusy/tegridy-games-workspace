@@ -2473,7 +2473,7 @@ impl Default for Settings {
     /// Austin's own settings (2026-12-12) are every new player's defaults. Cursor 5 is the
     /// "Red dot" in `cursors.json`.
     fn default() -> Settings {
-        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: true, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, reduce_fx: false, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: false, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, reduce_fx: false, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -2481,6 +2481,10 @@ impl Settings {
     pub fn load(path: &std::path::Path) -> Settings {
         let mut s = Settings::default();
         let mut volumes_current = false;
+        // STAB-011: aim assist is off by default. Files saved before `aim_set=1` always wrote the
+        // old default (on), so their value is not a player's choice and is ignored.
+        let mut aim_saved = None;
+        let mut aim_current = false;
         for line in std::fs::read_to_string(path).unwrap_or_default().lines() {
             let Some((k, v)) = line.split_once('=') else { continue };
             let (k, v) = (k.trim(), v.trim());
@@ -2490,7 +2494,8 @@ impl Settings {
                 "pet_opacity" => s.pet_opacity = num.unwrap_or(s.pet_opacity).min(100),
                 "shot_opacity" => s.shot_opacity = num.unwrap_or(s.shot_opacity).min(100),
                 "hit_ring" => s.hit_ring = v == "1" || v == "true",
-                "aim_assist" => s.aim_assist = v == "1" || v == "true",
+                "aim_assist" => aim_saved = Some(v == "1" || v == "true"),
+                "aim_set" => aim_current = v == "1",
                 "offset_cam" => s.offset_cam = v == "1" || v == "true",
                 "perf" => s.perf = v == "1" || v == "true",
                 "turn_speed" => s.turn_speed = num.unwrap_or(s.turn_speed).clamp(25, 300),
@@ -2522,6 +2527,9 @@ impl Settings {
         if !volumes_current {
             s.sound = Default::default();
         }
+        if let (true, Some(on)) = (aim_current, aim_saved) {
+            s.aim_assist = on;
+        }
         // Saved before interact existed, health was on F: move it to interact's old place.
         let interact = s.keys.interact;
         for k in s.keys.quick.iter_mut().chain(s.keys.pack.iter_mut()) {
@@ -2535,7 +2543,7 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nreduce_fx={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_set=1\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nreduce_fx={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
             self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, self.reduce_fx as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
@@ -3110,6 +3118,27 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// STAB-011: aim assist is off by default for mouse and keyboard, a saved choice is kept,
+    /// and files from before the fix (which always wrote the old "on" default) load as off.
+    #[test]
+    fn aim_assist_is_off_by_default_and_a_choice_is_kept() {
+        assert!(!Settings::default().aim_assist);
+        let dir = std::env::temp_dir().join(format!("lotl-aim-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("lotl.cfg");
+        std::fs::write(&p, "hit_ring=0\naim_assist=1\n").unwrap();
+        assert!(!Settings::load(&p).aim_assist, "an old file's forced default is ignored");
+        let mut s = Settings::default();
+        s.aim_assist = true;
+        s.save(&p);
+        assert!(Settings::load(&p).aim_assist, "turned on and saved: stays on");
+        s.aim_assist = false;
+        s.save(&p);
+        assert!(!Settings::load(&p).aim_assist, "turned off and saved: stays off");
+        assert!(!Settings::load(&dir.join("missing.cfg")).aim_assist, "no file: off");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Live fix 2026-12-15: the first press of a double-click no longer lifts the item; the
     /// second uses it. A drag starts only once the pointer moves or the button is held.
