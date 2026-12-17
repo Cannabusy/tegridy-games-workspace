@@ -18,6 +18,18 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 21:30 UTC (dungeon thread): Demon Pit fans narrowed (PC-06, Austin's card)
+
+- Content only, no protocol change. Two enemy rows appended (`demon-pit-hellspawn`,
+  `demon-pit-hellbeast`: copies with the aimed fan at 3 bullets, not 5); Demon Pit's
+  `minion`/`minions` and Brimmaw's adds point at them. Austin's card named the two enemies, but
+  the shared rows are also in the Abyss stages, the Dread Court and realm zones, so the change is
+  kept to Demon Pit's copies (finale config stays as reviewed).
+- Measured, 180 runs each, same worlds: cleared 63% to 68%, median 82 to 69 s, deaths 2.48 to
+  2.13. About one standard error: an improvement in direction, not a fix. Peers 93-100%.
+- Tests: encounters 32, econ_progression 13, older_dungeon_loot 6, dungeon_runs 1, lw-shared 119;
+  full workspace suite 674 passed, 0 failed, 68 ignored.
+
 ## 2026-12-17 20:10 UTC (dungeon thread): editor recovery verified (PC-07), reward batch suite
 
 - **Full workspace suite on 0097eb9** (the PC-02/PC-04 candidate, flag off): 671 passed, 0

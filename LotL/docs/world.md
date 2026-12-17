@@ -324,7 +324,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   | Goblin Warren | Goblin Cutthroat, Goblin Pigsticker, Goblin Hexer | Grubhex the Elder (goblin shaman x1.45) | 2 Goblin Stewpots | Warren Raider |
   | Orc Stronghold | Bloodrage Berserker, Ironjaw Orc, Orc Bonecaller | Bloodtusk the Champion (orc brute x1.3) | 2 Warband Totems | Gatecrasher |
   | Renegade Keep | Renegade Trooper, Renegade Hexcaster, Wasteland Gunner | Lieutenant Varro (renegade crusader x1.25) | 3 Arms Racks | Turncoat Hunter |
-  | Demon Pit | Hellspawn, Cinder Imp, Brimstone Hellbeast | Brimmaw the Pit Warden (hellbeast x1.4) | 3 Hellfire Idols | Pitwalker |
+  | Demon Pit | Hellspawn, Cinder Imp, Brimstone Hellbeast (own rows, 3-bullet fans) | Brimmaw the Pit Warden (hellbeast x1.4) | 3 Hellfire Idols | Pitwalker |
 
   Each miniboss has two phases (the second calls two of the dungeon's minion and telegraphs
   its big attacks). The old bosses keep their health and damage; their big volleys now show
@@ -378,6 +378,15 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   39), about 1.5-2x the nominal output of Renegade Keep's and Quarantine Sector's minions at the
   same level, and ranged parties (which kite along the narrow ledge) clear 2-4 in 10. Changing
   those patterns is a damage change, left for Austin. Results: project files dung-007/demon-pit/.
+  **Fans narrowed (Austin's card, 2026-12-17 20:56 UTC).** Demon Pit's own minions are new
+  rows `demon-pit-hellspawn` and `demon-pit-hellbeast` (same names, skins, health and other
+  attacks; the aimed fan is 3 bullets instead of 5); Brimmaw's adds use the Hellspawn row. The
+  Abyss stages, the Dread Court and the realms keep `demon-spawn` and `hellbeast` unchanged, and
+  so does the realm drop source of the portal. 180 runs each (30 worlds x six parties), before
+  and after: cleared 63% to 68%, median clear 82 to 69 s, deaths per run 2.48 to 2.13 (by party
+  9/14/22/16/24/29 to 12/19/18/20/23/30 of 30). The gain is about one standard error, so it is
+  real only in direction; peers at danger 2-4 clear 93-100%. Results: project files
+  dung-007/demon-pit/fans/.
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
   [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
 

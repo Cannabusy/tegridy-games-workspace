@@ -6784,7 +6784,7 @@
         "move": "circle",
         "distance": 5,
         "speed": 110,
-        "adds": {"enemy": "demon-spawn", "count": 2, "radius": 4},
+        "adds": {"enemy": "demon-pit-hellspawn", "count": 2, "radius": 4},
         "attacks": [
           {"shot": "great-orb", "count": 2, "spread": 30, "every_ticks": 70, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 180, "warn": "warn-cone"},
           {"shot": "frost-shard", "count": 10, "spread": 0, "every_ticks": 80, "delay_ticks": 40, "aim": "spin", "angle": 18, "damage": 90, "warn": "warn-burst"}
@@ -6858,6 +6858,48 @@
         "attacks": [
           {"shot": "frost-shard", "count": 3, "spread": 28, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone-wide"},
           {"shot": "wisp", "count": 14, "spread": 0, "every_ticks": 60, "delay_ticks": 30, "aim": "spin", "angle": -13, "damage": 90}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "demon-pit-hellspawn",
+    "name": "Hellspawn",
+    "skin": "demon-spawn",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.6,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 6,
+        "speed": 100,
+        "attacks": [
+          { "shot": "fireball", "count": 3, "spread": 25, "every_ticks": 34, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 100 },
+          { "shot": "ember-star", "count": 14, "spread": 0, "every_ticks": 120, "delay_ticks": 50, "aim": "spin", "angle": 13, "damage": 90 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "demon-pit-hellbeast",
+    "name": "Brimstone Hellbeast",
+    "skin": "hellbeast",
+    "hp": 100,
+    "reward": 100,
+    "radius": 0.7,
+    "aggro": 9,
+    "phases": [
+      {
+        "below": 100,
+        "move": "chase",
+        "distance": 7,
+        "speed": 100,
+        "attacks": [
+          { "shot": "frost-shard", "count": 3, "spread": 22, "every_ticks": 39, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 90 },
+          { "shot": "arc-orb", "count": 2, "spread": 0, "every_ticks": 15, "delay_ticks": 0, "aim": "spin", "angle": 23, "damage": 80, "inflict": "weak", "inflict_secs": 2 }
         ]
       }
     ]
