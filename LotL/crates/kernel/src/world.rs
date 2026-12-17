@@ -3000,6 +3000,8 @@ impl World {
                     (1, "hawk") => 0,
                     _ => content.form_id(&format!("{}-c", a.form.0)),
                 };
+                // CLASS-001 (`--bear-daze`, off by default): the live Bear's row with Daze on its claws.
+                let cand = if cand == 0 && a.form.0 == "bear" && self.econ_cfg.bear_daze { content.form_id("bear-daze") } else { cand };
                 if let (n @ 1.., false) = (if cand > 0 { cand } else { content.form_id(a.form.0) }, c.form_hexed) {
                     (c.form, c.form_until) = (n, tick + status::ticks(a.form.1 as u32) as u32);
                 }

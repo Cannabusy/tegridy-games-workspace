@@ -540,7 +540,7 @@ One system for every transformation: Druid forms, Hexed, later set forms. A row 
 ability), `immune` (status ids), `weapon` (`shot`, `shots`, `spread_deg`: what the attack
 fires instead; damage is still the worn weapon's roll), `inflict` (`status`, `secs`: what that
 own attack inflicts on what it hits, as an ability's on-hit; only the candidate `bear-c` uses
-it, Daze for 1 s, DR-12) and `hexed` (the one row Hexed uses).
+it, Daze for 1 s, DR-12; and `bear-daze`, the live Bear plus Daze 1 s, which a Druid's Bear Form takes under the server switch `--bear-daze`, CLASS-001) and `hexed` (the one row Hexed uses).
 
 A form never changes health, mana, their maximums, cooldowns or equipment, entering or
 leaving. One form at a time. An ability gives one through `Ability.form` (id, tenths of a

@@ -415,6 +415,11 @@ pub struct EconConfig {
     /// drop at `CATALYST_X_F1` times their own table (`CATALYST_PPM`) instead of `CATALYST_X`.
     /// Steps always succeed; nothing is destroyed.
     pub forge_f1: bool,
+    /// CLASS-001 (`--bear-daze`, off; Austin 2026-12-17 08:43 UTC approved for private testing
+    /// after review): the live Bear form's claws Daze what they hit for 1 s (the `bear-daze` row
+    /// of world.json `forms`, the live `bear` row plus `"inflict"`). Bosses shrug Daze off
+    /// (`status::BOSS_IMMUNE`). Not an economy switch; it rides on the same server.args path.
+    pub bear_daze: bool,
 }
 
 /// SB-02 (`--boss-redistribution`): Legendary and Divine multipliers in percent for a boss of an
@@ -560,10 +565,10 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 }
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -596,6 +601,7 @@ impl EconConfig {
             ut_homes: on("--ut-homes"),
             boss_redistribution: on("--boss-redistribution"),
             forge_f1: on("--forge-f1") && on("--divine-catalyst"),
+            bear_daze: on("--bear-daze"),
         }
     }
 
@@ -648,6 +654,9 @@ impl EconConfig {
         }
         if self.forge_f1 {
             v.push(format!("forge F1: 1 catalyst to Legendary, 3 to Divine, catalysts x{CATALYST_X_F1}"));
+        }
+        if self.bear_daze {
+            v.push("Bear form claws Daze 1 s".to_string());
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
@@ -794,7 +803,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 16] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1"];
+    pub const FLAGS: [&'static str; 17] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze"];
 }
 
 #[cfg(test)]

@@ -5744,3 +5744,13 @@ Austin 2026-12-17 08:43 UTC (ED-06). Thread "Finish P0 work and aim assist defau
 - Tests: lw-client 43 passed; `music_fades_in_crossfades_and_falls_silent` failed once while the
   RNG audit loaded the machine and passed alone (timing-sensitive, unrelated).
 - Not released: STAB-011 waits for the reviewer and the next private release.
+
+## 2026-12-17: `--bear-daze` switch (CLASS-001)
+
+- **`--bear-daze`** (server.args path, `EconConfig::bear_daze`, in `EconConfig::FLAGS`; off):
+  a Druid's Bear Form takes the new `bear-daze` form row (live Bear plus `"inflict"` Daze 1 s)
+  instead of `bear`. The Wolf/Bear/Hawk rework (`druid_forms_c`) stays separate and off. Bosses
+  never Dazed (`BOSS_IMMUNE`). Test `forms.rs` `bear_daze_switch_dazes_ordinary_enemies_and_never_a_boss`.
+  The reviewer switches it on in the private release (Austin 2026-12-17 approved for testing
+  after review). Content row appended; no protocol change; the client needs no flag (the row
+  draws as the live Bear).

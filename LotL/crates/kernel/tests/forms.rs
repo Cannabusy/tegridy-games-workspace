@@ -226,3 +226,64 @@ fn the_candidate_bears_claws_daze_and_the_live_bears_do_not() {
     assert!(claws(&mut w, bear_c), "the candidate Bear's claws Daze");
     assert!(!claws(&mut w, 0), "a soldier's own rounds do not Daze");
 }
+
+/// CLASS-001 (`--bear-daze`): with the switch on, a Druid casting Bear Form takes the
+/// `bear-daze` row (the live Bear plus Daze); with it off, the live `bear` row. Its claws Daze an
+/// ordinary enemy and never a boss (bosses shrug Daze off, `status::BOSS_IMMUNE`).
+#[test]
+fn bear_daze_switch_dazes_ordinary_enemies_and_never_a_boss() {
+    use lw_kernel::{class, item};
+    let (mut w, _, mon, at) = scene(2);
+    let content = w.content.clone();
+    let (bear, bear_daze) = (content.form_id("bear"), content.form_id("bear-daze"));
+    assert!(bear != 0 && bear_daze != 0);
+    let (lb, ld) = (content.form(bear).unwrap(), content.form(bear_daze).unwrap());
+    assert_eq!((lb.speed_pct, lb.rate_pct, lb.dmg_pct, lb.def_add, lb.immune, lb.weapon), (ld.speed_pct, ld.rate_pct, ld.dmg_pct, ld.def_add, ld.immune, ld.weapon), "bear-daze is the live Bear plus Daze, nothing else");
+    assert_eq!((lb.inflict.0, ld.inflict.0), (u8::MAX, status::DAZED));
+
+    let id = w.add_character(Kind::Visitor, 23, class::DRUID);
+    w.set_online(id, true);
+    w.grant_maturity(id, 20, item::MAX_TIER);
+    let c = &mut w.chars[id as usize];
+    c.equip[1] = item::ability(class::DRUID, item::MAX_TIER) | item::Mods { variant: 1, ..Default::default() }.pack();
+    c.recompute();
+    assert_eq!(item::worn_ability(class::DRUID, c.equip[1]).form.0, "bear", "style 1 is Bear Form");
+    let cast = |w: &mut World| -> u8 {
+        let c = &mut w.chars[id as usize];
+        (c.form, c.form_until, c.ability_cd, c.mp) = (0, 0, 0, c.max_mp());
+        c.pos = V2::new(at.x - tiles(2), at.y);
+        (c.input.ability, c.input.aim) = (true, c.pos.angle_to(at));
+        w.step();
+        w.chars[id as usize].input.ability = false;
+        w.chars[id as usize].form
+    };
+    assert_eq!(cast(&mut w), bear, "off: the live Bear");
+    w.econ_cfg.bear_daze = true;
+    assert_eq!(cast(&mut w), bear_daze, "on: the Bear with Daze");
+
+    // Claws on an ordinary enemy, then on the same enemy made a boss.
+    let claws = |w: &mut World| -> bool {
+        for _ in 0..30 {
+            w.step();
+        }
+        w.monsters[mon as usize].status = [0; 36];
+        let mut dazed = false;
+        for _ in 0..45 {
+            w.chars[id as usize].pos = V2::new(at.x - tiles(2), at.y);
+            w.chars[id as usize].form_until = w.tick + 100;
+            let c = &mut w.chars[id as usize];
+            (c.input.fire, c.input.aim) = (true, c.pos.angle_to(at));
+            w.step();
+            dazed |= status::has(status::mask(&w.monsters[mon as usize].status), status::DAZED);
+        }
+        w.chars[id as usize].input.fire = false;
+        dazed
+    };
+    assert!(claws(&mut w), "an ordinary enemy is Dazed");
+    let boss = content.monsters.iter().position(|m| m.boss).expect("a boss row") as u16;
+    let hp = w.monsters[mon as usize].hp;
+    w.monsters[mon as usize].kind = boss;
+    w.monsters[mon as usize].hp = hp.max(1_000_000);
+    assert!(content.monster(boss).immune_to(0, status::DAZED));
+    assert!(!claws(&mut w), "a boss is never Dazed");
+}
