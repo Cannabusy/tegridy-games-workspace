@@ -6086,12 +6086,25 @@ Pit (5). Table and reasons in world.md "Older dungeons raised to the standard".
   within `CAMP_GAP` (4) tiles of another camp (a pack's own closer pair may stay or move apart).
   Test in `place_props_spawns_and_nothing_sealed`.
 - **Not done, needs Austin (economy observation period):** these dungeons' own loot tables and
-  forge plans, and a portal source for Renegade Keep (key only today). The new minibosses are
-  bosses, so each clear now rolls one more boss gear piece at danger 2-5 (as every newer
-  dungeon's miniboss does); flagged to the reviewer.
+  forge plans, and a portal source for Renegade Keep (key only today). The new minibosses
+  are loot-neutral (follow-up below).
 - **Known limits:** brain-controller times are faster than human play; no human run. A live
   admin layout saved for Orc Stronghold, Renegade Keep or Demon Pit may not fit every new map
   (laid whole or not at all). One headless run on Renegade Keep stood still at the entrance
   (the client autopilot); a second seed walked and fought normally, and the kernel tests walk
   every new map.
 - **Next (part 2):** Overgrown Crypt, Riftbloom Hollow, the Abyss stages.
+
+### Follow-up: DUNG-007 minibosses are loot-neutral (reviewer ruling, 2026-12-17)
+
+The reviewer ruled that the five new minibosses must not add a boss gear roll during the
+economy observation period. A new optional enemy key `"boss_loot": false` (`MonsterDef::boss_loot`,
+true for every other boss row) makes a boss row roll an ordinary kill's rewards: gear,
+materials, eggs (`pets_on_kill`), elixirs and pools all go by `KillLoot.boss`, which now
+reads `boss_loot`. Fighting as a boss (immunities, calm, leash, mastery record, the bar) is
+unchanged. Only the five DUNG-007 rows set it. Test `encounters::older_dungeon_minibosses_roll_no_boss_loot`
+pins that only those five opt out, and that killing every enemy of each of the five dungeons
+gives exactly one boss roll (the boss) and only ordinary-kill loot from the miniboss. With the
+key removed from one row the test fails. Experience is unchanged: the miniboss's `reward` 520-600%
+still gives more XP than the minion it replaced (progression, not loot). Same protocol (136 is
+not live yet); the content hash covers the rows.

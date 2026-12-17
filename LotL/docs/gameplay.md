@@ -1470,6 +1470,7 @@ before). Code: `shared/src/monster.rs`, the monster pass and `encounter_openings
 | phase | `adds` | `enemy`, `count`, `radius`, `guarded` | Calls enemies in round it when the phase starts. `guarded`: nothing hurts it while one lives. Adds go when it dies or the fight ends; 24 out at most; an add cannot call adds |
 | phase | `hazard` | `device`, `count`, `radius`, `every_ticks`, `on_target`, `damage` | Puts a device row on the ground that works against players (pools, mines, turrets, shrines that heal enemies). Gone with its monster or when the fight ends |
 | enemy | `enrage` | `secs`, `damage` (%), `speed` (%) | After that long fighting without a rest its damage and speed change |
+| enemy | `boss_loot` | `false` | A boss row that fights as a boss (bar, immunities, calm, leash) but whose death rolls an ordinary kill's rewards: gear, materials, eggs, elixirs. DUNG-007's five minibosses use it so an older dungeon's clear keeps one boss roll (reviewer, 2026-12-17) |
 | enemy | `bullet_budget` | a number | The pack is refused if more of its bullets than this can be in the air at once (counted exactly from its attack schedule) |
 
 A hazard's pulse goes past Defence. A hazard's device row is an ordinary device row; its

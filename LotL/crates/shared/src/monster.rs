@@ -248,6 +248,11 @@ pub struct MonsterDef {
     /// Which of the content's skins it is drawn with.
     pub skin: u16,
     pub boss: bool,
+    /// Does its death roll a boss's rewards (gear, materials, eggs, elixirs)? Every boss row
+    /// does unless it says `"boss_loot": false`: the minibosses DUNG-007 added to the older
+    /// dungeons fight as bosses but loot as the minion that stood there before (REV, economy
+    /// observation 2026-12-17). Not a boss: always false.
+    pub boss_loot: bool,
     /// Health, and experience and gold, as a percentage of the standard for its tier.
     pub hp_pct: u32,
     pub reward_pct: u32,
@@ -271,7 +276,7 @@ pub struct MonsterDef {
 impl MonsterDef {
     pub fn new(id: &str, name: &str) -> MonsterDef {
         let phase = Phase { attacks: vec![Attack::new(0)], ..Phase::new() };
-        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), immune: 0, enrage: None, stagger: None, budget: 0, phases: vec![phase] }
+        MonsterDef { id: id.into(), name: name.into(), skin: 0, boss: false, boss_loot: false, hp_pct: 100, reward_pct: 100, radius_x10: 6, aggro: 9, loot: crate::item::loot_theme_for(id), immune: 0, enrage: None, stagger: None, budget: 0, phases: vec![phase] }
     }
 
     #[inline]

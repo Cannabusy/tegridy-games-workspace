@@ -598,6 +598,7 @@ fn read_enemy(o: &Json, shots: &[&str], skins: &[&str], enemies: &[&str], device
         name: text(o, "name")?,
         skin: find(skins, o, "skin", "skin")? as u16,
         boss: flag(o, "boss"),
+        boss_loot: flag(o, "boss") && o.get("boss_loot").map_or(true, |v| v.bool() != Some(false)),
         hp_pct: int(o, "hp", 1.0, Some(100), (1, 1_000_000))? as u32,
         reward_pct: int(o, "reward", 1.0, Some(100), (0, 1_000_000))? as u32,
         radius_x10: int(o, "radius", 10.0, Some(6), (1, 60))? as i32,
@@ -1835,6 +1836,9 @@ impl Content {
                     let mut f = vec![("id", s(&m.id)), ("name", s(&m.name)), ("skin", skin)];
                     if m.boss {
                         f.push(("boss", Json::Bool(true)));
+                        if !m.boss_loot {
+                            f.push(("boss_loot", Json::Bool(false)));
+                        }
                     }
                     f.extend([("hp", n(m.hp_pct as f64)), ("reward", n(m.reward_pct as f64)), ("radius", n(m.radius_x10 as f64 / 10.0)), ("aggro", n(m.aggro as f64))]);
                     if m.loot != crate::item::loot_theme_for(&m.id) {

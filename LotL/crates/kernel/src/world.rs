@@ -4391,7 +4391,7 @@ impl World {
             self.elite_slain(at, tier);
         }
         let danger = self.monsters[idx as usize].danger.max(tier);
-        self.pets_on_kill(owner, idx, tier, danger, def.boss);
+        self.pets_on_kill(owner, idx, tier, danger, def.boss_loot);
         // Enchantments that answer a kill (Bloodlust, Fleetfoot, Reaping), whatever worn
         // item they are on. The heal is capped across items like any percentage.
         if let Some(c) = self.chars.get_mut(owner as usize).filter(|c| c.alive()) {
@@ -4527,7 +4527,7 @@ impl World {
             self.give_xp(id, part);
         }
         let g = roll(seed ^ ((idx as u64) << 8), tick, P_GEAR);
-        let ctx = KillLoot { idx, tier, boss: def.boss, loot: def.loot, kind, pocket, at, final_boss, event, danger: self.monsters[idx as usize].danger.max(tier), clears: def.boss && pocket != 255 && stage.is_none() && last };
+        let ctx = KillLoot { idx, tier, boss: def.boss_loot, loot: def.loot, kind, pocket, at, final_boss, event, danger: self.monsters[idx as usize].danger.max(tier), clears: def.boss && pocket != 255 && stage.is_none() && last };
         for (k, &id) in looters.iter().enumerate() {
             // The killer's rolls are the ones this kill always made; each helper's its own.
             // (The Abyss's last boss rewards everyone in its room in `legendary_stage_cleared`.)

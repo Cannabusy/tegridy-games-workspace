@@ -511,6 +511,53 @@ fn a_delayed_hazard_warns_before_it_hurts() {
     assert!(first_hurt > delay, "nothing before the warning is over");
 }
 
+/// DUNG-007's minibosses are loot-neutral (reviewer, economy observation 2026-12-17): they
+/// fight as bosses but their death rolls an ordinary kill's rewards, so a clear of an older
+/// dungeon still makes exactly one boss roll, as it did on 64c3e4a. Only those five rows opt
+/// out; every other boss row keeps its boss rewards.
+#[test]
+fn older_dungeon_minibosses_roll_no_boss_loot() {
+    use lw_kernel::world::{LOOT_SRC_DUNGEON_BOSS, LOOT_SRC_NAMES, LOOT_SRC_ORDINARY};
+    let content = Arc::new(Content::shipped());
+    let minis = ["gloomfang-packmother", "grubhex-the-elder", "bloodtusk-the-champion", "lieutenant-varro", "brimmaw-the-pit-warden"];
+    let opted: Vec<&str> = content.monsters.iter().filter(|m| m.boss && !m.boss_loot).map(|m| m.id.as_str()).collect();
+    assert_eq!(opted, minis, "only DUNG-007's five minibosses opt out of boss rewards");
+    assert!(content.monsters.iter().all(|m| m.boss_loot == (m.boss && !minis.contains(&m.id.as_str()))));
+    for id in ["wolf-den", "goblin-warren", "orc-stronghold", "renegade-keep", "demon-pit"] {
+        let kind = content.dungeons.iter().position(|d| d.id == id).unwrap();
+        let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+        let me = w.add_character(Kind::Visitor, 1, 1);
+        w.set_online(me, true);
+        let at = w.terrain.realm();
+        assert!(w.open_instance(kind as u8, at, 600, 0));
+        let inst = w.instances.iter().find(|i| i.open && i.dungeon == kind as u8).copied().unwrap();
+        w.loot_log = Some(Vec::new());
+        let (mut boss_rolls, mut mini_kills) = (0, 0);
+        let last = inst.first + inst.count - 1;
+        for m in inst.first..=last {
+            let mkind = w.monsters[m as usize].kind;
+            w.devices.iter_mut().for_each(|d| d.live = false);
+            w.step();
+            w.loot_log.as_mut().unwrap().clear();
+            w.chars[me as usize].pos = w.monsters[m as usize].pos;
+            w.strike(m, me, 2_000_000_000);
+            w.step();
+            assert!(w.monsters[m as usize].respawn_at != 0, "{id}: enemy {m} fell");
+            let srcs: Vec<u8> = w.loot_log.as_ref().unwrap().iter().map(|e| e.0).collect();
+            if srcs.contains(&LOOT_SRC_DUNGEON_BOSS) {
+                boss_rolls += 1;
+                assert_eq!(m, last, "{id}: only the dungeon's boss rolls boss rewards");
+            }
+            if minis.contains(&content.monster(mkind).id.as_str()) {
+                mini_kills += 1;
+                assert!(srcs.iter().all(|&s| s == LOOT_SRC_ORDINARY), "{id}: the miniboss left {:?}", srcs.iter().map(|&s| LOOT_SRC_NAMES[s as usize]).collect::<Vec<_>>());
+            }
+        }
+        assert_eq!((boss_rolls, mini_kills), (1, 1), "{id}: one boss roll per clear, one miniboss");
+        println!("{}: {} enemies, one boss roll per clear; the miniboss loots as an ordinary kill", content.dungeons[kind].name, inst.count);
+    }
+}
+
 /// The slice dungeons' own loot tables: every row names a real item and an enemy of that
 /// dungeon; with the odds turned up to certain, the boss leaves exactly its rows and the
 /// miniboss its own, in the bag of whoever fought, and nothing of the table drops elsewhere.

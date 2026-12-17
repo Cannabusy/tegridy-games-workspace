@@ -330,7 +330,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   the hall) so `fort` and `keep` stay as they are for the newer dungeons and Convergence.
   Their scenery themes (`dungeon-stronghold`, `dungeon-bastion`) add banners, weapon and
   shield racks, crates and a bench from the training-arena pack to the old themes. Props and
-  objectives come from `tools/import_dungeon_props.py --art <2d-art clone>`. Not done (an
+  objectives come from `tools/import_dungeon_props.py --art <2d-art clone>`. The five
+  minibosses carry `"boss_loot": false`: they fight as bosses but loot as an ordinary kill,
+  so a clear still makes exactly one boss roll (the reviewer's ruling for the economy
+  observation period; test `older_dungeon_minibosses_roll_no_boss_loot`). Not done (an
   economy decision for Austin): their own loot tables and forge plans, and a portal source
   for Renegade Keep. A live layout an admin saved for one of the three re-planned dungeons
   may not fit every new map; it is laid whole or not at all, as on den and warren maps.
