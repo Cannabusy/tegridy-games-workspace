@@ -48,7 +48,7 @@ Recount with the script in note 2 of DOC when rows change.
 | P2 | 21 | 7 | 11 | 2 | 0 | 0 | 41 |
 | P3 | 24 | 14 | 10 | 2 | 1 | 1 | 52 |
 | P4 | 4 | 6 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **176** | **34** | **28** | **5** | **3** | **1** | **247** |
+| **All** | **177** | **34** | **28** | **5** | **3** | **1** | **248** |
 
 Recounted 2026-12-17 after STAB-011 and BUG-006 closed. The only P0 rows not Done: DOC-001 (the
 register itself, kept Partial: rows are reconciled against REV verdicts and release runs, not yet
