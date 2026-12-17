@@ -117,20 +117,27 @@ echo "== Economy, last ${HOURS} h, by mode (economy.tsv: change between the firs
 worlds | while read -r port dir; do
   f="$dir/economy.tsv"; [ -f "$f" ] || continue
   cat "$dir"/economy.tsv.2 "$dir"/economy.tsv.1 "$f" 2>/dev/null | awk -F'\t' -v port="$port" -v since="$since" '
-    $1 == "unix_time" { for (i = 1; i <= NF; i++) col[$i] = i; next }
+    BEGIN { nw = split("played_secs kills clears gold_made gold_removed calendar_gold coin_stacks coin_gold coin_expected gear_dropped rare_dropped lost_to_death used_in_crafting consumed destroyed market_units market_gold", want, " ") }
+    $1 == "unix_time" { delete col; for (i = 1; i <= NF; i++) col[$i] = i; next }
     ($1 + 0) >= since && ("mode" in col) {
-      m = $(col["mode"]); if (!(m in first)) { first[m] = $0; modes[++nm] = m }; last[m] = $0
+      m = $(col["mode"]); if (!(m in seen)) { seen[m] = 1; modes[++nm] = m }
+      for (i = 1; i <= nw; i++) {
+        c = col[want[i]]; if (!c) continue; v = $c + 0; k = m SUBSEP i
+        # Running totals since each world start: add the rise, and after a restart (the total
+        # drops) add the new total from zero.
+        if (k in prev) sum[k] += (v >= prev[k] ? v - prev[k] : v)
+        prev[k] = v
+      }
     }
     END {
       if (!nm) { printf "world :%s  no economy lines in the window\n", port; exit }
-      split("played_secs kills clears gold_made gold_removed calendar_gold coin_stacks coin_gold coin_expected gear_dropped rare_dropped lost_to_death used_in_crafting consumed destroyed market_units market_gold", want, " ")
       printf "world :%s\n", port
       for (j = 1; j <= nm; j++) {
-        m = modes[j]; split(first[m], a, "\t"); split(last[m], b, "\t"); s = "  " m ":"
-        for (i = 1; i in want; i++) { c = col[want[i]]; if (c) { d = b[c] - a[c]; if (d < 0) d = b[c]; s = s sprintf(" %s %s", want[i], d) } }
+        m = modes[j]; s = "  " m ":"
+        for (i = 1; i <= nw; i++) s = s sprintf(" %s %d", want[i], sum[m SUBSEP i])
         print s
       }
-      print "  (deltas reset when a world restarts; a negative change is printed as the total since that restart)"
+      print "  (admin and tester lines are staff activity; resident lines are the simulated population, not player demand)"
     }'
 done
 
