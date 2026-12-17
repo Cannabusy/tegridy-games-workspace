@@ -211,7 +211,7 @@ def build(pkg, shares_csv, craft_csv, out, c=CONFIG):
                     made = bench_gold
                 else:
                     step = craft.get((t, str(r)))
-                    made = best_prev + float(step["hours_endgame"]) * hour_value(payer[min(t, 10)], c) + CAND.catalysts(r, cand) * cat[2] if step else float("inf")
+                    made = best_prev + float(step["hours_endgame"]) * hour_value(payer[min(t, 10)], c) + CAND.catalysts(r, cand, t) * cat[2] if step else float("inf")
                 value = min(drop_gold, made)
                 best_prev = value
                 if value == float("inf"):
@@ -251,7 +251,7 @@ def build(pkg, shares_csv, craft_csv, out, c=CONFIG):
                 h = hours / c["ut_rarity_share"][r]
                 v = h * hour_value(d, c)
                 step = craft.get((10, str(r)))
-                forged = prev + float(step["hours_endgame"]) * hour_value(20, c) + CAND.catalysts(r, cand) * cat[2] if prev is not None and step else float("inf")
+                forged = prev + float(step["hours_endgame"]) * hour_value(20, c) + CAND.catalysts(r, cand, CAND.UT_TIER) * cat[2] if prev is not None and step else float("inf")
                 if forged < v:
                     add(x, RARITY[r], forged, "forge up from the rarity below (Untiered, as T10)", None, 20, (note + "; " if note else "") + f"drop route {h:.0f} h at D{d}")
                     prev = forged

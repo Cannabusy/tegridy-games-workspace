@@ -1,5 +1,13 @@
 # Server pauses of 0.65-1.1 s in "status+friends" (S49, 2026-12-15)
 
+**2026-12-17 follow-up.** Release run 50019712987 (live ba074d2) printed these same four lines
+again (ticks 1,016,820 and 311,580). They are not new: they carry no "(of which friends N)",
+which every build since the S49 fix writes, and they are the exact lines in the table below.
+`slow.log` is never cleared by a release, so its tail keeps showing them. No slow tick has been
+logged since the fix. To stop this misleading again, the server now writes
+`started build <commit> at unix <t>` when it starts and puts `unix <t>` at the start of every
+slow line (game.rs).
+
 Austin's P0 (directive of 2026-12-15 19:33 UTC): reproduce the pauses, find the cause before
 any fix, and make sure social systems cannot block the simulation thread.
 

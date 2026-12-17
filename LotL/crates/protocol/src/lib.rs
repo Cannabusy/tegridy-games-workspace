@@ -31,6 +31,9 @@ pub use trade::*;
 /// Protocol 130 (Stream B, SB-01..03): three economy flags, all off: `--ut-homes` (dungeon loot
 /// rows gain `homes_per_1000`), `--boss-redistribution` and `--forge-f1` (craft bit 64: the
 /// client shows the forge's catalyst count from it); the catalyst has its own chance table.
+/// Protocol 131 (Austin's D1-D4, ED-01..04): under `--forge-f1` the forge takes catalysts by item
+/// tier (`progression::F1_CATALYSTS`; the client shows them from the same table) and catalysts
+/// drop twice as often at danger 10-15; `BC_OPEN_PCT` 65 with `BC_BOSS_PCT` resized. All off.
 /// Protocol 132 (DUNG-001, EDIT-007): dungeon slots are 64 tiles square (`dungeon::POCKET`)
 /// with the 40-tile generated map in their middle, so the map's geometry changed; overlay
 /// props may `block` (the tile is laid as rock, `Pocket::solid`).

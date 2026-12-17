@@ -110,7 +110,7 @@ then validation, then phase 8 content, with art and integration alongside.
 | 15 | Older dungeons raised to their standard one by one, after 14 | I1 | Not implemented |
 | 16 | Load tests and capacity limits from results | J | Engine foundation (kernel load scenes; no network or persistence measurements) |
 | 17 | Server-side hatch and station timers with offline progress | K | To audit: timers exist; confirm they are saved as completion times |
-| 18 | Aim assist optional, off by default | K | To audit |
+| 18 | Aim assist optional, off by default | K | Done 2026-12-17 (register STAB-011) |
 | 19 | Missing-art register for everything in L | L | Items only (asset-mapping.md); art thread |
 | 20 | Integrity: Graveyard and mail in the scan, ids to the client, interruption tests per transaction type | M | Automated tests passed for saves; rest open |
 | 21 | Integration suite: add softcore deaths, Recall, equipment swapping, crash recovery, real sockets | N | Automated tests passed for eight scenes |
@@ -242,7 +242,7 @@ server tests in `store.rs`, `game.rs`); findings by number are in
 | S69 | ECON-003 calculator | Economy panel: old live vs deployed rarity B, ore/bars, forge bars + essence + catalyst wait, finale |
 | S69 | ECON-010 dungeon coins | `--dungeon-coins` (off): clear coin stacks instead of kill pouches; table is DR-05 Table B since 2026-12-16 (Austin approved, 2-3% a clear, 2.0K-37.4K gold/h with 5 min between clears, inside each stage band); §16's old table paid 1.4-5x the targets ([dungeon-coins-econ010-2026-12-16.md](dungeon-coins-econ010-2026-12-16.md)) |
 | CD | Continuation directive, stream B | CD-02 Untiered homes, CD-03 forge factors and candidates, CD-04 revalued registry, CD-05 coin telemetry ([continuation-stream-b-2026-12-16.md](continuation-stream-b-2026-12-16.md)); candidates off |
-| SB | Austin's Stream B decisions (2026-12-16 22:19 UTC) | SB-01 Untiered time categories for all 174 pieces (`--ut-homes`), SB-02 boss loot B+C (`--boss-redistribution`), SB-03 forge F1 (`--forge-f1`), SB-04 combined validation, SB-05 registry recalculated, SB-06 coin telemetry by danger ([stream-b-combined-2026-12-16.md](stream-b-combined-2026-12-16.md)); all flags off; decisions D1-D4 to Austin |
+| SB | Austin's Stream B decisions (2026-12-16 22:19 UTC) | SB-01 Untiered time categories for all 174 pieces (`--ut-homes`), SB-02 boss loot B+C (`--boss-redistribution`), SB-03 forge F1 (`--forge-f1`), SB-04 combined validation, SB-05 registry recalculated, SB-06 coin telemetry by danger ([stream-b-combined-2026-12-16.md](stream-b-combined-2026-12-16.md)); all flags off. Austin's D1-D4 (2026-12-17, ED-01..05): catalysts by tier (Untiered 3/10), open world 65%, catalysts x2 at D10-15 under F1; built, rerun, reviewer may activate privately |
 | S69 | ECON-005 profitability | Combat vs §17 in band only at D1-2, 9-730x over from D4; gathering 0.5-1.2x ([profitability-econ005-2026-12-16.md](profitability-econ005-2026-12-16.md)) |
 | S69 | ECON-012 item lifecycle | economy.tsv gains held carried/bank/escrow, consumed, destroyed, normalized; old-layout file rotated to `.1` |
 | S69 | MKT-003 trade records | market-trades.tsv carries every P121 §29 field (run-unique trade id, def key, net, orders and times, taker, participant kind, world, build, economy flags) |

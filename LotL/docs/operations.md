@@ -130,7 +130,7 @@ Warn players by hand on the VPS:
 
 | Where | What |
 |---|---|
-| `data/slow.log` (server) | Ticks over 100 ms or starting 250 ms late, with phases |
+| `data/slow.log` (server) | Ticks over 100 ms or starting 250 ms late, with phases. The file outlives releases: each server start writes `started build <commit> at unix <t>` and each slow line starts with `unix <t>`, so lines above the last start line are from older builds |
 | `/status` JSON | Players, residents, tick stats, net counters (`net.silent` = dropped silent clients) |
 | `data/reports.log`, `data/admin.log` | Bug reports, admin actions (512 KB + one `.old.log`) |
 | `data/<world>/…` logs below | Capped and rotated (REV-028): see "Log files" |

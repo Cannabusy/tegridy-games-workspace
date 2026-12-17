@@ -188,7 +188,7 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None, c
                         s = craft.get((t, str(r)))
                         if s:
                             fixed += s[p["craft"]]
-                            steps.append(C.catalysts(r, candidate))
+                            steps.append(C.catalysts(r, candidate, t))
                         else:
                             fixed = None
                     ncat = sum(steps)
@@ -221,7 +221,7 @@ def build(pkg, shares_csv, craft_csv, out, profiles=PROFILES, ut_sources=None, c
                         emit(x, RARITY[r], prof, quantiles(lam) if lam > 0 else None, parts, None, None)
                         continue
                     fixed = sum(craft[(10, str(s))][p["craft"]] for s in range(3, r + 1))
-                    k = sum(C.catalysts(s, candidate) for s in range(3, r + 1))
+                    k = sum(C.catalysts(s, candidate, C.UT_TIER) for s in range(3, r + 1))
                     q = ut_forge_quantiles(rng, lam, rare_lam, fixed, k, catalyst_rate(p))
                     emit(x, RARITY[r], prof, q, parts, fixed, None)
 

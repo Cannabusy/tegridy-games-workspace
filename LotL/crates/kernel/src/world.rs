@@ -3000,6 +3000,8 @@ impl World {
                     (1, "hawk") => 0,
                     _ => content.form_id(&format!("{}-c", a.form.0)),
                 };
+                // CLASS-001 (`--bear-daze`, off by default): the live Bear's row with Daze on its claws.
+                let cand = if cand == 0 && a.form.0 == "bear" && self.econ_cfg.bear_daze { content.form_id("bear-daze") } else { cand };
                 if let (n @ 1.., false) = (if cand > 0 { cand } else { content.form_id(a.form.0) }, c.form_hexed) {
                     (c.form, c.form_until) = (n, tick + status::ticks(a.form.1 as u32) as u32);
                 }
@@ -4835,7 +4837,7 @@ impl World {
         if self.econ_cfg.catalyst_x > 0 {
             let boss = k.boss || k.final_boss;
             let per = crate::loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck);
-            let p = crate::progression::catalyst_chance(rules.gear_danger, boss, per, self.econ_cfg.catalyst_x);
+            let p = crate::progression::catalyst_chance(rules.gear_danger, boss, per, self.econ_cfg.catalyst_x_at(rules.gear_danger));
             let r = mix(g ^ 0xCA7A_1157);
             if ((r >> 16) % 10_000_000_000) < p {
                 own.push(item::resource(item::RES_CATALYST, 1));
