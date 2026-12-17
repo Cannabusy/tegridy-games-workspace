@@ -51,8 +51,14 @@ jobs:
   # minutes of tests and builds), so they can wrap up; the countdown comes at deploy time.
   heads_up:
     runs-on: ubuntu-24.04
+    # PB-02 (Austin 2026-12-17): the heads-up is a courtesy notice, not part of the deploy. If no SSH
+    # reaches the VPS from this runner, the job warns and records announced=no instead of failing,
+    # so a run is red only when the build or the deployment failed.
+    outputs:
+      announced: ${{ steps.announce.outputs.announced }}
     steps:
       - name: Announce the coming update in game
+        id: announce
         env:
           HOST: ${{ secrets.VPS_HOST }}
           KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -81,9 +87,19 @@ jobs:
             [ "$i" -lt 7 ] && sleep "$delay"
             delay=$(( delay * 2 > 120 ? 120 : delay * 2 ))
           done
-          if [ -z "$up" ]; then echo "::error::VPS unreachable over SSH from this runner after 7 tries (DEPLOY-008). Re-run failed jobs to get another runner; the build artifacts are reused."; exit 1; fi
+          if [ -z "$up" ]; then
+            echo "::warning::Heads-up NOT sent: this runner could not reach the VPS over SSH (DEPLOY-008). The deploy runs from its own runner; players still get the restart countdown."
+            echo "announced=no" >> "$GITHUB_OUTPUT"
+            echo "Heads-up: not sent (this runner had no SSH to the VPS). Not a deployment failure." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           ssh -O check lotl@"$HOST"
-          ssh lotl@"$HOST" 'mkdir -p ~/live/data && date +%s > ~/live/data/update-soon'
+          if ssh lotl@"$HOST" 'mkdir -p ~/live/data && date +%s > ~/live/data/update-soon'; then
+            echo "announced=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Heads-up NOT sent: writing the notice on the VPS failed."
+            echo "announced=no" >> "$GITHUB_OUTPUT"
+          fi
 
   # A release that fails or is cancelled calls the heads-up off.
   call_off:
@@ -221,7 +237,8 @@ jobs:
           path: out/
 
   publish:
-    needs: [linux, windows]
+    needs: [heads_up, linux, windows]
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -390,6 +407,8 @@ jobs:
         run: |
           {
             echo "Released \`${BUILD_SHA::7}\`: server restarted, launchers update on their next start."
+            echo
+            echo "In-game heads-up before the build: ${{ needs.heads_up.outputs.announced == 'yes' && 'sent' || 'NOT sent (announcement only; the deployment above is what counts)' }}"
             echo
             echo "Launcher for new testers: https://updates.tegridy.games/LotL-Launcher.exe"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -136,6 +136,8 @@ Warn players by hand on the VPS:
 | `data/<world>/…` logs below | Capped and rotated (REV-028): see "Log files" |
 | `lag.log` (client) | Frames over 250 ms, server silences over 500 ms, reconnects |
 | `sound.log` (client) | Audio device, music changes, levels |
+| Ops report (`LotL ops report` workflow, every 6 h or on dispatch; `tools/ops-report.sh`) | Aggregates only, safe for the public repo: host CPU/memory/disk/steal, restarts, per-world tick percentiles and counts over 50/100 ms since start, slow ticks since the last start by phase, tickstats.log tail, economy deltas by mode, coins by danger, Market fills by buyer/seller kind. Never names, IPs or raw rows; no artifacts |
+| Release run heads_up job | Courtesy notice only. If its runner has no SSH (DEPLOY-008) it warns and the summary says "heads-up NOT sent"; that is not a deploy failure. The deploy is judged by publish's Verify step |
 | Release run "Server health" step | Restarts, crashes, slow ticks since the last release: check it when players report drops |
 
 "N ms of work" large in `slow.log` means our code; "since the last tick began" large with little
