@@ -795,7 +795,7 @@
  },
  "themes": {
   "wilds": {
-   "every": 22,
+   "every": 33,
    "props": [
     "tree_shadow1_1",
     "tree_shadow2_1",
@@ -815,7 +815,7 @@
    ]
   },
   "goblin-woods": {
-   "every": 12,
+   "every": 18,
    "props": [
     "tree_shadow1_1",
     "tree_shadow2_1",
@@ -840,7 +840,7 @@
    ]
   },
   "orc-badlands": {
-   "every": 26,
+   "every": 39,
    "props": [
     "rock_shadow1_1",
     "rock_shadow1_4",
@@ -907,7 +907,7 @@
    ]
   },
   "cursed-land": {
-   "every": 14,
+   "every": 21,
    "props": [
     "grave_shadow1_1",
     "grave_shadow1_2",
@@ -944,7 +944,7 @@
    ]
   },
   "hellscape": {
-   "every": 16,
+   "every": 24,
    "props": [
     "eye_plant_shadow1_1",
     "eye_plant_shadow1_2",
@@ -984,7 +984,7 @@
    ]
   },
   "dune-sea": {
-   "every": 26,
+   "every": 39,
    "props": [
     "bones_shadow1_3",
     "bones_shadow1_4",
@@ -1011,7 +1011,7 @@
    ]
   },
   "frostlands": {
-   "every": 20,
+   "every": 30,
    "props": [
     "rock_shadow1_1",
     "rock_shadow1_4",
@@ -1040,7 +1040,7 @@
    ]
   },
   "dungeon-den": {
-   "every": 7,
+   "every": 14,
    "props": [
     "bones_shadow1_3",
     "bones_shadow1_4",
@@ -1074,7 +1074,7 @@
    ]
   },
   "dungeon-warren": {
-   "every": 8,
+   "every": 16,
    "props": [
     "plant_shadow1_2",
     "plant_shadow1_3",
@@ -1097,7 +1097,7 @@
    ]
   },
   "dungeon-fort": {
-   "every": 12,
+   "every": 24,
    "props": [
     "bones_shadow1_3",
     "bones_shadow1_4",
@@ -1115,7 +1115,7 @@
    ]
   },
   "dungeon-keep": {
-   "every": 14,
+   "every": 28,
    "props": [
     "ruin_shadow1_3",
     "ruin_shadow1_4",
@@ -1130,7 +1130,7 @@
    ]
   },
   "dungeon-pit": {
-   "every": 9,
+   "every": 22,
    "props": [
     "eye_plant_shadow1_1",
     "eye_plant_shadow1_2",
@@ -1156,7 +1156,7 @@
    ]
   },
   "dungeon-stronghold": {
-   "every": 10,
+   "every": 20,
    "props": [
     "bones_shadow1_3",
     "bones_shadow1_4",
@@ -1182,7 +1182,7 @@
    ]
   },
   "dungeon-bastion": {
-   "every": 12,
+   "every": 24,
    "props": [
     "ruin_shadow1_3",
     "ruin_shadow1_4",

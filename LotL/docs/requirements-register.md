@@ -37,7 +37,7 @@ reconciliation 2026-12-17 (ED-06): against REV-001..068 and the release runs at 
 
 ## Summary
 
-Counts at this commit (250 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (255 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
@@ -45,12 +45,12 @@ Recount with the script in note 2 of DOC when rows change.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 68 | 2 | 0 | 0 | 1 | 0 | 71 |
 | P1 | 60 | 6 | 3 | 1 | 0 | 0 | 70 |
-| P2 | 22 | 9 | 10 | 1 | 0 | 0 | 42 |
-| P3 | 24 | 14 | 10 | 2 | 1 | 1 | 52 |
+| P2 | 22 | 11 | 10 | 1 | 0 | 0 | 44 |
+| P3 | 24 | 14 | 10 | 2 | 4 | 1 | 55 |
 | P4 | 5 | 5 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **179** | **36** | **27** | **4** | **3** | **1** | **250** |
+| **All** | **179** | **38** | **27** | **4** | **6** | **1** | **255** |
 
-Recounted 2026-12-17 after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
+Recounted 2026-12-17 21:20 UTC after Austin's dungeon notes (DUNG-011..014 added: three Deferred P3; DUNG-013 P2, Partial after the scatter thinning). Before that, recounted after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
 register itself, kept Partial: rows are reconciled against REV verdicts and release runs, not yet
 re-read against every source) and CLIENT-007 (Deferred by Austin to the UI polish pass). Open or
 partial P1 work: LOOT-002, LOOT-006, LOOT-007, LOOT-011, LOOT-013, LOOT-016, CRAFT-001, UPG-003,
@@ -459,6 +459,10 @@ Notes:
 | DUNG-008 | Each event boss its own dungeon; higher dungeons drop from elites at those levels | MEM 2026-12-14; T-1214-1624Z | P2 | Done | content | - | - | Content | MEM | - | - | active |
 | DUNG-009 | Several dungeons per danger fine; older dungeons not retired | LMEM 2026-12-14 06:10 | P2 | Done | content | - | - | - | - | - | - | active |
 | DUNG-010 | Convergence, slice dungeons and new systems played by a person | CR #23 | P4 | Partial | - | - | Playtest notes | Austin | Austin's playtests T-1215-1527CT, T-1215-1540CT, T-1216-0434Z | Not every system | Austin | active |
+| DUNG-011 | Dungeon objectives rethought: only in dungeons with several bosses (the Abyss) or from danger 6 up; make it obvious they must be broken; break them by shooting instead of holding F, and keep F for real interactions (a gate, a bridge) | Austin 2026-12-17 21:10 UTC (thread chat): "we can note this for the future" | P3 | Deferred | - | - | Austin picks the dungeons; objectives read as targets on screen | Human play | - | Today every older dungeon has 2-3 F-held objectives (DUNG-007) | Austin | active |
+| DUNG-012 | Forced flow in multi-room and multi-boss dungeons: a gate opens after each boss until the last; a boss behind a gate or a seal stays idle and cannot be fought until it opens (the same mechanic for bosses sealed by objects to break or interact with) | Austin 2026-12-17 21:10 UTC (thread chat): bots skip the Abyss's other bosses and go straight for the end boss | P3 | Deferred | - | - | Every stage boss must die before the next room opens; bots follow the route | Kernel runs + human play | - | Not built; today the seal only makes a boss invulnerable | Austin | active |
+| DUNG-013 | Less background scatter (plants, small props) so combat, bullets and enemies read clearly; a clean-up, not a removal; the Abyss first | Austin 2026-12-17 21:10 UTC (thread chat): "not saying remove it all just saying to clean it up some especially in areas like the abyss" | P2 | Partial | content/sprites/decor/index.json | - | Fewer non-blocking scatter props per area, the Abyss most; nothing solid or gameplay-relevant removed | Headless screenshots before/after | Theme densities: dungeons x2 fewer, pit/Abyss 9 to 22, realms x1.5 fewer (world.md); headless Demon Pit shot in project files dung-007/scatter/ | Needs Austin's look in play; client-only, no protocol or content-hash change | - | active |
+| DUNG-014 | Bigger dungeons; maze-like layouts at higher danger that a solo player cannot realistically clear, pushing players to group (with people or bots) for dungeons and bosses | Austin 2026-12-17 21:10 UTC (thread chat); extends DUNG-001 | P3 | Deferred | - | - | Danger-scaled size and solo/group clear rates measured | dungeon_runs by party size | - | Slots are 64 tiles since EDIT-007; generators make 40-tile maps | DUNG-001 | active |
 
 ## EDIT: administrative dungeon and world editor
 

@@ -18,6 +18,19 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 21:45 UTC (dungeon thread): Austin's dungeon notes recorded; less scenery (DUNG-011..014)
+
+- Austin 21:10 UTC (thread chat), noted for the future: objectives only where they fit (the
+  Abyss, danger 6+), clearer, shootable rather than held F (F for gates and bridges)
+  (DUNG-011); gates that open boss by boss so the flow is forced and bots stop skipping to the
+  end boss, bosses idle until their gate or seal opens (DUNG-012); bigger, maze-like dungeons
+  at high danger that push grouping (DUNG-014, extends DUNG-001). All three Deferred.
+- Done now (DUNG-013, Partial until he looks): scenery density in
+  `content/sprites/decor/index.json`: dungeon themes half as dense, `dungeon-pit` (Demon Pit and
+  the Abyss) 9 to 22, realm themes two-thirds (30-40 themes unchanged). Client-only file, not in
+  the content hash; no protocol change. lw-client tests 43 pass. Shots: dung-007/scatter/.
+- Register recounted (255 rows).
+
 ## 2026-12-17 21:30 UTC (dungeon thread): Demon Pit fans narrowed (PC-06, Austin's card)
 
 - Content only, no protocol change. Two enemy rows appended (`demon-pit-hellspawn`,

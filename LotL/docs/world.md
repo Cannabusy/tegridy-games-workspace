@@ -86,7 +86,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   connected by roads; `#` in a prefab is a real wall.
 - **Ruined towns** (noise-shaped patches with broken streets) in Ruined Town and Dead City;
   lava and spires in the hellscape; scenery props are client-only (`client/src/decor.rs`,
-  hashed by tile so everyone sees the same).
+  hashed by tile so everyone sees the same). Density is each theme's `every` in
+  `content/sprites/decor/index.json` (one prop per that many open tiles). Thinned 2026-12-17
+  (DUNG-013, Austin: less scatter, so fights read): dungeon themes x2, `dungeon-pit` 9 to 22
+  (it also dresses the Abyss), realm themes x1.5 (the three already at 30-40 unchanged).
 - **Boss lairs = elites**: walled 29x29 arenas (`LAIR_SIDE`), 5-wide doorways, pillars, floor
   matching the region; 2 + ring of them per ring (75 in a full realm). A lair boss fights only
   inside its room and regenerates out of combat. Minimap shows living elites as red skulls.
