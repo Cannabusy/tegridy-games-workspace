@@ -117,3 +117,219 @@ spots:
   dungeon worlds per row.
 - No change proposed here beyond the Druid and Bard candidates; the flags above are for the
   reviewer and the next gameplay batch.
+
+
+## 2026-12-17: 60 builds with designed third builds and the route controller (CLASS-004)
+
+Austin 2026-12-17 asked for at least three meaningful endgame builds per class (60), assessed on
+single target, area, survival, mobility, control, group utility, resource use, equipment
+interactions, solo and group play, with no new equipment. Two changes from the 2026-12-16 run:
+
+- **The third build is designed**, not a shared set picked in turn: each class gets a role its
+  damage and set builds do not cover, from its own weapon families, ability styles and the
+  shared 2-piece sets (`designed_third` in `combat_investigation.rs`).
+- **Dungeons are played with the route controller** (DUNG-002), human-like dodge, and include
+  Convergence: the four end dungeons, 5 worlds each, as four of the build and with Knight,
+  Priest and Archer (20 runs each). Bosses alone and the dummies are as before. Pierce fix in;
+  every candidate off (Bear Daze was off in this run). `dr12_builds_route` (590 s, 4 threads),
+  `dr12_build_mobility`; CSV `/mnt/project-files/dr12/dr12_builds_route.csv`.
+
+| Class | Build | Health | Def | Speed | Control | One target | Five targets | Mana/s | Bosses alone | Lost/s | Four of it (Convergence) | With Knight, Priest, Archer (Convergence) |
+|---|---|---:|---:|---:|---|---:|---:|---:|---|---:|---|---|
+| Rogue | damage: T10, attack ring | 720 | 41 | 68 | - | 2592 | 2592 | 7.97 | 12/12 | 2.2 | 12/20 (0/5) | 20/20 (5/5) |
+|  | class set | 720 | 41 | 56 | - | 2708 | 2708 | 7.97 | 12/12 | 1.6 | 13/20 (1/5) | 20/20 (5/5) |
+|  | ranged control: T10 Crossbow, Smoke Bomb, Wild Hunt | 720 | 38 | 65 | Slowed | 1922 | 5422 | 10.50 | 12/12 | 0.3 | 17/20 (4/5) | 19/20 (5/5) |
+| Wizard | damage: T10, attack ring | 667 | 35 | 74 | - | 5120 | 5120 | 16.33 | 12/12 | 0.0 | 20/20 (5/5) | 19/20 (5/5) |
+|  | class set | 667 | 33 | 74 | - | 5804 | 5804 | 19.83 | 12/12 | 0.3 | 20/20 (5/5) | 19/20 (5/5) |
+|  | control caster: T10 Wand, Frost Burst, Astral Conductor | 667 | 33 | 62 | Slowed | 5266 | 5266 | 16.80 | 12/12 | 0.2 | 19/20 (5/5) | 19/20 (5/5) |
+| Priest | damage: T10, attack ring | 667 | 35 | 82 | - | 1758 | 1758 | 11.53 | 11/12 | 0.1 | 19/20 (5/5) | 20/20 (5/5) |
+|  | class set | 847 | 33 | 70 | - | 1345 | 1345 | 11.67 | 10/12 | 0.0 | 18/20 (4/5) | 18/20 (5/5) |
+|  | battle priest: T10 Staff, Judgment, Revenant | 667 | 33 | 85 | Weak | 4443 | 4436 | 19.25 | 12/12 | 0.2 | 18/20 (5/5) | 20/20 (5/5) |
+| Warrior | damage: T10, attack ring | 947 | 52 | 88 | - | 3052 | 3052 | 8.70 | 12/12 | 9.5 | 20/20 (5/5) | 19/20 (5/5) |
+|  | class set | 1147 | 52 | 90 | - | 2887 | 2887 | 8.70 | 12/12 | 8.5 | 20/20 (5/5) | 20/20 (5/5) |
+|  | bulwark: T10 Axe, Iron Will, Iron Vanguard | 1207 | 64 | 76 | - | 1994 | 3976 | 8.70 | 12/12 | 8.7 | 19/20 (4/5) | 19/20 (5/5) |
+| Assassin | damage: T10, attack ring | 710 | 41 | 83 | Poisoned | 4022 | 4022 | 12.25 | 12/12 | 2.6 | 20/20 (5/5) | 19/20 (4/5) |
+|  | class set | 770 | 38 | 75 | Poisoned | 3740 | 3947 | 14.58 | 12/12 | 2.3 | 18/20 (5/5) | 19/20 (5/5) |
+|  | paralyser: T10 Katana, Nerve Toxin, Riftwalker | 710 | 38 | 71 | Paralyzed | 3458 | 9316 | 14.00 | 12/12 | 7.4 | 19/20 (5/5) | 19/20 (4/5) |
+| Necromancer | damage: T10, attack ring | 667 | 35 | 89 | - | 4394 | 4394 | 18.53 | 12/12 | 0.2 | 20/20 (5/5) | 19/20 (5/5) |
+|  | class set | 747 | 33 | 77 | - | 3818 | 3818 | 19.78 | 12/12 | 0.6 | 17/20 (5/5) | 20/20 (5/5) |
+|  | blood sustain: T10 Scythe, Blood Rite, Survivor | 767 | 43 | 77 | - | 1748 | 5236 | 0.00 | 12/12 | 1.6 | 19/20 (5/5) | 20/20 (5/5) |
+| Mage | damage: T10, attack ring | 667 | 35 | 73 | Stasis | 2031 | 2031 | 0.00 | 12/12 | 0.3 | 16/20 (5/5) | 19/20 (5/5) |
+|  | class set | 727 | 34 | 64 | Stasis | 1731 | 1731 | 0.00 | 12/12 | 0.0 | 17/20 (5/5) | 19/20 (4/5) |
+|  | time weaver: T10 Wand, Slow Time, Soulbound | 667 | 33 | 61 | Temporal Slow | 2630 | 2630 | 11.67 | 12/12 | 0.4 | 16/20 (5/5) | 19/20 (5/5) |
+| Witch | damage: T10, attack ring | 710 | 41 | 83 | - | 3012 | 3012 | 12.25 | 12/12 | 4.2 | 15/20 (2/5) | 20/20 (5/5) |
+|  | class set | 790 | 38 | 74 | - | 2449 | 2449 | 14.00 | 12/12 | 5.1 | 12/20 (1/5) | 19/20 (5/5) |
+|  | trickster: T10 Wand, Trick, Bloodbound | 710 | 38 | 82 + 6-tile blink | Slowed | 3402 | 3398 | 12.20 | 12/12 | 1.9 | 20/20 (5/5) | 20/20 (5/5) |
+| Sorcerer | damage: T10, attack ring | 667 | 35 | 88 | - | 2461 | 3470 | 16.33 | 12/12 | 0.6 | 19/20 (5/5) | 20/20 (5/5) |
+|  | class set | 667 | 33 | 86 | - | 2558 | 3782 | 17.50 | 12/12 | 0.2 | 18/20 (5/5) | 19/20 (5/5) |
+|  | stunner: T10 Staff, Spark, Astral Conductor | 667 | 33 | 76 | stun | 2786 | 2786 | 16.00 | 12/12 | 0.5 | 18/20 (5/5) | 19/20 (4/5) |
+| Ninja | damage: T10, attack ring | 794 | 44 | 86 | - | 3719 | 11139 | 10.32 | 12/12 | 7.1 | 20/20 (5/5) | 19/20 (5/5) |
+|  | class set | 854 | 41 | 85 | - | 3923 | 10489 | 10.32 | 12/12 | 8.1 | 19/20 (5/5) | 18/20 (5/5) |
+|  | bleeder: T10 Dagger, Venom Star, Wild Hunt | 794 | 41 | 83 | Bleeding | 3831 | 4620 | 13.00 | 12/12 | 3.9 | 19/20 (5/5) | 20/20 (5/5) |
+| Bard | damage: T10, attack ring | 710 | 35 | 67 | - | 1237 | 3700 | 7.00 | 12/12 | 1.1 | 18/20 (4/5) | 17/20 (3/5) |
+|  | class set | 710 | 33 | 55 | - | 1193 | 3569 | 7.00 | 12/12 | 0.6 | 16/20 (3/5) | 20/20 (5/5) |
+|  | field medic: T10 Crossbow, Song of Vigor, Survivor | 810 | 43 | 55 | - | 1106 | 3303 | 0.00 | 9/12 | 0.1 | 18/20 (3/5) | 19/20 (5/5) |
+| Summoner | damage: T10, attack ring | 667 | 35 | 70 | - | 2253 | 2253 | 18.53 | 12/12 | 0.7 | 16/20 (4/5) | 19/20 (4/5) |
+|  | class set | 727 | 35 | 58 | - | 2493 | 2493 | 19.77 | 12/12 | 0.1 | 20/20 (5/5) | 19/20 (5/5) |
+|  | warden: T10 Staff, Guardian, Soulbound | 667 | 33 | 58 | - | 1804 | 1804 | 9.00 | 12/12 | 0.3 | 20/20 (5/5) | 20/20 (5/5) |
+| Samurai | damage: T10, attack ring | 913 | 51 | 78 | Exposed | 3162 | 9460 | 10.00 | 12/12 | 8.9 | 19/20 (5/5) | 20/20 (5/5) |
+|  | class set | 973 | 47 | 79 | Exposed | 3051 | 8941 | 10.00 | 12/12 | 9.6 | 20/20 (5/5) | 19/20 (5/5) |
+|  | berserker: T10 Greatsword, Focus, Bloodbound | 893 | 47 | 77 | - | 3527 | 5872 | 7.45 | 11/12 | 24.1 | 20/20 (5/5) | 17/20 (4/5) |
+| Druid | damage: T10, attack ring | 715 | 42 | 72 | - | 2281 | 2277 | 4.67 | 0/12 | 129.4 | 1/20 (0/5) | 20/20 (5/5) |
+|  | class set | 935 | 42 | 60 | - | 1675 | 1672 | 4.67 | 2/12 | 136.1 | 9/20 (0/5) | 19/20 (4/5) |
+|  | hawk caster: T10 Staff, Hawk Form, Astral Conductor | 715 | 39 | 60 (Hawk 120%) | - | 3531 | 7033 | 3.73 | 12/12 | 0.5 | 20/20 (5/5) | 20/20 (5/5) |
+| Soldier | damage: T10, attack ring | 711 | 44 | 82 | - | 4082 | 4082 | 12.83 | 12/12 | 0.0 | 17/20 (5/5) | 19/20 (5/5) |
+|  | class set | 921 | 45 | 80 | - | 4318 | 4337 | 12.83 | 12/12 | 0.6 | 17/20 (5/5) | 19/20 (5/5) |
+|  | bunker: T10 Shotgun, Sentry, Iron Vanguard | 991 | 57 | 70 | - | 3411 | 3407 | 9.93 | 11/12 | 12.5 | 18/20 (4/5) | 19/20 (4/5) |
+| Sheriff | damage: T10, attack ring | 676 | 42 | 83 | - | 3504 | 3501 | 12.97 | 12/12 | 0.5 | 20/20 (5/5) | 20/20 (5/5) |
+|  | class set | 676 | 40 | 75 | - | 4086 | 4086 | 13.45 | 12/12 | 0.5 | 20/20 (5/5) | 20/20 (5/5) |
+|  | marksman: T10 Rifle, Execution, Wild Hunt | 676 | 39 | 80 | Exposed | 2678 | 2678 | 12.75 | 12/12 | 0.1 | 19/20 (5/5) | 18/20 (5/5) |
+| Archer | damage: T10, attack ring | 676 | 42 | 87 | Paralyzed | 1984 | 5944 | 10.00 | 12/12 | 0.5 | 17/20 (4/5) | 17/20 (5/5) |
+|  | class set | 676 | 39 | 83 | Paralyzed | 1892 | 5470 | 10.50 | 12/12 | 0.6 | 19/20 (5/5) | 18/20 (5/5) |
+|  | trapper: T10 Crossbow, Snare, Riftwalker | 676 | 39 | 75 | - | 1432 | 4545 | 11.45 | 11/12 | 0.1 | 16/20 (4/5) | 17/20 (3/5) |
+| Knight | damage: T10, attack ring | 942 | 67 | 64 | stun | 2702 | 2702 | 10.93 | 12/12 | 5.7 | 20/20 (5/5) | 20/20 (5/5) |
+|  | class set | 1182 | 79 | 52 | stun | 2309 | 2309 | 10.93 | 12/12 | 3.9 | 19/20 (4/5) | 19/20 (4/5) |
+|  | breaker: T10 Hammer, Sunder, Bloodbound | 922 | 63 | 63 | Armor Broken | 2680 | 2672 | 10.45 | 12/12 | 18.4 | 20/20 (5/5) | 20/20 (5/5) |
+| Paladin | damage: T10, attack ring | 811 | 52 | 65 | - | 2391 | 2391 | 8.75 | 12/12 | 8.7 | 18/20 (4/5) | 18/20 (5/5) |
+|  | class set | 871 | 59 | 56 | - | 2186 | 2186 | 8.75 | 12/12 | 7.0 | 20/20 (5/5) | 19/20 (4/5) |
+|  | aura bearer: T10 Hammer, Warding, Survivor | 891 | 58 | 53 | - | 1726 | 1726 | 10.00 | 12/12 | 13.5 | 18/20 (4/5) | 19/20 (4/5) |
+| Death Knight | damage: T10, attack ring | 952 | 51 | 84 | Cursed | 4022 | 6091 | 10.45 | 11/12 | 23.4 | 20/20 (5/5) | 19/20 (5/5) |
+|  | class set | 1032 | 50 | 83 | Cursed | 3580 | 5458 | 10.45 | 12/12 | 14.3 | 20/20 (5/5) | 20/20 (5/5) |
+|  | grasping guard: T10 Sword, Grasp, Iron Vanguard | 1212 | 63 | 72 | stun | 2740 | 2733 | 10.50 | 12/12 | 7.7 | 20/20 (5/5) | 19/20 (5/5) |
+
+What it says:
+
+- **With an organised controller nearly every build is viable in a group.** 54 of 60 builds clear
+  16-20 of 20 end-dungeon runs as four of themselves, and all 60 clear 17-20 of 20 with Knight,
+  Priest and Archer, Convergence included. The six below 16 as four: Druid's two Wolf builds
+  (1 and 9), Rogue's damage and set (12, 13; their third build 17) and Witch's damage and set
+  (15, 12; their third build 20): four of a fragile melee or blink class with no healer. Several 2026-12-16 flags were the resident brain:
+  Mage's Stasis builds (6-9/24 then, 16-17/20 now), Soldier's shotgun (0/24 then; the bunker
+  build 18/20 now), Bard's bow builds (0-1/24 then, 16-18/20 now).
+- **The three builds play differently.** Typical splits: a single-target build, an area or
+  control build (Rogue Smoke Bomb 5.4k on five, Assassin Nerve Toxin 9.3k on five with Paralyze,
+  Priest Judgment 4.4k with Weak), and a durable or support build (Warrior Iron Will 1,207 health
+  / 64 Defence and 0 deaths as four, Death Knight 1,212 / 63 with a stun, Necromancer Blood Rite
+  self-heal, Paladin Warding aura, Summoner Guardian 0.15 deaths a run). Mobility differs by
+  class and build: Witch's 6-tile blink, Hawk's 120%, speed 53-89.
+- **Still weak, and why:**
+  - **Druid**: the two Wolf Form builds (the standard Charm) fail alone: 0-2 of 12 bosses, 1-9
+    of 20 as four, 129-136 health lost a second. The Hawk caster is the class's strong build (12/12,
+    20/20, 7.0k on five). The off `druid_forms_c` candidate is the measured fix (class-druid-bard
+    §2); Austin wants Bear Daze feedback before more Druid changes.
+  - **Bard**: viable in every party now, but its own damage is the lowest of any class (1.1-1.2k
+    one target) and the field medic clears 9/12 bosses alone. Its value is the group songs; the
+    off `inspired_dmg` candidate is the measured option (class-druid-bard §3).
+  - **Archer trapper** (Snare): 16/20 and 17/20, 1.15-1.2 deaths a run, the weakest third build:
+    the trap needs enemies to walk into it, which a pulled enemy often does not.
+  - **Near-duplicates** (the same play, slightly different numbers): Rogue and Sorcerer's damage
+    and class-set builds, Knight's damage and class set. The third build is what makes them three.
+- **Group utility** (buffs, auras, heals, Weak/Cursed/Armor Broken on enemies) shows here only
+  as deaths a run and clear rates, which are near the ceiling with this controller. A
+  per-build "party with and without it" measure is the next refinement.
+
+Limits: scripted controllers; 3 boss seeds and 5 worlds a dungeon; the route controller knows
+every enemy's position. Nothing in the game was changed by this run.
+
+## 2026-12-17 (second pass): distinct builds, the Druid plan and group value (CLASS-004, REV-076)
+
+The reviewer (REV-076) asked for: (1) a distinct third build for Rogue, Witch and Knight, whose
+damage and set builds play alike; (2) a Druid plan with existing items while `druid_forms_c`
+stays off; (3) better Bard damage and Archer third builds; (4) each build's group value, with and
+without it in the party. Test code only, no game change; every candidate off except Bear Daze,
+which is live and is used only in the Bear build. Same controllers as above (route, human-like).
+
+### Extra builds (`dr12_builds_more`, 138 s, CSV `dr12_builds_more.csv`)
+
+| Class | Build | Health | Def | One target | Five targets | Mana/s | Bosses alone | Lost/s | Four of it (Convergence) | Deaths/run | With Knight, Priest, Archer (Convergence) |
+|---|---|---:|---:|---:|---:|---:|---|---:|---|---:|---|
+| Rogue | shadow: own, Vanish, Riftwalker | 720 | 38 | 2277 | 2277 | 8.0 | 12/12 | 2 | 11/20 (0/5) | 1.00 | 19/20 (5/5) |
+| Rogue | **sprinter**: own, Haste, Survivor | 820 | 48 | 2190 | 2190 | 5.0 | 12/12 | 2 | 20/20 (5/5) | 0.40 | 19/20 (5/5) |
+| Witch | decoy: own, Mirror Step, Survivor | 810 | 48 | 2605 | 2605 | 12.2 | 12/12 | 5 | 14/20 (3/5) | 0.85 | 20/20 (5/5) |
+| Witch | **flyer**: own, Flight, Wild Hunt | 710 | 38 | 3443 | 3443 | 9.9 | 11/12 | 9 | 20/20 (5/5) | 0.20 | 19/20 (5/5) |
+| Knight | **rallier**: own, Rally, Wild Hunt | 922 | 63 | 3244 | 3239 | 9.9 | 12/12 | 5 | 20/20 (5/5) | 0.00 | 20/20 (5/5) |
+| Knight | **warden**: own, Bulwark, Iron Vanguard | 1202 | 79 | 1634 | 1634 | 7.5 | 12/12 | 5 | 20/20 (5/5) | 0.00 | 20/20 (5/5) |
+| Druid | **serpent poisoner**: Staff, Serpent Form, Bloodbound | 715 | 39 | 2501 | 2501 | 14.0 | 12/12 | 0 | 20/20 (5/5) | 0.70 | 19/20 (5/5) |
+| Druid | serpent poisoner: own weapon, Astral Conductor | 715 | 39 | 2351 | 2351 | 16.8 | 10/12 | 0 | 20/20 (5/5) | 0.60 | 20/20 (5/5) |
+| Druid | **bear guard** (live Bear Daze): Staff, Bear Form, Iron Vanguard | 995 | 55 | 2761 | 2755 | 4.7 | 7/12 | 26 | 12/20 (0/5) | 1.50 | 20/20 (5/5) |
+| Bard | discordant: Crossbow, Discord, Wild Hunt, attack ring | 710 | 33 | 1686 | 4242 | 17.5 | 11/12 | 0 | 16/20 (3/5) | 0.95 | 20/20 (5/5) |
+| Bard | **war drummer**: Crossbow, War Song, Wild Hunt | 710 | 33 | 1886 | 5642 | 13.2 | 12/12 | 1 | 17/20 (5/5) | 1.10 | 19/20 (5/5) |
+| Archer | **seeker**: Crossbow, Seeker, Wild Hunt | 676 | 39 | 1934 | 5308 | 10.0 | 12/12 | 0 | 18/20 (5/5) | 1.00 | 20/20 (5/5) |
+| Archer | volley skirmisher: Crossbow, Volley, Riftwalker | 676 | 39 | 2093 | 6270 | 11.1 | 12/12 | 0 | 16/20 (4/5) | 1.25 | 19/20 (4/5) |
+
+### Group value (`dr12_group_utility`, 1,480 runs, 264 s, CSV `dr12_group_utility.csv`)
+
+Knight, Priest and Archer (T10, no ring) play the four end dungeons incl. Convergence, 5 worlds
+each, alone and then with each of the 73 builds added. Measured: clears, clear time, the three
+mates' damage taken a minute (`EncRun.member_taken`) and party deaths. Alone the three clear
+18/20, median 124 s, take 1,559 a minute and lose 0.40 lives a run. Any fourth player splits
+enemy fire, so the typical build lowers the mates' damage by about 4% (median of 73) and the
+median clear falls to 108 s. Read only gaps well past that as real: with 20 runs a build, I have
+not measured repeat-run spread, so gaps under about 15% may be noise.
+
+Builds that protect the party most (mates' damage vs the three alone): Paladin aura bearer -39%,
+Wizard class set -32%, Warrior bulwark -26%, Death Knight damage -26%, Mage time weaver -25%,
+Samurai class set -25%, Death Knight grasping guard -22%, Priest battle priest -20%, Knight
+breaker -20%, Druid hawk caster -19%, Archer trapper -19%. Builds that raise it: Sorcerer damage
++67% (longest runs, mean 195 s), Soldier damage +36% and class set +37%, Samurai berserker +27%,
+Bard discordant +25%, Sheriff damage +24%, Druid class set +23% (1.05 deaths a run), Assassin
+damage +20%, Witch trickster +19%. Fastest clears: Wizard control caster 78 s and damage 79 s,
+Priest battle priest 86 s, Wizard class set 86 s. Full table in the CSV.
+
+### Per-class answers
+
+- **Rogue**: dagger damage, Crossbow ranged control, and the **sprinter** (Haste, Survivor:
+  20/20 as four, 5/5 Convergence, 0.40 deaths) replace the class set as the third distinct
+  build. The shadow (Vanish) is weak here (11/20 as four, 0/5 Convergence), but the scripted
+  controller does not play around invisibility, so that is not a balance finding.
+- **Witch**: damage, trickster (blink), and the **flyer** (Flight, Wild Hunt: 3,443 single
+  target, 20/20 as four, -10% mates' damage). Decoy is weaker (14/20).
+- **Knight**: breaker (Sunder), **rallier** (Rally, Wild Hunt: 3,244 single target, 0 deaths
+  as four and in mixed parties) and **warden** (Bulwark, Iron Vanguard: 1,202 health, 79 Def).
+  The Knight now has four distinct builds.
+- **Druid (plan with existing items, `druid_forms_c` stays off)**: Hawk caster (Staff, Astral
+  Conductor) for area damage; **Serpent poisoner** (Staff, Bloodbound: 2,501 single target, 12/12
+  bosses alone, 20/20 as four) for single target; **Bear guard** with the live Bear Daze (Staff,
+  Iron Vanguard) as the party front line (20/20 mixed). The Bear stays poor alone (7/12 bosses,
+  loses 26 health/s) and as four (12/20); a mixed party with it takes 3% less here and 9% less in
+  `dr12_bear_daze`. The Wolf damage and set builds stay weak (0/12 and 2/12 bosses alone) until
+  the `druid_forms_c` decision, which waits on human Bear Daze feedback (Austin 14:03). No change
+  to the Bear before that feedback.
+- **Bard**: the **war drummer** (Crossbow, War Song, Wild Hunt) is the Bard's damage build: 1,886
+  single / 5,642 five targets against 1,237 / 3,700 for the old damage build (+52%), 12/12 bosses,
+  20/20 in a mixed party at -3% mates' damage. The discordant (Discord) curses but raises the
+  mates' damage (+25%) and clears 16/20 with them, so it is not the recommended group pick. The
+  Bard's own damage stays the lowest of all classes; `inspired_dmg` (off) is still the lever for
+  its party role and needs Austin.
+- **Archer**: the **seeker** (Seeker, Wild Hunt: 18/20 as four, 5/5 Convergence, 12/12 bosses)
+  is the better solo and four-of-a-kind third build than the trapper (16-17/20). In a party the
+  trapper is the better pick (-19% mates' damage, 20/20, 0.15 deaths, against the seeker's +10%),
+  so both stay: seeker for solo, trapper for groups.
+
+Each class now has at least three builds that differ in role and in how they play; 73 builds in
+all. Remaining limits: scripted controllers (no human play), 20 runs a build, no repeat-run
+spread measured, invisibility and decoys not exploited by the controller.
+
+### Repeat-run spread and the builds that raise mates' damage (REV-077, `dr12_group_spread`)
+
+The baseline and eight builds were rerun on 20 worlds per dungeon (80 runs each, 720 runs,
+127 s), split into four batches of 20 runs. Each batch is the size of one `dr12_group_utility`
+sample. CSV: `dr12_group_spread.csv`.
+
+- **Spread.** The three alone take 1,456 to 1,851 damage a minute from one batch of 20 to the
+  next, about ±12%. One build's gap swings by up to 50 points between batches: Rogue class set
+  went +2%, -18%, +24%, -11%. **A single 20-run gap in the table above is not evidence.** Over
+  80 runs with a bootstrap 90% interval, only the Paladin aura bearer is clearly real: -23%
+  (-39% to -6%).
+- **Sorcerer damage and the Soldier builds.** The +67% and +36% were the first batch. Over 80
+  runs they are +18% (-6% to +45%), +9% (-11% to +32%) and +1% (Soldier class set). Samurai
+  berserker is +8%. None of these intervals excludes zero.
+- **Not pulling or aggro.** With any of them in the party, fewer enemies target each mate at
+  once (0.71-0.87 against 0.95 alone), and engaged enemies stay the same (2.6-2.9). The extra
+  damage sits almost all in one boss, The Last Astronomer (Dead Observatory). Mates take 161 a
+  minute from it alone, 811 with Sorcerer damage, 597 with Soldier damage, 416 with Soldier
+  set and 349 with Samurai berserker. The other enemies hardly move. Which Astronomer mechanic
+  does this, and in how many runs, is not yet traced (a few long or bad fights would match the
+  batch pattern).
+- **Rule for balancing.** Use the 80-run interval, not a 20-run gap. Re-measure any build
+  before balancing on its group number.

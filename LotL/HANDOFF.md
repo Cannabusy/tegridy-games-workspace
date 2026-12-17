@@ -18,6 +18,12 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 14:20 UTC (reviewer): PB directive saved, ops report, heads_up no longer fails a release
+
+- Austin's private beta directive is saved word for word in docs/private-beta-directive-2026-12-17.md, with register rows PB-01..08. ED-05 is marked Done (REV-071).
+- PB-02 safe log retrieval: tools/ops-report.sh runs read-only on the VPS and prints aggregates only. .github/workflows/lotl-ops-report.yml runs it every 6 h or on dispatch (input hours). The repo is public: no artifacts and no raw rows. It reads tickstats.log when the freeze thread adds it.
+- heads_up in run 50059092736 failed because its runner had no SSH to the VPS (DEPLOY-008: 7 timeouts, game port and web also unreachable from that runner), while publish's runner got through. heads_up now warns, records announced=no and exits 0. publish waits for it (it finishes well before the builds) and the release summary says whether the heads-up was sent, so a red run means the build or the deploy failed.
+
 ## 1. What this is
 
 A top-down 2D pixel-art online action RPG: a bullet-hell shooter in the spirit of Realm of the
@@ -5923,6 +5929,33 @@ is the p99). Real players reconnecting together after a release could be turned 
 way. Fix (crates/server/src/game.rs `login_load_pct`): the gate reads the p99 of sim + brains +
 frame only; status `loadPct` unchanged. Reproduced 4 refused in 2 of 3 runs before, 0 in 5 of 5
 after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol change.
+
+## 2026-12-17: 60 endgame builds measured (CLASS-004, CD-06)
+
+- `combat_investigation.rs`: `designed_third` / `designed_kit` (a role per class from its own
+  families, styles and shared sets; no new items), `enc_run_full(.., kits)` plays whole kits,
+  tests `dr12_builds_route` (60 builds: dummies, bosses alone, four end dungeons incl.
+  Convergence with the route controller, as four and with Knight/Priest/Archer; 590 s) and
+  `dr12_build_mobility`. Test code and docs only.
+- Result: docs/class-builds-dr12-2026-12-16.md, 2026-12-17 section. 54/60 clear 16-20/20 as
+  four; all 60 clear 17+/20 in a mixed party. Weak: Druid Wolf builds (candidate off), Bard own
+  damage (candidate off), Archer trapper. Next: per-build group-utility measure.
+
+## 2026-12-17: second pass on endgame builds and group value (CLASS-004, REV-076)
+
+- `combat_investigation.rs`: `extra_builds` (13 kits), tests `dr12_builds_more` and
+  `dr12_group_utility` (each build added to Knight/Priest/Archer vs the three alone; mates'
+  damage taken a minute via new `EncRun.member_taken`). Test code and docs only, no release.
+- Result: docs/class-builds-dr12-2026-12-16.md "second pass". Third distinct builds: Rogue
+  sprinter, Witch flyer, Knight rallier + warden, Druid serpent poisoner + bear guard (live Daze),
+  Bard war drummer, Archer seeker (solo) with trapper kept for groups. Best protectors: Paladin
+  aura bearer -39%, Wizard set -32%. CSVs in /mnt/project-files/dr12/.
+- Open: Druid Wolf builds wait on druid_forms_c after human Bear Daze feedback; Bard
+  inspired_dmg off (Austin).
+- REV-077 follow-up: `dr12_group_spread`, plus diagnostics in EncRun (`first3_by_enemy`,
+  `member_aggro`, `engaged_ticks`, `ticks`). A 20-run group gap is noise, often ±25 points. Only
+  the Paladin aura bearer's -23% holds over 80 runs. The Sorcerer and Soldier rises sit in The
+  Last Astronomer fight, not in aggro. Next: trace that fight.
 
 ## 2026-12-17: Props, solid props and camps in realm places; export/import (EDIT-010, protocol 135)
 
