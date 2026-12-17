@@ -630,6 +630,19 @@ Austin 2026-12-16 22:19 UTC. Directions approved for implementation and testing;
 | SB-07 | Why a four can't clear Convergence (intended difficulty, group size, composition, controller limits or excessive damage); no automatic nerf; continue Druid/Bard, builds, dungeon quality; pierce fix in all later measurements | Balance classes and endgame dungeons | Open |
 | SB-08 | One consolidated release where practical; no guide prices, seasonal gold or monetization activation; saves and items preserved; no public release; next review: combined results, registry, specific-item and complete-set times, catalyst supply, real decisions only | Reviewer | Open |
 
+## ED: Austin's economy decisions D1-D4 and remaining development (docs/economy-decisions-2026-12-17.md)
+
+Austin 2026-12-17 08:43 UTC. Activation of the three stream B candidates on the private server is authorized after reviewer review if results stay within the approved goals (material deviations go to Austin first).
+
+| Id | Requirement | Owner | Status |
+|---|---|---|---|
+| ED-01 | D1: Untiered forge steps take 3 catalysts (Legendary) and 10 (Divine); evaluate lower counts for Accessible/Uncommon UT; success guaranteed, trading kept | Stream B | Open |
+| ED-02 | D2: open world D10-20 Legendary/Divine at 65% (not 48%); boss multipliers resized for ~1.25x for competent groups; solo not excessively punished (low population); supply recomputed across populations and splits incl. the reduced forge output | Stream B | Open |
+| ED-03 | D3: D10-15 catalyst chance about doubled; D16-20 as proposed; intermediate players self-sufficient, trading accelerates but isn't required | Stream B | Open |
+| ED-04 | D4: catalysts by tier: T6-7 1/2, T8 1/3, T9-10 2/4, UT 3/10 (per ED-01); gathering, stations, lower steps, guaranteed success unchanged | Stream B | Open |
+| ED-05 | Combined rerun (acquisition, supply, progression, catalysts, valuation, all 174 UT incl. complete sets), reviewer review, then private activation of --ut-homes, --boss-redistribution, --forge-f1; guide values, seasonal gold, monetization stay off; no wipe | Stream B, reviewer | Open |
+| ED-06 | Class/dungeon: Convergence difficulty kept; Bear Daze candidate (druid_forms_c) to private testing after review, boss immunity kept, CC verified; Druid/Bard and build work continue. Priorities: P0, STAB-011 aim assist off by default (configurable), editor roadmap (grow, blocking props, Abyss, realms), dungeon quality, endgame builds, UI/tech art, stale status reconciliation, human-test prep. No public release | Balance, editor, UI, stream A, reviewer (status reconciliation) | Open |
+
 ## Amendment and P121 section map
 
 Every section of A and of P121 maps to at least one row.
