@@ -186,9 +186,53 @@ pub struct PoiDef {
     /// The enemies that live in its camps (content enemy indices). Empty: whatever lives in
     /// the ring it stands in.
     pub kinds: Vec<u16>,
+    /// Props placed by hand (EDIT-010): drawn on the tile; a solid one stands like rock (the
+    /// tile is laid as `WALL`, drawn as its ground with the prop over it).
+    pub props: Vec<PlaceProp>,
+    /// Areas (x, y, w, h) where the realm's own scattered scenery is not drawn.
+    pub bare: Vec<(u8, u8, u8, u8)>,
+}
+
+/// A prop placed in a realm place, in tiles from its corner.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlaceProp {
+    pub x: u8,
+    pub y: u8,
+    pub sprite: String,
+    pub block: bool,
+}
+
+/// Most props and bare areas a place may hold.
+pub const PLACE_MAX_PROPS: usize = 255;
+pub const PLACE_MAX_BARE: usize = 64;
+
+/// What realm places add to the drawing of a realm (EDIT-010), in map tiles: hand-placed
+/// props sorted by (y, x), areas left bare of scattered scenery, and the ground under each
+/// solid prop (the map holds `WALL` there).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlaceDecor {
+    pub props: Vec<(i32, i32, String)>,
+    pub bare: Vec<(i32, i32, i32, i32)>,
+    pub solid: Vec<(i32, i32, u8)>,
+}
+
+impl PlaceDecor {
+    pub fn prop(&self, x: i32, y: i32) -> Option<&str> {
+        self.props.binary_search_by_key(&(y, x), |(px, py, _)| (*py, *px)).ok().map(|i| self.props[i].2.as_str())
+    }
+
+    pub fn is_bare(&self, x: i32, y: i32) -> bool {
+        self.bare.iter().any(|&(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1)
+    }
 }
 
 pub const POI_KEEP: u8 = 255;
+
+/// A prop's sprite name as edits carry it: 1 to 48 letters, digits, `_` and `-` (the same rule
+/// as dungeon layouts).
+pub fn sprite_ok(name: &str) -> bool {
+    (1..=48).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
 pub const POI_MAX_SIDE: u8 = 40;
 /// How a prefab's rows are written: one character a tile. `M` is a camp on dirt.
 pub const POI_LEGEND: [(char, u8); 18] = [
@@ -215,7 +259,51 @@ pub const POI_LEGEND: [(char, u8); 18] = [
 
 impl PoiDef {
     pub fn new(id: &str) -> PoiDef {
-        PoiDef { id: id.into(), name: id.into(), w: 9, h: 7, cells: vec![POI_KEEP; 63], camps: Vec::new(), rings: (1, 5), count: 2, kinds: Vec::new() }
+        PoiDef { id: id.into(), name: id.into(), w: 9, h: 7, cells: vec![POI_KEEP; 63], camps: Vec::new(), rings: (1, 5), count: 2, kinds: Vec::new(), props: Vec::new(), bare: Vec::new() }
+    }
+
+    /// The solid prop on cell (x, y), if any.
+    pub fn solid_at(&self, x: i32, y: i32) -> bool {
+        self.props.iter().any(|p| p.block && (p.x as i32, p.y as i32) == (x, y))
+    }
+
+    /// The ground cell (x, y) shows: its kind, or the realm's ground `under` it.
+    pub fn ground(&self, x: i32, y: i32, under: u8) -> u8 {
+        match self.cell(x, y) {
+            POI_KEEP => under,
+            t => t,
+        }
+    }
+
+    /// The tile laid at cell (x, y) over `under`: rock under a solid prop, else its ground.
+    pub fn laid(&self, x: i32, y: i32, under: u8) -> u8 {
+        if self.solid_at(x, y) { WALL } else { self.ground(x, y, under) }
+    }
+
+    /// Its props and bare areas as lines (`prop <sprite> x y [block]`, `bare x y w h`), the
+    /// form they take in files and on the wire.
+    pub fn extra_lines(&self) -> Vec<String> {
+        let props = self.props.iter().map(|p| format!("prop {} {} {}{}", p.sprite, p.x, p.y, if p.block { " block" } else { "" }));
+        props.chain(self.bare.iter().map(|&(x, y, w, h)| format!("bare {x} {y} {w} {h}"))).collect()
+    }
+
+    /// Read one of `extra_lines` back into the place. Off the place or malformed: refused.
+    pub fn read_extra(&mut self, line: &str) -> Result<(), String> {
+        let w: Vec<&str> = line.split_whitespace().collect();
+        let num = |i: usize, max: u8| w.get(i).and_then(|v| v.parse::<u8>().ok()).filter(|&v| v < max).ok_or_else(|| format!("\"{line}\": a number on the place is missing"));
+        match w.first().copied() {
+            Some("prop") if (4..=5).contains(&w.len()) && (w.len() == 4 || w[4] == "block") && sprite_ok(w[1]) && self.props.len() < PLACE_MAX_PROPS => {
+                self.props.push(PlaceProp { sprite: w[1].to_string(), x: num(2, self.w)?, y: num(3, self.h)?, block: w.len() == 5 });
+                Ok(())
+            }
+            Some("bare") if w.len() == 5 && self.bare.len() < PLACE_MAX_BARE => {
+                let (x, y) = (num(1, self.w)?, num(2, self.h)?);
+                let (bw, bh) = (num(3, self.w + 1)?.max(1), num(4, self.h + 1)?.max(1));
+                self.bare.push((x, y, bw.min(self.w - x), bh.min(self.h - y)));
+                Ok(())
+            }
+            _ => Err(format!("\"{line}\" is not a prop or bare line")),
+        }
     }
 
     pub fn cell(&self, x: i32, y: i32) -> u8 {
@@ -1197,7 +1285,7 @@ impl Terrain {
             for y in 0..d.h as i32 {
                 for x in 0..d.w as i32 {
                     let k = (y * d.w as i32 + x) as usize;
-                    let t = if d.cells[k] == POI_KEEP { under[k] } else { d.cells[k] };
+                    let t = d.laid(x, y, under[k]);
                     let (mx, my) = (s.corner.0 + x, s.corner.1 + y);
                     if self.realm_of_tile(mx, my) == Some(s.realm as usize) && self.tile(mx, my) != t {
                         self.set_tile(mx, my, t);
@@ -1207,6 +1295,29 @@ impl Terrain {
             }
         }
         changed
+    }
+
+    /// Hand-placed props, bare areas and solid props' ground of every realm place (EDIT-010),
+    /// for drawing.
+    pub fn place_decor(&self, defs: &[PoiDef]) -> PlaceDecor {
+        let mut out = PlaceDecor::default();
+        for (i, s) in self.pois.iter().enumerate() {
+            let Some(d) = defs.get(s.def as usize) else { continue };
+            let under = self.poi_under.get(i);
+            let (cx, cy) = s.corner;
+            for p in &d.props {
+                let (x, y) = (cx + p.x as i32, cy + p.y as i32);
+                out.props.push((x, y, p.sprite.clone()));
+                if p.block {
+                    let u = under.and_then(|u| u.get(p.y as usize * d.w as usize + p.x as usize)).copied().unwrap_or(DIRT);
+                    out.solid.push((x, y, d.ground(p.x as i32, p.y as i32, u)));
+                }
+            }
+            out.bare.extend(d.bare.iter().map(|&(x, y, w, h)| (cx + x as i32, cy + y as i32, cx + (x + w) as i32 - 1, cy + (y + h) as i32 - 1)));
+        }
+        out.props.sort_by_key(|p| (p.1, p.0));
+        out.props.dedup_by_key(|p| (p.0, p.1));
+        out
     }
 
     pub fn poi_at<'a>(&self, p: V2, defs: &'a [PoiDef]) -> Option<&'a PoiDef> {
@@ -1386,12 +1497,12 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         let mut was = Vec::with_capacity(def.w as usize * def.h as usize);
         for y in 0..def.h as i32 {
             for x in 0..def.w as i32 {
-                let t = def.cell(x, y);
                 let (mx, my) = (s.corner.0 + x, s.corner.1 + y);
                 let inside = mx >= 0 && my >= 0 && mx < island && my < island;
-                was.push(if inside { map[(my * total + mx) as usize] } else { OCEAN });
-                if t != POI_KEEP && inside {
-                    map[(my * total + mx) as usize] = t;
+                let old = if inside { map[(my * total + mx) as usize] } else { OCEAN };
+                was.push(old);
+                if inside {
+                    map[(my * total + mx) as usize] = def.laid(x, y, old);
                 }
             }
         }

@@ -1133,7 +1133,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     }
                     place_sent.insert(o.ch, w.places_ver);
                     for &i in &places_touched {
-                        out.push((o.ch, lw_protocol::encode_place(i as u8, &w.places[i].rows())));
+                        out.push((o.ch, lw_protocol::encode_place(i as u8, &lw_kernel::layout::place_lines(&w.places[i]))));
                     }
                 }
             }

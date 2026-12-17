@@ -40,6 +40,19 @@ fn unix_secs() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
+/// A backup's name for `id` that no backup holds yet: `<id>.<unix secs>.json`, a second later
+/// while that one is taken (two saves in one second keep both revisions, in order).
+fn backup_path(backups: &Path, id: &str) -> PathBuf {
+    let mut secs = unix_secs();
+    loop {
+        let p = backups.join(format!("{id}.{secs:012}.json"));
+        if !p.exists() {
+            return p;
+        }
+        secs += 1;
+    }
+}
+
 fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, path)).map_err(|e| format!("{}: {e}", path.display()))
@@ -79,7 +92,7 @@ impl Store {
         std::fs::create_dir_all(&backups).map_err(|e| format!("{}: {e}", backups.display()))?;
         let file = self.file(&o.dungeon);
         if file.exists() {
-            let to = backups.join(format!("{}.{:012}.json", o.dungeon, unix_secs()));
+            let to = backup_path(&backups, &o.dungeon);
             std::fs::copy(&file, &to).map_err(|e| format!("backup {}: {e}", to.display()))?;
         }
         write_atomic(&file, &o.to_json().write())
@@ -135,7 +148,8 @@ impl Store {
                 bad.push(format!("{name}: no place of that id"));
                 continue;
             };
-            match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| read_place(&t, &content.pois[i])) {
+            let base = &content.pois[i];
+            match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| read_place(&t, base)).and_then(|d| lw_kernel::layout::check_place(base, &d).map(|_| d)) {
                 Ok(d) => ok.push((i as u8, d)),
                 Err(why) => bad.push(format!("{name}: {why}")),
             }
@@ -149,7 +163,7 @@ impl Store {
         std::fs::create_dir_all(&backups).map_err(|e| format!("{}: {e}", backups.display()))?;
         let file = self.place_file(&d.id);
         if file.exists() {
-            let to = backups.join(format!("{}.{:012}.json", d.id, unix_secs()));
+            let to = backup_path(&backups, &d.id);
             std::fs::copy(&file, &to).map_err(|e| format!("backup {}: {e}", to.display()))?;
         }
         write_atomic(&file, &place_json(d))
@@ -183,6 +197,42 @@ impl Store {
         std::fs::remove_file(&prev).map_err(|e| e.to_string())?;
         Ok(d)
     }
+}
+
+/// Export every live layout and realm place that fits `content` into `out` (`out/layouts/`,
+/// `out/places/`, the same form as the accounts folder), for keeping or for moving to another
+/// server (EDIT-010). Reads the accounts folder, changes nothing there. Returns how many
+/// layouts and places were written, and the files skipped with why.
+pub fn export(accounts_dir: &Path, content: &Content, out: &Path) -> Result<(usize, usize, Vec<String>), String> {
+    let store = Store::open(accounts_dir);
+    let ((layouts, mut skipped), (places, bad)) = (store.load(content), store.load_places(content));
+    skipped.extend(bad);
+    for (dir, files) in [(DIR, layouts.iter().map(|o| (o.dungeon.clone(), o.to_json().write())).collect::<Vec<_>>()), (PLACES_DIR, places.iter().map(|(_, d)| (d.id.clone(), place_json(d))).collect())] {
+        let to = out.join(dir);
+        std::fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+        for (id, text) in files {
+            write_atomic(&to.join(format!("{id}.json")), &text)?;
+        }
+    }
+    Ok((layouts.len(), places.len(), skipped))
+}
+
+/// Import an export (or any folder of the same form) into the accounts folder: each layout and
+/// place that fits `content` and passes its checks is saved as the live one, the file it
+/// replaces backed up first (so Revert walks back to it). A running server reads them at its
+/// next start. Returns how many were imported, and the files skipped with why.
+pub fn import(accounts_dir: &Path, content: &Content, from: &Path) -> Result<(usize, usize, Vec<String>), String> {
+    let bundle = Store::open(from);
+    let ((layouts, mut skipped), (places, bad)) = (bundle.load(content), bundle.load_places(content));
+    skipped.extend(bad);
+    let store = Store::open(accounts_dir);
+    for o in &layouts {
+        store.save(o)?;
+    }
+    for (_, d) in &places {
+        store.save_place(d)?;
+    }
+    Ok((layouts.len(), places.len(), skipped))
 }
 
 /// An admin's edit request for the realm place (prefab) their character stands in (EDIT-009):
@@ -395,7 +445,7 @@ mod tests {
         assert_eq!(place_request(&mut w, &mut store, def, AD_LAYOUT_EDIT, 0, &wall), "");
         let edited = w.places[def as usize].clone();
         assert_ne!(edited, pack);
-        assert!(place_request(&mut w, &mut store, def, AD_LAYOUT_EDIT, 0, "prop skull corner 1 1").starts_with("Layout: "), "refusals say why");
+        assert!(place_request(&mut w, &mut store, def, AD_LAYOUT_EDIT, 0, "prop skull corner 99 1").starts_with("Layout: "), "refusals say why");
         assert_eq!(place_request(&mut w, &mut store, def, AD_LAYOUT_UNDO, LAYOUT_LAST, ""), "");
         assert_eq!(w.places[def as usize], pack, "undone");
         assert_eq!(place_request(&mut w, &mut store, def, AD_LAYOUT_EDIT, 0, &wall), "");
@@ -414,5 +464,59 @@ mod tests {
         let (ok, bad) = store.load_places(&content);
         assert!(ok.is_empty() && bad.len() == 2, "{bad:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// EDIT-010: two saves in one second keep both revisions; a saved place file that would
+    /// seal ground off is refused at load; export and import carry layouts and places from one
+    /// accounts folder to another, backing up what an import replaces.
+    #[test]
+    fn revisions_export_and_import() {
+        let root = std::env::temp_dir().join(format!("lotl-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (a, b, bundle) = (root.join("a"), root.join("b"), root.join("bundle"));
+        let content = Content::shipped();
+        let store = Store::open(&a);
+        let id = content.dungeons.iter().find(|d| !d.legendary).unwrap().id.clone();
+        let o = |n: usize| Overlay { dungeon: id.clone(), edits: (0..n).map(|i| Edit::from_line(&format!("tile rubble corner {} 5 1 1", 2 + i)).unwrap()).collect() };
+        for n in 1..=3 {
+            store.save(&o(n)).unwrap();
+        }
+        assert_eq!(std::fs::read_dir(a.join(DIR).join(BACKUP)).unwrap().count(), 2, "both earlier saves kept");
+        assert_eq!(store.revert(&id).unwrap(), Some(o(2)));
+        assert_eq!(store.revert(&id).unwrap(), Some(o(1)));
+        // A place with a solid prop and a moved camp.
+        let (i, pack) = content.pois.iter().enumerate().find(|(_, p)| !p.camps.is_empty()).unwrap();
+        let mut d = lw_kernel::layout::edit_place(pack, "prop crate_1 corner 0 0 block").unwrap();
+        let (cx, cy) = pack.camps[0];
+        let free = (0..pack.h as i32).flat_map(|y| (0..pack.w as i32).map(move |x| (x, y))).find(|&(x, y)| (x - cx as i32).abs() + (y - cy as i32).abs() == 1 && lw_kernel::layout::edit_place(&d, &format!("spawn 0 corner {x} {y}")).is_ok());
+        if let Some((x, y)) = free {
+            d = lw_kernel::layout::edit_place(&d, &format!("spawn 0 corner {x} {y}")).unwrap();
+        }
+        store.save_place(&d).unwrap();
+        assert_eq!(store.load_places(&content).0, vec![(i as u8, d.clone())]);
+        // Export from a, import into b: b has the same layout and place, loadable.
+        let (l, p, skipped) = export(&a, &content, &bundle).unwrap();
+        assert_eq!((l, p, skipped.len()), (1, 1, 0));
+        let other = Store::open(&b);
+        other.save(&o(3)).unwrap();
+        let (l, p, _) = import(&b, &content, &bundle).unwrap();
+        assert_eq!((l, p), (1, 1));
+        assert_eq!(other.load(&content).0, vec![o(1)]);
+        assert_eq!(other.load_places(&content).0, vec![(i as u8, d.clone())]);
+        assert_eq!(other.revert(&id).unwrap(), Some(o(3)), "the layout the import replaced is a revision");
+        // A place file that walls ground in is skipped at load (and so by import).
+        let mut sealed = pack.clone();
+        let (w, h) = (pack.w as usize, pack.h as usize);
+        for y in 0..h {
+            for x in 0..w {
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) && !pack.camps.contains(&(x as u8, y as u8)) {
+                    sealed.cells[y * w + x] = lw_kernel::terrain::WALL;
+                }
+            }
+        }
+        std::fs::write(b.join(PLACES_DIR).join(format!("{}.json", pack.id)), place_json(&sealed)).unwrap();
+        let (ok, bad) = other.load_places(&content);
+        assert!(ok.is_empty() && bad.len() == 1, "{bad:?}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
