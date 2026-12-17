@@ -81,6 +81,8 @@ change classes. Move items between sections as work lands, with the date.
   protocol 134). Still open under EDIT-001: realm terrain outside places (biomes, roads),
   props and spawns in realm places.
 
+**Live freezes (PB-01, STAB-015, 2026-12-17).** Tick diagnostics on `/status` (`ticks`, `ticks5m`) and in `data/tickstats.log` (percentiles, over-50/100/250/500 counts, phases, commands, CPU steal/pressure); slow.log at 50/100 ms with what the tick did. The reported freezes were the old STAB-001 lines; no code-path stall reproduced on live-like runs (docs/server-pause-investigation.md). Next: read the ops report once humans play on the new build.
+
 **Stream A, persistence and server authority (2026-12-16, DR-10).** Done and live with protocol 127 (run 49851793512): loot bags saved with their owner (D4, PERSIST-014), wall-clock station and incubator timers (STAB-010), the hand-over (STAB-003), recall rules (STAB-005), death edge cases (STAB-006), client-authority audit (STAB-012), item ids shown to the owner and kept on every path (PERSIST-008), the Market rarity rollback guard in the release workflow, the Market history message. `tools/persist-suite.sh` runs the whole persistence and concurrency suite (PERSIST-009), real sockets included. CLIENT-007 is deferred to the UI polish pass (Austin).
 
 **UI/UX overhaul (Austin, 2026-12-16).** A dedicated thread works through [UI-DIRECTIVE.md](UI-DIRECTIVE.md) phases 0-4; ledger and state in [ui/UI_HANDOFF.md](ui/UI_HANDOFF.md). Batch 1: class panel overflow, shared requirements lists on the Hideout stations, toggle control, scrap confirm. No UI deploy without Austin.

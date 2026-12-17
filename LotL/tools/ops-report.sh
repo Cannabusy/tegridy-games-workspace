@@ -68,19 +68,19 @@ worlds | while read -r port dir; do
 done
 
 echo
-echo "== Slow ticks since each world's last start (over 100 ms of work or 250 ms late)"
+echo "== Slow ticks since each world's last start (logged: over 50 ms of work or 100 ms between ticks since STAB-015; 100 / 250 ms before)"
 worlds | while read -r port dir; do
   f="$dir/slow.log"; [ -f "$f" ] || continue
   awk -v port="$port" -v since="$since" '
-    /started build/ { started = 1; old += n; n = 0; delete ph; w100 = w250 = w500 = g250 = g500 = 0; maxw = maxg = 0; recent = 0; next }
+    /started build/ { started = 1; old += n; n = 0; delete ph; w50 = w100 = w250 = w500 = g100 = g250 = g500 = 0; maxw = maxg = 0; recent = 0; next }
     /slow tick / {
       if (!started) { old++; next }
       n++
       t = $2 + 0; if (t >= since) recent++
       if (match($0, /: [0-9]+ ms of work/)) { w = substr($0, RSTART + 2, RLENGTH) + 0 }
       if (match($0, /[0-9]+ ms since the last tick began/)) { g = substr($0, RSTART, RLENGTH) + 0 }
-      if (w > 100) w100++; if (w > 250) w250++; if (w > 500) w500++
-      if (g > 250) g250++; if (g > 500) g500++
+      if (w >= 50) w50++; if (w > 100) w100++; if (w > 250) w250++; if (w > 500) w500++
+      if (g > 100) g100++; if (g > 250) g250++; if (g > 500) g500++
       if (w > maxw) maxw = w; if (g > maxg) maxg = g
       body = $0; sub(/^[^(]*\(/, "", body); sub(/\), [0-9]+ ms since.*/, "", body)
       gsub(/\(of which friends [0-9]+\)/, "", body)
@@ -89,7 +89,7 @@ worlds | while read -r port dir; do
     }
     END {
       printf "world :%s  slow ticks since start %d (%d in the last window), older builds %d\n", port, n, recent, old + 0
-      printf "  work over 100 ms %d, over 250 ms %d, over 500 ms %d (max %d ms); gaps over 250 ms %d, over 500 ms %d (max %d ms)\n", w100, w250, w500, maxw, g250, g500, maxg
+      printf "  work over 50 ms %d, over 100 ms %d, over 250 ms %d, over 500 ms %d (max %d ms); gaps over 100 ms %d, over 250 ms %d, over 500 ms %d (max %d ms)\n", w50, w100, w250, w500, maxw, g100, g250, g500, maxg
       if (n) { s = "  time in slow ticks by phase:"; for (p in ph) s = s sprintf(" %s %d ms,", p, ph[p]); print s }
       if (!started) print "  (no start line yet: this world runs a build from before c5a08aa)"
     }' "$f"
@@ -109,7 +109,9 @@ echo "== Tick statistics log (tickstats.log, aggregate lines, last 12 per world)
 worlds | while read -r port dir; do
   f="$dir/tickstats.log"; [ -f "$f" ] || continue
   echo "world :$port"
-  tail -n 12 "$f" | sed -E 's/[^A-Za-z0-9 ,.:()+_=%\/-]//g; s/^/  /'
+  # Columns are tab-separated: the header line, then the newest 12 five-minute lines, tabs
+  # shown as " | " (the character filter below would otherwise drop them).
+  { head -n 1 "$f"; tail -n 12 "$f" | grep -v '^unix'; } | sed -E 's/\t/ | /g; s/[^A-Za-z0-9 ,.:()+_=%\/|-]//g; s/^/  /'
 done
 
 echo

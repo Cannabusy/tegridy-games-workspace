@@ -415,4 +415,46 @@ mod tests {
         assert!(ok.is_empty() && bad.len() == 2, "{bad:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// STAB-015 timing probe (ignored: prints, asserts nothing tight): what one live edit
+    /// costs the tick on a world the size of the test server's (165 residents, ~89k monsters).
+    /// `cargo test --release -p lw-server editing_cost -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn editing_cost_on_a_full_world() {
+        use lw_protocol::admin::*;
+        use std::time::Instant;
+        let dir = std::env::temp_dir().join(format!("lotl-edit-cost-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = Store::open(&dir);
+        let content = std::sync::Arc::new(Content::shipped());
+        let mut h = lw_kernel::harness::Harness::new(lw_kernel::config::WorldConfig::for_seats(0x51AB, 165), content.clone(), 0);
+        for _ in 0..300 {
+            h.step();
+        }
+        println!("world: {} monsters, {} open instances", h.world.monsters.len(), h.world.instances.iter().filter(|i| i.open).count());
+        let w = &mut h.world;
+        let def = w.terrain.pois.first().expect("a realm place").def;
+        let pack = content.pois[def as usize].clone();
+        let row = (0..pack.h).find(|&y| pack.camps.iter().all(|c| c.1 != y)).unwrap();
+        let mut worst = 0.0f64;
+        for i in 0..6 {
+            let t = Instant::now();
+            let op = if i % 2 == 0 { AD_LAYOUT_EDIT } else { AD_LAYOUT_UNDO };
+            let arg = if op == AD_LAYOUT_UNDO { LAYOUT_LAST } else { 0 };
+            let _ = place_request(w, &mut store, def, op, arg, &format!("tile wall corner 0 {row} 2 1"));
+            worst = worst.max(t.elapsed().as_secs_f64() * 1000.0);
+        }
+        let t = Instant::now();
+        let _ = place_request(w, &mut store, def, AD_LAYOUT_SAVE, 0, "");
+        println!("realm place ({} sites): edit/undo worst {worst:.2} ms, save {:.2} ms", w.terrain.pois.iter().filter(|p| p.def == def).count(), t.elapsed().as_secs_f64() * 1000.0);
+        if let Some(slot) = (0..w.instances.len()).find(|&s| s >= lw_kernel::terrain::REALMS && w.instances[s].open && s != w.terrain.hideout_slot()) {
+            let mut o = w.layout_in(slot);
+            o.edits.push(Edit::from_line("tile rubble corner 2 5 1 1").unwrap());
+            let t = Instant::now();
+            let r = w.relay_layout(slot, o);
+            println!("dungeon relay ({}): {:.2} ms ({:?})", content.dungeon(w.instances[slot].dungeon).id, t.elapsed().as_secs_f64() * 1000.0, r.err());
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
