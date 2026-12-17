@@ -113,7 +113,7 @@ worlds | while read -r port dir; do
 done
 
 echo
-echo "== Economy, last ${HOURS} h, by mode (economy.tsv: change between the first and last line in the window)"
+echo "== Economy, last ${HOURS} h, by mode (economy.tsv: everything added in the window, across restarts)"
 worlds | while read -r port dir; do
   f="$dir/economy.tsv"; [ -f "$f" ] || continue
   cat "$dir"/economy.tsv.2 "$dir"/economy.tsv.1 "$f" 2>/dev/null | awk -F'\t' -v port="$port" -v since="$since" '
