@@ -256,7 +256,11 @@ fn worn_name(class: u8, g: Gear) -> &'static str {
 /// A character wearing `k` at `at`, full health and mana, nothing on it, the starting potions.
 fn hero(w: &mut World, k: &Kit, seed: u64, at: V2) -> u32 {
     for &(i, v) in &k.tune {
-        w.tune.set(i, v);
+        if i == BEAR_DAZE {
+            w.econ_cfg.bear_daze = v != 0;
+        } else {
+            w.tune.set(i, v);
+        }
     }
     let id = w.add_character(Kind::Visitor, seed, k.class);
     w.set_online(id, true);
@@ -1887,6 +1891,8 @@ struct EncRun {
     quick: i64,
     total: i64,
     potions: u32,
+    /// Bullet damage taken by each party member, in party order.
+    member_taken: Vec<i64>,
 }
 
 /// A volley's identity for `shooters`: start tick, origin, shot.
@@ -1972,8 +1978,12 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
     }
     let ids: Vec<usize> = (0..h.world.chars.len()).filter(|&i| h.world.chars[i].kind == Kind::Resident).collect();
     assert_eq!(ids.len(), classes.len());
-    for &(i, v) in knobs {
-        h.world.tune.set(i, v);
+    for &(i, v) in knobs.iter().chain(kits.iter().flat_map(|k| k.tune.iter())) {
+        if i == BEAR_DAZE {
+            h.world.econ_cfg.bear_daze = v != 0;
+        } else {
+            h.world.tune.set(i, v);
+        }
     }
     for (n, (&id, &class)) in ids.iter().zip(classes).enumerate() {
         h.world.chars[id].class = class;
@@ -2038,7 +2048,11 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
             let (pb, mask, d0, pos0, p0) = before[k];
             spent += p0.saturating_sub(w.chars[i].inv[POTION]);
             let hits = hits_by_enemy(w, i as u32, &pb, mask, &shooters);
+            if r.member_taken.len() < ids.len() {
+                r.member_taken.resize(ids.len(), 0);
+            }
             for (e, _, taken, age) in &hits {
+                r.member_taken[k] += taken;
                 let x = r.by_enemy.entry(e.clone()).or_default();
                 x.0 += taken;
                 x.1 += 1;
@@ -3265,6 +3279,13 @@ fn dr12_builds_route() {
         }
         kits.push(designed_kit(&content, c));
     }
+    measure_builds(&content, small, big, &kits, "dr12_builds_route.csv");
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// The measurements of `dr12_builds_route` for any kits; writes `csv`.
+fn measure_builds(content: &Arc<Content>, small: u16, big: u16, kits: &[Kit], csv: &str) {
+    let content = content.clone();
     let solo_res = par(kits.len() * 2, |i| {
         let k = &kits[i / 2];
         if i % 2 == 0 { solo(&content, big, k, &[(25, 0)], 60, NO_STATUS) } else { solo(&content, small, k, &cluster_at(12), 60, NO_STATUS) }
@@ -3326,8 +3347,8 @@ fn dr12_builds_route() {
         println!("| {} | {} | {hp} | {def} | {controls} | {:.0} | {:.0} | {:.1} | {bc}/{} | {:.0} | {}/{} ({}/{}) | {:.2} | {}/{} ({}/{}) | {:.2} |", class(k.class).name, k.label, one.dps, five.dps, one.mana_s, fs.len(), lost_s, s4.0, s4.1, s4.2, s4.3, s4.4, m4.0, m4.1, m4.2, m4.3, m4.4);
         rows.push(format!("{},{},{},{hp},{def},{},{:.1},{:.1},{:.2},{bc},{},{:.1},{},{},{},{},{:.2},{},{},{},{},{:.2}", q(class(k.class).name), q(&k.label), q(&k.names()), q(&controls), one.dps, five.dps, one.mana_s, fs.len(), lost_s, s4.0, s4.1, s4.2, s4.3, s4.4, m4.0, m4.1, m4.2, m4.3, m4.4));
     }
-    write_csv("dr12_builds_route.csv", "class,build,wears,health,defence,ability_controls,one_target_dps,five_target_dps,mana_per_s,boss_cleared,boss_runs,boss_lost_per_s_alive,same4_cleared,same4_runs,same4_convergence_cleared,same4_convergence_runs,same4_deaths_per_run,mixed4_cleared,mixed4_runs,mixed4_convergence_cleared,mixed4_convergence_runs,mixed4_deaths_per_run", &rows);
-    println!("{} kits, {} dungeon runs, {:.0} s", kits.len(), djobs.len(), t0.elapsed().as_secs_f64());
+    write_csv(csv, "class,build,wears,health,defence,ability_controls,one_target_dps,five_target_dps,mana_per_s,boss_cleared,boss_runs,boss_lost_per_s_alive,same4_cleared,same4_runs,same4_convergence_cleared,same4_convergence_runs,same4_deaths_per_run,mixed4_cleared,mixed4_runs,mixed4_convergence_cleared,mixed4_convergence_runs,mixed4_deaths_per_run", &rows);
+    
 }
 
 /// Speed and the ability's movement for every class's designed third build (`dr12_builds_route`
@@ -3345,4 +3366,131 @@ fn dr12_build_mobility() {
         let mv = if a.blink > 0 { format!("blink {:.1} tiles", a.blink as f64 / ONE as f64) } else if a.on_self.0 == status::SPEEDY || a.on_allies.0 == status::SPEEDY { "Speedy".into() } else { "-".into() };
         println!("{} | {} | speed {} | {mv}", class(c).name, k.label, w.chars[id as usize].stats[2]);
     }
+}
+
+/// Live tuning knob index the build harness reads as "server `--bear-daze` on" (test only).
+const BEAR_DAZE: usize = usize::MAX;
+
+/// DR-12 / CLASS-004 second pass (REV-076): distinct builds for the classes whose damage and set
+/// builds play alike (Rogue, Witch, Knight), the Druid's builds from existing items with the live
+/// Bear Daze (`--bear-daze`, on since 8ddac4a), a Bard damage build and Archer third-build options.
+fn extra_builds(content: &Content) -> Vec<Kit> {
+    let mk = |c: u8, role: &str, fam: Option<&str>, style: u8, set_id: &str, ring: Option<u8>| -> Kit {
+        let mut k = Kit::tiered(c, item::MAX_TIER, true).style(style);
+        if let Some(f) = fam {
+            let fi = item::WEAPON_KINDS.iter().position(|&n| n == f).unwrap() as u8;
+            k.equip[0] = item::weapon_in(fi, item::MAX_TIER);
+        }
+        if let Some(stat) = ring {
+            k.equip[3] = item::ring(stat, item::RING_MAX_TIER);
+        }
+        let set = content.sets.iter().find(|s| s.id == set_id).unwrap();
+        for &d in &set.pieces {
+            let it = item::item(item::def_gear(d)).unwrap();
+            if it.fits(c, it.slot) && it.slot != item::WEAPON && !(ring.is_some() && it.slot == item::RING) {
+                k.equip[it.slot as usize] = it.gear();
+            }
+        }
+        k.label = format!("{role}: T10 {}, {}, {}", fam.unwrap_or("own"), worn_name(c, k.equip[1]), set.name);
+        k
+    };
+    let mut v = vec![
+        mk(ROGUE, "shadow", None, 0, "riftwalker", None),
+        mk(ROGUE, "sprinter", None, 3, "survivor", None),
+        mk(WITCH, "decoy", None, 0, "survivor", None),
+        mk(WITCH, "flyer", None, 2, "wild-hunt", None),
+        mk(KNIGHT, "rallier", None, 2, "wild-hunt", None),
+        mk(KNIGHT, "warden", None, 1, "iron-vanguard", None),
+        mk(DRUID, "serpent poisoner", Some("Staff"), 3, "bloodbound", None),
+        mk(DRUID, "serpent poisoner (own weapon)", None, 3, "astral-conductor", None),
+        mk(BARD, "discordant", Some("Crossbow"), 3, "wild-hunt", Some(ATT as u8)),
+        mk(BARD, "war drummer", Some("Crossbow"), 2, "wild-hunt", None),
+        mk(ARCHER, "seeker", Some("Crossbow"), 2, "wild-hunt", None),
+        mk(ARCHER, "volley skirmisher", Some("Crossbow"), 1, "riftwalker", None),
+    ];
+    let mut bear = mk(DRUID, "bear guard (Bear Daze on)", Some("Staff"), 1, "iron-vanguard", None);
+    bear.tune = vec![(BEAR_DAZE, 1)];
+    v.push(bear);
+    v
+}
+
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_builds_more -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_builds_more() {
+    let t0 = std::time::Instant::now();
+    let (content, small, big) = inv_content();
+    let kits = extra_builds(&content);
+    measure_builds(&content, small, big, &kits, "dr12_builds_more.csv");
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 / CLASS-004 (REV-076 point 4): what each build adds to a group. The build plays with
+/// Knight, Priest and Archer (tiered T10, mid build) through the four end dungeons, Convergence
+/// included (route controller, human-like, 5 worlds each); the same three alone are the
+/// baseline. Per build: clears, median clear seconds, and the damage the three **mates** take
+/// a minute (so a build that heals, shields, slows, weakens or pulls fire for others shows as a
+/// lower number, whatever its own damage). Writes `dr12_group_utility.csv`.
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_group_utility -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_group_utility() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let mut kits: Vec<Option<Kit>> = vec![None];
+    for c in only_classes() {
+        let mut sharp = Kit::tiered(c, item::MAX_TIER, true);
+        sharp.equip[3] = item::ring(ATT as u8, item::RING_MAX_TIER);
+        sharp.label = "damage: T10, attack ring".into();
+        kits.push(Some(sharp));
+        if let Some(mut set) = Kit::set(&content, c, true) {
+            set.label = "class set".into();
+            kits.push(Some(set));
+        }
+        kits.push(Some(designed_kit(&content, c)));
+    }
+    kits.extend(extra_builds(&content).into_iter().map(Some));
+    let mut dungeons = vec!["convergence"];
+    dungeons.extend(END_DUNGEONS);
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..dungeons.len() {
+            for salt in 0..5u64 {
+                jobs.push((ki, di, salt));
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, di, salt) = jobs[j];
+        let mut party = mates.clone();
+        if let Some(k) = &kits[ki] {
+            party.push(k.clone());
+        }
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, dungeons[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &party)
+    });
+    let stat = |ki: usize| {
+        let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki).map(|(_, r)| r).collect();
+        let mut cs: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+        cs.sort();
+        let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+        let mates_taken: i64 = rs.iter().map(|r| r.member_taken.iter().take(3).sum::<i64>()).sum();
+        let mean_secs = rs.iter().map(|r| r.secs as f64).sum::<f64>() / rs.len() as f64;
+        (cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), mean_secs, mates_taken as f64 * 60.0 / secs as f64, rs.iter().map(|r| r.deaths).sum::<u32>() as f64 / rs.len() as f64)
+    };
+    let base = stat(0);
+    println!("\nBaseline Knight, Priest, Archer alone: {}/{} cleared, median {} s, mates take {:.0} a minute, {:.2} deaths a run\n", base.0, base.1, base.2, base.4, base.5);
+    println!("| Class | Build | Cleared /20 | Median clear s | Mean run s | Mates' damage taken a minute | vs the three alone | Deaths/run |\n|---|---|---|---:|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    for ki in 1..kits.len() {
+        let k = kits[ki].as_ref().unwrap();
+        let x = stat(ki);
+        let d = 100.0 * (x.4 / base.4.max(1.0) - 1.0);
+        println!("| {} | {} | {}/{} | {} | {:.0} | {:.0} | {:+.0}% | {:.2} |", class(k.class).name, k.label, x.0, x.1, x.2, x.3, x.4, d, x.5);
+        rows.push(format!("{},{},{},{},{},{:.1},{:.1},{:.1},{:.2}", q(class(k.class).name), q(&k.label), x.0, x.1, x.2, x.3, x.4, d, x.5));
+    }
+    rows.push(format!("baseline,\"Knight, Priest, Archer alone\",{},{},{},{:.1},{:.1},0,{:.2}", base.0, base.1, base.2, base.3, base.4, base.5));
+    write_csv("dr12_group_utility.csv", "class,build,cleared,runs,median_clear_s,mean_run_s,mates_damage_taken_per_min,mates_damage_vs_alone_pct,deaths_per_run", &rows);
+    println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
 }

@@ -5940,3 +5940,15 @@ after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol
 - Result: docs/class-builds-dr12-2026-12-16.md, 2026-12-17 section. 54/60 clear 16-20/20 as
   four; all 60 clear 17+/20 in a mixed party. Weak: Druid Wolf builds (candidate off), Bard own
   damage (candidate off), Archer trapper. Next: per-build group-utility measure.
+
+## 2026-12-17: second pass on endgame builds and group value (CLASS-004, REV-076)
+
+- `combat_investigation.rs`: `extra_builds` (13 kits), tests `dr12_builds_more` and
+  `dr12_group_utility` (each build added to Knight/Priest/Archer vs the three alone; mates'
+  damage taken a minute via new `EncRun.member_taken`). Test code and docs only, no release.
+- Result: docs/class-builds-dr12-2026-12-16.md "second pass". Third distinct builds: Rogue
+  sprinter, Witch flyer, Knight rallier + warden, Druid serpent poisoner + bear guard (live Daze),
+  Bard war drummer, Archer seeker (solo) with trapper kept for groups. Best protectors: Paladin
+  aura bearer -39%, Wizard set -32%. CSVs in /mnt/project-files/dr12/.
+- Open: Druid Wolf builds wait on druid_forms_c after human Bear Daze feedback; Bard
+  inspired_dmg off (Austin).
