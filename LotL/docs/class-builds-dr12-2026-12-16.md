@@ -267,7 +267,7 @@ enemy fire, so the typical build lowers the mates' damage by about 4% (median of
 median clear falls to 108 s. Read only gaps well past that as real: with 20 runs a build, I have
 not measured repeat-run spread, so gaps under about 15% may be noise.
 
-Builds that protect the party most (mates' damage vs the three alone): Paladin aura bearer -39%,
+*Superseded by the correction below: these numbers include a test-bot stall at The Last Astronomer.* Builds that protect the party most (mates' damage vs the three alone): Paladin aura bearer -39%,
 Wizard class set -32%, Warrior bulwark -26%, Death Knight damage -26%, Mage time weaver -25%,
 Samurai class set -25%, Death Knight grasping guard -22%, Priest battle priest -20%, Knight
 breaker -20%, Druid hawk caster -19%, Archer trapper -19%. Builds that raise it: Sorcerer damage
@@ -333,3 +333,43 @@ sample. CSV: `dr12_group_spread.csv`.
   batch pattern).
 - **Rule for balancing.** Use the 80-run interval, not a 20-run gap. Re-measure any build
   before balancing on its group number.
+
+### Correction: the Last Astronomer stall was a test-bot defect (REV-078)
+
+A per-run trace (`dr12_astronomer_trace`, Dead Observatory, 20 worlds × 4 parties) found the
+cause of the 5x Astronomer damage. At 75% health the boss calls three guarded Shield Anchors
+(260 health, no attacks) and cannot be hurt while they stand. Sometimes the party has fought
+from the hall's south door. A fast party (Sorcerer or Soldier damage) gets the boss to 75%
+before it walks in. The anchors north and east of the boss are then behind the wall from
+the door. The route controller had picked the right anchor, but `skilled_focus` would not
+shoot through the wall. Every move under the boss's spinning orbs looked as dangerous as
+standing still, so the bots stayed in the door. The boss stayed untouchable until the 600 s
+limit, while its spin kept hitting them (40-50k damage a run, no deaths thanks to the Priest).
+Sorcerer damage hit it in 3 of 20 runs, Soldier damage in 2, the three alone and Wizard in 0.
+
+This is not a dungeon defect. Nothing skips or stacks: the phase opens once, the anchors
+spawn in the hall in reach, and a player walks in and breaks them. I made **no change to the
+dungeon or the boss**. The fix is in the controller: during a boss fight, a member who cannot
+shoot the chosen add walks to it round the walls (`Route::walk`) when that add never attacks
+(`harmless`, the anchors). A first version that did this for any add broke Convergence (7/20)
+and Primordial Grove, so it is limited to harmless adds. After the fix Dead Observatory clears
+20/20 for all four parties with no fight over 240 s. Convergence, Primordial Grove and Crownless
+Keep clears are identical to before.
+
+Re-measured with the fix:
+- `dr12_builds_route` and `dr12_builds_more` move by at most one clear in 20 for any build.
+  The tables above stand.
+- `dr12_group_utility`: the three alone take 1,667 a minute and clear 18/20, median 116 s.
+  The median build now lowers the mates' damage by 9%.
+- Best protectors: Paladin aura bearer -41%, Wizard class set -33%, Summoner class set -30%,
+  Death Knight damage -29%, Warrior bulwark -29%, Mage time weaver -27%, Samurai class set -24%,
+  Archer trapper -23%, Death Knight grasping guard -23%.
+- Highest: Druid class set +18% (1.05 deaths a run), Assassin damage +14%, Bard discordant +11%,
+  Archer damage +11%, Soldier bunker +6%, Archer seeker +6%, Sorcerer damage +2%.
+- `dr12_group_spread` (80 runs): Paladin aura bearer -33% (90%: -42% to -23%) is the only gap
+  that is clearly real. Sorcerer damage is -9% (-19% to +2%), Soldier damage -8% and Soldier
+  set -9%, all near the typical build. Samurai berserker is -1%. A 20-run gap still swings by
+  up to 30 points between batches, so the 80-run rule stands.
+- Readability (for human play, not measured): the anchors have no attacks and use the
+  arcane-elemental look. Whether players notice that the boss is shielded and why is a
+  playtest question.

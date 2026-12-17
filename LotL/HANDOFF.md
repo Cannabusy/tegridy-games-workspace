@@ -5984,6 +5984,11 @@ after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol
   `member_aggro`, `engaged_ticks`, `ticks`). A 20-run group gap is noise, often ±25 points. Only
   the Paladin aura bearer's -23% holds over 80 runs. The Sorcerer and Soldier rises sit in The
   Last Astronomer fight, not in aggro. Next: trace that fight.
+- REV-078 follow-up: the Astronomer spikes were a test-bot stall, not a dungeon defect (trace
+  `dr12_astronomer_trace`). The bots stayed in the door while the guarded Shield Anchors stood
+  behind the wall. The route controller now walks to harmless adds it cannot shoot (`harmless`,
+  `in_line`). Dead Observatory is 20/20 for all; the other dungeons are unchanged. Group value,
+  builds_route and builds_more were re-measured (tables stand, CSVs refreshed). No game change.
 
 ## 2026-12-17: Props, solid props and camps in realm places; export/import (EDIT-010, protocol 135)
 

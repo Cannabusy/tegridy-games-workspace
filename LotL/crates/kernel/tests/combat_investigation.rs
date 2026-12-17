@@ -1899,6 +1899,8 @@ struct EncRun {
     member_aggro: Vec<u64>,
     engaged_ticks: u64,
     ticks: u64,
+    /// Second the boss first took a target.
+    boss_engage_s: Option<u32>,
 }
 
 /// A volley's identity for `shooters`: start tick, origin, shot.
@@ -2047,6 +2049,9 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
         }
         let w = &h.world;
         r.boss_engaged |= w.monsters[boss].target != u32::MAX;
+        if r.boss_engaged && r.boss_engage_s.is_none() {
+            r.boss_engage_s = Some(t / TICK_HZ);
+        }
         if w.monsters[boss].respawn_at == 0 {
             low = low.min(w.monsters[boss].hp);
         }
@@ -2787,6 +2792,21 @@ fn dr12_builds() {
 
 /// Which way to walk from `from` to `to`: straight when the way is open, else toward the next
 /// point of an A* route round the walls (the kernel's own `Nav`, as monsters use it).
+/// Can member `i` shoot monster `m` from where it stands (in its weapon's reach, nothing in the way)?
+fn in_line(w: &World, i: u32, m: usize) -> bool {
+    let c = &w.chars[i as usize];
+    let at = w.monsters[m].pos;
+    let content = w.content.clone();
+    let form_reach = content.form(c.form).and_then(|f| f.weapon).map(|(s, _, _)| content.shot(s).range());
+    let reach = form_reach.unwrap_or_else(|| item::weapon_reach(&content, c.class, c.equip[0]));
+    c.pos.dist2(at) <= sq(reach) && w.terrain.line_open(c.pos, at, 0, false)
+}
+
+/// A monster that never attacks (a boss's shield anchor): walking up to it costs nothing.
+fn harmless(w: &World, m: usize) -> bool {
+    w.content.monster(w.monsters[m].kind).phases.iter().all(|p| p.attacks.is_empty())
+}
+
 fn route_dir(w: &World, from: V2, to: V2) -> Option<Angle> {
     if from.dist2(to) < sq(ONE / 2) {
         return None;
@@ -2967,10 +2987,26 @@ impl Route {
                 let b = &w.monsters[boss];
                 eprintln!("t {} FIGHT engaged {:?} boss_fight {} hall {} centre ({},{}) boss ({},{}) hp {} state {} target {}", t / TICK_HZ, engaged.iter().map(|&m| content.monster(w.monsters[m].kind).id.clone()).collect::<Vec<_>>(), boss_fight, in_boss_hall, centre.x >> FX_SHIFT, centre.y >> FX_SHIFT, b.pos.x >> FX_SHIFT, b.pos.y >> FX_SHIFT, b.hp, b.state(&content, w.tick), b.target);
             }
+            if t % 300 == 0 && std::env::var("LOTL_ROUTE_TRACE").is_ok() {
+                for (k, m) in w.monsters.iter().enumerate() {
+                    if content.monster(m.kind).id == "shield-anchor" {
+                        eprintln!("   anchor {k} at ({},{}) hp {} respawn {} target {} state {} pos-tile {:?}", m.pos.x >> FX_SHIFT, m.pos.y >> FX_SHIFT, m.hp, m.respawn_at, m.target, m.state(&content, w.tick), w.terrain.at(m.pos));
+                    }
+                }
+            }
+            if t % 300 == 0 && std::env::var("LOTL_ROUTE_TRACE").is_ok() {
+                eprintln!("   focus {:?} chars {:?}", focus, alive.iter().map(|&i| { let c = &w.chars[i as usize]; (c.pos.x >> FX_SHIFT, c.pos.y >> FX_SHIFT, c.input.fire, c.form) }).collect::<Vec<_>>());
+            }
             let retreat = !boss_fight && t < self.retreat_until && centre.dist2(self.fallback) > sq(tiles(2));
             for &i in &alive {
                 if retreat {
                     self.walk(w, slot, i, self.fallback, focus, sk, &tr);
+                } else if let Some(m) = focus.filter(|&m| boss_fight && m != boss && harmless(w, m) && !in_line(w, i, m)) {
+                    // A boss's add out of this member's line of fire (behind a wall from the
+                    // door the party fought from): walk to it round the walls, shooting once
+                    // in line, instead of dodging in place while the boss cannot be hurt.
+                    let at = w.monsters[m].pos;
+                    self.walk(w, slot, i, at, Some(m), sk, &tr);
                 } else {
                     skilled_focus(w, i, &others(i), sk, &tr, t, focus);
                 }
@@ -3645,4 +3681,60 @@ fn dr12_group_spread() {
     }
     write_csv("dr12_group_spread.csv", "build,gap_pct_per_batch_of_20,gap_pct_80_runs,boot_lo_pct,boot_hi_pct,cleared,runs,mean_run_s,enemies_on_each_mate,enemies_on_build,engaged_enemies,build_damage_taken_per_min,deaths_per_run", &rows);
     println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// REV-077: why some builds raise the mates' damage at The Last Astronomer. Per run in Dead
+/// Observatory: cleared, run seconds, boss fight seconds (first target to the end; the boss
+/// enrages at 240 s), the Astronomer's damage on the three mates, and deaths.
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_astronomer_trace -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_astronomer_trace() {
+    let (content, _, _) = inv_content();
+    let dungeon = std::env::var("LOTL_TRACE_DUNGEON").unwrap_or_else(|_| "dead-observatory".into());
+    let mut sharp = |c: u8| {
+        let mut k = Kit::tiered(c, item::MAX_TIER, true);
+        k.equip[3] = item::ring(ATT as u8, item::RING_MAX_TIER);
+        k.label = format!("{} damage", class(c).name);
+        Some(k)
+    };
+    let kits: Vec<Option<Kit>> = vec![None, sharp(SORCERER), sharp(SOLDIER), sharp(WIZARD)];
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    let mut jobs: Vec<(usize, u64)> = (0..kits.len()).flat_map(|k| (0..20u64).map(move |s| (k, s))).collect();
+    // LOTL_TRACE_ONLY=ki,salt: one run (pair with LOTL_ROUTE_TRACE for the fight trace).
+    if let Ok(only) = std::env::var("LOTL_TRACE_ONLY") {
+        let v: Vec<u64> = only.split(',').map(|x| x.parse().unwrap()).collect();
+        jobs.retain(|j| j.0 as u64 == v[0] && j.1 == v[1]);
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, salt) = jobs[j];
+        let mut party = mates.clone();
+        if let Some(k) = &kits[ki] {
+            party.push(k.clone());
+        }
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, &dungeon, &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &party)
+    });
+    for ki in 0..kits.len() {
+        let name = kits[ki].as_ref().map_or("alone".to_string(), |k| k.label.clone());
+        let mut line = Vec::new();
+        let (mut over, mut fights) = (0, Vec::new());
+        for ((k, _), r) in jobs.iter().zip(&res) {
+            if *k != ki {
+                continue;
+            }
+            let fight = r.boss_engage_s.map(|e| r.secs.saturating_sub(e));
+            if fight.map_or(false, |f| f > 240) {
+                over += 1;
+            }
+            fights.extend(fight);
+            let ast = r.first3_by_enemy.iter().filter(|(e, _)| e.starts_with("the-last-astronomer")).map(|(_, v)| *v).sum::<i64>();
+            line.push(format!("{}{}s/f{}/{}k/{}d", if r.cleared { "" } else { "X" }, r.secs, fight.map_or("-".into(), |f| f.to_string()), ast / 1000, r.deaths));
+        }
+        fights.sort();
+        if line.is_empty() {
+            continue;
+        }
+        println!("{name}: fights median {} s, over 240 s in {over}/20 | {}", fights.get(fights.len() / 2).copied().unwrap_or(0), line.join(" "));
+    }
 }
