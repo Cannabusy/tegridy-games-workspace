@@ -171,4 +171,11 @@ worlds | while read -r port dir; do
     }'
 done
 echo
+echo "== Bug reports from the in-game bug button, last ${HOURS} h (counts only; read them in the admin panel)"
+from=$(date -u -d "@$since" '+%Y-%m-%d %H:%M')
+worlds | while read -r port dir; do
+  n=$(cat "$dir"/reports.old.log "$dir"/reports.log 2>/dev/null | awk -F'\t' -v from="$from" '$1 >= from' | wc -l)
+  echo "world :$port  $n reports"
+done
+echo
 echo "End of report. Aggregates only; resident and admin activity are listed apart from players."
