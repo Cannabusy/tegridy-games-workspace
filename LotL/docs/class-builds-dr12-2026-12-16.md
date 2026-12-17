@@ -373,3 +373,68 @@ Re-measured with the fix:
 - Readability (for human play, not measured): the anchors have no attacks and use the
   arcane-elemental look. Whether players notice that the boss is shielded and why is a
   playtest question.
+
+## 2026-12-17 18:00 directive §5: solo progression and each build's own contribution
+
+Austin (18:00 UTC) said a build is not viable just because three others carry it. The new test
+`dr12_individual` (1,971 runs, 174 s, CSV `dr12_individual.csv`; needs `--features
+investigation`) measures each of the 73 builds two ways:
+- **solo**, alone with the route controller through Witchmire (D6), The Broken Vow (D9), Dead
+  Observatory (D12), Crownless Keep (D13) and Convergence (D20), 3 worlds each;
+- **in a Knight/Priest/Archer party**, its own share of the party's damage dealt and taken
+  (`EncRun.member_dealt`, from `World::dealt`). The share slightly undercounts killing blows,
+  about one hit per kill, for every member alike.
+
+A fair share of four is 25%.
+
+What it shows (T10 gear, level 20, human-like dodge):
+- **Solo, almost every build clears D6-D13 3/3.** The ones that fail are:
+  - Druid Wolf damage and set builds: 0/3 from D12 up, 0.60 deaths a run;
+  - Bear guard: 0/3 at D12 and D20;
+  - Bard damage build: 2/3 at D9-D13 and 0/3 at D20.
+- **Convergence solo** separates builds. 0/3: Bard damage and set, Paladin aura bearer, Druid
+  Wolf and Bear. 1/3: Bard field medic and war drummer, Archer damage and volley, Samurai set and
+  berserker, Ninja bleeder, Soldier bunker, Death Knight damage, Priest set.
+  - Caution: with only 3 worlds, and since enemy health scales with party size (+70% a member,
+    `PARTY_HP_PCT`), solo Convergence clears more often than four of the same build did
+    (e.g. Rogue). That needs its own look before anyone reads solo-versus-group difficulty from it.
+- **Own share in a group.**
+  - Highest damage: Wizard control caster 57%, Wizard set and damage 52-53%, Priest battle
+    priest 51%, Assassin damage 50%.
+  - Lowest damage: Druid Wolf builds 10% and 16%, Bard set 21%, Bard damage 24%, Bear guard 25%,
+    Knight warden 25%.
+  - Taking the most hits (the guards): Death Knight damage 50%, Samurai berserker 49%, Druid
+    class set 46%, Knight breaker 45%, Warrior bulwark 44%, Bear guard 43%, Paladin aura bearer
+    42%.
+
+### The classes Austin named
+
+- **Rogue**: three roles that differ solo and in a group.
+  - Dagger damage: 15/15 solo, 37% share.
+  - Crossbow ranged control: 15/15 solo. It takes the fewest hits of any Rogue (16%) because it
+    fights at range.
+  - Sprinter: 14/15 solo. Speed is its identity.
+  - The class set duplicates the damage build and is not counted as a third build.
+- **Witch**: damage, trickster (blink) and flyer (Flight). The flyer is 15/15 solo with a 45%
+  share. Decoy is a fourth that is also 15/15 solo.
+- **Knight**:
+  - Breaker (Sunder): the guard, takes 45% of hits, 15/15 solo.
+  - Rallier (Rally): 39% damage share, 15/15 solo, 0 deaths.
+  - Warden (Bulwark): 25% share; a defensive build, weaker in damage.
+- **Bard**:
+  - The war drummer is the solo and progression build: 13/15 solo, 1/3 Convergence, 33% share.
+    The old damage build is 10/15 with 0.40 deaths a run.
+  - Bard's own damage stays the lowest of any class. No existing item closes that gap.
+  - The remaining lever is the `inspired_dmg` candidate, which is off and is Austin's call.
+- **Archer**:
+  - The trapper is 14/15 solo with a 29% share. Its value is group protection: -23% to the mates'
+    damage taken (20 runs).
+  - The seeker is the solo build: 15/15, 36% share.
+  - Recommendation: keep the trapper as the group control build; no change.
+- **Druid** (live config unchanged; `druid_forms_c` stays off):
+  - Hawk is the area-damage caster: 14/15 solo, 46% share.
+  - Serpent is the poisoner: 13-14/15 solo, 26-33% share.
+  - Bear with Daze is the guard: 43% of hits, 25% share, 0/3 solo at D12.
+  - The Wolf builds are the identity gap: 0/3 solo from D12 and a 10-16% share. The
+    `druid_forms_c` candidate (Wolf+Bear rework) addresses exactly that. It waits on Austin's
+    gameplay feedback on Bear Daze.

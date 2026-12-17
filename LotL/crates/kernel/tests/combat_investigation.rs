@@ -1899,6 +1899,9 @@ struct EncRun {
     member_aggro: Vec<u64>,
     engaged_ticks: u64,
     ticks: u64,
+    /// Damage each member dealt to monsters (from `World::dealt`; misses the damage of the
+    /// tick a monster dies in, about one hit per kill).
+    member_dealt: Vec<i64>,
     /// Second the boss first took a target.
     boss_engage_s: Option<u32>,
 }
@@ -2023,6 +2026,7 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
     let boss_max = h.world.monsters[boss].max_hp(content);
     let inside = |h: &Harness| ids.iter().filter(|&&i| h.world.chars[i].online && h.world.chars[i].alive() && h.world.terrain.pocket_at(h.world.chars[i].pos) == Some(slot)).count();
     let mut r = EncRun { trash: (boss - inst.first as usize) as u32, ..Default::default() };
+    let mut dealt_prev: std::collections::HashMap<(u32, u32), i32> = std::collections::HashMap::new();
     let mut low = boss_max;
     let mut t = 0u32;
     let mut spent = 0u32;
@@ -2054,6 +2058,24 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
         }
         if w.monsters[boss].respawn_at == 0 {
             low = low.min(w.monsters[boss].hp);
+        }
+        if r.member_dealt.len() < ids.len() {
+            r.member_dealt.resize(ids.len(), 0);
+        }
+        {
+            let mut now_book = std::collections::HashMap::new();
+            for (&m, book) in w.dealt.iter() {
+                for &(c, amt) in book {
+                    if let Some(k) = ids.iter().position(|&i| i as u32 == c) {
+                        let d = amt - dealt_prev.get(&(m, c)).copied().unwrap_or(0);
+                        if d > 0 {
+                            r.member_dealt[k] += d as i64;
+                        }
+                        now_book.insert((m, c), amt);
+                    }
+                }
+            }
+            dealt_prev = now_book;
         }
         if r.member_aggro.len() < ids.len() {
             r.member_aggro.resize(ids.len(), 0);
@@ -3737,4 +3759,79 @@ fn dr12_astronomer_trace() {
         }
         println!("{name}: fights median {} s, over 240 s in {over}/20 | {}", fights.get(fights.len() / 2).copied().unwrap_or(0), line.join(" "));
     }
+}
+
+/// DR-12 / CLASS-004 (Austin 2026-12-17 18:00 §5): a build is not viable just because three
+/// others carry it. Per build (the 73 of `dr12_group_utility`): **solo progression**, the build
+/// alone with the route controller through a ladder of dungeons (Witchmire D6, The Broken Vow
+/// D9, Dead Observatory D12, Crownless Keep D13, Convergence D20; 3 worlds each), and its
+/// **own contribution** in a Knight/Priest/Archer party in the four end dungeons (3 worlds
+/// each): its share of the party's damage dealt and of the damage taken, and its deaths.
+/// Writes `dr12_individual.csv`.
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_individual -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_individual() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let mut kits: Vec<Kit> = Vec::new();
+    for c in only_classes() {
+        let mut sharp = Kit::tiered(c, item::MAX_TIER, true);
+        sharp.equip[3] = item::ring(ATT as u8, item::RING_MAX_TIER);
+        sharp.label = "damage: T10, attack ring".into();
+        kits.push(sharp);
+        if let Some(mut set) = Kit::set(&content, c, true) {
+            set.label = "class set".into();
+            kits.push(set);
+        }
+        kits.push(designed_kit(&content, c));
+    }
+    kits.extend(extra_builds(&content));
+    let ladder = ["witchmire", "the-broken-vow", "dead-observatory", "crownless-keep", "convergence"];
+    let mut group = vec!["convergence"];
+    group.extend(END_DUNGEONS);
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    // (kit, solo?, dungeon index, salt)
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..ladder.len() {
+            for salt in 0..3u64 {
+                jobs.push((ki, true, di, salt));
+            }
+        }
+        for di in 0..group.len() {
+            for salt in 0..3u64 {
+                jobs.push((ki, false, di, salt));
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, solo, di, salt) = jobs[j];
+        let mut party = if solo { Vec::new() } else { mates.clone() };
+        party.push(kits[ki].clone());
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        let d = if solo { ladder[di] } else { group[di] };
+        enc_run_full(&content, d, &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &party)
+    });
+    println!("\n| Class | Build | Solo: Witchmire D6 | Broken Vow D9 | Dead Observatory D12 | Crownless Keep D13 | Convergence D20 | Solo deaths/run | In a group: share of damage dealt | Share of damage taken | Party deaths/run |\n|---|---|---|---|---|---|---|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    for (ki, k) in kits.iter().enumerate() {
+        let mine = |solo: bool, di: Option<usize>| -> Vec<&EncRun> { jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == solo && di.map_or(true, |d| j.2 == d)).map(|(_, r)| r).collect() };
+        let solo_cells: Vec<String> = (0..ladder.len()).map(|d| { let rs = mine(true, Some(d)); format!("{}/{}", rs.iter().filter(|r| r.cleared).count(), rs.len()) }).collect();
+        let solo_all = mine(true, None);
+        let solo_deaths = solo_all.iter().map(|r| r.deaths).sum::<u32>() as f64 / solo_all.len() as f64;
+        let g = mine(false, None);
+        let dealt: i64 = g.iter().map(|r| r.member_dealt.get(3).copied().unwrap_or(0)).sum();
+        let dealt_all: i64 = g.iter().map(|r| r.member_dealt.iter().sum::<i64>()).sum();
+        let taken: i64 = g.iter().map(|r| r.member_taken.get(3).copied().unwrap_or(0)).sum();
+        let taken_all: i64 = g.iter().map(|r| r.member_taken.iter().sum::<i64>()).sum();
+        let share = 100.0 * dealt as f64 / dealt_all.max(1) as f64;
+        let tshare = 100.0 * taken as f64 / taken_all.max(1) as f64;
+        // Party deaths a run (EncRun does not split deaths by member).
+        let gdeaths = g.iter().map(|r| r.deaths).sum::<u32>() as f64 / g.len() as f64;
+        println!("| {} | {} | {} | {:.2} | {:.0}% | {:.0}% | {:.2} |", class(k.class).name, k.label, solo_cells.join(" | "), solo_deaths, share, tshare, gdeaths);
+        rows.push(format!("{},{},{},{:.2},{:.1},{:.1},{:.2}", q(class(k.class).name), q(&k.label), solo_cells.join(","), solo_deaths, share, tshare, gdeaths));
+    }
+    write_csv("dr12_individual.csv", "class,build,solo_witchmire,solo_broken_vow,solo_dead_observatory,solo_crownless_keep,solo_convergence,solo_deaths_per_run,group_damage_dealt_share_pct,group_damage_taken_share_pct,group_party_deaths_per_run", &rows);
+    println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
 }

@@ -6174,3 +6174,9 @@ Malgrath (stagger, 3 marks). No HP or damage raised; Convergence untouched.
   once for the batch: 662 passed, 4 failed (these), then the four binaries rerun: all pass.
 - Not seen on screen: a headless client could not be sent into an Overgrown dungeon (no key
   route); the device art uses the same `dv-<device>` path seen working in part 1.
+
+## 2026-12-17 18:00 directive §5 (CLASS-004): solo progression and own contribution
+- `dr12_individual` (needs `--features investigation`): 73 builds solo through D6-D20 and own
+  share of group damage dealt/taken (`EncRun.member_dealt`). See class-builds doc, last section.
+  Open: Druid Wolf (druid_forms_c, waits on Bear Daze feedback), Bard own damage (inspired_dmg,
+  Austin), solo Convergence > four of one build (party HP scaling) to look at.
