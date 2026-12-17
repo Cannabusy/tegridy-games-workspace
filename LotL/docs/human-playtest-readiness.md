@@ -16,7 +16,7 @@ register (`requirements-register.md`) stays the source of truth for statuses.
 - **Not active:** `--ut-homes`, `--boss-redistribution`, `--forge-f1` (SB-01..03, waiting on the
   ED-01..05 rerun and review), the Druid candidates incl. Bear Daze (CLASS-001, ED-06: to private
   testing after review), revised guide values, seasonal gold, monetization.
-- **Next build (on main, not live):** STAB-011 aim assist off by default. A tester's old
+- **Next build (on main, not live):** STAB-011 (approved REV-069) aim assist off by default. A tester's old
   `lotl.cfg` loads it off once; it can be switched back on in Settings > General.
 
 ## What testers should exercise
@@ -47,6 +47,8 @@ economy figure.
 **Gap:** there is no way yet to pull these files without SSH. Do not add a GitHub workflow that
 uploads them as run artifacts: this repository is public and the logs hold account names. The
 reviewer or release thread pulls them over the existing SSH key into a private location.
+If a workflow job is built for this, it must print only aggregate per-mode and per-danger numbers,
+with no account names (reviewer, REV-069).
 
 ## Still missing before longer or wider tests
 
