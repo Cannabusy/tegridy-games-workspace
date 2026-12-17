@@ -6213,3 +6213,9 @@ Austin 18:00 UTC "Private Beta Continuation Decisions" §3/§6 (this thread also
   for the Crypt (sites print at server start); for Riftbloom the shot used a local build with
   the Overgrown key refusal removed (not committed).
 - §6 Demon Pit: investigated, no change; findings and the six experiments in world.md.
+
+- Vanish follow-up (reviewer, 19:05 UTC): the route controller holds its fight through invisibility. New
+  server switch `--regen-after-hurt` (off; `progression::REGEN_AFTER_HURT_SECS` 8, new
+  `Monster::hurt_at`; FLAGS now 21): ordinary monsters heal only 8 s after last hurt. Test
+  forms.rs `regen_after_hurt_waits_before_an_ordinary_monster_heals`; measured in `dr12_vanish`.
+  No protocol or save change (Monster is not saved). It needs a register id from the reviewer.

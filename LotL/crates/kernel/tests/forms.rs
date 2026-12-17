@@ -323,3 +323,38 @@ fn druid_wolf_and_bear_switches_pick_only_their_own_rows() {
     w.econ_cfg.inspired_dmg = true;
     assert_eq!(cast(&mut w, 2), f("hawk"), "the Hawk is never switched by these");
 }
+
+/// Vanish regen candidate (`--regen-after-hurt`): an ordinary monster with no target heals at once
+/// when the switch is off (live), and only `REGEN_AFTER_HURT_SECS` after it was last hurt when on.
+#[test]
+fn regen_after_hurt_waits_before_an_ordinary_monster_heals() {
+    // The case it is for: the character stands near, Invisible, so the monster loses it.
+    let (mut w, id, mon, at) = scene(2);
+    w.monsters[mon as usize].stun_until = 0;
+    let hide = |w: &mut World| {
+        let c = &mut w.chars[id as usize];
+        c.pos = V2::new(at.x - tiles(3), at.y);
+        c.status[status::INVISIBLE as usize] = 300;
+        c.input.fire = false;
+    };
+    for _ in 0..60 {
+        hide(&mut w);
+        w.step();
+    }
+    let heal_in = |w: &mut World, secs: u32| -> i32 {
+        let max = w.monsters[mon as usize].max_hp(&w.content);
+        let m = &mut w.monsters[mon as usize];
+        (m.hp, m.hurt_at) = (max / 2, w.tick);
+        for _ in 0..secs * TICK_HZ {
+            hide(w);
+            w.step();
+        }
+        assert_eq!(w.monsters[mon as usize].target, u32::MAX, "it cannot see the character");
+        w.monsters[mon as usize].hp - max / 2
+    };
+    assert!(heal_in(&mut w, 3) > 0, "off: it heals at once");
+    w.econ_cfg.regen_after_hurt = true;
+    let wait = lw_kernel::progression::REGEN_AFTER_HURT_SECS;
+    assert_eq!(heal_in(&mut w, wait - 1), 0, "on: no healing while recently hurt");
+    assert!(heal_in(&mut w, wait + 2) > 0, "on: it heals once the wait is over");
+}

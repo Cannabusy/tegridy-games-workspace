@@ -963,6 +963,9 @@ pub struct Monster {
     /// Ticks since it last had a target (capped): a boss only heals once it has been calm for
     /// `BOSS_CALM_SECS`.
     pub calm: u16,
+    /// The tick it last lost health (`--regen-after-hurt`: an ordinary monster heals only
+    /// `REGEN_AFTER_HURT_SECS` after this).
+    pub hurt_at: u32,
     /// Ticks it has been fighting without a rest: what `Enrage` counts.
     pub fight: u32,
     /// The phase whose opening (guard, shield, adds, hazard) has happened, plus one; 0: none.
@@ -1058,7 +1061,7 @@ impl Monster {
 
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u16, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, chain: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind, struck_by: [0; MON_PIERCE_MEMORY], struck_bits: [0; MON_PIERCE_MEMORY] };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, chain: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, hurt_at: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind, struck_by: [0; MON_PIERCE_MEMORY], struck_bits: [0; MON_PIERCE_MEMORY] };
         m.hp = m.max_hp(content);
         m
     }
@@ -3528,7 +3531,11 @@ impl World {
                 }
                 // A boss waits a while before it heals: walking away for a moment and coming
                 // straight back does not undo the fight.
-                if tick % TICK_HZ == 0 && (!def.boss || m.calm as u32 >= secs(BOSS_CALM_SECS)) {
+                // Vanish regen candidate (`--regen-after-hurt`, off): an ordinary monster that lost its
+                // target (to invisibility, say) heals only once it has not been hurt for a while,
+                // so a Vanish does not undo the party's work. Bosses keep `BOSS_CALM_SECS`.
+                let rested = if def.boss { m.calm as u32 >= secs(BOSS_CALM_SECS) } else { !self.econ_cfg.regen_after_hurt || tick.saturating_sub(m.hurt_at) >= secs(crate::progression::REGEN_AFTER_HURT_SECS) };
+                if tick % TICK_HZ == 0 && rested {
                     m.hp = (m.hp + max_hp / 10).min(max_hp);
                     // Healed whole: whoever hurt it before no longer shares it.
                     if m.hp >= max_hp && !self.dealt.is_empty() {
@@ -4361,6 +4368,9 @@ impl World {
             }
         }
         m.hp -= taken;
+        if taken > 0 {
+            m.hurt_at = self.tick;
+        }
         // Bosses shrug most of a stun off.
         if stun > 0 && soaked == 0 {
             m.stun_until = tick + if def.boss { stun as u32 / 5 } else { stun as u32 };

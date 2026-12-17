@@ -264,6 +264,8 @@ fn hero(w: &mut World, k: &Kit, seed: u64, at: V2) -> u32 {
             w.econ_cfg.druid_wolf_c = v != 0;
         } else if i == BEAR_C_FLAG {
             w.econ_cfg.druid_bear_c = v != 0;
+        } else if i == REGEN_FLAG {
+            w.econ_cfg.regen_after_hurt = v != 0;
         } else {
             w.tune.set(i, v);
         }
@@ -2020,6 +2022,8 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
             h.world.econ_cfg.druid_wolf_c = v != 0;
         } else if i == BEAR_C_FLAG {
             h.world.econ_cfg.druid_bear_c = v != 0;
+        } else if i == REGEN_FLAG {
+            h.world.econ_cfg.regen_after_hurt = v != 0;
         } else {
             h.world.tune.set(i, v);
         }
@@ -2967,11 +2971,13 @@ struct Route {
     fight_ticks: u64,
     retreat_ticks: u64,
     between_ticks: u64,
+    /// The last tick the party was fighting (to hold a fight through a Vanish).
+    last_fight: u32,
 }
 
 impl Route {
     fn new(entrance: V2) -> Route {
-        Route { leg: Leg::Regroup, since: 0, trail: vec![entrance], target: None, target_since: 0, skipped: Vec::new(), pull_at: None, fallback: entrance, retreat_until: 0, fields: BTreeMap::new(), fight_ticks: 0, retreat_ticks: 0, between_ticks: 0 }
+        Route { leg: Leg::Regroup, since: 0, trail: vec![entrance], target: None, target_since: 0, skipped: Vec::new(), pull_at: None, fallback: entrance, retreat_until: 0, fields: BTreeMap::new(), fight_ticks: 0, retreat_ticks: 0, between_ticks: 0, last_fight: 0 }
     }
 
     /// Which way to walk from `from` to `to` anywhere in pocket `slot`: straight when open,
@@ -3059,7 +3065,17 @@ impl Route {
         let spread = alive.iter().map(|&i| pos(w, i).dist2(centre)).max().unwrap_or(0);
         let tr = tracks(w, centre, (spread as f64).sqrt() as Fx + tiles(12), sk);
         let lives = |w: &World, m: usize| w.monsters[m].respawn_at == 0 && w.monsters[m].hp > 0;
-        let engaged: Vec<usize> = (first..=boss).filter(|&m| lives(w, m) && alive.contains(&w.monsters[m].target)).collect();
+        let mut engaged: Vec<usize> = (first..=boss).filter(|&m| lives(w, m) && alive.contains(&w.monsters[m].target)).collect();
+        // Through a Vanish (reviewer, 2026-12-17 19:05 UTC): enemies lose an invisible member, but a player keeps
+        // fighting the ones it was fighting. Hold the fight on the wounded enemies near the
+        // party for a few seconds after the last fight tick while anyone is invisible.
+        let hidden = alive.iter().any(|&i| status::has(w.chars[i as usize].smask(), status::INVISIBLE));
+        if engaged.is_empty() && hidden && t < self.last_fight + secs(6) {
+            engaged = (first..=boss).filter(|&m| lives(w, m) && w.monsters[m].hp < w.monsters[m].max_hp(&content) && w.monsters[m].pos.dist2(centre) < sq(tiles(12))).collect();
+        }
+        if !engaged.is_empty() {
+            self.last_fight = t;
+        }
         // The sturdiest member leads.
         let leader = *alive.iter().max_by_key(|&&i| (w.chars[i as usize].max_hp(), std::cmp::Reverse(i))).unwrap();
         let others = |i: u32| -> Vec<u32> { alive.iter().copied().filter(|&o| o != i).collect() };
@@ -3549,6 +3565,7 @@ const BEAR_DAZE: usize = usize::MAX;
 const INSPIRED_FLAG: usize = usize::MAX - 1;
 const WOLF_C_FLAG: usize = usize::MAX - 2;
 const BEAR_C_FLAG: usize = usize::MAX - 3;
+const REGEN_FLAG: usize = usize::MAX - 4;
 
 /// DR-12 / CLASS-004 second pass (REV-076): distinct builds for the classes whose damage and set
 /// builds play alike (Rogue, Witch, Knight), the Druid's builds from existing items with the live
@@ -4405,5 +4422,68 @@ fn dr12_melee_spacing() {
         }
     }
     write_csv("dr12_melee_spacing.csv", "build,dungeon,party,cleared,runs,median_s,dealt_per_member_per_min,firing_pct,point_blank_pct,fighting_pct,falling_back_pct,between_pct", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// DR-12, Vanish regen candidate (reviewer, 2026-12-17 19:05 UTC): invisibility users with the route controller holding its fight
+/// through a Vanish, with `--regen-after-hurt` off (live) and on. Rogue damage (Vanish), Rogue
+/// shadow (Vanish), Witch decoy (Mirror Step, unseen) and Witch flyer (Flight, no
+/// invisibility: control), alone, as four of the build, and with Knight, Priest and Archer, in
+/// Crownless Keep and Convergence, 6 worlds each. Writes `dr12_vanish.csv`.
+#[test]
+#[ignore]
+fn dr12_vanish() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let all = all_builds(&content);
+    let pick = |c: u8, l: &str| all.iter().find(|k| k.class == c && k.label.starts_with(l)).unwrap().clone();
+    let kits = vec![pick(ROGUE, "damage"), pick(ROGUE, "shadow"), pick(WITCH, "decoy"), pick(WITCH, "flyer")];
+    let dungeons = ["crownless-keep", "convergence"];
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    // party: 0 alone, 1 four of it, 2 with the three mates
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for on in 0..2i32 {
+            for p in 0..3usize {
+                for di in 0..dungeons.len() {
+                    for salt in 0..6u64 {
+                        jobs.push((ki, on, p, di, salt));
+                    }
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, on, p, di, salt) = jobs[j];
+        let party: Vec<Kit> = match p {
+            0 => vec![kits[ki].clone()],
+            1 => (0..4).map(|_| kits[ki].clone()).collect(),
+            _ => mates.iter().cloned().chain(std::iter::once(kits[ki].clone())).collect(),
+        };
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, dungeons[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[(REGEN_FLAG, on)], &party)
+    });
+    let pname = ["alone", "four of it", "with Knight, Priest, Archer"];
+    println!("\n| Build | Party | Switch | Cleared /12 | Median s | Party damage a minute | Firing share | Falling back |\n|---|---|---|---|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    for ki in 0..kits.len() {
+        for p in 0..3 {
+            for on in 0..2 {
+                let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == on && j.2 == p).map(|(_, r)| r).collect();
+                let mut cs: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+                cs.sort();
+                let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+                let dealt = rs.iter().map(|r| r.member_dealt.iter().sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64;
+                let fire = 100.0 * rs.iter().map(|r| r.member_fire.iter().sum::<u64>()).sum::<u64>() as f64 / rs.iter().map(|r| r.member_alive.iter().sum::<u64>()).sum::<u64>().max(1) as f64;
+                let all_t = rs.iter().map(|r| r.route_fight + r.route_between).sum::<u64>().max(1) as f64;
+                let back = 100.0 * rs.iter().map(|r| r.route_retreat).sum::<u64>() as f64 / all_t;
+                let sw = if on == 1 { "--regen-after-hurt" } else { "off (live)" };
+                let label = format!("{} {}", class(kits[ki].class).name, kits[ki].label.split(':').next().unwrap());
+                println!("| {} | {} | {} | {}/{} | {} | {:.0} | {:.0}% | {:.0}% |", label, pname[p], sw, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), dealt, fire, back);
+                rows.push(format!("{},{},{},{},{},{},{:.0},{:.1},{:.1}", q(&label), q(pname[p]), sw, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), dealt, fire, back));
+            }
+        }
+    }
+    write_csv("dr12_vanish.csv", "build,party,switch,cleared,runs,median_s,party_damage_per_min,firing_pct,falling_back_pct", &rows);
     println!("{:.0} s", t0.elapsed().as_secs_f64());
 }

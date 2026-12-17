@@ -583,3 +583,37 @@ set and the sprinter already play that way). Two questions for review, with no c
 - whether the controller should hold position through a Vanish.
 
 Group support (`dr12_group_support`) already covers all 20 playable classes, 73 builds.
+
+### Vanish: test bots hold the fight, and the `--regen-after-hurt` candidate (`dr12_vanish`)
+
+The reviewer asked for two things at 19:05 UTC.
+
+**1. Test bots.** The route controller now holds its fight through a Vanish. While any member
+is invisible, and for up to 6 s after the last fight tick, it keeps fighting the wounded enemies
+within 12 tiles. This changes results only for builds that turn invisible.
+
+**2. Candidate `--regen-after-hurt` (off by default).** An ordinary monster that has lost every
+target heals only once it has gone `REGEN_AFTER_HURT_SECS` (8 s) without losing health (new
+`Monster::hurt_at`). Live, it starts healing 10% a second at once. Bosses keep `BOSS_CALM_SECS`.
+Test: `forms.rs::regen_after_hurt_waits_before_an_ordinary_monster_heals`.
+
+Results in Crownless Keep and Convergence, 6 worlds each (12 runs per cell), off → on:
+
+| Build | Party | Cleared | Party damage a minute |
+|---|---|---|---|
+| Rogue damage (Vanish) | alone | 7 → 9 | 31k → 55k |
+| Rogue damage (Vanish) | four of it | 9 → 12 | 110k → 204k |
+| Rogue shadow (Vanish) | alone | 6 → 9 | - |
+| Rogue shadow (Vanish) | four of it | 10 → 12 | 146k → 206k |
+| Witch decoy (Mirror Step, unseen) | alone | 7 → 10 | - |
+| Witch decoy (Mirror Step, unseen) | four of it | 10 → 12 | 143k → 203k |
+| Witch flyer (Flight, no invisibility; control) | any | unchanged | unchanged |
+| All builds | with Knight, Priest and Archer | 10-12 → 10-12 | within 5% |
+
+In the mixed party, enemies switch to the visible members, so nothing heals.
+
+**Reading.** Live, a Vanish or Mirror Step lets ordinary enemies heal while the user hides. That
+undoes a solo player's or an all-stealth group's damage: firing time falls to 26-40% and
+falling back rises to 13-25% of the time. With the candidate on, the same builds fire 48-56%
+of the time, and the escape still works because the enemies still lose them. It fixes a real
+defect, not a balance number, and it is off until review.
