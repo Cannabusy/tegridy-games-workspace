@@ -875,7 +875,14 @@ fn main() {
                         (admin.open, args.admin_tab) = (false, None);
                         args.edit_frame = Some(frames);
                     }
-                    if let Some(list) = args.admin_do.take_if(|l| !l.starts_with("realm;") && !l.starts_with("dungeon;")) {
+                    // `place;...`: wait until standing in a realm place (EDIT-009 screenshots).
+                    if args.admin_do.as_deref().is_some_and(|l| l.starts_with("place;")) && g.place_here().is_some() {
+                        args.admin_do = args.admin_do.take().map(|l| l["place;".len()..].to_string());
+                        layout_ed.on = true;
+                        (admin.open, args.admin_tab) = (false, None);
+                        args.edit_frame = Some(frames);
+                    }
+                    if let Some(list) = args.admin_do.take_if(|l| !l.starts_with("realm;") && !l.starts_with("dungeon;") && !l.starts_with("place;")) {
                         let (first, rest) = list.split_once(';').map_or((list.as_str(), None), |(a, b)| (a, Some(b.to_string())));
                         // `op:arg:text[:target]`: the target is the first other player unless given.
                         let mut f = first.splitn(4, ':');

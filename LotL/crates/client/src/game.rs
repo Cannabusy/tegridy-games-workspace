@@ -370,6 +370,11 @@ pub struct Game {
     /// The layout the server says an instance is laid with, when it is not the content
     /// pack's (`S_LAYOUT`, EDIT-004): (slot, seed, overlay). Laid instead of the pack's.
     pub live_layout: Option<(u8, u32, lw_shared::layout::Overlay)>,
+    /// The realm places (prefabs) as the server has them (`S_PLACE`, EDIT-009): the content
+    /// pack's, with any an admin changed live. Islands are built with these.
+    pub places: Vec<terrain::PoiDef>,
+    /// Has the server sent any place (`S_PLACE`) yet?
+    places_got: bool,
     /// Server time: seconds on the local clock at which server tick 0 would have arrived.
     clock: Option<f64>,
     /// Server tick the newest local input lands on, minus the local tick count.
@@ -469,6 +474,7 @@ impl Game {
         crate::boot::mark(&format!("  world map ready ({} tiles a side, {} realms)", u(5), terrain::REALMS));
         let camps = camps_of(welcome.get(WELCOME_HEAD + WELCOME_SEEDS..).unwrap_or_default());
         let home = map.lobby();
+        let places = content.pois.clone();
         Ok(Game {
             fixture_status: 0,
             base_content: content.clone(),
@@ -547,6 +553,8 @@ impl Game {
             carved: None,
             dungeon: None,
             live_layout: None,
+            places,
+            places_got: false,
             clock: None,
             lead: None,
             serial: 0,
@@ -660,6 +668,15 @@ impl Game {
     /// Is the player called `name` on this account's ignore list?
     pub fn is_ignored(&self, name: &str) -> bool {
         self.ignored.iter().any(|n| n.eq_ignore_ascii_case(name))
+    }
+
+    /// The realm place (prefab site, an index into `map.pois`) the player stands in, out in a
+    /// realm: what the live editor changes there (EDIT-009).
+    pub fn place_here(&self) -> Option<usize> {
+        if self.map.pocket_at(self.pos).is_some() || self.in_lobby() {
+            return None;
+        }
+        self.map.site_of_tile(self.pos.x >> lw_shared::fx::FX_SHIFT, self.pos.y >> lw_shared::fx::FX_SHIFT, &self.places)
     }
 
     pub fn me_at(&self, alpha: f64) -> (f32, f32) {
@@ -860,6 +877,19 @@ impl Game {
                     }
                 }
             }
+            Some(&lw_protocol::S_PLACE) => {
+                if let Some((def, rows)) = lw_protocol::decode_place(b) {
+                    self.places_got = true;
+                    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
+                    if let Some(d) = self.places.get_mut(def as usize) {
+                        let mut next = d.clone();
+                        if next.set_rows(&rows).is_ok() && (next.w, next.h) == (d.w, d.h) && next != *d {
+                            *d = next;
+                            self.map.relay_place(def, &self.places[def as usize]);
+                        }
+                    }
+                }
+            }
             Some(&S_MARKET_HISTORY) => {
                 if let Some(h) = lw_protocol::MarketHistory::decode(b) {
                     self.market_history = h.fills;
@@ -899,9 +929,9 @@ impl Game {
                     let seed = u64::from_le_bytes(b[1 + 8 * k..9 + 8 * k].try_into().unwrap_or_default());
                     if seed != self.map.realm_seeds[k] && !self.islands.iter().any(|(j, _)| *j == k) {
                         let (tx, rx) = std::sync::mpsc::channel();
-                        let (island, content) = (self.map.island, self.content.clone());
+                        let (island, places) = (self.map.island, self.places.clone());
                         std::thread::spawn(move || {
-                            let _ = tx.send(Terrain::island(seed, island, &content.pois));
+                            let _ = tx.send(Terrain::island(seed, island, &places));
                         });
                         self.islands.push((k, rx));
                     }
@@ -1545,6 +1575,12 @@ impl Game {
                         self.realm_name = self.realm_names[0].clone();
                     }
                     self.map.install(realm, isl);
+                    // A place changed while it was being built: lay it again.
+                    if self.places_got {
+                        for (i, d) in self.places.iter().enumerate() {
+                            self.map.relay_place(i as u8, d);
+                        }
+                    }
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => k += 1,
                 Err(_) => {

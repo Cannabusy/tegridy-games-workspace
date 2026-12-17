@@ -208,3 +208,61 @@ fn the_abyss_takes_a_live_layout_and_keeps_its_open_gates() {
     assert!(w.instances[1].open);
     assert_eq!(w.terrain.tile(qx, qy), RUBBLE, "laid on the next opening");
 }
+
+/// Protocol 134 (EDIT-009): an admin changes a realm place (prefab) live. Every copy of it in
+/// every realm changes at once; anyone a new wall covers steps out; a wall over its monster
+/// camp, or a place of another size, is refused and changes nothing; a realm made new is built
+/// with the changed place.
+#[test]
+fn a_realm_place_changes_at_every_copy_and_in_new_realms() {
+    use lw_kernel::fx::{V2, ONE};
+    use lw_kernel::terrain::{blocked, WALL};
+    use lw_kernel::world::Kind;
+    let shipped = Content::shipped();
+    let mut w = World::new(WorldConfig::for_seats(0x1A70, 48), Arc::new(shipped.clone()));
+    let def = (0..w.places.len()).max_by_key(|&i| w.terrain.pois.iter().filter(|s| s.def as usize == i).count()).unwrap() as u8;
+    let sites: Vec<_> = w.terrain.pois.iter().copied().filter(|s| s.def == def).collect();
+    assert!(sites.len() >= 2, "a place with several copies");
+    let old = w.places[def as usize].clone();
+    // A wall over the place's first row (away from its camps).
+    let row = (0..old.h).find(|&y| old.camps.iter().all(|c| c.1 != y)).unwrap() as i32;
+    let line = format!("tile wall corner 0 {row} {} 1", old.w);
+    let d = lw_kernel::layout::edit_place(&old, &line).unwrap();
+    // Someone stands where the wall will go, at the first copy.
+    let s0 = sites[0];
+    let c = w.add_character(Kind::Visitor, 7, 0) as usize;
+    w.chars[c].pos = V2::new((s0.corner.0 + 1) * ONE + ONE / 2, (s0.corner.1 + row) * ONE + ONE / 2);
+    let ver = w.places_ver;
+    w.set_place(def, d.clone()).unwrap();
+    assert_ne!(w.places_ver, ver);
+    for s in &sites {
+        assert!((0..old.w as i32).all(|x| w.terrain.tile(s.corner.0 + x, s.corner.1 + row) == WALL), "copy at {:?}", s.corner);
+    }
+    let p = w.chars[c].pos;
+    assert!(!blocked(w.terrain.at(p)), "stepped out of the wall");
+    assert!(((p.y >> FX_SHIFT) - (s0.corner.1 + row)).abs() <= 3, "to a tile close by");
+    // Refused, nothing changes: a wall over a camp, another size.
+    if let Some(&(cx, cy)) = old.camps.first() {
+        assert!(lw_kernel::layout::edit_place(&d, &format!("tile wall corner {cx} {cy} 1 1")).is_err());
+    }
+    let mut big = d.clone();
+    big.w += 1;
+    big.cells = vec![lw_kernel::terrain::POI_KEEP; big.w as usize * big.h as usize];
+    let ver = w.places_ver;
+    assert!(w.set_place(def, big).is_err());
+    assert_eq!(w.places_ver, ver);
+    // A realm made new has the changed place at its copies.
+    let seed0 = w.terrain.realm_seeds[0];
+    w.close_realm(0);
+    assert_ne!(w.terrain.realm_seeds[0], seed0, "realm 0 was made new");
+    let fresh: Vec<_> = w.terrain.pois.iter().copied().filter(|s| s.def == def && s.realm == 0).collect();
+    assert!(!fresh.is_empty(), "the new realm has copies of the place");
+    for s in &fresh {
+        assert!((0..old.w as i32).all(|x| w.terrain.tile(s.corner.0 + x, s.corner.1 + row) == WALL), "new copy at {:?}", s.corner);
+    }
+    // Put back: the pack's place at every copy again.
+    w.set_place(def, old.clone()).unwrap();
+    for s in w.terrain.pois.iter().filter(|s| s.def == def) {
+        assert!((0..old.w as i32).all(|x| (old.cell(x, row) == lw_kernel::terrain::POI_KEEP) || w.terrain.tile(s.corner.0 + x, s.corner.1 + row) == old.cell(x, row)));
+    }
+}

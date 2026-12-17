@@ -5867,3 +5867,48 @@ tools/persist-suite.sh PASSED on the second run. Its first run refused 4 bot log
 60-bot load against main c5a08aa (before protocol 132) and this build. c5a08aa refused 4 in 3 of
 5 runs too; tick mean c5a08aa 3.3/5.5/6.5/7.6/7.5 ms, this build 7.0/2.8/7.3/5.0/4.0 ms. The
 login load guard (`LOGIN_LOAD_PCT`) trips on this container's load, not on the bigger map.
+
+## 2026-12-17: Realm editing (EDIT-009, protocol 134)
+
+Fourth and last item of Austin's 08:43 UTC priority 3. Realm editing is done per realm place
+(the prefabs the generator scatters: gas station, camps, bunkers), as the design doc planned
+("per dungeon id (and per realm prefab)"): a realm itself is new on every opening, so a place is
+what an edit can stick to.
+
+- Shared: `Terrain::poi_under` keeps the ground under each copy before the place went down
+  (`Island::under`, from `place_pois`); `site_of_tile`; `relay_place(def, &PoiDef)` lays a
+  place again at every copy in every realm (keep cells get their old ground back) and returns
+  the changed tiles. `POI_LEGEND` gains `o p n a l x u` so every palette ground can be written
+  in a place's rows (the offline editor's Places brush list grows with it).
+  `layout::edit_place` takes `tile <kind|keep> corner x y w h` only, clipped to the place; a
+  wall over a camp is refused and a camp's tile is never repainted (rows mark camps, so their
+  ground would not survive the file). `place_json`/`read_place` are the file form.
+- Kernel: `World::places` (from `content.pois`) builds every island; `set_place` (same id and
+  size) relays it, moves anyone or any monster (and its home) off newly shut tiles to the
+  nearest open tile in the same realm, bumps `places_ver`. `take_island` relays places after
+  installing an island built on the side, in case one changed meanwhile.
+- Server: out in a realm the admin layout ops act on the place the admin stands in
+  (`place_request`): edit, undo (last), save to `<accounts>/places/<id>.json` with backups,
+  revert (0: the save; 1: the save before, then the pack's). `load_places` at start (wrong id
+  or size skipped and printed). `S_PLACE` (0x2C) sends every place changed this run to each
+  player on arrival and when `places_ver` moves.
+- Client: `Game::places` (islands built from them, relaid after an island arrives),
+  `place_here`; the editor's place palette (Walls and Ground, brush 1/3/5, Props/Spawn greyed);
+  the admin panel's button now works in places and in the Abyss. **EDIT-008 fix**: batch 2 left
+  the button greyed out in the Abyss (its check still refused legendary dungeons; my Abyss shot
+  used the headless `dungeon;` path, which skips the button). Headless `--admin-do "place;..."`.
+- Server `Store::load` no longer skipped a saved Abyss layout at start (it still refused
+  legendary dungeons); test added.
+
+Tests: shared `an_edited_place_is_laid_again_at_every_copy`,
+`place_edits_paint_inside_the_place_and_keep_camps_open`; kernel
+`a_realm_place_changes_at_every_copy_and_in_new_realms`; server
+`realm_places_edit_undo_save_load_and_revert` and the Abyss load in
+`saves_back_up_and_revert_walks_back`. Real server (seed 77, 20 seats, `LOTL_LANDING` on a
+gas station): the admin walled a row and painted lava, saved; restart printed `live realm
+places: 1 (gas-station)`; an unsaved wall row reached the admin's screen live; a second
+non-admin account drew all of it (project files `edit-009/`).
+Limits: walls and ground only (no props or spawns in places); a place keeps its size and camps;
+realm terrain outside places (biomes, roads, rivers) is not editable. To ship a live place,
+copy its rows into `world.json`. No save change.
+

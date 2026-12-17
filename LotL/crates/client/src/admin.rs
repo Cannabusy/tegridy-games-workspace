@@ -643,14 +643,17 @@ impl Admin {
             Tab::Server => {
                 let (sx, sw) = (x + crate::ui::PAD, w - 2 * crate::ui::PAD);
                 let mut sy = top;
-                // The live dungeon editor: only inside a dungeon it can change (not the Abyss).
-                let here = g.dungeon.filter(|_| g.carved().is_some()).filter(|&k| !g.content.dungeon(k).legendary);
-                let label = match here {
-                    Some(k) => format!("Dungeon layout: {}", g.content.dungeon(k).name),
-                    None => "Dungeon layout (stand in a dungeon to edit it)".to_string(),
+                // The live layout editor: inside a dungeon or the Abyss (EDIT-008), or in a
+                // place out in a realm (EDIT-009). Never the hideout.
+                let here = g.dungeon.filter(|_| g.carved().is_some()).filter(|_| !g.map.in_hideout(g.pos));
+                let place = g.place_here().map(|i| g.places[g.map.pois[i].def as usize].name.clone());
+                let label = match (here, &place) {
+                    (Some(k), _) => format!("Layout: {}", g.content.dungeon(k).name),
+                    (None, Some(name)) => format!("Layout: {name}"),
+                    (None, None) => "Layout (stand in a dungeon or a realm place)".to_string(),
                 };
                 c.text(small, sx, sy + 4, &clip_text(small, &label, sw - 100), MUTE);
-                if button(c, small, ev, sx + sw - 90, sy, 90, 26, "Edit layout", here.is_some()) {
+                if button(c, small, ev, sx + sw - 90, sy, 90, 26, "Edit layout", here.is_some() || place.is_some()) {
                     self.layout_start = true;
                     self.open = false;
                 }

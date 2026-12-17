@@ -1329,6 +1329,12 @@ pub struct World {
     /// on whenever it changes. Clients inside are sent it (`S_LAYOUT`): they lay the same.
     pub slot_layout: Vec<Option<lw_shared::layout::Overlay>>,
     pub slot_layout_ver: Vec<u32>,
+    /// The realm prefabs (places) new islands are built with: the content pack's, with the
+    /// ones admins edited live (EDIT-009) in their place. Set through `set_place`.
+    pub places: Vec<terrain::PoiDef>,
+    /// Moves on whenever a place is edited live: the server sends the edited places to
+    /// everyone (`S_PLACE`), and clients lay them as the server did.
+    pub places_ver: u32,
     pub sites: Vec<Site>,
     pub chars: Vec<Character>,
     pub camps: Vec<Camp>,
@@ -1730,6 +1736,7 @@ impl World {
             (seeds[k], made[k]) = (terrain::realm_seed_n(cfg.seed, k, n), n + 1);
         }
         let terrain = Terrain::generate_with(cfg.seed, seeds, cfg.side_tiles, &content.pois);
+        let places = content.pois.clone();
         let side = tiles(terrain.side);
         let town = terrain.lobby();
 
@@ -1801,6 +1808,8 @@ impl World {
             slot_layout: vec![None; instances.len()],
             slot_layout_ver: vec![0; instances.len()],
             layouts: Vec::new(),
+            places,
+            places_ver: 0,
             instances,
             sites,
             chars: Vec::new(),
@@ -5049,6 +5058,54 @@ impl World {
         Ok(())
     }
 
+    /// An admin's live edit to realm prefab `def` (EDIT-009): it is laid again at every site of
+    /// it in every realm at once, and every new island is built with it. Must keep the
+    /// prefab's id and size (sites are placed by size). Anyone a new wall covers steps out to
+    /// the nearest open tile. Refused, changing nothing, otherwise.
+    pub fn set_place(&mut self, def: u8, d: terrain::PoiDef) -> Result<(), String> {
+        let old = self.places.get(def as usize).ok_or("no such place")?;
+        if old.id != d.id || (old.w, old.h) != (d.w, d.h) || d.cells.len() != d.w as usize * d.h as usize {
+            return Err("a place keeps its size".into());
+        }
+        if *old == d {
+            return Ok(());
+        }
+        self.places[def as usize] = d;
+        let changed = self.terrain.relay_place(def, &self.places[def as usize]);
+        // Out of new walls: everyone and everything standing on a tile that just closed.
+        let shut: std::collections::HashSet<(i32, i32)> = changed.into_iter().filter(|&(x, y)| terrain::blocked(self.terrain.tile(x, y))).collect();
+        if !shut.is_empty() {
+            let terrain = &self.terrain;
+            let out = |p: V2| -> Option<V2> {
+                let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
+                if !shut.contains(&(x, y)) {
+                    return None;
+                }
+                (1..40i32).find_map(|r| {
+                    (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (dx, dy))).filter(|&(dx, dy)| dx.abs().max(dy.abs()) == r).find_map(|(dx, dy)| {
+                        let (qx, qy) = (x + dx, y + dy);
+                        (!terrain::blocked(terrain.tile(qx, qy)) && terrain.realm_of_tile(qx, qy) == terrain.realm_of_tile(x, y)).then(|| V2::new((qx << FX_SHIFT) + ONE / 2, (qy << FX_SHIFT) + ONE / 2))
+                    })
+                })
+            };
+            for c in self.chars.iter_mut() {
+                if let Some(q) = out(c.pos) {
+                    c.pos = q;
+                }
+            }
+            for m in self.monsters.iter_mut() {
+                if let Some(q) = out(m.pos) {
+                    m.pos = q;
+                }
+                if let Some(q) = out(m.home) {
+                    m.home = q;
+                }
+            }
+        }
+        self.places_ver = self.places_ver.wrapping_add(1);
+        Ok(())
+    }
+
     /// Wake a free pocket as a fresh instance of dungeon `kind`, with no way in yet. Fails
     /// when no more than `reserve` pockets are free.
     /// The legendary dungeon always goes to the Abyss's great pocket, everything else to the
@@ -5454,12 +5511,12 @@ impl World {
         self.realm_made[k] = n + 1;
         let (tx, rx) = std::sync::mpsc::channel();
         if self.regen_async {
-            let content = self.content.clone();
+            let places = self.places.clone();
             std::thread::spawn(move || {
-                let _ = tx.send(Terrain::island(seed, island, &content.pois));
+                let _ = tx.send(Terrain::island(seed, island, &places));
             });
         } else {
-            let _ = tx.send(Terrain::island(seed, island, &self.content.pois));
+            let _ = tx.send(Terrain::island(seed, island, &self.places));
         }
         self.realm_next[k] = Some(rx);
         self.take_island(k, !self.regen_async);
@@ -5475,11 +5532,18 @@ impl World {
             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                 // The builder died: build it here rather than leave the realm shut for good.
                 let seed = terrain::realm_seed_n(self.cfg.seed, k, self.realm_made[k] - 1); // the one that was lost
-                Terrain::island(seed, self.cfg.side_tiles, &self.content.pois)
+                Terrain::island(seed, self.cfg.side_tiles, &self.places)
             }
         };
         self.realm_next[k] = None;
         self.terrain.install(k, isl);
+        // A place an admin changed while the island was built on the side: lay it as it is now
+        // (EDIT-009). The realm is not open yet, so nobody stands in it.
+        if self.places_ver != 0 {
+            for i in 0..self.places.len() {
+                self.terrain.relay_place(i as u8, &self.places[i]);
+            }
+        }
         let (c, m, s) = realm_stock(&self.terrain, k, &self.cfg, &self.content, self.tune.get(tn::ROAMERS));
         let content = self.content.clone();
         let old = self.realm_blocks[k];

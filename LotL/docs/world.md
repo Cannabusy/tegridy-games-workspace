@@ -225,6 +225,23 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   keeps the gates the stage bosses have opened (`World::relay_layout`; clients reopen them
   from the realm state, `Game::reopen_gates`). The offline lotl-editor tab still lists
   ordinary dungeons only.
+- **Realm places** (EDIT-009, protocol 134, 2026-12-17): the prefab places the realm
+  generator scatters (gas station, camps, bunkers: `world.json` `pois`) are edited live too.
+  An admin standing in one out in a realm presses Admin > Server > Edit layout; the palette
+  reads "Place: <name>" and has **Walls** (left wall, right the realm's own ground) and
+  **Ground** (left the chosen kind, right the realm's own ground), brush 1/3/5, with Undo, Save,
+  Revert. A change is to the place itself, so it lands at once at every copy of it in every
+  realm and in every realm made new afterwards (`World::set_place`, `Terrain::relay_place`; a
+  cell set to keep gets back the ground that was there before the place went down,
+  `Terrain::poi_under`). Edits are `tile <kind|keep> corner x y w h` from the place's corner,
+  clipped to it (`layout::edit_place`); a wall over a monster camp is refused and a camp's own
+  tile is never repainted. Anyone a new wall covers steps out to the nearest open tile. Save
+  writes `<accounts>/places/<id>.json` (`{"id", "rows"}` in the place's legend, backups in
+  `places/backup/`), loaded over the pack's at the next start; Revert (arg 1) walks back
+  through the saves to the pack's. Players are sent each changed place (`S_PLACE`) on arrival
+  and when it changes. Props and spawns are not part of a place (Props/Spawn greyed out). To
+  ship one, copy its rows into `world.json`. Headless: `--say /admin --admin-do
+  "place;27:0:tile wall corner 1 4 9 1;29:0:"` (with `LOTL_LANDING=x,y` on a place).
 - **Editing overlays** (EDIT-003, 2026-12-16): `lotl-editor`, Dungeons tab. The stage shows
   the dungeon's map for a preview seed (carved as the server carves it) with its overlay laid
   on: entrance, boss, numbered spawns and the residents' way through marked, edited tiles

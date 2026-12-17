@@ -39,7 +39,9 @@ pub use trade::*;
 /// props may `block` (the tile is laid as rock, `Pocket::solid`).
 /// Protocol 133 (EDIT-008): the Abyss takes a layout (`S_LAYOUT` for an Abyss slot, edit
 /// lines with `home-N` and `spawn N` past 11, offsets to 255 tiles).
-pub const PROTOCOL: u8 = 133;
+/// Protocol 134 (EDIT-009): `S_PLACE`, a realm place (prefab) an admin changed live; the
+/// admin layout ops work on the place the admin stands in out in a realm.
+pub const PROTOCOL: u8 = 134;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 
@@ -179,6 +181,27 @@ pub fn decode_layout(b: &[u8]) -> Option<(u8, u32, String, Vec<String>)> {
     let mut lines = text.split('\n');
     let id = lines.next()?.to_string();
     Some((b[1], u32::from_le_bytes([b[2], b[3], b[4], b[5]]), id, lines.filter(|l| !l.is_empty()).map(str::to_string).collect()))
+}
+
+/// A realm place (prefab) whose cells are not the content pack's (EDIT-009): `S_PLACE, def u8`,
+/// then its rows (`terrain::PoiDef::rows`) as lines of text. Sent on arrival and whenever an
+/// admin changes one; the client lays it again at every site and builds new islands with it.
+pub const S_PLACE: u8 = 0x2C;
+
+/// `S_PLACE`'s bytes.
+pub fn encode_place(def: u8, rows: &[String]) -> Vec<u8> {
+    let mut b = vec![S_PLACE, def];
+    b.extend_from_slice(rows.join("\n").as_bytes());
+    b
+}
+
+/// Read `S_PLACE`: the place's index and its rows.
+pub fn decode_place(b: &[u8]) -> Option<(u8, Vec<String>)> {
+    if b.len() < 2 || b[0] != S_PLACE {
+        return None;
+    }
+    let text = std::str::from_utf8(&b[2..]).ok()?;
+    Some((b[1], text.split('\n').map(str::to_string).collect()))
 }
 
 pub const REFUSED_FULL: u8 = 1;

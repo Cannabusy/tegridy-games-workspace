@@ -191,7 +191,7 @@ pub struct PoiDef {
 pub const POI_KEEP: u8 = 255;
 pub const POI_MAX_SIDE: u8 = 40;
 /// How a prefab's rows are written: one character a tile. `M` is a camp on dirt.
-pub const POI_LEGEND: [(char, u8); 11] = [
+pub const POI_LEGEND: [(char, u8); 18] = [
     ('.', POI_KEEP),
     ('#', WALL),
     ('=', ROAD),
@@ -203,6 +203,14 @@ pub const POI_LEGEND: [(char, u8); 11] = [
     ('w', SHALLOW),
     ('r', ROCK),
     ('M', DIRT),
+    // Added for live place editing (EDIT-009): every ground the dungeon palette has.
+    ('o', FLOOR),
+    ('p', SWAMP),
+    ('n', SNOW),
+    ('a', ASH),
+    ('l', LAVA),
+    ('x', CURSED),
+    ('u', RUBBLE),
 ];
 
 impl PoiDef {
@@ -378,6 +386,8 @@ pub struct Terrain {
     pub pocket_grids: Vec<Grid>,
     pub pockets: Vec<Pocket>,
     pub pois: Vec<PoiSite>,
+    /// The ground under each of `pois` before its prefab was laid (`Island::under`).
+    pub poi_under: Vec<Vec<u8>>,
     /// Boss lairs out in the realm.
     pub lairs: Vec<Lair>,
     /// Waystones, each realm's in the order its generator placed them (that order is the
@@ -404,6 +414,9 @@ pub struct Island {
     pub tiles: Vec<u8>,
     pub zones: Vec<u8>,
     pub pois: Vec<PoiSite>,
+    /// The ground under each site before its prefab was laid (`w * h`, row by row), so a
+    /// prefab edited live can be laid again where it stands (EDIT-009).
+    pub under: Vec<Vec<u8>>,
     pub lairs: Vec<Lair>,
     pub waystones: Vec<Waystone>,
 }
@@ -532,8 +545,12 @@ impl Terrain {
         debug_assert_eq!(isl.tiles.len(), n * n);
         self.realm_grids[k] = Grid { x0: ox, y0: oy, w: self.island, h: self.island, tiles: isl.tiles };
         self.zones[k * n * n..(k + 1) * n * n].copy_from_slice(&isl.zones);
+        let keep: Vec<bool> = self.pois.iter().map(|p| p.realm as usize != k).collect();
+        let mut i = 0;
+        self.poi_under.retain(|_| (keep[i], i += 1).0);
         self.pois.retain(|p| p.realm as usize != k);
         self.pois.extend(isl.pois.into_iter().map(|s| PoiSite { corner: (s.corner.0 + ox, s.corner.1 + oy), realm: k as u8, ..s }));
+        self.poi_under.extend(isl.under);
         self.lairs.retain(|l| l.realm as usize != k);
         self.lairs.extend(isl.lairs.into_iter().map(|l| Lair { corner: (l.corner.0 + ox, l.corner.1 + oy), realm: k as u8, ..l }));
         self.waystones.retain(|w| w.realm as usize != k);
@@ -604,8 +621,8 @@ impl Terrain {
                 map[(y * total + x) as usize] = tile;
             }
         }
-        let (pois, lairs, waystones) = place_pois(&mut map, seed, island, total, pois, &zones);
-        Island { seed, tiles: map, zones, pois, lairs, waystones }
+        let (pois, under, lairs, waystones) = place_pois(&mut map, seed, island, total, pois, &zones);
+        Island { seed, tiles: map, zones, pois, under, lairs, waystones }
     }
 
     fn finish(seed: u64, island: i32, zones: Vec<u8>, pois: Vec<PoiSite>, lairs: Vec<Lair>) -> Terrain {
@@ -621,7 +638,7 @@ impl Terrain {
                 Grid::new(ox, oy, island, island, OCEAN)
             })
             .collect();
-        let mut terrain = Terrain { seed, side: total, island, realm_grids, lobby_grid: Grid::new(0, 0, 0, 0, OCEAN), pocket_grids: Vec::new(), pockets: Vec::new(), pois, lairs, waystones: Vec::new(), zones, scorch: scorch_radius(island), abyss_rows, columns, realm_seeds: [0; REALMS] };
+        let mut terrain = Terrain { seed, side: total, island, realm_grids, lobby_grid: Grid::new(0, 0, 0, 0, OCEAN), pocket_grids: Vec::new(), pockets: Vec::new(), pois, poi_under: Vec::new(), lairs, waystones: Vec::new(), zones, scorch: scorch_radius(island), abyss_rows, columns, realm_seeds: [0; REALMS] };
         // Pocket Dim: a marble platform in its own square, ringed by sea. Only the platform's
         // square is stored.
         let l = terrain.lobby();
@@ -1163,6 +1180,35 @@ impl Terrain {
     }
 
     /// The point of interest this spot is inside, if any.
+    /// The site (index into `pois`) whose prefab covers tile (x, y), if any.
+    pub fn site_of_tile(&self, x: i32, y: i32, defs: &[PoiDef]) -> Option<usize> {
+        self.pois.iter().position(|s| defs.get(s.def as usize).is_some_and(|d| x >= s.corner.0 && y >= s.corner.1 && x < s.corner.0 + d.w as i32 && y < s.corner.1 + d.h as i32))
+    }
+
+    /// Lay prefab `def` (edited live, the same size as before) again at every site of it in
+    /// every realm: its cells, or the ground that was there where a cell keeps the ground.
+    /// The tiles changed, as (x, y).
+    pub fn relay_place(&mut self, def: u8, d: &PoiDef) -> Vec<(i32, i32)> {
+        let mut changed = Vec::new();
+        for i in 0..self.pois.len() {
+            let s = self.pois[i];
+            let Some(under) = self.poi_under.get(i).filter(|u| s.def == def && u.len() == d.w as usize * d.h as usize) else { continue };
+            let under = under.clone();
+            for y in 0..d.h as i32 {
+                for x in 0..d.w as i32 {
+                    let k = (y * d.w as i32 + x) as usize;
+                    let t = if d.cells[k] == POI_KEEP { under[k] } else { d.cells[k] };
+                    let (mx, my) = (s.corner.0 + x, s.corner.1 + y);
+                    if self.realm_of_tile(mx, my) == Some(s.realm as usize) && self.tile(mx, my) != t {
+                        self.set_tile(mx, my, t);
+                        changed.push((mx, my));
+                    }
+                }
+            }
+        }
+        changed
+    }
+
     pub fn poi_at<'a>(&self, p: V2, defs: &'a [PoiDef]) -> Option<&'a PoiDef> {
         let (x, y) = (p.x >> FX_SHIFT, p.y >> FX_SHIFT);
         self.pois.iter().find_map(|s| {
@@ -1228,7 +1274,8 @@ impl Terrain {
 /// Place the points of interest and boss lairs, join them to the middle with roads, dig the
 /// Wilderness Ditch, stamp the prefabs and lairs, and scatter ruined walls over the open land.
 /// Integers only, like the rest of generation.
-fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef], zones: &[u8]) -> (Vec<PoiSite>, Vec<Lair>, Vec<Waystone>) {
+#[allow(clippy::type_complexity)]
+fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef], zones: &[u8]) -> (Vec<PoiSite>, Vec<Vec<u8>>, Vec<Lair>, Vec<Waystone>) {
     let mid = island / 2;
     let dist = |x: i32, y: i32| (((x - mid) * (x - mid) + (y - mid) * (y - mid)) as u32).isqrt() as i32;
     let scorch = scorch_radius(island) >> FX_SHIFT;
@@ -1331,18 +1378,24 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
         joined.push((bx, by));
     }
 
-    // The prefabs themselves, over everything. Their walls stand as raised walls.
+    // The prefabs themselves, over everything. Their walls stand as raised walls. The ground
+    // under each is kept, for laying a prefab edited live again (EDIT-009).
+    let mut under = Vec::with_capacity(sites.len());
     for s in &sites {
         let def = &defs[s.def as usize];
+        let mut was = Vec::with_capacity(def.w as usize * def.h as usize);
         for y in 0..def.h as i32 {
             for x in 0..def.w as i32 {
                 let t = def.cell(x, y);
                 let (mx, my) = (s.corner.0 + x, s.corner.1 + y);
-                if t != POI_KEEP && mx >= 0 && my >= 0 && mx < island && my < island {
+                let inside = mx >= 0 && my >= 0 && mx < island && my < island;
+                was.push(if inside { map[(my * total + mx) as usize] } else { OCEAN });
+                if t != POI_KEEP && inside {
                     map[(my * total + mx) as usize] = t;
                 }
             }
         }
+        under.push(was);
     }
 
     // The lairs: a wall all round with a wide doorway in two to four sides, ground of the
@@ -1435,7 +1488,7 @@ fn place_pois(map: &mut [u8], seed: u64, island: i32, total: i32, defs: &[PoiDef
             }
         }
     }
-    (sites, lairs, waystones)
+    (sites, under, lairs, waystones)
 }
 
 /// Integer step from (x, y) by `r` tiles at `angle`.
@@ -1587,6 +1640,66 @@ mod tests {
             at = move_step(at, Some(at.angle_to(to)), ONE / 4, a);
         }
         panic!("stuck at {:?} on the way from {:?} to {:?}", (at.x >> FX_SHIFT, at.y >> FX_SHIFT), p.entrance, p.boss);
+    }
+
+    /// A realm place edited live (EDIT-009) is laid again at every copy of it in every realm,
+    /// only inside its own square; a cell that keeps the ground gets back the ground that was
+    /// there before the place went down; and a new island built with the edit is the same.
+    #[test]
+    fn an_edited_place_is_laid_again_at_every_copy() {
+        let pois = crate::content::Content::shipped().pois;
+        let mut a = Terrain::generate(42, 960, &pois);
+        let def = (0..pois.len()).max_by_key(|&i| a.pois.iter().filter(|s| s.def as usize == i).count()).unwrap() as u8;
+        let sites: Vec<PoiSite> = a.pois.iter().copied().filter(|s| s.def == def).collect();
+        assert!(sites.len() >= 2, "a place with several copies");
+        let before = a.clone();
+        let mut d = pois[def as usize].clone();
+        // A wall along the top row, and the rest of the place given back to the ground.
+        for x in 0..d.w as usize {
+            d.cells[x] = WALL;
+        }
+        for c in d.cells[d.w as usize..].iter_mut() {
+            *c = POI_KEEP;
+        }
+        d.camps.retain(|&(_, y)| y > 0);
+        let changed = a.relay_place(def, &d);
+        assert!(!changed.is_empty());
+        for s in &sites {
+            let i = a.pois.iter().position(|q| q.corner == s.corner).unwrap();
+            for y in 0..d.h as i32 {
+                for x in 0..d.w as i32 {
+                    let (tx, ty) = (s.corner.0 + x, s.corner.1 + y);
+                    let want = if y == 0 { WALL } else { a.poi_under[i][(y * d.w as i32 + x) as usize] };
+                    assert_eq!(a.tile(tx, ty), want, "site {:?} cell {x},{y}", s.corner);
+                }
+            }
+        }
+        // Nothing outside the copies moved.
+        for &(x, y) in &changed {
+            assert!(sites.iter().any(|s| x >= s.corner.0 && y >= s.corner.1 && x < s.corner.0 + d.w as i32 && y < s.corner.1 + d.h as i32));
+            assert_eq!(a.site_of_tile(x, y, &pois).map(|i| a.pois[i].def), Some(def));
+        }
+        // Laying the pack's place again puts every tile back.
+        let mut back = a.clone();
+        back.relay_place(def, &pois[def as usize]);
+        for s in &sites {
+            for y in 0..d.h as i32 {
+                for x in 0..d.w as i32 {
+                    assert_eq!(back.tile(s.corner.0 + x, s.corner.1 + y), before.tile(s.corner.0 + x, s.corner.1 + y));
+                }
+            }
+        }
+        // A realm built new with the edit has it at its copies too.
+        let mut edited = pois.clone();
+        edited[def as usize] = d.clone();
+        let isl = Terrain::island(a.realm_seeds[0], a.island, &edited);
+        let mut fresh = a.clone();
+        fresh.install(0, isl);
+        for s in fresh.pois.iter().filter(|s| s.def == def && s.realm == 0) {
+            for x in 0..d.w as i32 {
+                assert_eq!(fresh.tile(s.corner.0 + x, s.corner.1), WALL);
+            }
+        }
     }
 
     /// On a full-sized map each realm's Abyss is one great pocket in three stages: arenas

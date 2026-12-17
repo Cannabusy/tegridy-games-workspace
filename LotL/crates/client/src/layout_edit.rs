@@ -7,6 +7,10 @@
 //! Every action is an admin request (`AD_LAYOUT_*`): the server checks the account and the
 //! edit, lays it for everyone inside and sends the layout back (`S_LAYOUT`); its answer is
 //! shown on the palette. Nothing here changes the map by itself.
+//!
+//! Out in a realm, standing in a place (a prefab: a camp, a ruin, EDIT-009), the same palette
+//! edits that place at every copy of it in every realm, and every new realm. There only Walls
+//! and Ground work: left builds or paints, right puts the realm's own ground back.
 
 use crate::assets::Art;
 use crate::game::Game;
@@ -60,10 +64,15 @@ impl LayoutEdit {
         if !self.on {
             return (out, false);
         }
-        // Only inside a dungeon the server has told us about.
+        // Only inside a dungeon the server has told us about, or in a realm place.
         let Some(((slot, seed), kind)) = g.carved().zip(g.dungeon) else {
-            self.on = false;
-            return (out, false);
+            return match g.place_here() {
+                Some(site) => self.place_frame(c, art, g, ev, view, view_w, busy, now, site),
+                None => {
+                    self.on = false;
+                    (out, false)
+                }
+            };
         };
         let style = g.content.dungeon(kind).style;
         if self.base.as_ref().is_none_or(|(k, _)| *k != (slot, seed)) {
@@ -232,6 +241,117 @@ impl LayoutEdit {
         if let Some(e) = edit {
             out.push(req(AD_LAYOUT_EDIT, 0, &e.to_line()));
         }
+        (out, false)
+    }
+
+    /// The palette and clicks in a realm place (EDIT-009): Walls and Ground, in tiles from the
+    /// place's corner (`tile <kind|keep> corner x y w h`).
+    fn place_frame(&mut self, c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view: &View, view_w: i32, busy: bool, now: f64, site: usize) -> (Vec<AdminReq>, bool) {
+        let mut out = Vec::new();
+        let s = g.map.pois[site];
+        let Some(d) = g.places.get(s.def as usize) else { return (out, false) };
+        let (pw, ph) = (d.w as i32, d.h as i32);
+        let (px, py) = s.corner;
+        if self.tool != WALLS && self.tool != GROUND {
+            (self.tool, self.home) = (WALLS, None);
+        }
+        let small = &art.small;
+        let (w, h) = (880.min(view_w - 16), 66);
+        let (x, y) = ((view_w - w) / 2, 8);
+        c.shade(x, y, w, h, PANEL, 235);
+        c.outline(x, y, w, h, ACCENT);
+        let over = inside(ev, x, y, w, h);
+        c.text(small, x + 10, y + 8, &clip_text(small, &format!("Place: {}", d.name), 200), FROST);
+        let mut bx = x + 10;
+        let by = y + 32;
+        for (i, t) in TOOLS.iter().enumerate() {
+            // Props and spawns belong to dungeons; a place has only its tiles.
+            let can = i == WALLS || i == GROUND;
+            if toggle(c, small, ev, bx, by, 62, 26, t, self.tool == i, can) && can {
+                self.tool = i;
+            }
+            bx += 66;
+        }
+        bx += 6;
+        if self.tool == GROUND {
+            let n = KINDS.len();
+            if button(c, small, ev, bx, by, 26, 26, "<", true) {
+                self.kind = (self.kind + n - 1) % n;
+            }
+            c.text(small, bx + 32, by + 5, &clip_text(small, KINDS[self.kind % n].0, 130), SOFT);
+            if button(c, small, ev, bx + 166, by, 26, 26, ">", true) {
+                self.kind = (self.kind + 1) % n;
+            }
+        }
+        bx += 198;
+        let sz = SIZES[self.size % SIZES.len()];
+        if button(c, small, ev, bx, by, 54, 26, &format!("{sz}x{sz}"), true) {
+            self.size = (self.size + 1) % SIZES.len();
+        }
+        let mut rx = x + w - 10;
+        for (label, k) in [("Exit", 0), ("Revert", 1), ("Save", 2), ("Undo", 3)] {
+            rx -= 58;
+            if button(c, small, ev, rx, by, 58, 26, label, true) {
+                match k {
+                    0 => self.on = false,
+                    1 => out.push(req(AD_LAYOUT_REVERT, 0, "")),
+                    2 => out.push(req(AD_LAYOUT_SAVE, 0, "")),
+                    _ => out.push(req(AD_LAYOUT_UNDO, LAYOUT_LAST, "")),
+                }
+            }
+            rx -= 4;
+        }
+        let answer = g.chat.iter().rev().take(8).find(|l| l.kind == lw_protocol::chat::KIND_NOTICE && l.text.starts_with("Layout") && now - l.at < 8.0);
+        let (hint, col) = match answer {
+            Some(l) => (l.text.as_str(), if l.text.contains("saved") || l.text.contains("back") { ACCENT } else { EMBER }),
+            None => (if self.tool == WALLS { "Every copy of this place: Left build wall   Right realm ground" } else { "Every copy of this place: Left paint   Right realm ground" }, MUTE),
+        };
+        c.text(small, x + 220, y + 8, &clip_text(small, hint, w - 230), col);
+        // The place's outline, so its edge is plain.
+        let pts = [(0, 0), (pw, 0), (pw, ph), (0, ph)].map(|(cx, cy)| view.at((px + cx) as f32, (py + cy) as f32));
+        for k in 0..4 {
+            let (a, b) = (pts[k], pts[(k + 1) % 4]);
+            let steps = ((b.0 - a.0).abs().max((b.1 - a.1).abs()) as i32).max(1);
+            for i in (0..=steps).step_by(6) {
+                let t = i as f32 / steps as f32;
+                c.fill((a.0 + (b.0 - a.0) * t) as i32, (a.1 + (b.1 - a.1) * t) as i32, 2, 2, FROST);
+            }
+        }
+        if over || busy {
+            self.last = None;
+            return (out, over);
+        }
+        let (wx, wy) = view.world(ev.mouse.0 as f32, ev.mouse.1 as f32);
+        let (tx, ty) = (wx.floor() as i32 - px, wy.floor() as i32 - py);
+        if tx < 0 || ty < 0 || tx >= pw || ty >= ph {
+            return (out, false);
+        }
+        let sz = sz as i32;
+        let half = sz / 2;
+        let corners = [(tx - half, ty - half), (tx + half + 1, ty - half), (tx + half + 1, ty + half + 1), (tx - half, ty + half + 1)];
+        let pts: Vec<(f32, f32)> = corners.iter().map(|&(cx, cy)| view.at((px + cx) as f32, (py + cy) as f32)).collect();
+        for k in 0..4 {
+            let (a, b) = (pts[k], pts[(k + 1) % 4]);
+            let steps = ((b.0 - a.0).abs().max((b.1 - a.1).abs()) as i32).max(1);
+            for i in 0..=steps {
+                let t = i as f32 / steps as f32;
+                c.fill((a.0 + (b.0 - a.0) * t) as i32, (a.1 + (b.1 - a.1) * t) as i32, 2, 2, if ev.rmb { EMBER } else { ACCENT });
+            }
+        }
+        let (left, rightb) = (ev.lmb || ev.click, ev.rmb);
+        if (!left && !rightb) || self.last == Some((tx, ty, rightb)) {
+            if !left && !rightb {
+                self.last = None;
+            }
+            return (out, false);
+        }
+        self.last = Some((tx, ty, rightb));
+        let kind = match (self.tool, rightb) {
+            (_, true) => "keep",
+            (WALLS, false) => "wall",
+            _ => KINDS[self.kind % KINDS.len()].0,
+        };
+        out.push(req(AD_LAYOUT_EDIT, 0, &format!("tile {kind} corner {} {} {sz} {sz}", tx - half, ty - half)));
         (out, false)
     }
 }

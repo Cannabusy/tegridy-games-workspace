@@ -12,7 +12,8 @@
 //! `content/layouts/`. Every request is in the admin log (who, what, the answer).
 
 use lw_kernel::content::Content;
-use lw_kernel::layout::{Edit, Overlay};
+use lw_kernel::layout::{place_json, read_place, Edit, Overlay};
+use lw_kernel::terrain::PoiDef;
 use lw_kernel::world::World;
 use std::path::{Path, PathBuf};
 
@@ -24,7 +25,13 @@ pub struct Store {
     /// Each open instance's layouts before its last changes (slot, seed), newest last, for
     /// Undo. Kept in memory only: a restart closes every instance anyway.
     history: std::collections::HashMap<(usize, u32), Vec<Overlay>>,
+    /// Realm places (EDIT-009): `places/<id>.json` beside `layouts/`, and each place's cells
+    /// before its last changes, for Undo.
+    places_dir: PathBuf,
+    place_history: std::collections::HashMap<u8, Vec<PoiDef>>,
 }
+
+pub const PLACES_DIR: &str = "places";
 
 /// How many changes Undo can take back in one instance.
 const UNDO_DEPTH: usize = 200;
@@ -40,7 +47,7 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
 
 impl Store {
     pub fn open(accounts_dir: &Path) -> Store {
-        Store { dir: accounts_dir.join(DIR), history: Default::default() }
+        Store { dir: accounts_dir.join(DIR), history: Default::default(), places_dir: accounts_dir.join(PLACES_DIR), place_history: Default::default() }
     }
 
     fn file(&self, id: &str) -> PathBuf {
@@ -48,7 +55,7 @@ impl Store {
     }
 
     /// Every live layout on disk that fits this content pack. Files that do not (no such
-    /// dungeon, the Abyss, unreadable) are skipped and named in the second list.
+    /// dungeon, unreadable) are skipped and named in the second list.
     pub fn load(&self, content: &Content) -> (Vec<Overlay>, Vec<String>) {
         let (mut ok, mut bad) = (Vec::new(), Vec::new());
         let Ok(rd) = std::fs::read_dir(&self.dir) else { return (ok, bad) };
@@ -57,8 +64,9 @@ impl Store {
         for p in paths {
             let name = p.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string();
             match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Overlay::parse(&t)) {
-                Ok(o) if o.dungeon == name && content.dungeons.iter().any(|d| d.id == o.dungeon && !d.legendary) => ok.push(o),
-                Ok(_) => bad.push(format!("{name}: no ordinary dungeon of that id, or the file is misnamed")),
+                // The Abyss's too (EDIT-008), under its first stage's id.
+                Ok(o) if o.dungeon == name && content.dungeons.iter().any(|d| d.id == o.dungeon) => ok.push(o),
+                Ok(_) => bad.push(format!("{name}: no dungeon of that id, or the file is misnamed")),
                 Err(why) => bad.push(format!("{name}: {why}")),
             }
         }
@@ -109,12 +117,145 @@ impl Store {
     }
 }
 
+impl Store {
+    fn place_file(&self, id: &str) -> PathBuf {
+        self.places_dir.join(format!("{id}.json"))
+    }
+
+    /// Every live place on disk that fits this content pack (index, place). Files that do not
+    /// are skipped and named in the second list.
+    pub fn load_places(&self, content: &Content) -> (Vec<(u8, PoiDef)>, Vec<String>) {
+        let (mut ok, mut bad) = (Vec::new(), Vec::new());
+        let Ok(rd) = std::fs::read_dir(&self.places_dir) else { return (ok, bad) };
+        let mut paths: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+        paths.sort();
+        for p in paths {
+            let name = p.file_stem().and_then(|n| n.to_str()).unwrap_or("").to_string();
+            let Some(i) = content.pois.iter().position(|d| d.id == name) else {
+                bad.push(format!("{name}: no place of that id"));
+                continue;
+            };
+            match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| read_place(&t, &content.pois[i])) {
+                Ok(d) => ok.push((i as u8, d)),
+                Err(why) => bad.push(format!("{name}: {why}")),
+            }
+        }
+        (ok, bad)
+    }
+
+    /// Write `d` as its place's live cells, after backing up the file it replaces.
+    pub fn save_place(&self, d: &PoiDef) -> Result<(), String> {
+        let backups = self.places_dir.join(BACKUP);
+        std::fs::create_dir_all(&backups).map_err(|e| format!("{}: {e}", backups.display()))?;
+        let file = self.place_file(&d.id);
+        if file.exists() {
+            let to = backups.join(format!("{}.{:012}.json", d.id, unix_secs()));
+            std::fs::copy(&file, &to).map_err(|e| format!("backup {}: {e}", to.display()))?;
+        }
+        write_atomic(&file, &place_json(d))
+    }
+
+    /// Put back the save before the last one of place `base` (the newest backup), or with none
+    /// take the live file away (the content pack's place applies again). Returns the place now.
+    pub fn revert_place(&self, base: &PoiDef) -> Result<PoiDef, String> {
+        let backups = self.places_dir.join(BACKUP);
+        let file = self.place_file(&base.id);
+        let prefix = format!("{}.", base.id);
+        let mut saved: Vec<PathBuf> = std::fs::read_dir(&backups)
+            .map(|rd| rd.flatten().map(|e| e.path()).collect::<Vec<_>>())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".json") && !n.ends_with(".replaced.json") && n[prefix.len()..n.len() - 5].bytes().all(|b| b.is_ascii_digit())))
+            .collect();
+        saved.sort();
+        if !file.exists() && saved.is_empty() {
+            return Err("this place has no live save to revert".into());
+        }
+        if file.exists() {
+            std::fs::create_dir_all(&backups).map_err(|e| e.to_string())?;
+            let away = backups.join(format!("{}.{:012}.replaced.json", base.id, unix_secs()));
+            std::fs::rename(&file, &away).map_err(|e| format!("{}: {e}", away.display()))?;
+        }
+        let Some(prev) = saved.pop() else { return Ok(base.clone()) };
+        let text = std::fs::read_to_string(&prev).map_err(|e| e.to_string())?;
+        let d = read_place(&text, base)?;
+        write_atomic(&file, &text)?;
+        std::fs::remove_file(&prev).map_err(|e| e.to_string())?;
+        Ok(d)
+    }
+}
+
+/// An admin's edit request for the realm place (prefab) their character stands in (EDIT-009):
+/// the place changes at every site of it in every realm, and in every new realm.
+fn place_request(world: &mut World, store: &mut Store, def: u8, op: u8, arg: u32, text: &str) -> String {
+    use lw_protocol::admin::*;
+    let now = world.places[def as usize].clone();
+    let base = world.content.pois[def as usize].clone();
+    let name = base.name.clone();
+    let remember = |store: &mut Store, r: Result<String, String>| {
+        if r.is_ok() {
+            let h = store.place_history.entry(def).or_default();
+            h.push(now.clone());
+            if h.len() > UNDO_DEPTH {
+                h.remove(0);
+            }
+        }
+        r
+    };
+    let answer = match op {
+        AD_LAYOUT_EDIT => match lw_kernel::layout::edit_place(&now, text) {
+            Ok(d) => {
+                let r = world.set_place(def, d).map(|_| String::new());
+                remember(store, r)
+            }
+            Err(why) => Err(why),
+        },
+        AD_LAYOUT_UNDO if arg == LAYOUT_LAST => {
+            let Some(prev) = store.place_history.get_mut(&def).and_then(|h| h.pop()) else { return "Layout: nothing to undo.".into() };
+            world.set_place(def, prev).map(|_| String::new())
+        }
+        AD_LAYOUT_UNDO => return String::new(),
+        AD_LAYOUT_SAVE => match store.save_place(&now) {
+            Ok(()) => Ok(format!("Layout saved for {name}: every realm has it now, and every new one.")),
+            Err(why) => Err(format!("not saved: {why}")),
+        },
+        AD_LAYOUT_REVERT if arg == 0 => {
+            let saved = std::fs::read_to_string(store.place_file(&base.id)).ok().and_then(|t| read_place(&t, &base).ok()).unwrap_or(base);
+            let r = world.set_place(def, saved).map(|_| "Layout: back to the saved place.".to_string());
+            remember(store, r)
+        }
+        AD_LAYOUT_REVERT => match store.revert_place(&base) {
+            Ok(d) => {
+                let r = world.set_place(def, d).map(|_| "Layout: put back the save before.".to_string());
+                remember(store, r)
+            }
+            Err(why) => Err(why),
+        },
+        _ => return String::new(),
+    };
+    match answer {
+        Ok(note) => note,
+        Err(why) => format!("Layout: {why}."),
+    }
+}
+
 /// An admin's layout request (`AD_LAYOUT_*`) for the instance their character `ch` stands in.
 /// Returns the note shown to the admin (and kept in the admin log).
 pub fn request(world: &mut World, store: &mut Store, ch: u32, op: u8, arg: u32, text: &str) -> String {
     use lw_protocol::admin::*;
     let Some(c) = world.chars.get(ch as usize) else { return String::new() };
-    let Some(slot) = world.terrain.pocket_at(c.pos).filter(|&s| world.instances.get(s).is_some_and(|i| i.open)) else { return "Layout: stand in a dungeon to edit it.".into() };
+    let Some(slot) = world.terrain.pocket_at(c.pos).filter(|&s| world.instances.get(s).is_some_and(|i| i.open)) else {
+        // Out in a realm: the place (prefab) they stand in, if any (EDIT-009).
+        let (x, y) = (c.pos.x >> lw_kernel::fx::FX_SHIFT, c.pos.y >> lw_kernel::fx::FX_SHIFT);
+        let site = world.terrain.pocket_at(c.pos).is_none().then(|| world.terrain.site_of_tile(x, y, &world.places)).flatten();
+        return match site {
+            Some(i) => {
+                let def = world.terrain.pois[i].def;
+                place_request(world, store, def, op, arg, text)
+            }
+            None => "Layout: stand in a dungeon, the Abyss or a place in a realm to edit it.".into(),
+        };
+    };
     let inst = world.instances[slot];
     // The Abyss too (EDIT-008): its layout goes by its first stage's dungeon.
     let d = world.content.dungeon(inst.dungeon).clone();
@@ -230,6 +371,48 @@ mod tests {
         // A file for no dungeon is skipped and named.
         std::fs::write(dir.join(DIR).join("no-such.json"), r#"{ "dungeon": "no-such", "edits": [] }"#).unwrap();
         assert_eq!(store.load(&content).1.len(), 1);
+        // The Abyss's layout is kept and loaded like any other (EDIT-008).
+        let abyss = content.dungeons.iter().find(|d| d.legendary).unwrap().id.clone();
+        let a = Overlay { dungeon: abyss.clone(), edits: vec![Edit::from_line("tile rubble entrance 2 0 1 1").unwrap()] };
+        store.save(&a).unwrap();
+        assert!(store.load(&content).0.contains(&a), "a saved Abyss layout loads at the next start");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Realm places (EDIT-009): an admin's edits, undo, save, a restart's load, revert.
+    #[test]
+    fn realm_places_edit_undo_save_load_and_revert() {
+        use lw_protocol::admin::*;
+        let dir = std::env::temp_dir().join(format!("lotl-places-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut store = Store::open(&dir);
+        let content = Content::shipped();
+        let mut w = World::new(lw_kernel::config::WorldConfig::for_seats(0x1A70, 0), std::sync::Arc::new(content.clone()));
+        let def = w.terrain.pois.first().expect("a realm place").def;
+        let pack = content.pois[def as usize].clone();
+        let row = (0..pack.h).find(|&y| pack.camps.iter().all(|c| c.1 != y)).unwrap();
+        let wall = format!("tile wall corner 0 {row} 2 1");
+        assert_eq!(place_request(&mut w, &mut store, def, AD_LAYOUT_EDIT, 0, &wall), "");
+        let edited = w.places[def as usize].clone();
+        assert_ne!(edited, pack);
+        assert!(place_request(&mut w, &mut store, def, AD_LAYOUT_EDIT, 0, "prop skull corner 1 1").starts_with("Layout: "), "refusals say why");
+        assert_eq!(place_request(&mut w, &mut store, def, AD_LAYOUT_UNDO, LAYOUT_LAST, ""), "");
+        assert_eq!(w.places[def as usize], pack, "undone");
+        assert_eq!(place_request(&mut w, &mut store, def, AD_LAYOUT_EDIT, 0, &wall), "");
+        assert!(place_request(&mut w, &mut store, def, AD_LAYOUT_SAVE, 0, "").contains("saved"));
+        // A restart: the saved place loads over the pack's.
+        assert_eq!(store.load_places(&content), (vec![(def, edited.clone())], vec![]));
+        // Revert with no save before it: the file goes, the pack's place is back.
+        assert!(place_request(&mut w, &mut store, def, AD_LAYOUT_REVERT, 1, "").contains("back"));
+        assert_eq!(w.places[def as usize], pack);
+        assert!(store.load_places(&content).0.is_empty());
+        // A file of the wrong size, or for no place, is skipped and named.
+        let mut wrong = pack.clone();
+        wrong.set_rows(&["##"]).unwrap();
+        std::fs::write(dir.join(PLACES_DIR).join(format!("{}.json", pack.id)), lw_kernel::layout::place_json(&wrong)).unwrap();
+        std::fs::write(dir.join(PLACES_DIR).join("no-such.json"), "{}").unwrap();
+        let (ok, bad) = store.load_places(&content);
+        assert!(ok.is_empty() && bad.len() == 2, "{bad:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

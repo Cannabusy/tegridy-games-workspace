@@ -229,6 +229,22 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
     }
     h.world.layouts = layouts;
+    // Live realm places (prefabs) saved by admins in game (EDIT-009).
+    let (places, skipped) = layout_store.load_places(&cfg.content);
+    if !places.is_empty() || !skipped.is_empty() {
+        println!("  live realm places: {} ({})", places.len(), places.iter().map(|(_, d)| d.id.as_str()).collect::<Vec<_>>().join(", "));
+        for s in &skipped {
+            println!("    skipped place {s}");
+        }
+    }
+    for (i, d) in places {
+        if let Err(why) = h.world.set_place(i, d) {
+            println!("    skipped place {i}: {why}");
+        }
+    }
+    // Which version of the realm places each player was last sent (`S_PLACE`).
+    let mut place_sent: HashMap<u32, u32> = HashMap::new();
+    let mut places_touched: Vec<usize> = Vec::new();
     // Which layout each player was last sent (`S_LAYOUT`): instance slot, version, seed.
     let mut layout_sent: HashMap<u32, (usize, u32, u32)> = HashMap::new();
     if live.live.tune.changed() + live.live.edits.len() > 0 {
@@ -1085,6 +1101,28 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         layout_sent.insert(o.ch, key);
                         let lines: Vec<String> = lay.edits.iter().map(|e| e.to_line()).collect();
                         out.push((o.ch, lw_protocol::encode_layout(slot as u8, inst.seed, &lay.dungeon, &lines)));
+                    }
+                }
+            }
+            // Twice a second: every realm place an admin changed (EDIT-009), to each player
+            // whose copy is older; on arrival, every place that is not the content pack's.
+            if half {
+                place_sent.retain(|ch, _| online.iter().any(|o| o.ch == *ch));
+                let w = &h.world;
+                // A place an admin ever changed in this run is sent even once it is back to the
+                // pack's, so a player who had the changed one gets the pack's again.
+                for (i, d) in w.places.iter().enumerate() {
+                    if cfg.content.pois.get(i) != Some(d) && !places_touched.contains(&i) {
+                        places_touched.push(i);
+                    }
+                }
+                for o in &online {
+                    if place_sent.get(&o.ch) == Some(&w.places_ver) {
+                        continue;
+                    }
+                    place_sent.insert(o.ch, w.places_ver);
+                    for &i in &places_touched {
+                        out.push((o.ch, lw_protocol::encode_place(i as u8, &w.places[i].rows())));
                     }
                 }
             }

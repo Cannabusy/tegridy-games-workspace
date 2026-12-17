@@ -461,6 +461,65 @@ impl Anchor {
     }
 }
 
+/// A realm place's live cells as a file: `{"id": ..., "rows": [...]}` (EDIT-009).
+pub fn place_json(d: &PoiDef) -> String {
+    let rows = d.rows().into_iter().map(Json::Str).collect();
+    Json::Obj(vec![("id".into(), Json::Str(d.id.clone())), ("rows".into(), Json::Arr(rows))]).write()
+}
+
+/// Read a live place file over the content pack's place of that id: the same size, its
+/// cells and camps from the file.
+pub fn read_place(text: &str, base: &PoiDef) -> Result<PoiDef, String> {
+    let j = Json::parse(text)?;
+    if j.get("id").and_then(Json::str) != Some(base.id.as_str()) {
+        return Err("the file names another place".into());
+    }
+    let rows: Vec<&str> = j.get("rows").ok_or("needs \"rows\"")?.items().iter().filter_map(Json::str).collect();
+    let mut d = base.clone();
+    d.set_rows(&rows)?;
+    if (d.w, d.h) != (base.w, base.h) {
+        return Err(format!("{}x{} is not the place's size ({}x{})", d.w, d.h, base.w, base.h));
+    }
+    Ok(d)
+}
+
+/// EDIT-009: one live edit to a realm prefab (a place the generator scatters), as the admin's
+/// palette sends it: `tile <kind> corner <x> <y> <w> <h>` over the prefab's own cells, from
+/// its corner; kind `keep` gives cells back to the realm's own ground. Only ground and walls
+/// (a place has no props or spawn points of its own). Its camps must stay on open ground.
+pub fn edit_place(d: &PoiDef, line: &str) -> Result<PoiDef, String> {
+    let w: Vec<&str> = line.split_whitespace().collect();
+    if w.first() != Some(&"tile") {
+        return Err("in a realm only walls and ground can be edited".into());
+    }
+    if w.len() != 7 || w[2] != "corner" {
+        return Err("a place edit is tile <kind> corner x y w h".into());
+    }
+    let kind = if w[1] == "keep" { POI_KEEP } else { KINDS.iter().find(|(id, _)| *id == w[1]).map(|(_, k)| *k).ok_or("unknown ground kind")? };
+    let num = |i: usize| w[i].parse::<i32>().ok().filter(|v| (-SPAN..=SPAN).contains(v)).ok_or(format!("word {} must be a number", i + 1));
+    let (x, y, ew, eh) = (num(3)?, num(4)?, num(5)?, num(6)?);
+    let (x0, y0, x1, y1) = (x.max(0), y.max(0), (x + ew - 1).min(d.w as i32 - 1), (y + eh - 1).min(d.h as i32 - 1));
+    if ew < 1 || eh < 1 || x0 > x1 || y0 > y1 {
+        return Err("that is outside the place".into());
+    }
+    let in_edit = |&&(cx, cy): &&(u8, u8)| (x0..=x1).contains(&(cx as i32)) && (y0..=y1).contains(&(cy as i32));
+    if blocked(kind) {
+        if let Some(&(cx, cy)) = d.camps.iter().find(in_edit) {
+            return Err(format!("a camp stands at {cx},{cy}: keep it on open ground"));
+        }
+    }
+    // A camp's own tile stays as it is (the place's rows mark it, not its ground).
+    let mut out = d.clone();
+    for yy in y0..=y1 {
+        for xx in x0..=x1 {
+            if !d.camps.contains(&(xx as u8, yy as u8)) {
+                out.cells[(yy * d.w as i32 + xx) as usize] = kind;
+            }
+        }
+    }
+    Ok(out)
+}
+
 impl Edit {
     /// The edit as one short line (the live editor sends edits this way, one admin request
     /// each): `tile <kind> <from> <x> <y> <w> <h>`, `prop <sprite> <from> <x> <y> [block]`,
@@ -590,6 +649,34 @@ mod tests {
             }
         }
         Base::den(tiles, (20, 35), (20, 5), (0..MINIONS as i32).map(|j| (5 + j * 2, 20)).collect(), vec![(20, 35), (20, 5)])
+    }
+
+    /// A realm place edit (EDIT-009): a rectangle of one kind (or the ground kept), clipped
+    /// to the place; walls never cover a camp; a camp's own tile is left as it is; the result
+    /// survives its file form; anything else is refused.
+    #[test]
+    fn place_edits_paint_inside_the_place_and_keep_camps_open() {
+        let mut d = PoiDef::new("test-place");
+        d.camps = vec![(4, 3)];
+        d.cells[(3 * 9 + 4) as usize] = crate::terrain::DIRT;
+        let e = edit_place(&d, "tile wall corner 0 0 3 2").unwrap();
+        assert!((0..2).all(|y| (0..3).all(|x| e.cell(x, y) == WALL)) && e.cell(3, 0) == crate::terrain::POI_KEEP);
+        // Clipped at the place's edge.
+        let e2 = edit_place(&e, "tile sand corner 7 5 5 5").unwrap();
+        assert_eq!((e2.cell(8, 6), e2.cell(6, 6)), (SAND, crate::terrain::POI_KEEP));
+        assert_eq!(edit_place(&e, "tile keep corner 0 0 1 1").unwrap().cell(0, 0), crate::terrain::POI_KEEP);
+        // Ground painted over a camp leaves the camp's tile; a wall over it is refused.
+        assert_eq!(edit_place(&d, "tile sand corner 3 2 3 3").unwrap().cell(4, 3), crate::terrain::DIRT);
+        assert!(edit_place(&d, "tile wall corner 4 3 1 1").unwrap_err().contains("camp"));
+        for bad in ["prop rock corner 1 1", "tile wall entrance 0 0 1 1", "tile goo corner 0 0 1 1", "tile wall corner 9 0 1 1", "tile wall corner 0 0 0 1"] {
+            assert!(edit_place(&d, bad).is_err(), "{bad}");
+        }
+        // Every ground the palette offers can be written in a place's rows and read back.
+        for (id, _) in KINDS {
+            let e = edit_place(&d, &format!("tile {id} corner 0 0 9 2")).unwrap();
+            assert_eq!(read_place(&place_json(&e), &d), Ok(e), "{id}");
+        }
+        assert!(read_place(&place_json(&d).replace("test-place", "other"), &d).is_err());
     }
 
     #[test]
