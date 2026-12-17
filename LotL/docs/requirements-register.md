@@ -4,8 +4,8 @@ Created 2026-12-16 for §1 of Austin's amendment `docs/DIRECTIVE-AMENDMENT-P121-
 the one checklist of everything Austin has asked for that is still in force, partly built, open,
 deferred or replaced. Baseline checked: `main` 6a56d85 (live build 8bf5ec9, protocol 121). Status
 reconciliation 2026-12-17 (ED-06): against REV-001..068 and the release runs at `main` ce50172;
-**live private build 8fccfc9** (protocol 130, release run 49960907514 dispatched by Austin
-2026-12-17 02:37 UTC, so the UX-105 UI batch REV-067 held back is now live), flags = `deploy/server.args`
+**live private build 8fccfc9** (protocol 130, release run 49960907514 dispatched by the reviewer
+2026-12-17 02:37 UTC on Austin's 02:31 UTC card OK, so the UX-105 UI batch REV-067 held back is now live), flags = `deploy/server.args`
 (SB-01..03 candidates not in it).
 
 ## How to use it

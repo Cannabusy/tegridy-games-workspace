@@ -5736,7 +5736,7 @@ Austin 2026-12-17 08:43 UTC (ED-06). Thread "Finish P0 work and aim assist defau
 - **Register reconciled** against REV-001..068 and the release runs: DR-11, CD-01 and CD-07 Done
   (all their parts carry REV approvals); STAB-013 marked live; summary recounted (P0: 67 Done,
   DOC-001 Partial, CLIENT-007 Deferred); header records the **live build 8fccfc9** (run
-  49960907514, dispatched by Austin 02:37 UTC; it includes the UX-105 UI batch REV-067 had held).
+  49960907514, dispatched 02:37 UTC by the reviewer on Austin's 02:31 UTC card OK (REV-069 correction); it includes the UX-105 UI batch REV-067 had held).
 - **Human testing prep:** [docs/human-playtest-readiness.md](docs/human-playtest-readiness.md):
   build and flags under test, what testers exercise per row, what to collect, gaps (no SSH-free
   log pull; do not upload logs as Actions artifacts since the repo is public; rollback drill

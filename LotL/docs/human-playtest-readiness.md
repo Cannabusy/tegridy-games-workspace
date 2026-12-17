@@ -6,8 +6,8 @@ register (`requirements-register.md`) stays the source of truth for statuses.
 
 ## Build and configuration under test
 
-- **Live private build: 8fccfc9** (protocol 130), release run 49960907514, dispatched by Austin
-  2026-12-17 02:37 UTC. It contains every reviewer-approved batch to REV-068, including the
+- **Live private build: 8fccfc9** (protocol 130), release run 49960907514, dispatched by the
+  reviewer 2026-12-17 02:37 UTC on Austin's 02:31 UTC card OK. It contains every reviewer-approved batch to REV-068, including the
   UX-105 window polish (06888aa..e05976f) that REV-067 had held back.
 - **Active flags** (`deploy/server.args`): `--rarity-b --egg-formula-d --egg-incubator-top=Rare
   --egg-hatch-up=off --gather-candidate --upgrade-candidate --recipe-candidate --scrap-candidate
