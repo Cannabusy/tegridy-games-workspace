@@ -5923,3 +5923,14 @@ is the p99). Real players reconnecting together after a release could be turned 
 way. Fix (crates/server/src/game.rs `login_load_pct`): the gate reads the p99 of sim + brains +
 frame only; status `loadPct` unchanged. Reproduced 4 refused in 2 of 3 runs before, 0 in 5 of 5
 after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol change.
+
+## 2026-12-17: 60 endgame builds measured (CLASS-004, CD-06)
+
+- `combat_investigation.rs`: `designed_third` / `designed_kit` (a role per class from its own
+  families, styles and shared sets; no new items), `enc_run_full(.., kits)` plays whole kits,
+  tests `dr12_builds_route` (60 builds: dummies, bosses alone, four end dungeons incl.
+  Convergence with the route controller, as four and with Knight/Priest/Archer; 590 s) and
+  `dr12_build_mobility`. Test code and docs only.
+- Result: docs/class-builds-dr12-2026-12-16.md, 2026-12-17 section. 54/60 clear 16-20/20 as
+  four; all 60 clear 17+/20 in a mixed party. Weak: Druid Wolf builds (candidate off), Bard own
+  damage (candidate off), Archer trapper. Next: per-build group-utility measure.
