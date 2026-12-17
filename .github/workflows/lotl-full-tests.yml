@@ -1,0 +1,35 @@
+# Every LotL test, measurement benches included (BUILD-001). The release gate runs
+# `tools/ci_tests.py` without the benches to keep releases quick; this runs them all once a night
+# (09:15 UTC, 3:15 AM Chicago) and on demand from the Actions tab. It deploys nothing.
+name: LotL full tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 9 * * *'
+
+concurrency:
+  group: lotl-full-tests
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            LotL/target
+          key: lotl-full-${{ hashFiles('LotL/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lotl-full-${{ hashFiles('LotL/Cargo.lock') }}-
+
+      - name: Every test and bench
+        working-directory: LotL
+        run: python3 tools/ci_tests.py --full
+

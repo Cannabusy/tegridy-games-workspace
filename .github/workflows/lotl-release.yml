@@ -161,9 +161,11 @@ jobs:
           restore-keys: lotl-linux-${{ hashFiles('LotL/Cargo.lock', 'LotL/launcher/Cargo.lock') }}-
 
       - name: Test the game
+        # BUILD-001: the ci-test profile (no LTO) and test binaries run 4 at a time; measurement
+        # benches are left to the nightly "LotL full tests" workflow (tools/ci_tests.py).
         if: ${{ inputs.run_tests }}
         working-directory: LotL
-        run: cargo test --release
+        run: python3 tools/ci_tests.py
 
       - name: Build the server
         working-directory: LotL
@@ -192,7 +194,8 @@ jobs:
             LotL/launcher/target/release/lotl-release
 
   windows:
-    needs: linux
+    # BUILD-001: no `needs: linux`, so the Windows build runs alongside the Linux tests. The
+    # update public key comes from the repo, as in the linux job; publish checks it on the VPS.
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -225,8 +228,9 @@ jobs:
         shell: bash
         env:
           LOTL_UPDATES: ${{ env.UPDATES_URL }}
-          LOTL_UPDATE_PUBKEY: ${{ needs.linux.outputs.pubkey }}
         run: |
+          export LOTL_UPDATE_PUBKEY=$(tr -d '[:space:]' < ../deploy/update-signing.pub)
+          test -n "$LOTL_UPDATE_PUBKEY"
           cargo build --release -p lotl-launcher
           cp target/release/lotl-launcher.exe "../../out/LotL Launcher.exe"
 

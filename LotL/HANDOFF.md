@@ -18,6 +18,24 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 17:00 UTC (reviewer): BUILD-001 faster release builds
+
+- Austin asked why a small UI fix took over an hour to release and wants quicker builds. Of a
+  ~33 min release, `cargo test --release` took ~24 min (run 50084904719): ~10 min building 87
+  test binaries with thin LTO and one codegen unit, then ~13 min running them one after another.
+- `tools/ci_tests.py` (new): builds test binaries with the new `ci-test` profile (Cargo.toml:
+  release opt-level, no LTO, 16 codegen units), runs them 4 at a time longest first, then the doc
+  tests. Measurement benches (families, builds, dungeon_runs, equipment_measure,
+  combat_investigation) run only with `--full`. Local: 6 min, all passed.
+- `combat_investigation.rs` builds only with `lw-kernel` feature `investigation` (doc commands
+  updated).
+- lotl-release.yml: the test step runs the script; the Windows job no longer waits for linux (the
+  update key is read from LotL/deploy/update-signing.pub, publish still checks it on the VPS).
+- New `.github/workflows/lotl-full-tests.yml`: every test and bench nightly 09:15 UTC and on
+  demand; deploys nothing.
+- Not measured on a release runner yet: the release freeze (Austin 16:24 UTC) means the next
+  release shows the real saving.
+
 ## 2026-12-17 15:10 UTC (freeze thread, lotl-server): PB-01 / STAB-015 tick diagnostics, freeze findings
 
 - The "0.6-1 s freezes with 11-14 players" were the 2026-12-15 STAB-001 lines again (fixed by

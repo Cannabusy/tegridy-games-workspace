@@ -19,3 +19,11 @@ opt-level = 2
 
 [profile.test]
 opt-level = 2
+
+# The release test gate (tools/ci_tests.py, BUILD-001): release speed without the slow link.
+# Thin LTO with one codegen unit made each of ~87 test binaries take minutes to build.
+[profile.ci-test]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = false

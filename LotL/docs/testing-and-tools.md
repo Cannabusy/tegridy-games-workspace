@@ -5,6 +5,16 @@ before and after every change; run `bots` against a server for anything touching
 
 ## Automated tests (~150 `#[test]`s)
 
+**Release gate and nightly full run (BUILD-001, 2026-12-17).** Releases run
+`python3 tools/ci_tests.py`: the `ci-test` profile (release optimisation without LTO, 16 codegen
+units) and test binaries run four at a time, longest first. It skips the pure measurement benches
+(`families`, `builds`, `dungeon_runs`, `equipment_measure`, `combat_investigation`); the
+"LotL full tests" workflow runs `--full` every night at 09:15 UTC and on demand, so they still
+run. `combat_investigation` is built only with `--features investigation` on lw-kernel. Measured
+on 4 cores on 2026-12-17: build 80 s, 76 binaries in 285 s, about 6 minutes in all, against about
+24 minutes for `cargo test --release` on the release runner. Locally, `cargo test --release`
+still runs everything except `combat_investigation`.
+
 `cd LotL && cargo test --release`. Where they live:
 
 - `crates/kernel/tests/kernel.rs`: the world end to end. Determinism (`same_seed_same_world`),

@@ -10,3 +10,11 @@ lw-shared = { path = "../shared" }
 [features]
 # Step phase timings for load work (src/prof.rs). Off by default: the kernel uses no clocks.
 profile = []
+# The DR-12 combat investigation harness (tests/combat_investigation.rs, ~3,800 lines, nearly all
+# #[ignore]). Built only with this feature, so ordinary test builds and the release gate skip it;
+# `python3 tools/ci_tests.py --full` and the nightly full-tests workflow turn it on (BUILD-001).
+investigation = []
+
+[[test]]
+name = "combat_investigation"
+required-features = ["investigation"]
