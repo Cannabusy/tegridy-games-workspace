@@ -18,6 +18,14 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 18:10 UTC (reviewer): Austin's continuation decisions saved
+
+- Austin's 18:00 UTC "Private Beta Continuation Decisions" saved word for word in
+  docs/continuation-decisions-2026-12-17.md, register rows PC-01..10. He lifted the release
+  freeze at 17:57 UTC; ff36fe9 (DUNG-007 part 2, REV-083, and the BUILD-001 test gate) is
+  releasing. Owners: dungeon thread PC-02..04, PC-06, editor part of PC-07; class thread PC-05
+  and Druid balance; reviewer the rest and the independent review of the reward tables.
+
 ## 2026-12-17 17:00 UTC (reviewer): BUILD-001 faster release builds
 
 - Austin asked why a small UI fix took over an hour to release and wants quicker builds. Of a

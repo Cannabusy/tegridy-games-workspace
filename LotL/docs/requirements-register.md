@@ -688,6 +688,24 @@ Austin 2026-12-17 14:03 UTC, word for word in the linked file. No public release
 | PB-08 | Private beta milestone: no unexplained recurring freezes, verified backup/rollback, class-build evaluations done, older dungeons improved, editor done, stable economy config, practical playtest guide, defect reporting and monitoring; incremental report (build, flags, performance, requirements, blockers, decisions) | Reviewer (report), all threads | Open |
 | BUILD-001 | Faster release builds: release test gate without the slow link, binaries in parallel, benches nightly, Windows built alongside the tests (Austin 2026-12-17 16:24-16:27 UTC: "i would still like to speedup build times") | Partial: built 2026-12-17 (tools/ci_tests.py, profile ci-test, lotl-full-tests.yml); local gate 6 min vs ~24 min on the runner; release-runner time to confirm on the first release after the freeze |
 
+## PC: private beta continuation decisions ([continuation-decisions-2026-12-17.md](continuation-decisions-2026-12-17.md))
+
+Austin 2026-12-17 18:00 UTC, word for word in the linked file. No public release, save wipe, currency reset or destructive migration; guide values, seasonal gold and monetization stay off.
+
+| ID | Requirement | Owner | Status |
+|---|---|---|---|
+| PC-01 | Bear Daze stays on for private testing; druid_forms_c stays off until Austin's gameplay feedback; keep investigating Druid balance and group utility without changing live config | Reviewer (config), Balance classes and endgame dungeons | In force: --bear-daze on, druid_forms_c off (server.args) |
+| PC-02 | Individual loot tables and forge plan sources for the seven rebuilt older dungeons, from existing items/plans/materials; account for danger, clear time, solo/group, exclusives, UT homes, combined odds, Legendary/Divine supply, Table B coins, catalysts; no excess alternative sources, no new equipment; combined tables independently reviewed before activation | Dungeon thread (build), reviewer (review) | Open |
+| PC-03 | Natural portal source for Renegade Keep at its danger level; keys kept; portal source, spawn frequency and accessibility checked against comparable dungeons | Dungeon thread | Open |
+| PC-04 | Abyss stage rewards: intermediate stages meaningful, finale stays the main incentive, farming early stages and leaving must not beat completing; finale config unchanged until the combined analysis is reviewed | Dungeon thread (build), reviewer (review) | Open |
+| PC-05 | Class work: distinct third Rogue, Witch and Knight builds; Bard solo damage and progression; Archer trapper; Druid form identity; group utility for every class; builds judged on individual contribution, not on being carried; no homogenising | Balance classes and endgame dungeons | Open |
+| PC-06 | Demon Pit low clear rate investigated by cause (design, density, patterns, route, gear, incoming damage), no blanket HP/damage cut; Part 2 objectives seen in a real client; Convergence unchanged; improve existing dungeons before new ones | Dungeon thread | Open |
+| PC-07 | Editor recovery verified on representative saved layouts and realm places in an isolated environment (persistence, backup/restore, restart, rollback, undo, invalid/corrupt layouts), never touching live layouts; six-hourly ops reports and nightly measurement runs continue | Dungeon thread (editor), reviewer (ops) | In progress: ops report every 6 h, nightly full tests 09:15 UTC (BUILD-001) |
+| PC-08 | Private playtest limited to Austin and one friend: concise testing guide, standard defect report format, telemetry the server/client already captures, human play separated from bots, residents and admin; no public registration or new invites without Austin | Reviewer | Open |
+| PC-09 | Finish remaining P0 rows and the approved backlog; reconcile the register with implementation, review and deployment; nothing marked Done while its acceptance needs human play; unrelated work continues meanwhile | Reviewer (register), all threads | Open |
+| PC-10 | Reviewed private releases under existing rules, consolidating compatible changes; no public release, wipe, currency reset or destructive migration; continue until a real design decision or blocker | Reviewer | In force |
+
+
 ## Amendment and P121 section map
 
 Every section of A and of P121 maps to at least one row.
