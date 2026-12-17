@@ -4994,9 +4994,10 @@ impl World {
     /// nearest open tile; minions take their new homes (they walk there when they next go
     /// home).
     pub fn relay_layout(&mut self, slot: usize, overlay: lw_shared::layout::Overlay) -> Result<(), String> {
-        let inst = *self.instances.get(slot).filter(|i| i.open && slot >= REALMS).ok_or("you are not in an ordinary dungeon")?;
+        let inst = *self.instances.get(slot).filter(|i| i.open && slot != self.terrain.hideout_slot()).ok_or("you are not in a dungeon")?;
+        // The Abyss's layout goes by its first stage's dungeon (EDIT-008), as it opens.
         let d = self.content.dungeon(inst.dungeon);
-        if d.legendary || overlay.dungeon != d.id {
+        if overlay.dungeon != d.id {
             return Err("this dungeon takes no layout".into());
         }
         if overlay.edits.len() > lw_shared::layout::MAX_EDITS {
@@ -5004,18 +5005,25 @@ impl World {
         }
         let style = d.style;
         self.terrain.relay(slot, inst.seed as u64, style, &overlay)?;
+        // The Abyss's gates its stage bosses have opened stay open (the map was laid afresh).
+        for gate in 0..self.terrain.pockets[slot].gates.len() {
+            if slot < REALMS && self.gates_open[slot] >> gate & 1 != 0 {
+                self.terrain.set_gate(slot, gate, true);
+            }
+        }
         let (first, count) = (inst.first as usize, inst.count as usize);
         // Anyone the new walls cover steps out to the nearest open tile (Austin 2026-12-16:
         // walls must go down wherever he draws them, monsters or not).
-        let corner = self.terrain.pockets[slot].corner;
-        let tiles = self.terrain.layout_base(slot).map(|b| b.tiles).unwrap_or_default();
+        let (corner, (w, h)) = (self.terrain.pockets[slot].corner, self.terrain.pockets[slot].size);
+        // The map as it stands now (open gates open), not `layout_base`'s generated gates.
+        let tiles: Vec<u8> = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).map(|(x, y)| self.terrain.tile(corner.0 + x, corner.1 + y)).collect();
         let step_out = |p: V2| -> Option<V2> {
             let (x, y) = ((p.x >> FX_SHIFT) - corner.0, (p.y >> FX_SHIFT) - corner.1);
-            let at = |x: i32, y: i32| tiles.get((y * dungeon::POCKET + x) as usize).copied().filter(|_| x >= 0 && y >= 0 && x < dungeon::POCKET && y < dungeon::POCKET).unwrap_or(terrain::WALL);
+            let at = |x: i32, y: i32| tiles.get((y * w + x) as usize).copied().filter(|_| x >= 0 && y >= 0 && x < w && y < h).unwrap_or(terrain::WALL);
             if !terrain::blocked(at(x, y)) {
                 return None;
             }
-            let (qx, qy) = lw_shared::layout::nearest_open(&tiles, (x, y))?;
+            let (qx, qy) = lw_shared::layout::nearest_open(&tiles, (w, h), (x, y))?;
             Some(V2::new(((qx + corner.0) << FX_SHIFT) + ONE / 2, ((qy + corner.1) << FX_SHIFT) + ONE / 2))
         };
         for c in self.chars.iter_mut().filter(|c| self.terrain.pocket_at(c.pos) == Some(slot)) {

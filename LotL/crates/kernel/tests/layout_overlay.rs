@@ -167,3 +167,44 @@ fn a_live_layout_grows_into_the_rock_and_solid_props_block() {
     w.relay_layout(slot, overlay(Vec::new())).unwrap();
     assert_eq!(w.terrain.tile(cx + sx, cy + sy), ground);
 }
+
+/// EDIT-008: an admin edits the Abyss while it runs. The edit lands, a minion's home moves, the
+/// gates its stage bosses opened stay open, and the saved layout lays the next Abyss.
+#[test]
+fn the_abyss_takes_a_live_layout_and_keeps_its_open_gates() {
+    use lw_kernel::terrain::{blocked, RUBBLE, WALL};
+    let shipped = Content::shipped();
+    let mut w = World::new(WorldConfig::for_seats(0x1A70, 48), Arc::new(shipped));
+    w.close_realm(0);
+    let slot = 0;
+    assert!(w.instances[slot].open, "the collapse opened realm 0's Abyss");
+    let id = w.content.dungeon(w.instances[slot].dungeon).id.clone();
+    let p = w.terrain.pockets[slot].clone();
+    let (cx, cy) = p.corner;
+    // Stage 1's boss fell: its gate is open.
+    w.gates_open[slot] |= 1;
+    w.terrain.set_gate(slot, 0, true);
+    let (gx, gy, ..) = p.gates[0];
+    assert!(!blocked(w.terrain.tile(gx, gy)));
+    let (ex, ey) = ((p.entrance.x >> FX_SHIFT) - cx, (p.entrance.y >> FX_SHIFT) - cy);
+    let edits = vec![
+        Edit::Tile { at: At { from: Anchor::Entrance, x: 2, y: 0 }, w: 1, h: 1, kind: RUBBLE },
+        Edit::Spawn { home: 40, at: At { from: Anchor::Corner, x: ex + 1, y: ey } },
+    ];
+    w.relay_layout(slot, Overlay { dungeon: id.clone(), edits: edits.clone() }).unwrap();
+    assert_eq!(w.terrain.tile(cx + ex + 2, cy + ey), RUBBLE);
+    assert!(!blocked(w.terrain.tile(gx, gy)), "the open gate stayed open");
+    let (gx1, gy1, ..) = p.gates[1];
+    assert_eq!(w.terrain.tile(gx1, gy1), WALL, "the shut one stayed shut");
+    let first = w.instances[slot].first as usize;
+    assert_eq!(w.monsters[first + 40].home, w.terrain.pockets[slot].homes[40]);
+    assert_eq!(((w.monsters[first + 40].home.x >> FX_SHIFT) - cx, (w.monsters[first + 40].home.y >> FX_SHIFT) - cy), (ex + 1, ey));
+    assert!(w.relay_layout(slot, Overlay { dungeon: "wolf-den".into(), edits: edits.clone() }).is_err(), "another dungeon's layout is refused");
+    // Saved: the next Abyss (realm 1's) opens with it.
+    w.layouts = vec![Overlay { dungeon: id, edits }];
+    w.close_realm(1);
+    let q = w.terrain.pockets[1].clone();
+    let (qx, qy) = ((q.entrance.x >> FX_SHIFT) + 2, q.entrance.y >> FX_SHIFT);
+    assert!(w.instances[1].open);
+    assert_eq!(w.terrain.tile(qx, qy), RUBBLE, "laid on the next opening");
+}

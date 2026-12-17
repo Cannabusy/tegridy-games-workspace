@@ -116,10 +116,8 @@ pub fn request(world: &mut World, store: &mut Store, ch: u32, op: u8, arg: u32, 
     let Some(c) = world.chars.get(ch as usize) else { return String::new() };
     let Some(slot) = world.terrain.pocket_at(c.pos).filter(|&s| world.instances.get(s).is_some_and(|i| i.open)) else { return "Layout: stand in a dungeon to edit it.".into() };
     let inst = world.instances[slot];
+    // The Abyss too (EDIT-008): its layout goes by its first stage's dungeon.
     let d = world.content.dungeon(inst.dungeon).clone();
-    if d.legendary {
-        return "Layout: the Abyss can't be edited yet.".into();
-    }
     let mut o = world.layout_in(slot);
     let was = o.clone();
     let key = (slot, inst.seed);

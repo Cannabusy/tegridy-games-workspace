@@ -437,6 +437,17 @@ fn world_map(seed: u64, seeds: [u64; terrain::REALMS], island: i32, content: &Co
 
 impl Game {
     /// The dungeon instance whose map is carved here now: (slot, seed).
+    /// An Abyss just carved (or laid again with a live layout) gets back the gates its stage
+    /// bosses have opened, as the realm state says, without waiting for the next portal list.
+    fn reopen_gates(&mut self, slot: usize) {
+        if slot < terrain::REALMS {
+            let open = self.realm_state(slot)[5];
+            for gate in 0..self.map.pockets[slot].gates.len() {
+                self.map.set_gate(slot, gate, open >> gate & 1 != 0);
+            }
+        }
+    }
+
     pub fn carved(&self) -> Option<(u8, u32)> {
         self.carved
     }
@@ -842,6 +853,7 @@ impl Game {
                         if let (Some((s, sd)), Some(kind)) = (self.carved, self.dungeon) {
                             if (s, sd) == (slot, seed) {
                                 self.map.carve_with(slot as usize, seed as u64, self.content.dungeon(kind).style, Some(&o));
+                                self.reopen_gates(slot as usize);
                             }
                         }
                         self.live_layout = Some((slot, seed, o));
@@ -1178,6 +1190,7 @@ impl Game {
             if let Some((seed, kind)) = route.filter(|&(seed, _)| self.carved != Some((slot as u8, seed))) {
                 let live = self.live_layout.as_ref().filter(|(s, sd, _)| (*s as usize, *sd) == (slot, seed)).map(|(_, _, o)| o);
                 self.map.carve_with(slot, seed as u64, self.content.dungeon(kind).style, live.or(self.content.layout(kind)));
+                self.reopen_gates(slot);
                 (self.carved, self.dungeon) = (Some((slot as u8, seed)), Some(kind));
             }
         }

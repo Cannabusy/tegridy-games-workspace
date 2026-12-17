@@ -214,6 +214,17 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   5 columns, the map 248 tiles wider (7,288). The count matters: a matured 200-seat world keeps
   263 of its 270 ordinary slots open, each a portal somewhere, on main and on this change
   alike. There is no `grow` op: growing is painting.
+- **Abyss layouts** (EDIT-008, protocol 133, 2026-12-17): the Abyss takes an overlay too,
+  under its first stage's dungeon id (`abyss-gate`, The Abyssal Gate), live or in
+  content/layouts. Its map is its whole slot (168 x 232 on a full-sized world) and `corner`
+  is the slot's corner.
+  The two stage gates are never edited (`Base::gates`: whatever is painted or placed on them
+  is dropped, so a gate cannot be opened early or walled for good), the way through counts
+  them open, and both stage bosses must stay reachable (`Base::must_reach`) as well as the
+  throne. `home-N` and `spawn N` reach all of its homes (up to 255). An edit made mid-run
+  keeps the gates the stage bosses have opened (`World::relay_layout`; clients reopen them
+  from the realm state, `Game::reopen_gates`). The offline lotl-editor tab still lists
+  ordinary dungeons only.
 - **Editing overlays** (EDIT-003, 2026-12-16): `lotl-editor`, Dungeons tab. The stage shows
   the dungeon's map for a preview seed (carved as the server carves it) with its overlay laid
   on: entrance, boss, numbered spawns and the residents' way through marked, edited tiles

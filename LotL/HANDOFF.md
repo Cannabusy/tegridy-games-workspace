@@ -5831,3 +5831,39 @@ project files `edit-007/`. tools/persist-suite.sh PASSED on the second run (the 
 logins refused "busy (server load)", as on EDIT-006's first run; all budgets passed both times).
 Rollback: revert the commit; saved live layouts from either protocol load in both (corner
 anchors count from the generated map). Next: Abyss editing, then realm editing (EDIT-001).
+
+## 2026-12-17: Abyss editing (EDIT-008, protocol 133)
+
+Third item of Austin's 08:43 UTC priority 3. The live editor now works inside a running Abyss,
+the same tools as a dungeon (Walls, Props with Solid, Ground, Spawn, Undo, Save, Revert).
+
+- `layout::Base` carries its size (`w`, `h`), where `corner` stands (`origin`: `DEN_AT` for a
+  dungeon, the slot corner for the Abyss), the Abyss's `gates` and `must_reach` (its stage
+  bosses' homes). `Base::den` builds a dungeon's. `nearest_open` takes the map size.
+- `Overlay::lay` puts gate tiles back as generated and drops props on them, so a gate can't be
+  opened early or walled for good; `check` counts gates open for the way through and needs both
+  stage bosses reachable as well as the throne. Edit offsets and sizes reach 255 tiles (`SPAN`),
+  `home-N`/`spawn N` any home up to 255 (the Abyss has ~170).
+- `Terrain::layout_base` serves the Abyss (gates as generated); `install_laid` any slot size;
+  `carve_with`, `relay`, `generated_base` take the Abyss (not the hideout).
+- `World::relay_layout` accepts the Abyss (overlay id = its first stage, `abyss-gate`) and
+  reopens the gates its stage bosses opened (`gates_open`); people step out using the map as it
+  stands. Server: the Abyss refusal is gone. Client: `Game::reopen_gates` after laying an Abyss
+  layout (from the realm state), editor bounds from the base.
+- Protocol 133 (old clients would not lay an Abyss layout). No save change.
+
+Tests: shared `the_abyss_takes_a_layout_but_keeps_its_gates_and_stage_bosses`; kernel
+`the_abyss_takes_a_live_layout_and_keeps_its_open_gates` (real collapse; edit lands; opened gate
+stays open, shut gate shut; home 40 moved; the next realm's Abyss laid with the saved layout).
+Real server (`LOTL_CLOSE_REALM=100`, admin in the realm when it collapsed): lava strip, a solid
+prop and spawn 30 moved inside the Abyss, saved as `abyss-gate.json` (project files `edit-008/`).
+Limits: the offline lotl-editor tab lists ordinary dungeons only; one layout serves every
+realm's Abyss.
+Verification: full workspace suite 653 tests, all passed after two line-format tests were moved
+to the new limits (`edits_survive_their_one_line_form`, `bad_files_are_refused` had "spawn 12"
+and "home-99" as refusals; the limit is now 255 on purpose; re-ran lw-shared: 115 passed).
+tools/persist-suite.sh PASSED on the second run. Its first run refused 4 bot logins "busy
+(server load)" for the third time running, so it was checked: 5 interleaved runs of the suite's
+60-bot load against main c5a08aa (before protocol 132) and this build. c5a08aa refused 4 in 3 of
+5 runs too; tick mean c5a08aa 3.3/5.5/6.5/7.6/7.5 ms, this build 7.0/2.8/7.3/5.0/4.0 ms. The
+login load guard (`LOGIN_LOAD_PCT`) trips on this container's load, not on the bigger map.

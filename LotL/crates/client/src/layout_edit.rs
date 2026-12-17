@@ -15,7 +15,6 @@ use crate::ui::{button, clip_text, inside, toggle, ACCENT, EMBER, FROST, MUTE, P
 use lw_draw::gfx::Canvas;
 use lw_draw::platform::Events;
 use lw_protocol::admin::*;
-use lw_shared::dungeon::{DEN_AT, POCKET};
 use lw_shared::fx::{FX_SHIFT, ONE};
 use lw_shared::layout::{Anchor, At, Base, Edit, KINDS};
 use lw_shared::terrain::{blocked, WALL};
@@ -166,7 +165,7 @@ impl LayoutEdit {
         }
         let (wx, wy) = view.world(ev.mouse.0 as f32, ev.mouse.1 as f32);
         let (tx, ty) = (wx.floor() as i32 - px, wy.floor() as i32 - py);
-        if tx < 1 || ty < 1 || tx > POCKET - 2 || ty > POCKET - 2 {
+        if tx < 1 || ty < 1 || tx > base.w - 2 || ty > base.h - 2 {
             return (out, false);
         }
         let s = if matches!(self.tool, WALLS | GROUND) { SIZES[self.size % SIZES.len()] as i32 } else { 1 };
@@ -196,7 +195,7 @@ impl LayoutEdit {
         let (a, dx, dy) = Anchor::nearest(base, (tx, ty));
         let rect = |w: i32| At { from: a, x: dx - w / 2, y: dy - w / 2 };
         let tile_now = g.map.tile(px + tx, py + ty);
-        let made = base.tiles[(ty * POCKET + tx) as usize];
+        let made = base.tiles[(ty * base.w + tx) as usize];
         let edit = match (self.tool, rightb) {
             (WALLS, false) => Some(Edit::Tile { at: rect(s), w: s as u8, h: s as u8, kind: WALL }),
             // Knocking a wall down: a wall someone built goes (its edit is taken out); the
@@ -224,7 +223,7 @@ impl LayoutEdit {
                     None
                 }
                 Some(j) => {
-                    let (a, dx, dy) = if a == Anchor::Home(j) { (Anchor::Corner, tx - DEN_AT, ty - DEN_AT) } else { (a, dx, dy) };
+                    let (a, dx, dy) = if a == Anchor::Home(j) { (Anchor::Corner, tx - base.origin.0, ty - base.origin.1) } else { (a, dx, dy) };
                     Some(Edit::Spawn { home: j, at: At { from: a, x: dx, y: dy } })
                 }
             },

@@ -713,7 +713,7 @@ impl Terrain {
     pub fn carve_with(&mut self, slot: usize, seed: u64, style: u8, overlay: Option<&crate::layout::Overlay>) -> bool {
         self.carve_styled(slot, seed, style);
         let Some(o) = overlay.filter(|o| !o.edits.is_empty()) else { return true };
-        if slot < REALMS || slot >= self.pockets.len() || slot == self.hideout_slot() {
+        if slot >= self.pockets.len() || slot == self.hideout_slot() {
             return false;
         }
         let Some(base) = self.layout_base(slot) else { return false };
@@ -726,8 +726,8 @@ impl Terrain {
     /// its generated map from `seed` and `style` afresh and lay the overlay on it. When the
     /// map cannot take the overlay, the slot is left exactly as it was and this says why.
     pub fn relay(&mut self, slot: usize, seed: u64, style: u8, overlay: &crate::layout::Overlay) -> Result<(), String> {
-        if slot < REALMS || slot >= self.pockets.len() || slot == self.hideout_slot() {
-            return Err("only an ordinary dungeon takes a layout".into());
+        if slot >= self.pockets.len() || slot == self.hideout_slot() {
+            return Err("only a dungeon or the Abyss takes a layout".into());
         }
         let (tiles, pocket) = (self.pocket_grids[slot].tiles.clone(), self.pockets[slot].clone());
         self.carve_styled(slot, seed, style);
@@ -748,7 +748,7 @@ impl Terrain {
     /// Instance `slot`'s map as generated from `seed` and `style`, before any overlay (what
     /// edits are counted from), leaving the slot as it is.
     pub fn generated_base(&mut self, slot: usize, seed: u64, style: u8) -> Option<crate::layout::Base> {
-        if slot < REALMS || slot >= self.pockets.len() || slot == self.hideout_slot() {
+        if slot >= self.pockets.len() || slot == self.hideout_slot() {
             return None;
         }
         let (tiles, pocket) = (self.pocket_grids[slot].tiles.clone(), self.pockets[slot].clone());
@@ -764,9 +764,10 @@ impl Terrain {
         let (px, py) = self.pockets[slot].corner;
         let centre = |(x, y): (i32, i32)| V2::new(tiles(px + x) + ONE / 2, tiles(py + y) + ONE / 2);
         let homes: Vec<V2> = laid.homes.iter().map(|&h| centre(h)).collect();
-        for y in 0..POCKET {
-            for x in 0..POCKET {
-                self.set_tile(px + x, py + y, laid.tiles[(y * POCKET + x) as usize]);
+        let (w, h) = self.pockets[slot].size;
+        for y in 0..h {
+            for x in 0..w {
+                self.set_tile(px + x, py + y, laid.tiles[(y * w + x) as usize]);
             }
         }
         let p = &mut self.pockets[slot];
@@ -776,19 +777,46 @@ impl Terrain {
         p.solid = laid.solid.into_iter().map(|(x, y, k)| (px + x, py + y, k)).collect();
     }
 
-    /// Dungeon instance `slot`'s generated map in its local tiles, as an overlay is laid on it
-    /// (`layout::Base`). None for the Abyss and the hideout, or a slot not carved.
+    /// Instance `slot`'s map in its local tiles, as an overlay is laid on it (`layout::Base`):
+    /// a dungeon's `POCKET` square or the Abyss's whole slot (with its gates and stage bosses).
+    /// None for the hideout or a slot not carved.
     pub fn layout_base(&self, slot: usize) -> Option<crate::layout::Base> {
-        let p = self.pockets.get(slot).filter(|p| slot >= REALMS && p.size == (POCKET, POCKET))?;
+        let abyss = slot < REALMS;
+        let p = self.pockets.get(slot).filter(|p| slot != self.hideout_slot() && (abyss || p.size == (POCKET, POCKET)) && p.entrance.x != 0)?;
         let (px, py) = p.corner;
+        let (w, h) = p.size;
         let local = |v: V2| ((v.x >> FX_SHIFT) - px, (v.y >> FX_SHIFT) - py);
-        let mut tiles = Vec::with_capacity((POCKET * POCKET) as usize);
-        for y in 0..POCKET {
-            for x in 0..POCKET {
+        let mut tiles = Vec::with_capacity((w * h) as usize);
+        for y in 0..h {
+            for x in 0..w {
                 tiles.push(self.tile(px + x, py + y));
             }
         }
-        Some(crate::layout::Base { tiles, entrance: local(p.entrance), boss: local(p.boss), homes: p.homes.iter().map(|&h| local(h)).collect(), path: p.path.iter().map(|&q| local(q)).collect() })
+        let homes = p.homes.iter().map(|&h| local(h)).collect();
+        let path = p.path.iter().map(|&q| local(q)).collect();
+        if !abyss {
+            return Some(crate::layout::Base::den(tiles, local(p.entrance), local(p.boss), homes, path));
+        }
+        // The gates as generated (shut, rock), whatever this instance has opened since.
+        for &(x0, y0, x1, y1) in &p.gates {
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    tiles[((y - py) * w + (x - px)) as usize] = WALL;
+                }
+            }
+        }
+        Some(crate::layout::Base {
+            tiles,
+            w,
+            h,
+            origin: (0, 0),
+            gates: p.gates.iter().map(|&(x0, y0, x1, y1)| (x0 - px, y0 - py, x1 - px, y1 - py)).collect(),
+            must_reach: p.stages.iter().map(|&(_, end)| end).filter(|&j| j < p.homes.len()).collect(),
+            entrance: local(p.entrance),
+            boss: local(p.boss),
+            homes,
+            path,
+        })
     }
 
     /// Carve a dungeon laid out in `style` (`dens`): a den, a warren, a stronghold... The
@@ -1587,6 +1615,45 @@ mod tests {
         let (q, last) = (&a.pockets[REALMS], &a.pockets[REALMS - 1]);
         assert!(q.corner.1 >= last.corner.1 + last.size.1 + ISOLATION, "{:?} {:?}", q.corner, (last.corner, last.size));
         assert_eq!(a.pocket_at(q.entrance), Some(REALMS));
+    }
+
+    /// EDIT-008: the Abyss takes a layout over its whole slot. `corner` is the slot's corner,
+    /// the gates stay as generated whatever is painted on them, every stage boss must stay
+    /// reachable (gates counted open), and spawn edits reach all of its homes.
+    #[test]
+    fn the_abyss_takes_a_layout_but_keeps_its_gates_and_stage_bosses() {
+        use crate::layout::{Anchor, At, Edit, Overlay};
+        let mut a = Terrain::generate(42, 960, &[]);
+        a.carve(ABYSS, 5);
+        let base = a.layout_base(ABYSS).expect("the Abyss has a base");
+        let p = a.pockets[ABYSS].clone();
+        assert_eq!((base.w, base.h, base.origin), (p.size.0, p.size.1, (0, 0)));
+        assert_eq!((base.gates.len(), base.must_reach.len()), (2, 2), "two gates, two stage bosses before the throne");
+        let o = |edits: Vec<Edit>| Overlay { dungeon: "abyss".into(), edits };
+        let at = |from, x, y| At { from, x, y };
+        // Floor painted over the whole of a gate: the gate is still shut rock.
+        let (gx0, gy0, gx1, gy1) = base.gates[0];
+        let over_gate = Edit::Tile { at: at(Anchor::Corner, gx0 - 1, gy0 - 1), w: (gx1 - gx0 + 3) as u8, h: (gy1 - gy0 + 3) as u8, kind: FLOOR };
+        let laid = o(vec![over_gate.clone(), Edit::Prop { at: at(Anchor::Corner, gx0, gy0), sprite: "skull".into(), block: true }]).apply(&base).expect("a gate painted over is fine");
+        assert!((gy0..=gy1).all(|y| (gx0..=gx1).all(|x| laid.tiles[(y * base.w + x) as usize] == WALL)), "the gate stays shut");
+        assert!(laid.props.is_empty() && laid.solid.is_empty(), "nothing stands in a gate");
+        // A wall all round stage 1's boss: refused (the throne is still reachable round it?
+        // no matter: a stage boss must be).
+        let j = base.must_reach[0];
+        let (bx, by) = base.homes[j];
+        let ring: Vec<Edit> = (-3..=3).flat_map(|d| [(d, -3), (d, 3), (-3, d), (3, d)]).map(|(dx, dy)| Edit::Tile { at: at(Anchor::Home(j as u8), dx, dy), w: 1, h: 1, kind: WALL }).collect();
+        let why = o(ring).apply(&base).unwrap_err();
+        assert!(why.contains("cannot be reached"), "{why}");
+        // A spawn far past the old 12: home 100 moves; `corner` counts from the slot's corner.
+        let laid = o(vec![Edit::Spawn { home: 100, at: at(Anchor::Entrance, 1, 0) }, Edit::Tile { at: at(Anchor::Corner, base.entrance.0 + 2, base.entrance.1), w: 1, h: 1, kind: RUBBLE }]).apply(&base).unwrap();
+        assert_eq!(laid.homes[100], (base.entrance.0 + 1, base.entrance.1));
+        assert_eq!(laid.tiles[(base.entrance.1 * base.w + base.entrance.0 + 2) as usize], RUBBLE);
+        // Laid in the map (as the server and the client do), with the gate opened afterwards.
+        a.set_gate(ABYSS, 0, true);
+        a.relay(ABYSS, 5, crate::dens::PIT, &o(vec![over_gate])).unwrap();
+        assert_eq!(a.tile(p.corner.0 + gx0, p.corner.1 + gy0), WALL, "laid afresh: shut until reopened");
+        assert_eq!(a.pockets[ABYSS].stages, p.stages);
+        assert_eq!(a.pockets[ABYSS].gates, p.gates);
     }
 
     /// Three realms, each an island of its own with sea between, rings and regions measured

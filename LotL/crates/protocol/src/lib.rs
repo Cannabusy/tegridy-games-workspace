@@ -37,7 +37,9 @@ pub use trade::*;
 /// Protocol 132 (DUNG-001, EDIT-007): dungeon slots are 64 tiles square (`dungeon::POCKET`)
 /// with the 40-tile generated map in their middle, so the map's geometry changed; overlay
 /// props may `block` (the tile is laid as rock, `Pocket::solid`).
-pub const PROTOCOL: u8 = 132;
+/// Protocol 133 (EDIT-008): the Abyss takes a layout (`S_LAYOUT` for an Abyss slot, edit
+/// lines with `home-N` and `spawn N` past 11, offsets to 255 tiles).
+pub const PROTOCOL: u8 = 133;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

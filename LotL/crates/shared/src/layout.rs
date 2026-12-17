@@ -16,8 +16,8 @@
 //! - `prop` places one scenery prop (by its name in `sprites/decor/index.json`) on a tile, or
 //!   with `"remove": true` clears a rectangle of scattered and placed scenery. Props are looks
 //!   only: they never block. Blocking scenery is a `tile` of wall or lava.
-//! - `spawn` moves minion home `home` (0..`MINIONS`) of the dungeon's existing enemy groups. No
-//!   enemy kinds are added and the boss keeps its hall.
+//! - `spawn` moves minion home `home` (0..`MINIONS` in a dungeon, every home of the Abyss) of
+//!   the dungeon's existing enemy groups. No enemy kinds are added and the boss keeps its hall.
 //!
 //! Every position is `from` an anchor of the generated map (`corner`, the local tile grid's
 //! top-left; `entrance`; `boss`; `home-N`) plus `x`, `y` tiles, so an edit follows the room it
@@ -29,11 +29,16 @@
 //! generated map: the overlay applies whole or not at all, the same on server and client.
 //!
 //! The overlays are part of the content hash; a pack without any hashes exactly as before.
-//! `grow` (bigger dungeons) is not here yet: a slot is `POCKET` tiles square, and growing past
-//! that is a change to the instance grid (EDIT-002 notes, DUNG-001). The Abyss (legendary
-//! dungeons) takes no overlay yet.
+//! A dungeon grows by painting ground into the rock round its generated map (DUNG-001: slots
+//! are `POCKET` tiles, the map `DEN_SIDE`). The Abyss takes an overlay too (EDIT-008, under its
+//! first stage's dungeon id): its map is its whole slot, `corner` is the slot's corner, its
+//! stage gates are left as generated (no edit lands on them), every stage boss must stay
+//! reachable with the gates counted open, and `home-N`/`spawn` reach all of its homes.
 
-use crate::dungeon::{DEN_AT, MINIONS, POCKET};
+use crate::dungeon::{DEN_AT, POCKET};
+
+/// The farthest an edit's offset or size reaches, in tiles: the Abyss's map is up to 232 tiles.
+pub const SPAN: i32 = 255;
 use crate::json::Json;
 use crate::terrain::*;
 
@@ -91,7 +96,7 @@ impl Anchor {
             "corner" => Anchor::Corner,
             "entrance" => Anchor::Entrance,
             "boss" => Anchor::Boss,
-            _ => Anchor::Home(s.strip_prefix("home-")?.parse().ok().filter(|&n: &u8| (n as usize) < MINIONS)?),
+            _ => Anchor::Home(s.strip_prefix("home-")?.parse().ok()?),
         })
     }
 }
@@ -125,16 +130,37 @@ pub struct Overlay {
     pub edits: Vec<Edit>,
 }
 
-/// The generated map an overlay is laid on, in the slot's local tiles (0..`POCKET`).
+/// The generated map an overlay is laid on, in the slot's local tiles (0..`w`, 0..`h`).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Base {
-    /// `POCKET` x `POCKET`, row by row.
+    /// `w` x `h`, row by row: `POCKET` square for a dungeon, the whole slot for the Abyss.
     pub tiles: Vec<u8>,
+    pub w: i32,
+    pub h: i32,
+    /// Where `corner` stands: the generated map's corner (`DEN_AT` in) for a dungeon, the
+    /// slot's for the Abyss.
+    pub origin: (i32, i32),
+    /// The Abyss's stage gates (x0, y0, x1, y1, inclusive), shut as generated: no edit lands
+    /// on them, and the way through counts them open.
+    pub gates: Vec<(i32, i32, i32, i32)>,
+    /// Homes that must stay reachable from the entrance (the Abyss's stage bosses).
+    pub must_reach: Vec<usize>,
     pub entrance: (i32, i32),
     pub boss: (i32, i32),
     pub homes: Vec<(i32, i32)>,
     /// The way through, tile by tile corner points (`Pocket::path`).
     pub path: Vec<(i32, i32)>,
+}
+
+impl Base {
+    /// An ordinary dungeon's base: `POCKET` square, `corner` at `DEN_AT`, no gates.
+    pub fn den(tiles: Vec<u8>, entrance: (i32, i32), boss: (i32, i32), homes: Vec<(i32, i32)>, path: Vec<(i32, i32)>) -> Base {
+        Base { tiles, w: POCKET, h: POCKET, origin: (DEN_AT, DEN_AT), gates: Vec::new(), must_reach: Vec::new(), entrance, boss, homes, path }
+    }
+
+    fn in_gate(&self, (x, y): (i32, i32)) -> bool {
+        self.gates.iter().any(|&(x0, y0, x1, y1)| x >= x0 && x <= x1 && y >= y0 && y <= y1)
+    }
 }
 
 /// The map with the overlay laid on.
@@ -189,9 +215,9 @@ impl Overlay {
     fn edit(e: &Json) -> Result<Edit, String> {
         let from = match e.get("from").and_then(Json::str) {
             None => Anchor::Corner,
-            Some(s) => Anchor::parse(s).ok_or_else(|| format!("\"from\" must be corner, entrance, boss or home-0 to home-{}", MINIONS - 1))?,
+            Some(s) => Anchor::parse(s).ok_or("\"from\" must be corner, entrance, boss or home-N (N 0 to 255)")?,
         };
-        let span = POCKET as i64;
+        let span = SPAN as i64;
         let at = At { from, x: int(e, "x", Some(0), (-span, span))? as i32, y: int(e, "y", Some(0), (-span, span))? as i32 };
         let size = |e: &Json| -> Result<(u8, u8), String> { Ok((int(e, "w", Some(1), (1, span))? as u8, int(e, "h", Some(1), (1, span))? as u8)) };
         match e.get("op").and_then(Json::str) {
@@ -209,7 +235,7 @@ impl Overlay {
                 let sprite = e.get("sprite").and_then(Json::str).filter(|s| name_ok(s)).ok_or("needs \"sprite\" (a prop's name in sprites/decor/index.json)")?;
                 Ok(Edit::Prop { at, sprite: sprite.to_string(), block: e.get("block").and_then(Json::bool) == Some(true) })
             }
-            Some("spawn") => Ok(Edit::Spawn { home: int(e, "home", None, (0, MINIONS as i64 - 1))? as u8, at }),
+            Some("spawn") => Ok(Edit::Spawn { home: int(e, "home", None, (0, 255))? as u8, at }),
             Some("grow") => Err("\"grow\" is not an op: paint ground into the rock round the map to grow it (slots are 64 tiles, the generated map 40)".into()),
             _ => Err("\"op\" must be tile, prop or spawn".into()),
         }
@@ -280,11 +306,11 @@ impl Overlay {
     /// Lay the overlay without checking that the map still works (the editor shows this,
     /// with `check`'s verdict beside it; the game only ever uses `apply`).
     pub fn lay(&self, base: &Base) -> Laid {
-        let n = POCKET;
+        let n = base.w;
         let mut laid = Laid { tiles: base.tiles.clone(), homes: base.homes.clone(), props: Vec::new(), bare: Vec::new(), solid: Vec::new() };
         // Which placed props block (x, y), alongside `laid.props`.
         let mut blocking: Vec<(i32, i32)> = Vec::new();
-        let inside = |(x, y): (i32, i32)| x >= 1 && y >= 1 && x <= n - 2 && y <= n - 2;
+        let inside = |(x, y): (i32, i32)| x >= 1 && y >= 1 && x <= base.w - 2 && y <= base.h - 2;
         for e in &self.edits {
             let fp = e.footprint(base);
             match e {
@@ -322,6 +348,19 @@ impl Overlay {
                 }
             }
         }
+        // The Abyss's gates stay as generated: shut until their stage boss falls, with nothing
+        // standing in them (an edit there would open the way early or wall it for good).
+        if !base.gates.is_empty() {
+            for &(x0, y0, x1, y1) in &base.gates {
+                for y in y0.max(0)..=y1.min(base.h - 1) {
+                    for x in x0.max(0)..=x1.min(base.w - 1) {
+                        laid.tiles[(y * n + x) as usize] = base.tiles[(y * n + x) as usize];
+                    }
+                }
+            }
+            laid.props.retain(|&(x, y, _)| !base.in_gate((x, y)));
+            blocking.retain(|&p| !base.in_gate(p));
+        }
         laid.props.sort_by_key(|&(x, y, _)| (y, x));
         // Blocking props stand like rock on whatever ground the edits left (rock stays rock).
         blocking.sort_by_key(|&(x, y)| (y, x));
@@ -336,7 +375,7 @@ impl Overlay {
         // can be drawn freely round the rooms (Austin 2026-12-16: redesign by hand).
         for j in 0..laid.homes.len() {
             if blocked(laid.tiles[(laid.homes[j].1 * n + laid.homes[j].0) as usize]) {
-                if let Some(q) = nearest_open(&laid.tiles, laid.homes[j]) {
+                if let Some(q) = nearest_open(&laid.tiles, (base.w, base.h), laid.homes[j]) {
                     laid.homes[j] = q;
                 }
             }
@@ -370,17 +409,18 @@ impl Overlay {
     }
 }
 
-/// The open tile nearest `p` (ring by ring, in a fixed order), inside the rock ring.
-pub fn nearest_open(tiles: &[u8], p: (i32, i32)) -> Option<(i32, i32)> {
-    let n = POCKET;
-    for r in 1..n {
+/// The open tile nearest `p` (ring by ring, in a fixed order), inside the rock ring of a
+/// `w` x `h` map.
+pub fn nearest_open(tiles: &[u8], (w, h): (i32, i32), p: (i32, i32)) -> Option<(i32, i32)> {
+    let n = w;
+    for r in 1..w.max(h) {
         for dy in -r..=r {
             for dx in -r..=r {
                 if dx.abs().max(dy.abs()) != r {
                     continue;
                 }
                 let (x, y) = (p.0 + dx, p.1 + dy);
-                if x >= 1 && y >= 1 && x <= n - 2 && y <= n - 2 && !blocked(tiles[(y * n + x) as usize]) {
+                if x >= 1 && y >= 1 && x <= w - 2 && y <= h - 2 && !blocked(tiles[(y * n + x) as usize]) {
                     return Some((x, y));
                 }
             }
@@ -395,8 +435,8 @@ impl Anchor {
     pub fn resolve(self, base: &Base) -> Option<(i32, i32)> {
         match self {
             // The generated map's corner (not the slot's: edits saved before slots grew to
-            // `POCKET` 64 stay where they were).
-            Anchor::Corner => Some((DEN_AT, DEN_AT)),
+            // `POCKET` 64 stay where they were); the Abyss's is its slot's.
+            Anchor::Corner => Some(base.origin),
             Anchor::Entrance => Some(base.entrance),
             Anchor::Boss => Some(base.boss),
             Anchor::Home(j) => base.homes.get(j as usize).copied(),
@@ -407,7 +447,7 @@ impl Anchor {
     /// edit made there to follow that room when the seed changes.
     pub fn nearest(base: &Base, p: (i32, i32)) -> (Anchor, i32, i32) {
         let mut best = (Anchor::Corner, i32::MAX);
-        let all = [Anchor::Entrance, Anchor::Boss].into_iter().chain((0..base.homes.len().min(MINIONS) as u8).map(Anchor::Home));
+        let all = [Anchor::Entrance, Anchor::Boss].into_iter().chain((0..base.homes.len().min(256) as u16).map(|j| Anchor::Home(j as u8)));
         for a in all {
             if let Some((x, y)) = a.resolve(base) {
                 let d = (p.0 - x).abs().max((p.1 - y).abs());
@@ -439,7 +479,7 @@ impl Edit {
     pub fn from_line(line: &str) -> Result<Edit, String> {
         let w: Vec<&str> = line.split_whitespace().collect();
         let num = |i: usize, lo: i64, hi: i64| -> Result<i64, String> { w.get(i).and_then(|v| v.parse::<i64>().ok()).filter(|v| (lo..=hi).contains(v)).ok_or_else(|| format!("word {} must be a number {lo} to {hi}", i + 1)) };
-        let span = POCKET as i64;
+        let span = SPAN as i64;
         let at = |i: usize| -> Result<At, String> {
             let from = w.get(i).and_then(|s| Anchor::parse(s)).ok_or("unknown anchor")?;
             Ok(At { from, x: num(i + 1, -span, span)? as i32, y: num(i + 2, -span, span)? as i32 })
@@ -467,7 +507,7 @@ impl Edit {
             }
             Some("spawn") => {
                 n(5)?;
-                Ok(Edit::Spawn { home: num(1, 0, MINIONS as i64 - 1)? as u8, at: at(2)? })
+                Ok(Edit::Spawn { home: num(1, 0, 255)? as u8, at: at(2)? })
             }
             _ => Err("an edit starts with tile, prop, bare or spawn".into()),
         }
@@ -482,14 +522,13 @@ impl Edit {
     /// The tiles this edit covers on a generated map (x0, y0, x1, y1, inclusive), clipped to
     /// the inside of the slot's rock ring; None when it falls wholly outside.
     pub fn footprint(&self, base: &Base) -> Option<(i32, i32, i32, i32)> {
-        let n = POCKET;
         let at = self.at();
         let (x, y) = at.from.resolve(base).map(|(x, y)| (x + at.x, y + at.y))?;
         let (w, h) = match self {
             Edit::Tile { w, h, .. } | Edit::Bare { w, h, .. } => (*w as i32, *h as i32),
             _ => (1, 1),
         };
-        let (x0, y0, x1, y1) = (x.max(1), y.max(1), (x + w - 1).min(n - 2), (y + h - 1).min(n - 2));
+        let (x0, y0, x1, y1) = (x.max(1), y.max(1), (x + w - 1).min(base.w - 2), (y + h - 1).min(base.h - 2));
         (x0 <= x1 && y0 <= y1).then_some((x0, y0, x1, y1))
     }
 }
@@ -499,9 +538,11 @@ impl Edit {
 /// residents find their own way with `nav.rs`. Austin 2026-12-16 wants to redesign rooms
 /// freely, and a check on the old corridor refused most walls drawn across it.)
 pub fn check(tiles: &[u8], base: &Base, homes: &[(i32, i32)]) -> Result<(), String> {
-    let n = POCKET;
-    let at = |(x, y): (i32, i32)| if x >= 0 && y >= 0 && x < n && y < n { tiles[(y * n + x) as usize] } else { WALL };
+    let (n, h) = (base.w, base.h);
+    let at = |(x, y): (i32, i32)| if x >= 0 && y >= 0 && x < n && y < h { tiles[(y * n + x) as usize] } else { WALL };
     let open = |p: (i32, i32)| !blocked(at(p));
+    // The way through counts the Abyss's gates open: each opens when its stage boss falls.
+    let passable = |p: (i32, i32)| open(p) || (base.in_gate(p) && p.0 >= 0 && p.1 >= 0 && p.0 < n && p.1 < h);
     if !open(base.entrance) {
         return Err("the entrance is blocked".into());
     }
@@ -511,28 +552,33 @@ pub fn check(tiles: &[u8], base: &Base, homes: &[(i32, i32)]) -> Result<(), Stri
     if let Some(j) = homes.iter().position(|&h| !open(h)) {
         return Err(format!("home {j} is blocked"));
     }
-    // Boss reachable from the entrance, walking tile to tile.
-    let mut seen = vec![false; (n * n) as usize];
+    // Boss (and the Abyss's stage bosses) reachable from the entrance, walking tile to tile.
+    let mut seen = vec![false; (n * h) as usize];
     let mut todo = vec![base.entrance];
     seen[(base.entrance.1 * n + base.entrance.0) as usize] = true;
     while let Some((x, y)) = todo.pop() {
-        if (x, y) == base.boss {
-            return Ok(());
-        }
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let q = (x + dx, y + dy);
-            if q.0 >= 0 && q.1 >= 0 && q.0 < n && q.1 < n && open(q) && !seen[(q.1 * n + q.0) as usize] {
+            if q.0 >= 0 && q.1 >= 0 && q.0 < n && q.1 < h && passable(q) && !seen[(q.1 * n + q.0) as usize] {
                 seen[(q.1 * n + q.0) as usize] = true;
                 todo.push(q);
             }
         }
     }
-    Err("the boss cannot be reached from the entrance".into())
+    let reached = |(x, y): (i32, i32)| seen[(y * n + x) as usize];
+    if !reached(base.boss) {
+        return Err("the boss cannot be reached from the entrance".into());
+    }
+    if let Some(&j) = base.must_reach.iter().find(|&&j| homes.get(j).is_some_and(|&p| !reached(p))) {
+        return Err(format!("stage boss (home {j}) cannot be reached from the entrance"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dungeon::MINIONS;
 
     fn base() -> Base {
         // A room: rock all round, floor inside, entrance at the bottom, boss at the top.
@@ -543,7 +589,7 @@ mod tests {
                 tiles[(y * n + x) as usize] = FLOOR;
             }
         }
-        Base { tiles, entrance: (20, 35), boss: (20, 5), homes: (0..MINIONS as i32).map(|j| (5 + j * 2, 20)).collect(), path: vec![(20, 35), (20, 5)] }
+        Base::den(tiles, (20, 35), (20, 5), (0..MINIONS as i32).map(|j| (5 + j * 2, 20)).collect(), vec![(20, 35), (20, 5)])
     }
 
     #[test]
@@ -680,12 +726,15 @@ mod tests {
             Edit::Prop { at: at(Anchor::Home(11), 40, -40), sprite: "a".repeat(MAX_NAME), block: false },
             Edit::Bare { at: at(Anchor::Corner, 0, 0), w: 40, h: 40 },
             Edit::Spawn { home: 3, at: at(Anchor::Boss, -5, 6) },
+            // The Abyss (EDIT-008): any of its homes, offsets across its whole map.
+            Edit::Spawn { home: 170, at: at(Anchor::Home(160), -200, 231) },
+            Edit::Tile { at: at(Anchor::Corner, 167, 231), w: 255, h: 255, kind: WALL },
         ] {
             let line = e.to_line();
             assert!(line.len() <= 80, "{line}");
             assert_eq!(Edit::from_line(&line), Ok(e));
         }
-        for bad in ["", "tile ocean corner 0 0 1 1", "tile wall corner 0 0 0 1", "prop ../x corner 0 0", "spawn 12 boss 0 0", "bare corner 0 0 1", "tile wall moon 0 0 1 1", "grow corner 0 0 1 1"] {
+        for bad in ["", "tile ocean corner 0 0 1 1", "tile wall corner 0 0 0 1", "prop ../x corner 0 0", "spawn 256 boss 0 0", "tile wall home-256 0 0 1 1", "tile wall corner 256 0 1 1", "bare corner 0 0 1", "tile wall moon 0 0 1 1", "grow corner 0 0 1 1"] {
             assert!(Edit::from_line(bad).is_err(), "{bad}");
         }
     }
@@ -695,11 +744,12 @@ mod tests {
         for bad in [
             r#"{ "edits": [] }"#,
             r#"{ "dungeon": "x", "edits": [{ "op": "tile", "kind": "ocean" }] }"#,
-            r#"{ "dungeon": "x", "edits": [{ "op": "spawn", "home": 12 }] }"#,
+            r#"{ "dungeon": "x", "edits": [{ "op": "spawn", "home": 256 }] }"#,
             r#"{ "dungeon": "x", "edits": [{ "op": "grow" }] }"#,
             r#"{ "dungeon": "x", "edits": [{ "op": "tile", "kind": "wall", "w": 0 }] }"#,
             r#"{ "dungeon": "x", "edits": [{ "op": "prop", "sprite": "../x" }] }"#,
-            r#"{ "dungeon": "x", "edits": [{ "op": "tile", "kind": "wall", "from": "home-99" }] }"#,
+            r#"{ "dungeon": "x", "edits": [{ "op": "tile", "kind": "wall", "from": "home-256" }] }"#,
+            r#"{ "dungeon": "x", "edits": [{ "op": "tile", "kind": "wall", "x": 256 }] }"#,
         ] {
             assert!(Overlay::parse(bad).is_err(), "{bad}");
         }
