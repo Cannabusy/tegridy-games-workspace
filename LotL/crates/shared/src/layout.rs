@@ -33,7 +33,7 @@
 //! that is a change to the instance grid (EDIT-002 notes, DUNG-001). The Abyss (legendary
 //! dungeons) takes no overlay yet.
 
-use crate::dungeon::{MINIONS, POCKET};
+use crate::dungeon::{DEN_AT, MINIONS, POCKET};
 use crate::json::Json;
 use crate::terrain::*;
 
@@ -108,8 +108,10 @@ pub struct At {
 pub enum Edit {
     /// Lay `kind` over `w` x `h` tiles from `at`.
     Tile { at: At, w: u8, h: u8, kind: u8 },
-    /// Put scenery prop `sprite` on the tile at `at`.
-    Prop { at: At, sprite: String },
+    /// Put scenery prop `sprite` on the tile at `at`. A `block`ing prop (a crate, a pillar)
+    /// stops walking and shots like rock: its tile is laid as `WALL` and the ground it stood
+    /// on is kept in `Laid::solid` for drawing.
+    Prop { at: At, sprite: String, block: bool },
     /// No scenery over `w` x `h` tiles from `at` (neither scattered nor placed before).
     Bare { at: At, w: u8, h: u8 },
     /// Minion home `home` stands at `at`.
@@ -144,6 +146,9 @@ pub struct Laid {
     pub props: Vec<(i32, i32, String)>,
     /// Rectangles (x0, y0, x1, y1, inclusive) with no scattered scenery.
     pub bare: Vec<(i32, i32, i32, i32)>,
+    /// Tiles under blocking props (x, y, the ground drawn there), sorted by (y, x): laid as
+    /// `WALL` in `tiles`.
+    pub solid: Vec<(i32, i32, u8)>,
 }
 
 fn int(o: &Json, key: &str, default: Option<i64>, range: (i64, i64)) -> Result<i64, String> {
@@ -202,10 +207,10 @@ impl Overlay {
             }
             Some("prop") => {
                 let sprite = e.get("sprite").and_then(Json::str).filter(|s| name_ok(s)).ok_or("needs \"sprite\" (a prop's name in sprites/decor/index.json)")?;
-                Ok(Edit::Prop { at, sprite: sprite.to_string() })
+                Ok(Edit::Prop { at, sprite: sprite.to_string(), block: e.get("block").and_then(Json::bool) == Some(true) })
             }
             Some("spawn") => Ok(Edit::Spawn { home: int(e, "home", None, (0, MINIONS as i64 - 1))? as u8, at }),
-            Some("grow") => Err("\"grow\" is not supported yet (bigger dungeons need a larger instance slot)".into()),
+            Some("grow") => Err("\"grow\" is not an op: paint ground into the rock round the map to grow it (slots are 64 tiles, the generated map 40)".into()),
             _ => Err("\"op\" must be tile, prop or spawn".into()),
         }
     }
@@ -239,10 +244,13 @@ impl Overlay {
                         pos(&mut f, at);
                         size(&mut f, *w, *h);
                     }
-                    Edit::Prop { at, sprite } => {
+                    Edit::Prop { at, sprite, block } => {
                         f.push(("op".into(), s("prop")));
                         f.push(("sprite".into(), s(sprite)));
                         pos(&mut f, at);
+                        if *block {
+                            f.push(("block".into(), Json::Bool(true)));
+                        }
                     }
                     Edit::Bare { at, w, h } => {
                         f.push(("op".into(), s("prop")));
@@ -273,7 +281,9 @@ impl Overlay {
     /// with `check`'s verdict beside it; the game only ever uses `apply`).
     pub fn lay(&self, base: &Base) -> Laid {
         let n = POCKET;
-        let mut laid = Laid { tiles: base.tiles.clone(), homes: base.homes.clone(), props: Vec::new(), bare: Vec::new() };
+        let mut laid = Laid { tiles: base.tiles.clone(), homes: base.homes.clone(), props: Vec::new(), bare: Vec::new(), solid: Vec::new() };
+        // Which placed props block (x, y), alongside `laid.props`.
+        let mut blocking: Vec<(i32, i32)> = Vec::new();
         let inside = |(x, y): (i32, i32)| x >= 1 && y >= 1 && x <= n - 2 && y <= n - 2;
         for e in &self.edits {
             let fp = e.footprint(base);
@@ -287,15 +297,21 @@ impl Overlay {
                         }
                     }
                 }
-                Edit::Prop { sprite, .. } => {
+                Edit::Prop { sprite, block, .. } => {
                     if let Some((x, y, _, _)) = fp {
                         laid.props.retain(|(px, py, _)| (*px, *py) != (x, y));
                         laid.props.push((x, y, sprite.clone()));
+                        blocking.retain(|&p| p != (x, y));
+                        if *block {
+                            blocking.push((x, y));
+                        }
                     }
                 }
                 Edit::Bare { .. } => {
                     if let Some(r @ (x0, y0, x1, y1)) = fp {
-                        laid.props.retain(|(x, y, _)| !(*x >= x0 && *x <= x1 && *y >= y0 && *y <= y1));
+                        let gone = |x: i32, y: i32| x >= x0 && x <= x1 && y >= y0 && y <= y1;
+                        laid.props.retain(|(x, y, _)| !gone(*x, *y));
+                        blocking.retain(|&(x, y)| !gone(x, y));
                         laid.bare.push(r);
                     }
                 }
@@ -307,6 +323,15 @@ impl Overlay {
             }
         }
         laid.props.sort_by_key(|&(x, y, _)| (y, x));
+        // Blocking props stand like rock on whatever ground the edits left (rock stays rock).
+        blocking.sort_by_key(|&(x, y)| (y, x));
+        for (x, y) in blocking {
+            let t = &mut laid.tiles[(y * n + x) as usize];
+            if !blocked(*t) {
+                laid.solid.push((x, y, *t));
+                *t = WALL;
+            }
+        }
         // A home under a new wall (or moved onto one) steps to the nearest open tile, so walls
         // can be drawn freely round the rooms (Austin 2026-12-16: redesign by hand).
         for j in 0..laid.homes.len() {
@@ -369,7 +394,9 @@ impl Anchor {
     /// a home never moves edits made from it.
     pub fn resolve(self, base: &Base) -> Option<(i32, i32)> {
         match self {
-            Anchor::Corner => Some((0, 0)),
+            // The generated map's corner (not the slot's: edits saved before slots grew to
+            // `POCKET` 64 stay where they were).
+            Anchor::Corner => Some((DEN_AT, DEN_AT)),
             Anchor::Entrance => Some(base.entrance),
             Anchor::Boss => Some(base.boss),
             Anchor::Home(j) => base.homes.get(j as usize).copied(),
@@ -396,13 +423,13 @@ impl Anchor {
 
 impl Edit {
     /// The edit as one short line (the live editor sends edits this way, one admin request
-    /// each): `tile <kind> <from> <x> <y> <w> <h>`, `prop <sprite> <from> <x> <y>`,
+    /// each): `tile <kind> <from> <x> <y> <w> <h>`, `prop <sprite> <from> <x> <y> [block]`,
     /// `bare <from> <x> <y> <w> <h>`, `spawn <home> <from> <x> <y>`. At most 80 bytes.
     pub fn to_line(&self) -> String {
         let p = |at: &At| format!("{} {} {}", at.from.id(), at.x, at.y);
         match self {
             Edit::Tile { at, w, h, kind } => format!("tile {} {} {w} {h}", kind_id(*kind).unwrap_or("floor"), p(at)),
-            Edit::Prop { at, sprite } => format!("prop {sprite} {}", p(at)),
+            Edit::Prop { at, sprite, block } => format!("prop {sprite} {}{}", p(at), if *block { " block" } else { "" }),
             Edit::Bare { at, w, h } => format!("bare {} {w} {h}", p(at)),
             Edit::Spawn { home, at } => format!("spawn {home} {}", p(at)),
         }
@@ -425,11 +452,14 @@ impl Edit {
                 Ok(Edit::Tile { at: at(2)?, w: num(5, 1, span)? as u8, h: num(6, 1, span)? as u8, kind })
             }
             Some("prop") => {
-                n(5)?;
+                let block = w.len() == 6 && w[5] == "block";
+                if !block {
+                    n(5)?;
+                }
                 if !name_ok(w[1]) {
                     return Err("bad prop name".into());
                 }
-                Ok(Edit::Prop { at: at(2)?, sprite: w[1].to_string() })
+                Ok(Edit::Prop { at: at(2)?, sprite: w[1].to_string(), block })
             }
             Some("bare") => {
                 n(6)?;
@@ -537,7 +567,7 @@ mod tests {
         let n = POCKET;
         assert_eq!((laid.tiles[(33 * n + 23) as usize], laid.tiles[(33 * n + 24) as usize], laid.tiles[(33 * n + 25) as usize]), (LAVA, LAVA, FLOOR));
         assert_eq!(laid.props, vec![(24, 5, "bones-1".to_string())]);
-        assert_eq!(laid.bare, vec![(2, 2, 4, 4)]);
+        assert_eq!(laid.bare, vec![(2 + DEN_AT, 2 + DEN_AT, 4 + DEN_AT, 4 + DEN_AT)]);
         assert_eq!(laid.homes[3], (15, 11));
         // A new seed moved the entrance: the lava moves with it.
         b.entrance = (10, 35);
@@ -549,11 +579,12 @@ mod tests {
     #[test]
     fn a_map_that_stops_working_is_refused() {
         let b = base();
-        let wall = |x: i32, y: i32, w: u8, h: u8| Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Corner, x, y }, w, h, kind: WALL }] };
+        // `corner` is the generated map's corner, `DEN_AT` in from the slot's.
+        let wall = |x: i32, y: i32, w: u8, h: u8| Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Corner, x: x - DEN_AT, y: y - DEN_AT }, w, h, kind: WALL }] };
         // Across the whole room: the boss is cut off.
-        assert!(wall(0, 25, 40, 1).apply(&b).unwrap_err().contains("cannot be reached"));
+        assert!(wall(0, 25, POCKET as u8, 1).apply(&b).unwrap_err().contains("cannot be reached"));
         // Across the old way through with a gap: fine, the way through need not stay.
-        assert!(wall(0, 25, 30, 1).apply(&b).is_ok());
+        assert!(wall(0, 25, POCKET as u8 - 10, 1).apply(&b).is_ok());
         // On the entrance.
         assert!(wall(20, 35, 1, 1).apply(&b).unwrap_err().contains("entrance"));
         // Beside the way through and off the homes: fine.
@@ -563,7 +594,7 @@ mod tests {
         let ring = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Boss, x: -2, y: -2 }, w: 5, h: 5, kind: WALL }, Edit::Tile { at: At { from: Anchor::Boss, x: -1, y: -1 }, w: 3, h: 3, kind: FLOOR }] };
         assert!(ring.apply(&open_map).unwrap_err().contains("cannot be reached"));
         // The rock ring round the slot is never opened.
-        let edge = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Corner, x: -5, y: -5 }, w: 40, h: 40, kind: FLOOR }] };
+        let edge = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Corner, x: -5 - DEN_AT, y: -5 - DEN_AT }, w: 40, h: 40, kind: FLOOR }] };
         let laid = edge.apply(&b).unwrap();
         assert!((0..POCKET).all(|i| laid.tiles[i as usize] == WALL && laid.tiles[(i * POCKET) as usize] == WALL));
     }
@@ -591,11 +622,35 @@ mod tests {
         o.push(Edit::Tile { at: At { from: Anchor::Boss, x: 0, y: 0 }, w: 5, h: 5, kind: WALL });
         assert_eq!(o.edits.len(), 2);
         // A prop placed twice on one tile is one prop; clearing the tile drops it.
-        o.push(Edit::Prop { at: At { from: Anchor::Corner, x: 9, y: 9 }, sprite: "bones-1".into() });
-        o.push(Edit::Prop { at: At { from: Anchor::Corner, x: 9, y: 9 }, sprite: "bones-2".into() });
+        o.push(Edit::Prop { at: At { from: Anchor::Corner, x: 9, y: 9 }, sprite: "bones-1".into(), block: false });
+        o.push(Edit::Prop { at: At { from: Anchor::Corner, x: 9, y: 9 }, sprite: "bones-2".into(), block: false });
         assert_eq!(o.edits.len(), 3);
         o.push(Edit::Bare { at: At { from: Anchor::Corner, x: 9, y: 9 }, w: 1, h: 1 });
         assert!(matches!(o.edits.last(), Some(Edit::Bare { .. })) && o.edits.len() == 3);
+    }
+
+    /// Blocking props (EDIT-007): the tile turns to rock with its ground kept for drawing, the
+    /// prop stays a prop; clearing the tile takes both away; one on the entrance is refused.
+    #[test]
+    fn blocking_props_stand_like_rock() {
+        let b = base();
+        let at = |x: i32, y: i32| At { from: Anchor::Entrance, x, y };
+        let solid = Edit::Prop { at: at(2, -3), sprite: "crate-1".into(), block: true };
+        assert_eq!(Edit::from_line(&solid.to_line()), Ok(solid.clone()));
+        assert_eq!(solid.to_line(), "prop crate-1 entrance 2 -3 block");
+        let o = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: at(2, -3), w: 1, h: 1, kind: SAND }, solid.clone()] };
+        assert_eq!(Overlay::parse(&o.to_json().write()), Ok(o.clone()));
+        let laid = o.apply(&b).unwrap();
+        let (x, y) = (b.entrance.0 + 2, b.entrance.1 - 3);
+        assert_eq!(laid.tiles[(y * POCKET + x) as usize], WALL);
+        assert_eq!(laid.solid, vec![(x, y, SAND)]);
+        assert_eq!(laid.props, vec![(x, y, "crate-1".to_string())]);
+        let mut cleared = o.clone();
+        cleared.edits.push(Edit::Bare { at: at(2, -3), w: 1, h: 1 });
+        let laid = cleared.apply(&b).unwrap();
+        assert_eq!((laid.tiles[(y * POCKET + x) as usize], laid.solid.len(), laid.props.len()), (SAND, 0, 0));
+        let on_door = Overlay { dungeon: "x".into(), edits: vec![Edit::Prop { at: at(0, 0), sprite: "crate-1".into(), block: true }] };
+        assert!(on_door.apply(&b).unwrap_err().contains("entrance"));
     }
 
     /// The editor's helpers: an edit counts from the nearest room, and covers the tiles it
@@ -608,9 +663,9 @@ mod tests {
         assert_eq!(Anchor::nearest(&b, (10, 21)), (Anchor::Home(2), 1, 1));
         let tile = Edit::Tile { at: At { from: Anchor::Boss, x: -1, y: -1 }, w: 3, h: 3, kind: LAVA };
         assert_eq!(tile.footprint(&b), Some((19, 4, 21, 6)));
-        let edge = Edit::Bare { at: At { from: Anchor::Corner, x: -3, y: 37 }, w: 5, h: 5 };
-        assert_eq!(edge.footprint(&b), Some((1, 37, 1, 38)));
-        assert_eq!(Edit::Prop { at: At { from: Anchor::Corner, x: 0, y: 0 }, sprite: "x".into() }.footprint(&b), None);
+        let edge = Edit::Bare { at: At { from: Anchor::Corner, x: -3 - DEN_AT, y: POCKET - 3 - DEN_AT }, w: 5, h: 5 };
+        assert_eq!(edge.footprint(&b), Some((1, POCKET - 3, 1, POCKET - 2)));
+        assert_eq!(Edit::Prop { at: At { from: Anchor::Corner, x: -DEN_AT, y: -DEN_AT }, sprite: "x".into(), block: false }.footprint(&b), None);
         // Laying unchecked shows what a refused overlay would have done.
         let wall = Overlay { dungeon: "x".into(), edits: vec![Edit::Tile { at: At { from: Anchor::Entrance, x: 0, y: 0 }, w: 1, h: 1, kind: WALL }] };
         assert_eq!(wall.lay(&b).tiles[(35 * POCKET + 20) as usize], WALL);
@@ -622,7 +677,7 @@ mod tests {
         let at = |from, x, y| At { from, x, y };
         for e in [
             Edit::Tile { at: at(Anchor::Entrance, -3, 2), w: 5, h: 1, kind: LAVA },
-            Edit::Prop { at: at(Anchor::Home(11), 40, -40), sprite: "a".repeat(MAX_NAME) },
+            Edit::Prop { at: at(Anchor::Home(11), 40, -40), sprite: "a".repeat(MAX_NAME), block: false },
             Edit::Bare { at: at(Anchor::Corner, 0, 0), w: 40, h: 40 },
             Edit::Spawn { home: 3, at: at(Anchor::Boss, -5, 6) },
         ] {

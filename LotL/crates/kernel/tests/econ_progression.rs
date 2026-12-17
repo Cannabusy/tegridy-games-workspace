@@ -27,8 +27,13 @@ fn world_hash() -> u64 {
 /// line: live loot, gathering and forging are byte for byte what they were. Re-pinned once for
 /// the approved resident correction (P121 §14: residents start with no gold, get no daily gold
 /// and never buy), which changes the live world on purpose; before it the hash was
-/// 0x3f25_2798_7b8d_ebae, checked again on the merge.
-const LIVE_HASH: u64 = 0x62cb_308d_ee09_9e3b;
+/// 0x3f25_2798_7b8d_ebae, checked again on the merge. Re-pinned for protocol 132 (DUNG-001,
+/// 2026-12-17): dungeon slots grew to 64 tiles and moved, so every dungeon monster's map
+/// position moved with them (the hash holds positions); the same run hashed without positions
+/// (every character's level, XP, health, bank, inventory and gear; every monster's health and
+/// respawn; every instance's dungeon and seed) was 0x2374_42e8_6b97_5278 on main 8fccfc9 and
+/// on this change alike. Before it the hash was 0x62cb_308d_ee09_9e3b.
+const LIVE_HASH: u64 = 0x4233_f993_4f4f_c617;
 
 #[test]
 fn switches_off_are_the_live_game() {

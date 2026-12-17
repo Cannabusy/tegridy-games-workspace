@@ -190,17 +190,30 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Layout overlays** (EDIT-002, 2026-12-16; `shared/src/layout.rs`): a dungeon may have
   `content/layouts/<dungeon-id>.json`, hand edits laid on every opening's generated map in
   order: `tile` (ground kind over a rectangle: a texture swap, or wall/lava to block), `prop`
-  (one decor prop by name on a tile, or `"remove": true` to clear a rectangle of scenery; looks
-  only, never blocks) and `spawn` (move minion home 0-11). Positions count from an anchor of
+  (one decor prop by name on a tile, or `"remove": true` to clear a rectangle of scenery;
+  `"block": true` makes it solid, EDIT-007: its tile is laid as rock so nothing walks or
+  shoots through, and the client draws the ground it stood on under the prop,
+  `Pocket::solid`) and `spawn` (move minion home 0-11). Positions count from an anchor of
   the generated map (`corner`, `entrance`, `boss`, `home-N`) so they follow their room when the
   seed changes. Edits stay inside the slot's rock ring. After the edits the map must still
-  work (entrance, boss and homes open, boss reachable, the residents' way through clear); a
+  work (entrance and boss open, boss reachable; homes under rock step aside); a
   seed whose map cannot take the overlay gets the plain generated map: whole or nothing, the
   same on server (`World::open_pocket`) and client (`Game` stepping in), both via
   `Terrain::carve_with`. Overlays are part of the content hash (a pack without any, or with
-  only empty ones, hashes as before). Limits: 4,096 edits, 512 placed props. Not yet: `grow`
-  (bigger maps need a bigger instance slot, DUNG-001), overlays on the Abyss stages and live
-  admin mode (EDIT-004). No dungeon ships an overlay yet.
+  only empty ones, hashes as before). Limits: 4,096 edits, 512 placed props. No dungeon ships
+  an overlay yet.
+- **Room to grow** (DUNG-001, protocol 132, 2026-12-17): a dungeon slot is 64 tiles square
+  (`dungeon::POCKET`) and the generator's 40-tile map sits `DEN_AT` (12) in from its corner,
+  exactly as before, with rock all round. Painting ground into that rock (the live editor's
+  Walls tool, right button, or Ground) makes rooms and corridors beyond the old edge, up to
+  the slot's one-tile rock ring. `corner` counts from the generated map's corner, so overlays
+  saved before keep their place. The Abyss keeps its size (`ABYSS_W` x `abyss_h`), the
+  hideout its room at the slot's corner. The slot pitch grew to 88, and the strip is as many
+  columns wide as it takes to keep the same number of slots (`dungeon::slot_plan`: the count
+  and the Abyss's rows are still taken on the old 64-tile pitch, 3 columns): 275 at 200 seats,
+  5 columns, the map 248 tiles wider (7,288). The count matters: a matured 200-seat world keeps
+  263 of its 270 ordinary slots open, each a portal somewhere, on main and on this change
+  alike. There is no `grow` op: growing is painting.
 - **Editing overlays** (EDIT-003, 2026-12-16): `lotl-editor`, Dungeons tab. The stage shows
   the dungeon's map for a preview seed (carved as the server carves it) with its overlay laid
   on: entrance, boss, numbered spawns and the residents' way through marked, edited tiles
@@ -217,7 +230,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   rock becomes its commonest floor; brush 1/3/5), **Props** (left places the chosen prop,
   right deletes the props on a tile: a placed one's edit is taken out, the dungeon's own
   scenery is cleared), **Ground** (left paints the chosen ground, right puts the generated
-  ground back), **Spawn**, plus Undo, Save, Revert and Exit. While it is on the mouse
+  ground back), **Spawn**, plus Undo, Save, Revert and Exit. Props has a **Solid** toggle:
+  props placed while it is on block walking and shots (EDIT-007). While it is on the mouse
   buttons edit instead of shooting (Esc leaves). The server's answer (a refusal says why) is
   shown on the palette. Each action is an admin request: the server checks it
   (`World::relay_layout`: an ordinary open instance and `layout::check`: entrance and boss

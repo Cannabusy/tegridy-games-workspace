@@ -7,7 +7,7 @@
 use crate::kit::*;
 use crate::panels::{Edit, DUNGEONS};
 use lw_draw::gfx::{Ground, GROUND_TEX};
-use lw_kernel::dungeon::POCKET;
+use lw_kernel::dungeon::{DEN_AT, POCKET};
 use lw_kernel::layout::{self, Anchor, At, Base, Laid, Overlay};
 use lw_kernel::terrain::{Terrain, REALMS, WALL};
 use std::path::Path;
@@ -155,7 +155,7 @@ impl Mapper {
             return;
         }
         ui.c.outline(x0 + tx * cell, y0 + ty * cell, cell, cell, FROST);
-        let (a, dx, dy) = if e.lt.corner { (Anchor::Corner, tx, ty) } else { Anchor::nearest(&base, (tx, ty)) };
+        let (a, dx, dy) = if e.lt.corner { (Anchor::Corner, tx - DEN_AT, ty - DEN_AT) } else { Anchor::nearest(&base, (tx, ty)) };
         let kind = lw_kernel::terrain::TILE_NAMES[laid.tiles[(ty * n + tx) as usize] as usize];
         let from = match a {
             Anchor::Corner => "corner".to_string(),
@@ -192,7 +192,7 @@ impl Mapper {
             }
             PROP if ui.ev.click => {
                 let names = e.lt.prop_names(d.style);
-                names.get(e.lt.prop).filter(|p| laid.props.iter().all(|q| (q.0, q.1, &q.2) != (tx, ty, p))).map(|p| layout::Edit::Prop { at: At { from: a, x: dx, y: dy }, sprite: p.clone() })
+                names.get(e.lt.prop).filter(|p| laid.props.iter().all(|q| (q.0, q.1, &q.2) != (tx, ty, p))).map(|p| layout::Edit::Prop { at: At { from: a, x: dx, y: dy }, sprite: p.clone(), block: false })
             }
             BARE if ui.ev.click => Some(layout::Edit::Bare { at, w: size, h: size }),
             SPAWN if ui.ev.click => match e.lt.home.take() {
@@ -203,7 +203,7 @@ impl Mapper {
                 Some(j) => {
                     // Anchored to anything but the home being moved, so it does not follow
                     // itself; one spawn edit a home.
-                    let (a, dx, dy) = if e.lt.corner || a == Anchor::Home(j) { (Anchor::Corner, tx, ty) } else { (a, dx, dy) };
+                    let (a, dx, dy) = if e.lt.corner || a == Anchor::Home(j) { (Anchor::Corner, tx - DEN_AT, ty - DEN_AT) } else { (a, dx, dy) };
                     edits_of(e, &d.id).retain(|ed| !matches!(ed, layout::Edit::Spawn { home, .. } if *home == j));
                     Some(layout::Edit::Spawn { home: j, at: At { from: a, x: dx, y: dy } })
                 }

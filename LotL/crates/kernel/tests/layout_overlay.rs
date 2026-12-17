@@ -76,11 +76,13 @@ fn a_live_layout_relays_an_open_instance_or_changes_nothing() {
 
     // A wall tile the dungeon keeps working without, away from the way through.
     let base = w.terrain.layout_base(slot).unwrap();
-    let spare = (1..39).flat_map(|y| (1..39).map(move |x| (x, y))).find(|&(x, y)| {
-        base.tiles[(y * 40 + x) as usize] != WALL && overlay(vec![Edit::Tile { at: at(Anchor::Corner, x, y), w: 1, h: 1, kind: WALL }]).apply(&base).is_ok()
+    let n = lw_kernel::dungeon::POCKET;
+    let off = lw_kernel::dungeon::DEN_AT;
+    let spare = (1..n - 1).flat_map(|y| (1..n - 1).map(move |x| (x, y))).find(|&(x, y)| {
+        base.tiles[(y * n + x) as usize] != WALL && overlay(vec![Edit::Tile { at: at(Anchor::Corner, x - off, y - off), w: 1, h: 1, kind: WALL }]).apply(&base).is_ok()
     });
     let (sx, sy) = spare.expect("some open tile can be walled");
-    let wall = Edit::Tile { at: at(Anchor::Corner, sx, sy), w: 1, h: 1, kind: WALL };
+    let wall = Edit::Tile { at: at(Anchor::Corner, sx - off, sy - off), w: 1, h: 1, kind: WALL };
     let (cx, cy) = w.terrain.pockets[slot].corner;
     let centre = lw_kernel::fx::V2::new((cx + sx) * ONE + ONE / 2, (cy + sy) * ONE + ONE / 2);
 
@@ -123,4 +125,45 @@ fn a_live_layout_relays_an_open_instance_or_changes_nothing() {
     assert!(fresh.slot_layout[s2].is_some(), "clients inside are told the live layout");
     let (fx, fy) = fresh.terrain.pockets[s2].corner;
     assert_eq!(fresh.terrain.tile(fx + sx, fy + sy), WALL, "laid with the live layout");
+}
+
+/// Protocol 132 (DUNG-001, EDIT-007): an admin grows a dungeon into the rock round its
+/// generated map, and a solid prop stands like rock (walls and shots stop at it) while it is
+/// drawn on the ground it stands on.
+#[test]
+fn a_live_layout_grows_into_the_rock_and_solid_props_block() {
+    use lw_kernel::terrain::{blocked, FLOOR, WALL};
+    let shipped = Content::shipped();
+    let kind = shipped.dungeons.iter().position(|d| !d.legendary && !d.event).unwrap() as u8;
+    let id = shipped.dungeons[kind as usize].id.clone();
+    let (mut w, slot) = open(shipped, kind);
+    let at = |from, x, y| At { from, x, y };
+    let overlay = |edits: Vec<Edit>| Overlay { dungeon: id.clone(), edits };
+    let (cx, cy) = w.terrain.pockets[slot].corner;
+    let off = lw_kernel::dungeon::DEN_AT;
+    // The rock band west of the generated map: all wall before, floor after.
+    assert!((2..10).all(|y| (2..10).all(|x| w.terrain.tile(cx + x, cy + off + y) == WALL)));
+    let room = Edit::Tile { at: at(Anchor::Corner, 2 - off, 2), w: 8, h: 8, kind: FLOOR };
+    w.relay_layout(slot, overlay(vec![room.clone()])).unwrap();
+    assert!((2..10).all(|y| (2..10).all(|x| w.terrain.tile(cx + x, cy + off + y) == FLOOR)), "the room is dug out of the rock");
+
+    // A solid prop on an open tile the dungeon can do without.
+    let base = w.terrain.layout_base(slot).unwrap();
+    let n = lw_kernel::dungeon::POCKET;
+    let prop = |x: i32, y: i32, block| Edit::Prop { at: at(Anchor::Corner, x - off, y - off), sprite: "crate".into(), block };
+    let (sx, sy) = (1..n - 1)
+        .flat_map(|y| (1..n - 1).map(move |x| (x, y)))
+        .find(|&(x, y)| !blocked(base.tiles[(y * n + x) as usize]) && overlay(vec![room.clone(), prop(x, y, true)]).apply(&base).is_ok())
+        .expect("some open tile can hold a solid prop");
+    let ground = base.tiles[(sy * n + sx) as usize];
+    w.relay_layout(slot, overlay(vec![room.clone(), prop(sx, sy, false)])).unwrap();
+    assert_eq!(w.terrain.tile(cx + sx, cy + sy), ground, "a prop that is not solid is only looks");
+    assert!(w.terrain.pockets[slot].solid.is_empty());
+    w.relay_layout(slot, overlay(vec![room, prop(sx, sy, true)])).unwrap();
+    assert_eq!(w.terrain.tile(cx + sx, cy + sy), WALL, "nothing walks or shoots through a solid prop");
+    assert_eq!(w.terrain.pockets[slot].solid, vec![(cx + sx, cy + sy, ground)], "drawn on the ground it stands on");
+    assert!(w.terrain.pockets[slot].props.iter().any(|(x, y, s)| (*x, *y, s.as_str()) == (cx + sx, cy + sy, "crate")));
+    // Relaid without it: open ground again.
+    w.relay_layout(slot, overlay(Vec::new())).unwrap();
+    assert_eq!(w.terrain.tile(cx + sx, cy + sy), ground);
 }

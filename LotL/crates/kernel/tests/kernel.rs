@@ -1325,7 +1325,7 @@ fn a_full_realm_opens_the_next() {
     // friends) has 65,536 (stage D2, 2026-12-14: twenty rings made the map 7,040 tiles across).
     assert_eq!(lw_shared::terrain::REALMS * REALM_CAP, lw_kernel::config::WORLD_CAP as usize);
     let big = WorldConfig::for_seats(1, lw_kernel::config::MAX_SEATS).side_tiles;
-    let side = lw_shared::terrain::SQUARE_COLUMNS * (big + lw_shared::terrain::REALM_GAP) - lw_shared::terrain::REALM_GAP + lw_shared::dungeon::STRIP;
+    let side = lw_shared::dungeon::slot_plan(lw_shared::terrain::SQUARE_COLUMNS * (big + lw_shared::terrain::REALM_GAP) - lw_shared::terrain::REALM_GAP).side;
     assert!(side < 65_536, "map side {side} tiles");
     assert_eq!(w.realm_for_resident(), Some(1), "residents go where there is room");
 }

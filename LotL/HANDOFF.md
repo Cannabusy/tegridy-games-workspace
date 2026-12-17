@@ -5719,3 +5719,53 @@ Everything is behind flags that are **off**; results for the reviewer and Austin
 Decisions for Austin (D1-D4 in the doc): Untiered forge removes Legendary/Divine scarcity;
 solo/open world at D10+ keeps 48%; intermediate catalysts (132 h farmed, ~17 h bought); tier gap
 under F1. Rollback: revert the commit; with the flags off nothing changes in play.
+
+## 2026-12-17: Dungeons get room to grow, solid props (DUNG-001, EDIT-007, protocol 132)
+
+Austin's 08:43 UTC priority 3: continue the live editor roadmap (dungeon expansion, blocking
+props, Abyss editing, realm editing). This batch is the first two; Abyss and realm editing
+follow as their own batches.
+
+- **Room to grow** (`shared/src/dungeon.rs`): a dungeon slot is `POCKET` 64 tiles square
+  (was 40). The generator still carves its 40-tile map (`DEN_SIDE`), now `DEN_AT` 12 in from the
+  slot corner with rock all round, so every generated dungeon is byte for byte what it was, just
+  moved. The live editor grows a dungeon by painting ground into that rock (Walls tool right
+  button, or Ground). `Anchor::Corner` counts from the generated map's corner, so every overlay
+  saved before (Austin's live ones in `<accounts>/layouts/`) keeps its place. The hideout keeps
+  its room at the slot corner; the Abyss keeps its size (`ABYSS_W`, `abyss_h`).
+- **Slot count kept** (`dungeon::slot_plan`): first build lost a third of the slots (pitch 88
+  on 3 columns: 185 instead of 275 at 200 seats) and small worlds' Abyss rows changed. That is a
+  gameplay change: every open slot is a dungeon portal in the world, and a matured 200-seat world
+  keeps 263 of 270 open after 10 minutes (measured on main and here). The count and the Abyss
+  rows are now still taken on the old 3 x 64 pitch; the strip gets as many 88-tile columns as
+  hold them (5 at 150-200 seats; the map is 248 tiles wider, 7,288 at 200 seats; rock between
+  slots is not stored). `Terrain::columns` replaces the `COLUMNS` constant in slot lookup.
+- **Solid props** (EDIT-007): `Edit::Prop { block }` (JSON `"block": true`, line form
+  `prop <sprite> <from> x y block`). `Overlay::lay` lays a solid prop's tile as `WALL` (so
+  movement, monster paths and shots stop there) and records the ground in `Laid::solid` /
+  `Pocket::solid`; the client draws that ground under the prop. Props tool has a **Solid**
+  toggle. Removing the prop opens the tile again.
+- Protocol 132 (map geometry and the overlay line form). No save change (no positions are
+  saved; `persist::Saved` has none).
+
+Two deterministic pins moved and were re-pinned with evidence, not to hide a change:
+`econ_progression::LIVE_HASH` (it hashes absolute positions; the same run hashed without
+positions, every character's level, XP, HP, bank, inventory and gear plus monster HP/respawn and
+instances, is 0x237442e86b975278 on main 8fccfc9 and here) and the terrain prints
+`each_place_keeps_its_own_tiles...`. `dungeon_runs` (Witchmire solo knight) failed with the
+first geometry and passes with the slot count kept.
+
+Tests: shared `dungeon_slots_keep_their_generated_maps_in_the_middle`,
+`slot_count_and_abyss_rows_are_what_they_were_before_slots_grew`, `blocking_props_stand_like_rock`;
+kernel `a_live_layout_grows_into_the_rock_and_solid_props_block`.
+
+Verification: full `cargo test --release --workspace` 648 passed, 0 failed, 86 ignored.
+Real server (accounts copied from yesterday's EDIT-006 run, so Wolf Den's saved 6-edit layout
+from protocol 130 was on disk): an admin inside Wolf Den dug a T-shaped room into the rock west
+of the old 40-tile edge, joined it to the den, placed a solid and a plain prop by the entrance,
+and saved (11 edits, admin.log); a second account opening a new Wolf Den drew the saved walls
+in their old place by the entrance, the props, and the new room on the minimap. Images and log:
+project files `edit-007/`. tools/persist-suite.sh PASSED on the second run (the first had 4 bot
+logins refused "busy (server load)", as on EDIT-006's first run; all budgets passed both times).
+Rollback: revert the commit; saved live layouts from either protocol load in both (corner
+anchors count from the generated map). Next: Abyss editing, then realm editing (EDIT-001).

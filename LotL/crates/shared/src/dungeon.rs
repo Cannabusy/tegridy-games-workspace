@@ -173,12 +173,59 @@ pub const PORTAL_REACH: Fx = ONE * 2;
 /// the realm. `ISOLATION` tiles of solid rock lie between any slot and anything else: more
 /// than anyone is ever sent (see `VIEW_REACH`), so nothing in one instance can be seen, heard
 /// or hit from another, or from the realm.
-pub const POCKET: i32 = 40;
+///
+/// The generator still carves a `DEN_SIDE` square map, `DEN_AT` tiles in from the slot's
+/// corner; the rock round it is room for the live editor to grow the dungeon into (DUNG-001,
+/// Austin 2026-12-17: "dungeon expansion"; making dungeons bigger is his layout call, not a
+/// generator change). Was 40 (the generated side) until protocol 132.
+pub const POCKET: i32 = 64;
+pub const DEN_SIDE: i32 = 40;
+pub const DEN_AT: i32 = (POCKET - DEN_SIDE) / 2;
+/// The Abyss keeps the size it had with 40-tile slots on a 64-tile pitch (`abyss.rs` lays its
+/// set pieces on that map): `ABYSS_W` wide, `abyss_h(rows)` tall.
+pub const ABYSS_W: i32 = 40 + (COLUMNS - 1) * 64;
+pub const fn abyss_h(rows: i32) -> i32 {
+    40 + (rows - 1) * 64
+}
 pub const ISOLATION: i32 = 24;
 pub const POCKET_PITCH: i32 = POCKET + ISOLATION;
-/// How many slots stand side by side, and how much wider that makes the map.
+/// How many slots stood side by side when a world's slots were counted (`slot_plan`); the
+/// strip itself is as many columns wide as it takes to hold them.
 pub const COLUMNS: i32 = 3;
-pub const STRIP: i32 = COLUMNS * POCKET_PITCH;
+/// The slot pitch a world's slots are counted on: the 64 tiles they were laid on before
+/// protocol 132. Every open slot holds a dungeon portal somewhere (a matured world keeps
+/// nearly all of them open), so the count is part of the game: it did not change when slots
+/// grew, nor did the Abyss's rows.
+pub const COUNT_PITCH: i32 = 64;
+
+/// A world's dungeon strip, for the realms' width `strip_x` (`Terrain::strip_x`): the Abyss's
+/// rows, how many ordinary slots (the hideout among them) and how many columns of
+/// `POCKET_PITCH` slots hold them. The rows and the count are what they were on the old pitch;
+/// the columns grow until the strip, as tall as the map is wide, holds them.
+pub const fn slot_plan(strip_x: i32) -> SlotPlan {
+    let realms = crate::terrain::REALMS as i32;
+    let counted = strip_x + COLUMNS * COUNT_PITCH;
+    let rows = counted / COUNT_PITCH / 2 / realms;
+    let abyss_rows = if rows < 1 { 1 } else if rows > 4 { 4 } else { rows };
+    let ordinary = COLUMNS * (counted / COUNT_PITCH - realms * abyss_rows);
+    let mut columns = COLUMNS;
+    loop {
+        let side = strip_x + columns * POCKET_PITCH;
+        if columns * (side / POCKET_PITCH) >= columns * abyss_rows * realms + ordinary {
+            return SlotPlan { abyss_rows, ordinary, columns, side };
+        }
+        columns += 1;
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlotPlan {
+    pub abyss_rows: i32,
+    pub ordinary: i32,
+    pub columns: i32,
+    /// The whole map's side, the strip included.
+    pub side: i32,
+}
 /// The farthest anything is replicated from its viewer, in tiles, on either axis: the
 /// server's 5 x 5 block of 8-tile cells reaches two whole cells past the viewer's own.
 pub const VIEW_REACH: i32 = 23;

@@ -15,7 +15,7 @@ use crate::ui::{button, clip_text, inside, toggle, ACCENT, EMBER, FROST, MUTE, P
 use lw_draw::gfx::Canvas;
 use lw_draw::platform::Events;
 use lw_protocol::admin::*;
-use lw_shared::dungeon::POCKET;
+use lw_shared::dungeon::{DEN_AT, POCKET};
 use lw_shared::fx::{FX_SHIFT, ONE};
 use lw_shared::layout::{Anchor, At, Base, Edit, KINDS};
 use lw_shared::terrain::{blocked, WALL};
@@ -34,6 +34,8 @@ pub struct LayoutEdit {
     kind: usize,
     prop: usize,
     size: usize,
+    /// Props placed now block walking and shots (EDIT-007).
+    block: bool,
     /// The spawn picked up by the Spawn tool.
     home: Option<u8>,
     /// The last tile changed while a button is held (and which), so a drag sends each tile once.
@@ -111,6 +113,9 @@ impl LayoutEdit {
                 self.size = (self.size + 1) % SIZES.len();
             }
         }
+        if self.tool == PROPS && toggle(c, small, ev, bx, by, 62, 26, "Solid", self.block, true) {
+            self.block = !self.block;
+        }
         let right = x + w - 10;
         let mut rx = right;
         for (label, k) in [("Exit", 0), ("Revert", 1), ("Save", 2), ("Undo", 3)] {
@@ -133,6 +138,7 @@ impl LayoutEdit {
             None => (
                 match self.tool {
                     WALLS => "Left: build wall   Right: knock wall down",
+                    PROPS if self.block => "Left: place solid prop   Right: delete props",
                     PROPS => "Left: place prop   Right: delete props",
                     GROUND => "Left: paint ground   Right: original ground",
                     _ if self.home.is_some() => "Click where the spawn should stand",
@@ -201,7 +207,7 @@ impl LayoutEdit {
             }
             (WALLS, true) if (-half..=half).any(|dy| (-half..=half).any(|dx| blocked(g.map.tile(px + tx + dx, py + ty + dy)))) => Some(Edit::Tile { at: rect(s), w: s as u8, h: s as u8, kind: floor_of(base) }),
             (WALLS, true) => None,
-            (PROPS, false) if !props.is_empty() && ev.click => Some(Edit::Prop { at: rect(1), sprite: props[self.prop % props.len()].clone() }),
+            (PROPS, false) if !props.is_empty() && ev.click => Some(Edit::Prop { at: rect(1), sprite: props[self.prop % props.len()].clone(), block: self.block }),
             (PROPS, true) if pocket.props.iter().any(|&(x, y, _)| (x, y) == (px + tx, py + ty)) => {
                 out.push(req(AD_LAYOUT_UNDO, here | LAYOUT_PROPS, ""));
                 None
@@ -218,7 +224,7 @@ impl LayoutEdit {
                     None
                 }
                 Some(j) => {
-                    let (a, dx, dy) = if a == Anchor::Home(j) { (Anchor::Corner, tx, ty) } else { (a, dx, dy) };
+                    let (a, dx, dy) = if a == Anchor::Home(j) { (Anchor::Corner, tx - DEN_AT, ty - DEN_AT) } else { (a, dx, dy) };
                     Some(Edit::Spawn { home: j, at: At { from: a, x: dx, y: dy } })
                 }
             },

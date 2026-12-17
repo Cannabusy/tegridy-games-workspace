@@ -5,14 +5,14 @@
 //! The client scatters props over each by style (bones and skulls in the den, and so on:
 //! `decor/index.json`, themes `dungeon-<style>`).
 //!
-//! Every layout fills a `POCKET`-square grid (local tiles), walled all round, with the
+//! Every layout fills a `DEN_SIDE`-square grid (local tiles), walled all round, with the
 //! entrance at the bottom and the boss room at the top, large enough to dodge in (the boss
 //! fights anyone within `DUNGEON_ROOM_HALF` of its home, which is `BOSS_HALL_HALF` tiles: every
 //! hall must fit inside that, or the boss gives up on players standing at its edges). `path` is the way through: each
 //! stretch between two of its points is dug at least three tiles wide and nothing is put
 //! on it, so walking it straight always gets through.
 
-use crate::dungeon::{MINIONS, POCKET};
+use crate::dungeon::{DEN_SIDE, MINIONS};
 use crate::rng::mix;
 use crate::terrain::{ASH, CONCRETE, DIRT, LAVA, ROCK, RUBBLE, SWAMP, WALL};
 
@@ -33,7 +33,7 @@ pub const STYLE_IDS: [&str; STYLES] = ["cave", "den", "warren", "fort", "keep", 
 pub const BOSS_HALL_HALF: i32 = 16;
 
 pub struct Layout {
-    /// `POCKET` x `POCKET` tiles, row by row.
+    /// `DEN_SIDE` x `DEN_SIDE` tiles, row by row.
     pub tiles: Vec<u8>,
     pub entrance: (i32, i32),
     pub boss: (i32, i32),
@@ -49,7 +49,7 @@ struct Grid {
     seed: u64,
 }
 
-const N: i32 = POCKET;
+const N: i32 = DEN_SIDE;
 
 impl Grid {
     fn new(seed: u64) -> Grid {

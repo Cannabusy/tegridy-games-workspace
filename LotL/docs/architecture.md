@@ -133,6 +133,10 @@ on threads (`Terrain::generate_with`).
   from every other slot and from the realms (24 tiles) than anything is replicated (23 tiles), so
   no filter is needed. Each dungeon opening carves a fresh layout in a free slot (50 players
   max; the Abyss 200). Slots `0..REALMS` are each realm's Abyss; the last slot is the hideout.
+  Since protocol 132 (DUNG-001) a slot is 64 tiles square, the generated 40-tile map in its
+  middle and rock round it for the live editor to dig into; the strip is as many 88-tile
+  columns wide as keep the slot count and Abyss rows the old 3 x 64 pitch gave
+  (`dungeon::slot_plan`; 5 columns at 150-200 seats).
 - **Hideout**: one walled room for everyone; the server replicates nobody inside it to anybody
   (`frame.rs`), so each player sees it as private.
 - **Load**: a realm that is not up costs nothing but a skipped loop entry per spare monster;
