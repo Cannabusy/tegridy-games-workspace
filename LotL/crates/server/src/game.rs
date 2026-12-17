@@ -182,6 +182,16 @@ const QUEUE_MAX: usize = 6;
 /// online never feel the newcomers.
 const LOGIN_LOAD_PCT: f64 = 90.0;
 
+/// The load the login gate reads: the p99 of the world's own work (sim, brains, frame) over the
+/// last 10 s, as a share of the budget. The input phase is left out: that is where joins are
+/// handled, so a burst of logins (everyone reconnecting after a release) used to push the p99
+/// over the line by itself and turn away the tail of the burst while the world was idle.
+fn login_load_pct(window: &[[f64; 4]], budget_ms: f64) -> f64 {
+    let mut steady: Vec<f64> = window.iter().map(|w| w[1] + w[2] + w[3]).collect();
+    steady.sort_by(|a, b| a.total_cmp(b));
+    percentile(&steady, 0.99) / budget_ms * 100.0
+}
+
 /// A tick that takes longer than this, or starts this long after the last one, is logged.
 const SLOW_TICK_MS: f64 = 100.0;
 const SLOW_GAP_MS: f64 = 250.0;
@@ -406,7 +416,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // Every tick since the start, for load tests: a histogram in quarter milliseconds (the
     // last bucket is 100 ms and over), the count, the sum and the longest (`RunStats`).
     let mut run = RunStats::default();
-    let (mut late, mut worst_p99, mut load_pct) = (0u64, 0.0f64, 0.0f64);
+    let (mut late, mut worst_p99, mut load_pct, mut gate_pct) = (0u64, 0.0f64, 0.0f64, 0.0f64);
     let (mut last_out, mut last_in, mut last_snaps) = (0u64, 0u64, 0u64);
     // Slow ticks go to the console and data/slow.log, so a freeze on someone's machine says
     // where the time went: in our own work (a phase is big) or outside it (a long gap).
@@ -575,7 +585,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 Cmd::Join { account, name, class, mode, worker, conn } => {
                     let made = accounts.len();
                     let mut resumed = false;
-                    let reply = join(&mut h, &mut accounts, &mut acks, &mut owners, &account, &name, class, mode, load_pct, conn, &mut resumed);
+                    let reply = join(&mut h, &mut accounts, &mut acks, &mut owners, &account, &name, class, mode, gate_pct, conn, &mut resumed);
                     save_now |= accounts.len() != made;
                     if let Reply::Joined { ch, .. } = reply {
                         // Signed in again while still in the world (a dropped connection the
@@ -986,6 +996,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let p99 = percentile(&totals, 0.99);
             worst_p99 = worst_p99.max(p99);
             load_pct = p99 / budget_ms * 100.0;
+            gate_pct = login_load_pct(&window, budget_ms);
             let (out, inn, snaps) =
                 (shared.net.bytes_out.load(Relaxed), shared.net.bytes_in.load(Relaxed), shared.net.snaps.load(Relaxed));
             let awake = h.world.chars.iter().filter(|c| c.kind == Kind::Resident && c.online).count();
@@ -3419,5 +3430,26 @@ mod interruption_tests {
             assert_eq!((r2.h.world.money_supply(), mine(&r2)), after, "after collect, crash {n}: gold and gear");
             snap = r2.snapshot();
         }
+    }
+}
+
+#[cfg(test)]
+mod login_gate {
+    use super::*;
+
+    /// A burst of logins makes the input phase long; the gate must not count it. A world that
+    /// really is busy (long sim ticks) still refuses.
+    #[test]
+    fn a_login_burst_does_not_close_the_gate_but_real_load_does() {
+        let budget = 1000.0 / TICK_HZ as f64;
+        let mut w: Vec<[f64; 4]> = (0..300).map(|_| [3.0, 2.0, 0.5, 0.5]).collect();
+        for t in w.iter_mut().take(20) {
+            *t = [60.0, 2.0, 0.5, 0.5]; // 57 ms of joins, 3 ms of world
+        }
+        assert!(login_load_pct(&w, budget) < LOGIN_LOAD_PCT, "joins alone: {}", login_load_pct(&w, budget));
+        for t in w.iter_mut().take(20) {
+            *t = [32.0, 30.0, 1.0, 1.0];
+        }
+        assert!(login_load_pct(&w, budget) > LOGIN_LOAD_PCT, "a busy world refuses");
     }
 }

@@ -5912,3 +5912,14 @@ Limits: walls and ground only (no props or spawns in places); a place keeps its 
 realm terrain outside places (biomes, roads, rivers) is not editable. To ship a live place,
 copy its rows into `world.json`. No save change.
 
+
+## 2026-12-17: Login burst refused as "busy" (STAB-014)
+
+Reviewer report: persist-suite's first real-socket run often refused exactly 4 of 60 bots with
+REFUSED_BUSY. Cause: the login gate read the p99 of whole ticks over the last 10 s, but joins
+are handled in the tick's input phase, so a burst of logins made its own 110-160 ms ticks and
+closed the gate on the rest of the burst (early in a run the window is short, so one such tick
+is the p99). Real players reconnecting together after a release could be turned away the same
+way. Fix (crates/server/src/game.rs `login_load_pct`): the gate reads the p99 of sim + brains +
+frame only; status `loadPct` unchanged. Reproduced 4 refused in 2 of 3 runs before, 0 in 5 of 5
+after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol change.

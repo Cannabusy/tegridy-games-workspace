@@ -56,7 +56,7 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 | Instance caps | dungeon 50, Abyss 200, realm 200, world 1,000; the portal turns the next away (Pocket Dim: counted only) | `shared/dungeon.rs` `PLAYER_CAP`/`ABYSS_CAP`, `kernel/config.rs` `REALM_CAP`/`WORLD_CAP`, pinned by test |
 | Flood kick | 300 messages a second | `server/net.rs` |
 | Slow client | skipped at 256 KB queued, closed at 4 MB | `server/net.rs` |
-| Login refusal | tick p99 above 90% of budget | `server/game.rs` |
+| Login refusal | p99 of the world's own work (sim + brains + frame, not the input phase where joins run) over 10 s above 90% of budget (`login_load_pct`) | `server/game.rs` |
 | Visitor cap | 70% of seats | `kernel/config.rs` |
 | Tick gap | at least 10% of a tick between ticks | `server/game.rs` |
 
