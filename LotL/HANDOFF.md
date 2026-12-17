@@ -6027,3 +6027,71 @@ Limits: camps move but are never added or removed; the check is per place (its e
 way in); imports take effect at the next start. Noticed: an admin standing still in the
 editor out in a realm can be killed by monsters (headless run did); a human admin moves.
 
+
+
+## 2026-12-17: Older dungeons raised to the standard, part 1 (DUNG-007, PB-04, protocol 136)
+
+Austin 14:03 UTC §4: review older dungeons one by one; layout variety, rooms, traversal, enemy
+placement, readability, boss arenas, presentation; keep danger progression and completion
+times; no automatic HP or damage increases; Convergence unchanged. Part 1 is the five low
+older dungeons: Wolf Den (2), Goblin Warren (3), Orc Stronghold (3), Renegade Keep (4), Demon
+Pit (5). Table and reasons in world.md "Older dungeons raised to the standard".
+
+- **Content.** Each got two more existing enemy kinds (`minions`), one new miniboss row
+  (`elites`; existing rigs scaled and tinted in skins.json, no new art: Gloomfang Packmother,
+  Grubhex the Elder, Bloodtusk the Champion, Lieutenant Varro, Brimmaw the Pit Warden; two
+  phases, the second calls two of the dungeon's minion and marks its big attacks), an
+  objective (new device rows `skull-cairn`, `goblin-stewpot`, `warband-totem`, `arms-rack`,
+  `hellfire-idol`, appended) and a 25-clear feat with a title (appended). Enemy, skin, device
+  and feat rows are only appended.
+- **Old bosses** (also realm lair and region bosses): health and damage unchanged. 3 of 7-8
+  attacks per boss now show a mark first (the existing `warn-*` devices); one mechanic each:
+  Grizzlemaw calls 2 Ashpelt Wolves at 60%, Gorrak 2 Ironjaw Orcs at 55%, Vex 2 Troopers at
+  65%, Azgoroth a stagger meter (12% in 4 s stuns him 2 s, then 12 s rest).
+- **Layouts** (`shared/src/dens.rs`): `pit` varies each opening (well place, ledge width, side
+  chamber, cracks, arena pools; only Demon Pit uses it, the Abyss uses PIT only for its
+  scenery index). New styles `stronghold` (three yard plans, door and pillars move) and
+  `bastion` (corridor jog, offices or long armoury per side, three hall barricade plans) for
+  Orc Stronghold and Renegade Keep, so `fort` and `keep` (newer dungeons, Convergence) are
+  byte for byte unchanged. `every_style_is_sound` (40 seeds) and the terrain walk-through
+  tests cover the new styles. PROTOCOL 136 (client and server carve the same maps).
+- **Art** (`tools/import_dungeon_props.py --art <2d-art clone>`): 5 objective pictures and 11
+  scenery props from 2d-art packs (craftpix swamp objects, cave objects, training arena);
+  themes `dungeon-stronghold` and `dungeon-bastion` = the old theme plus banners, racks,
+  crates, bench. asset-mapping.md lists the sources.
+- **Measured** (`dungeon_runs.rs encounter_benchmarks_every_dungeon`, brain controller, 6
+  parties x 10 worlds, new `LOTL_ENC_ONLY` filter; before = 69a2b3e content): clear rate /
+  median seconds / deaths per run.
+
+  | Dungeon | Before | After |
+  |---|---|---|
+  | Wolf Den | 93% / 34.5 / 0.20 | 100% / 36.0 / 0.22 |
+  | Goblin Warren | 93% / 49.0 / 1.08 | 95% / 52.0 / 0.78 |
+  | Orc Stronghold | 98% / 38.0 / 0.32 | 93% / 45.5 / 0.53 |
+  | Renegade Keep | 93% / 58.0 / 0.45 | 97% / 74.0 / 0.23 |
+  | Demon Pit | 47% / 67.0 / 3.10 | 58% / 82.0 / 2.57 |
+
+  First cast picks Goblin Quillshot and Renegade Deadeye were swapped after measuring 72% and
+  44% (Keep wipes before the boss with 5-9 enemies left). Demon Pit was already harder than
+  its peers before (Witchmire, danger 6, 78%) and stays so: telegraphs and the stagger window
+  made it easier, not harder; its trash is DUNG-003's subject. Runs:
+  /mnt/project-files/dung-007/runs/. Real server + client shots of all five
+  (/mnt/project-files/dung-007/*.png): minibosses with their bars, labelled objectives, the
+  telegraph cone, the new scenery, and the pit/stronghold/bastion maps for several seeds.
+- **Tests changed, with reasons:** encounters.rs `the_content_report_is_current...` used Wolf
+  Den as its example of an old dungeon lacking everything; it now asserts what Wolf Den has
+  (3 kinds, 1 miniboss, 3 telegraphs) and still lacks (own loot table, forge plan), and uses
+  the Abyssal Gate as the not-yet-raised example. docs/content-status.md regenerated.
+- **REV-079 follow-up (EDIT-010):** `layout::check_place` refuses moving a realm-place camp to
+  within `CAMP_GAP` (4) tiles of another camp (a pack's own closer pair may stay or move apart).
+  Test in `place_props_spawns_and_nothing_sealed`.
+- **Not done, needs Austin (economy observation period):** these dungeons' own loot tables and
+  forge plans, and a portal source for Renegade Keep (key only today). The new minibosses are
+  bosses, so each clear now rolls one more boss gear piece at danger 2-5 (as every newer
+  dungeon's miniboss does); flagged to the reviewer.
+- **Known limits:** brain-controller times are faster than human play; no human run. A live
+  admin layout saved for Orc Stronghold, Renegade Keep or Demon Pit may not fit every new map
+  (laid whole or not at all). One headless run on Renegade Keep stood still at the entrance
+  (the client autopilot); a second seed walked and fought normally, and the kernel tests walk
+  every new map.
+- **Next (part 2):** Overgrown Crypt, Riftbloom Hollow, the Abyss stages.
