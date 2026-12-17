@@ -393,3 +393,34 @@ fn encounter_benchmarks_every_dungeon() {
     println!("{}", md.join("\n"));
     assert_eq!(open.len() + shut.len(), if only.is_empty() { all } else { only.len() }, "every dungeon asked for is measured or listed");
 }
+
+/// DUNG-007 / Austin 2026-12-17 18:00 §3: how often realm kills leave a portal to each dungeon,
+/// in a resident-only world (`PORTAL_SEATS`, default 175) over `PORTAL_HOURS` (default 1) world
+/// hours. Compares Renegade Keep's natural source with its peers (Quarantine Sector, same tier).
+///
+///     cargo test --release -p lw-kernel --test dungeon_runs measure_dropped_portals -- --ignored --nocapture
+#[test]
+#[ignore]
+fn measure_dropped_portals() {
+    let seats: u32 = std::env::var("PORTAL_SEATS").ok().and_then(|v| v.parse().ok()).unwrap_or(175);
+    let hours: u32 = std::env::var("PORTAL_HOURS").ok().and_then(|v| v.parse().ok()).unwrap_or(1);
+    let content = Arc::new(Content::shipped());
+    let mut h = Harness::new(WorldConfig::for_seats(0x9047, seats), content.clone(), 0);
+    let mut opened = vec![0u32; content.dungeons.len()];
+    let mut seen: Vec<(i64, i64, u8)> = Vec::new();
+    for _ in 0..hours * 3600 * TICK_HZ {
+        h.step();
+        let now: Vec<(i64, i64, u8)> = h.world.portals.iter().filter(|p| p.expires != u32::MAX && h.world.terrain.pocket_at(p.pos).is_none()).map(|p| (p.pos.x as i64, p.pos.y as i64, p.dungeon)).collect();
+        for p in &now {
+            if !seen.contains(p) {
+                opened[p.2 as usize] += 1;
+            }
+        }
+        seen = now;
+    }
+    println!("{seats} residents, {hours} world hour(s): portals left by kills (dungeon, tier, count)");
+    // (A dungeon that stands in the world, `in_world`, has a fixed portal: not counted.)
+    for (d, n) in opened.iter().enumerate().filter(|&(d, &n)| n > 0 && !content.dungeons[d].in_world) {
+        println!("  {:<22} t{:<2} {n}", content.dungeons[d].id, content.dungeons[d].tier);
+    }
+}

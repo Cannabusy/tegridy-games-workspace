@@ -176,8 +176,8 @@
       "minions": ["renegade-caster", "bandit-shooter"],
       "elites": ["lieutenant-varro"],
       "boss": "renegade-commander",
-      "dropped_by": [],
-      "drop_per_1000": 0,
+      "dropped_by": ["renegade-soldier", "renegade-caster", "bandit-shooter", "renegade-assassin", "dust-raider"],
+      "drop_per_1000": 15,
       "in_world": false,
       "color": "#8E9AB0",
       "objective": {"device": "arms-rack", "count": 3}
