@@ -96,7 +96,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 Player opacity (others; default 60%), pet opacity (100%), other players' shot opacity (20%),
 zoom (36), camera turn speed (150%), camera Centred / Offset ahead, hit ring (off), health bars
 (self + friends), chat bubbles, chat filter, cursor and cursor size (Red dot, 50%), aim assist
-(on), performance panel, interact key (F), quick-slot and pack key bindings, five volumes
+(off, STAB-011; files saved before 2026-12-17 load it off), performance panel, interact key (F), quick-slot and pack key bindings, five volumes
 (master 100, music 30, effects 30, interface 30, voice 35). Defaults are Austin's own settings
 (2026-12-12). `lotl.cfg` keeps the last username and world; `login.dat` the masked login key.
 

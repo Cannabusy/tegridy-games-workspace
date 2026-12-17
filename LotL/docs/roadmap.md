@@ -583,7 +583,7 @@ the Abyss stages are still unmeasured.
 
 - Prestige: is a pick +1 to any stat, or +5 for HP/MP as built?
 - Real values for the testing timers: egg hatch 60 s, station upgrades 120 s / 600 s.
-- Aim assist on by default?
+- ~~Aim assist on by default?~~ Answered (Austin 2026-12-17): off by default, still configurable (STAB-011, done).
 - What the workbench and alchemy table should make, and station costs (Claude's choices now).
 
 ## Known inconsistencies found in the 2026-12-12 audit

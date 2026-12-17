@@ -110,7 +110,7 @@ then validation, then phase 8 content, with art and integration alongside.
 | 15 | Older dungeons raised to their standard one by one, after 14 | I1 | Not implemented |
 | 16 | Load tests and capacity limits from results | J | Engine foundation (kernel load scenes; no network or persistence measurements) |
 | 17 | Server-side hatch and station timers with offline progress | K | To audit: timers exist; confirm they are saved as completion times |
-| 18 | Aim assist optional, off by default | K | To audit |
+| 18 | Aim assist optional, off by default | K | Done 2026-12-17 (register STAB-011) |
 | 19 | Missing-art register for everything in L | L | Items only (asset-mapping.md); art thread |
 | 20 | Integrity: Graveyard and mail in the scan, ids to the client, interruption tests per transaction type | M | Automated tests passed for saves; rest open |
 | 21 | Integration suite: add softcore deaths, Recall, equipment swapping, crash recovery, real sockets | N | Automated tests passed for eight scenes |

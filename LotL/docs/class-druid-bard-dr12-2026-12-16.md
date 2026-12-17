@@ -119,6 +119,11 @@ Four Bears gain nothing (they all Daze the same target, and the route controller
 enemy at a time, where Daze matters least). It gives the Bear a group role without more
 damage. Not covered: human playtest of the forms.
 
+Split out for private testing (Austin 2026-12-17 approved only the Daze): server switch
+`--bear-daze` (server.args) gives the **live** Bear Daze 1 s through the `bear-daze` row, with the
+Wolf/Bear/Hawk rework still off. Test `forms.rs`
+`bear_daze_switch_dazes_ordinary_enemies_and_never_a_boss`.
+
 ## 3. Bard (CLASS-002)
 
 Bard: bow, 2 piercing arrows, robe. Lute styles: Ballad (standard; allies within 5 tiles
