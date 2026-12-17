@@ -396,6 +396,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // where the time went: in our own work (a phase is big) or outside it (a long gap).
     // Capped like every other server file (500 lines a run, 1 MB, one old file kept).
     let slow_log = persist::rotating(cfg.data.join("slow.log"), "", MB, 1);
+    // The file outlives restarts and releases: a start line (build, time) and a time on every
+    // slow tick tell old pauses from new ones when the release prints its tail.
+    let _ = slow_log.send(format!("started build {} at unix {}\n", if lw_protocol::auth::BUILD.is_empty() { "local" } else { lw_protocol::auth::BUILD }, crate::dev::unix_now()));
     let mut prev_t0: Option<Instant> = None;
     let mut slow_logged = 0u32;
     // A restart announced by the release (see `lw_protocol::restart`): when, when players were
@@ -1245,8 +1248,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if (total > SLOW_TICK_MS || gap_ms > SLOW_GAP_MS) && slow_logged < SLOW_LOG_MAX {
             slow_logged += 1;
             let line = format!(
-                "slow tick {}: {:.0} ms of work (input {:.0}, sim {:.0}, brains {:.0}, frame {:.0}, status+friends {:.0} (of which friends {:.0}), save {:.0}), {:.0} ms since the last tick began, {} players, {} monsters",
-                h.world.tick, total, ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t4b, t5), ms(t5, t6), gap_ms, accounts.len(), h.world.monsters.len()
+                "unix {} slow tick {}: {:.0} ms of work (input {:.0}, sim {:.0}, brains {:.0}, frame {:.0}, status+friends {:.0} (of which friends {:.0}), save {:.0}), {:.0} ms since the last tick began, {} players, {} monsters",
+                crate::dev::unix_now(), h.world.tick, total, ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t4b, t5), ms(t5, t6), gap_ms, accounts.len(), h.world.monsters.len()
             );
             println!("  {line}");
             let _ = slow_log.send(format!("{line}\n"));

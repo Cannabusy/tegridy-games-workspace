@@ -5771,3 +5771,13 @@ Flags still off; results in the last section of
 - Tests: stream_b_candidates.rs `f1_takes_catalysts_by_tier`,
   `f1_doubles_the_catalyst_at_danger_10_to_15_only` (8 tests). Full `cargo test --release
   --workspace --no-fail-fast`: 645 passed, 0 failed, 86 ignored.
+
+## 2026-12-17: "Live" slow ticks were old (STAB-001 follow-up)
+
+The reviewer flagged 651-1,087 ms status+friends ticks printed by release run 50019712987
+(live ba074d2). They are the four S49 lines from 2026-12-15 (same ticks 1,016,820 and 311,580,
+no `(of which friends N)` field that every build since 44f1e41 writes): `slow.log` survives
+releases. No new stall. Change: the server writes `started build <commit> at unix <t>` to
+slow.log on start and prefixes every slow line with `unix <t>` (crates/server/src/game.rs);
+operations.md and server-pause-investigation.md updated. lw-server tests 47 passed; checked a
+local start writes the line in every world's slow.log. No protocol change.
