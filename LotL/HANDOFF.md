@@ -18,6 +18,25 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 20:10 UTC (dungeon thread): editor recovery verified (PC-07), reward batch suite
+
+- **Full workspace suite on 0097eb9** (the PC-02/PC-04 candidate, flag off): 671 passed, 0
+  failed, 68 ignored. The one full run for that batch.
+- **PC-07 editor part:** new `tools/editor-recovery.sh` (+ fixture `tools/fixtures/gas-station.json`,
+  a realm place save from the EDIT-010 work). Isolated server in /tmp, never a live folder.
+  17 of 17 checks pass: undo (the undone wall is not saved), save with a backup of the previous
+  save, kill -9 then restart loads the layout and an imported realm place, a corrupt layout is
+  skipped and named while the server runs and keeps the place, Revert puts the previous save
+  back, export/import round-trips byte-identical, and the live build 555329e (built from a
+  worktree, its own content) loads the same folder. An earlier run edited Wolf Den (12 of 12
+  before the rollback and extra checks were added). Output: project files edit-recovery/.
+- Things learned: a server needs ~40 s after `/status` answers before it reads layouts; in-game
+  Undo-last is arg `LAYOUT_LAST` (u32::MAX), arg 0 undoes at tile 0,0; Revert from backup is
+  arg 1 (arg 0 only drops unsaved edits); the headless autopilot takes any portal underfoot
+  before using its key, so the script pins `LOTL_LANDING` (seed 77: the Forgotten Hamlet portal).
+- No code, content or protocol change. Register PC-03, PC-06 and PC-07 statuses brought up to
+  date (PC-03 and PC-06 were still "Open" after 274c29a).
+
 ## 2026-12-17 19:30 UTC (economy): older dungeon rewards and Abyss stage rewards, candidate (PC-02, PC-04)
 
 - **Off by default; nothing is active.** New flag `--older-dungeon-loot`

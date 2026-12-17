@@ -81,8 +81,9 @@ change classes. Move items between sections as work lands, with the date.
   (Austin's priority 3): room to grow and solid props (DUNG-001, EDIT-007, protocol 132),
   Abyss layouts (EDIT-008, protocol 133), realm places edited live at every copy (EDIT-009,
   protocol 134), props, solid props and camps in realm places with export/import (EDIT-010,
-  protocol 135; camps kept 4 tiles apart after REV-079). Still open under EDIT-001: realm
-  terrain outside places (biomes, roads).
+  protocol 135; camps kept 4 tiles apart after REV-079). Recovery verified in isolation
+  2026-12-17 (PC-07: `tools/editor-recovery.sh`, 17 of 17 checks incl. rollback to live
+  555329e). Still open under EDIT-001: realm terrain outside places (biomes, roads).
 
 **Older dungeons (DUNG-007, PB-04, Austin 2026-12-17 14:03 UTC §4).** Part 1 built (protocol
 136): Wolf Den, Goblin Warren, Orc Stronghold, Renegade Keep and Demon Pit have three enemy

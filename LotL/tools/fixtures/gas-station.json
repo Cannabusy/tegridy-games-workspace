@@ -1,0 +1,17 @@
+{
+  "id": "gas-station",
+  "rows": [
+    "...........",
+    ".ccccccccc.",
+    ".c#c#c#c#c.",
+    ".clllccccc.",
+    ".#########.",
+    ".=========.",
+    ".###.##ccc.",
+    ".#cc.dc#Mc.",
+    ".#ccccc#cc.",
+    ".#######...",
+    "..........."
+  ],
+  "extra": ["prop rock_shadow1_1 8 1 block", "prop tree_shadow1_1 2 1", "bare 1 8 3 1"]
+}

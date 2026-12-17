@@ -265,6 +265,18 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   without listening and print what was skipped and why; a running server reads imports at its
   next start. Two saves in one second keep both revisions (the backup name moves on a
   second).
+- **Recovery check** (PC-07, 2026-12-17): `tools/editor-recovery.sh [work dir]` runs a
+  throwaway server in its own folder (never a live one) and a headless admin, and checks undo
+  (the undone wall is not in the save), save with a backup of the previous save, a `kill -9`
+  restart that loads the layout and an imported realm place, a corrupt layout file (skipped
+  and named at start, the server runs and keeps the place), Admin > Layout > Revert (arg 1)
+  putting the previous save back, and an export/import round trip into an empty folder (files
+  byte-identical). With `ROLLBACK_SERVER=<older server> ROLLBACK_CONTENT=<its content>` the
+  older build loads the same folder. The realm arrival is pinned (`LANDING`, default the seed-77
+  Forgotten Hamlet portal) so every run edits the same dungeon. About 4 minutes; results in
+  project files `edit-recovery/`. Server start takes ~40 s before layouts are read: wait for
+  "loaded N characters", not only `/status`. In-game Undo is `28:4294967295` (LAYOUT_LAST);
+  `28:0` means "undo at tile 0,0".
 - **Editing overlays** (EDIT-003, 2026-12-16): `lotl-editor`, Dungeons tab. The stage shows
   the dungeon's map for a preview seed (carved as the server carves it) with its overlay laid
   on: entrance, boss, numbered spawns and the residents' way through marked, edited tiles
