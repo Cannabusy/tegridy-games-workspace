@@ -68,3 +68,8 @@
 # x1.5 with Damaging). Delete the line to turn it off. --druid-wolf-c / --druid-bear-c stay off
 # until Austin's Bear Daze feedback (PC-01, PC-12).
 --inspired-dmg
+#
+# REV-086 (2026-12-17): CLASS-007. An ordinary monster that loses every target (for example to a
+# Vanish) heals only after 8 s without being hurt, so invisibility no longer undoes the fight.
+# Bosses keep BOSS_CALM_SECS. Delete the line to turn it off.
+--regen-after-hurt
