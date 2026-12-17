@@ -118,7 +118,9 @@ fn a_mine_waits_until_armed_and_goes_off_under_an_enemy() {
     s.run(20);
     assert!(s.w.device(near).is_some() && s.mon_hp() == full, "not armed yet");
     s.run(40);
-    assert!(s.w.device(near).is_none(), "it went off");
+    // (Its slot may be taken again at once: the static Overgrown dungeons keep objective
+    // devices, DUNG-007 part 2.)
+    assert!(s.w.device(near).is_none_or(|d| d.owner != s.id), "it went off");
     assert!(s.mon_hp() < full, "and hurt what set it off");
     assert!(s.w.device(far).is_some(), "the one nothing stepped on still waits");
     // The snare has no burst: its pulse is what springs.
@@ -142,7 +144,7 @@ fn a_thrown_grenade_flies_then_bursts_where_it_lands() {
     assert!(mid.x > start.x && mid.x < s.west(1).x, "in flight");
     assert_eq!(s.mon_hp(), full, "nothing happens in the air");
     s.run(30);
-    assert!(s.w.device(slot).is_none());
+    assert!(s.w.device(slot).is_none_or(|d| d.owner != s.id));
     assert!(s.mon_hp() < full, "the burst reached it");
     assert!(status::has(status::mask(&s.w.monsters[s.mon as usize].status), status::EXPOSED));
     println!("grenade: flight 18 ticks, burst at 24, {} damage and Exposed", full - s.mon_hp());

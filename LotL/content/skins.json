@@ -17177,6 +17177,30 @@
           "gain": 1
         }
       ]
+    },
+    {
+      "id": "ossuary-warden",
+      "rig": "bone-brute",
+      "scale": 1.35,
+      "layers": [
+        {
+          "folder": "chars/bone-brute",
+          "tint": "#C8E0A8",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "the-bloomwarden",
+      "rig": "witchdoctor",
+      "scale": 1.45,
+      "layers": [
+        {
+          "folder": "chars/witchdoctor",
+          "tint": "#80F0C8",
+          "gain": 1
+        }
+      ]
     }
   ]
 }

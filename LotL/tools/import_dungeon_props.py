@@ -43,6 +43,10 @@ PICKS = [
     ("arms-rack", ARENA, "Tiled_files/Objects.png", (63, 148, 113, 186), 1.3),
     # Demon Pit: a horned idol with a burning rune.
     ("hellfire-idol", CAVE, "PNG/Objects_separately/128/Dark_totem_dark_shadow2.png", None, 2.0),
+    # The Overgrown Crypt (part 2): a moss-grown grave shrine.
+    ("grave-shrine", SWAMP, "PNG/Assets_no_shadow/Statue2.png", None, 1.6),
+    # Riftbloom Hollow (part 2): the hungry bloom the hollow is named for.
+    ("rift-bloom", SWAMP, "PNG/Assets_no_shadow/Predator_plant2-1.png", None, 1.4),
 ]
 
 

@@ -2135,6 +2135,11 @@ fn overgrown_portals_stand_in_the_outer_rings_for_good() {
     let slot = w.terrain.pocket_at(w.chars[me as usize].pos).expect("into the Overgrown dungeon");
     assert_eq!(w.instances[slot].dungeon, site.dungeon);
     let (first, count) = (w.instances[slot].first, w.instances[slot].count);
+    // Its objective first (DUNG-007 part 2): the boss is sealed until the shrines are down.
+    w.devices.iter_mut().filter(|d| d.foe == first + count - 1).for_each(|d| d.live = false);
+    for _ in 0..TICK_HZ {
+        w.step();
+    }
     w.strike(first + count - 1, me, 100_000_000);
     for _ in 0..TICK_HZ * (lw_kernel::dungeon::CLEARED_SECS + 3) {
         w.step();

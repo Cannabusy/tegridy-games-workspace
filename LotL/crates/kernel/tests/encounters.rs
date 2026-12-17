@@ -511,19 +511,19 @@ fn a_delayed_hazard_warns_before_it_hurts() {
     assert!(first_hurt > delay, "nothing before the warning is over");
 }
 
-/// DUNG-007's minibosses are loot-neutral (reviewer, economy observation 2026-12-17): they
+/// DUNG-007's minibosses (parts 1 and 2) are loot-neutral (reviewer, economy observation 2026-12-17): they
 /// fight as bosses but their death rolls an ordinary kill's rewards, so a clear of an older
-/// dungeon still makes exactly one boss roll, as it did on 64c3e4a. Only those five rows opt
+/// dungeon still makes exactly one boss roll, as it did on 64c3e4a. Only those seven rows opt
 /// out; every other boss row keeps its boss rewards.
 #[test]
 fn older_dungeon_minibosses_roll_no_boss_loot() {
     use lw_kernel::world::{LOOT_SRC_DUNGEON_BOSS, LOOT_SRC_NAMES, LOOT_SRC_ORDINARY};
     let content = Arc::new(Content::shipped());
-    let minis = ["gloomfang-packmother", "grubhex-the-elder", "bloodtusk-the-champion", "lieutenant-varro", "brimmaw-the-pit-warden"];
+    let minis = ["gloomfang-packmother", "grubhex-the-elder", "bloodtusk-the-champion", "lieutenant-varro", "brimmaw-the-pit-warden", "ossuary-warden", "the-bloomwarden"];
     let opted: Vec<&str> = content.monsters.iter().filter(|m| m.boss && !m.boss_loot).map(|m| m.id.as_str()).collect();
-    assert_eq!(opted, minis, "only DUNG-007's five minibosses opt out of boss rewards");
+    assert_eq!(opted, minis, "only DUNG-007's seven minibosses opt out of boss rewards");
     assert!(content.monsters.iter().all(|m| m.boss_loot == (m.boss && !minis.contains(&m.id.as_str()))));
-    for id in ["wolf-den", "goblin-warren", "orc-stronghold", "renegade-keep", "demon-pit"] {
+    for id in ["wolf-den", "goblin-warren", "orc-stronghold", "renegade-keep", "demon-pit", "overgrown-crypt", "riftbloom-hollow"] {
         let kind = content.dungeons.iter().position(|d| d.id == id).unwrap();
         let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
         let me = w.add_character(Kind::Visitor, 1, 1);
@@ -1023,8 +1023,17 @@ fn the_content_report_is_current_and_the_slice_meets_the_standard() {
     let den = of("wolf-den");
     assert_eq!((den.cast, den.minibosses, den.telegraphed, den.loot_rows, den.way_in), (3, 1, 3, 0, true));
     assert_eq!(den.missing(), vec!["its own loot table", "a forge plan"]);
-    // A dungeon not raised yet is counted as lacking it.
-    assert!(of("abyss-gate").missing().contains(&"a telegraphed attack"));
+    // DUNG-007 part 2: the Abyss stages telegraph and have a mechanic; they keep their gates
+    // instead of an objective, and a stage is not a clear of its own (no feat for the first two).
+    assert_eq!(of("abyss-gate").missing(), vec!["an objective", "its own loot table", "a forge plan", "a feat"]);
+    assert_eq!(of("abyss-throne").missing(), vec!["an objective", "its own loot table", "a forge plan"]);
+    // A dungeon not raised yet is counted as lacking it: the den with its boss's marks taken off.
+    let mut bare = content.clone();
+    let boss = bare.dungeons.iter().find(|d| d.id == "wolf-den").unwrap().boss as usize;
+    bare.monsters[boss].phases.iter_mut().flat_map(|p| p.attacks.iter_mut()).for_each(|a| a.warn = 0);
+    let elite = bare.dungeons.iter().find(|d| d.id == "wolf-den").unwrap().elites[0] as usize;
+    bare.monsters[elite].phases.iter_mut().flat_map(|p| p.attacks.iter_mut()).for_each(|a| a.warn = 0);
+    assert!(report::check(&bare, bare.dungeons.iter().position(|d| d.id == "wolf-den").unwrap()).missing().contains(&"a telegraphed attack"));
     // A status is only what a person wrote: the ladder's ids, and the default.
     assert_eq!(report::STATUS.len(), report::STATUS_IDS.len());
     assert!(content.dungeons.iter().all(|d| (d.status as usize) < report::STATUS.len()));

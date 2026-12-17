@@ -3151,5 +3151,31 @@
   "fps": 1,
   "tiles": 2.0,
   "fit": false
+ },
+ "dv-grave-shrine": {
+  "file": "props/dv-grave-shrine.png",
+  "frames": 1,
+  "w": 47,
+  "h": 74,
+  "anchor": [
+   23,
+   71
+  ],
+  "fps": 1,
+  "tiles": 1.6,
+  "fit": false
+ },
+ "dv-rift-bloom": {
+  "file": "props/dv-rift-bloom.png",
+  "frames": 1,
+  "w": 59,
+  "h": 56,
+  "anchor": [
+   29,
+   53
+  ],
+  "fps": 1,
+  "tiles": 1.4,
+  "fit": false
  }
 }

@@ -90,7 +90,7 @@ kinds, a miniboss, boss telegraphs and a mechanic, an objective and a feat; Demo
 Stronghold and Renegade Keep get a different map each opening (new styles `stronghold` and
 `bastion`; `fort`/`keep` and Convergence unchanged). Clear rates the same or better, clears
 2-16 s longer (world.md). Minibosses loot as ordinary kills (`boss_loot: false`). Waiting on Austin: their own loot tables, forge plans, a portal
-source for Renegade Keep. Next: part 2, Overgrown Crypt, Riftbloom Hollow, the Abyss stages.
+source for Renegade Keep. Part 2 built: Overgrown Crypt and Riftbloom Hollow (miniboss, objective, telegraphs, feat) and the Abyss stages (telegraphs, one mechanic each). Left: their own loot tables and forge plans (Austin), human runs.
 
 **Live freezes (PB-01, STAB-015, 2026-12-17).** Tick diagnostics on `/status` (`ticks`, `ticks5m`) and in `data/tickstats.log` (percentiles, over-50/100/250/500 counts, phases, commands, CPU steal/pressure); slow.log at 50/100 ms with what the tick did. The reported freezes were the old STAB-001 lines; no code-path stall reproduced on live-like runs (docs/server-pause-investigation.md). Next: read the ops report once humans play on the new build.
 

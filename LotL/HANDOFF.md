@@ -6126,3 +6126,33 @@ gives exactly one boss roll (the boss) and only ordinary-kill loot from the mini
 key removed from one row the test fails. Experience is unchanged: the miniboss's `reward` 520-600%
 still gives more XP than the minion it replaced (progression, not loot). Same protocol (136 is
 not live yet); the content hash covers the rows.
+
+## 2026-12-17: Older dungeons, part 2 (DUNG-007, PB-04; content only, protocol unchanged)
+
+Overgrown Crypt (danger 9) and Riftbloom Hollow (10) get a loot-neutral miniboss (`ossuary-warden`,
+`the-bloomwarden`, appended rows and skins), 3 objective devices each (`grave-shrine`,
+`rift-bloom`, appended; art via tools/import_dungeon_props.py, asset-mapping.md) and a 25-clear
+feat (Gravewarden, Bloomcutter). Sir Mordrake and the Tomb King telegraph 3 attacks and call two
+knights at 60%. Abyss: Vorthak (stagger, 3 marks), Drakhar (2 Infernal Knights at 65%, 3 marks),
+Malgrath (stagger, 3 marks). No HP or damage raised; Convergence untouched.
+- Measured, 10 worlds, bot parties (/mnt/project-files/dung-007/runs/part2-before, part2-after):
+  Crypt 93% to 95%, median 41 to 51 s; Riftbloom 87% to 83%, 41 to 47 s; Abyss (abyss_finale
+  measure_abyss_clear) party 5 10/10 both, median ~210 to ~207 s, deaths 2.3 to 1.9; party 8
+  10/10 both, ~159 to ~158 s, deaths 1.3 to 1.4. A first Malgrath with Abyssal Shade adds was
+  too much (deaths 4.1, one fail) and was swapped for a stagger meter.
+- Tests: `older_dungeon_minibosses_roll_no_boss_loot` now covers seven minibosses and seven
+  dungeons; `the_content_report_is_current...` asserts what the Abyss stages still lack (objective
+  by design, loot, plan, and a feat for the two stages that are not clears) and checks "not
+  raised = lacks a telegraph" on a copy of the den with its marks removed (no shipped dungeon
+  lacks one any more).
+- Not done: own loot tables and forge plans (Austin); objectives in the Abyss (its gates do that
+  job; a cast-index objective in a chained instance was not attempted); no human run; no new
+  layouts for den/warren (shared with newer dungeons).
+- Test helpers changed (reason: the static Overgrown dungeons now hold objective devices from
+  the world's start, so "every live device" counts include them): abilities.rs `devices()` and
+  equipment.rs `secondary_attacks...` count the character's own devices; devices.rs mine and
+  grenade checks accept a freed slot reused by another owner; kernel.rs
+  `overgrown_portals_stand...` breaks the Crypt's shrines before striking its boss. Full suite
+  once for the batch: 662 passed, 4 failed (these), then the four binaries rerun: all pass.
+- Not seen on screen: a headless client could not be sent into an Overgrown dungeon (no key
+  route); the device art uses the same `dv-<device>` path seen working in part 1.

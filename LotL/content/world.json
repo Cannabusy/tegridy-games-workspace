@@ -269,7 +269,9 @@
       "drop_per_1000": 0,
       "in_world": false,
       "color": "#6FCF4A",
-      "minions": ["necromancer", "bone-sorcerer", "ossuary-brute", "grave-knight"]
+      "minions": ["necromancer", "bone-sorcerer", "ossuary-brute", "grave-knight"],
+      "elites": ["ossuary-warden"],
+      "objective": {"device": "grave-shrine", "count": 3}
     },
     {
       "id": "riftbloom-hollow",
@@ -287,7 +289,9 @@
       "drop_per_1000": 0,
       "in_world": false,
       "color": "#4FE0B0",
-      "minions": ["bloodrock-golem", "dread-knight", "abyssal-shade", "frostborn-shaman"]
+      "minions": ["bloodrock-golem", "dread-knight", "abyssal-shade", "frostborn-shaman"],
+      "elites": ["the-bloomwarden"],
+      "objective": {"device": "rift-bloom", "count": 3}
     },
     {
       "id": "quarantine-sector",
@@ -1299,7 +1303,9 @@
     {"id": "goblin-stewpot", "name": "Goblin Stewpot", "color": "#9AD06A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "warband-totem", "name": "Warband Totem", "color": "#C8A070", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "arms-rack", "name": "Arms Rack", "color": "#A8B4C8", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "hellfire-idol", "name": "Hellfire Idol", "color": "#FF6A4A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
+    {"id": "hellfire-idol", "name": "Hellfire Idol", "color": "#FF6A4A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "grave-shrine", "name": "Mossy Grave Shrine", "color": "#B8D890", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "rift-bloom", "name": "Riftbloom", "color": "#80F0C8", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "skin": "form-wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -1512,6 +1518,8 @@
     {"id": "goblin-warren-25", "name": "Clear Goblin Warren 25 times", "kind": "dungeon", "of": "goblin-warren", "count": 25, "title": "Warren Raider"},
     {"id": "orc-stronghold-25", "name": "Clear Orc Stronghold 25 times", "kind": "dungeon", "of": "orc-stronghold", "count": 25, "title": "Gatecrasher"},
     {"id": "renegade-keep-25", "name": "Clear Renegade Keep 25 times", "kind": "dungeon", "of": "renegade-keep", "count": 25, "title": "Turncoat Hunter"},
-    {"id": "demon-pit-25", "name": "Clear Demon Pit 25 times", "kind": "dungeon", "of": "demon-pit", "count": 25, "title": "Pitwalker"}
+    {"id": "demon-pit-25", "name": "Clear Demon Pit 25 times", "kind": "dungeon", "of": "demon-pit", "count": 25, "title": "Pitwalker"},
+    {"id": "overgrown-crypt-25", "name": "Clear The Overgrown Crypt 25 times", "kind": "dungeon", "of": "overgrown-crypt", "count": 25, "title": "Gravewarden"},
+    {"id": "riftbloom-hollow-25", "name": "Clear Riftbloom Hollow 25 times", "kind": "dungeon", "of": "riftbloom-hollow", "count": 25, "title": "Bloomcutter"}
   ]
 }

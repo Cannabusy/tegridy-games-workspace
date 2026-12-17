@@ -67,8 +67,11 @@ impl Scene {
     fn mon_has(&self, s: u8) -> bool {
         status::has(status::mask(&self.w.monsters[self.mon as usize].status), s)
     }
+    /// The character's own live devices (DUNG-007 part 2: the static Overgrown dungeons now
+    /// hold objective devices from the world's start, so a count of every device is not this
+    /// ability's).
     fn devices(&self) -> usize {
-        self.w.devices.iter().filter(|d| d.live).count()
+        self.w.devices.iter().filter(|d| d.live && d.owner == self.id).count()
     }
 }
 

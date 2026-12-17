@@ -337,6 +337,19 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   economy decision for Austin): their own loot tables and forge plans, and a portal source
   for Renegade Keep. A live layout an admin saved for one of the three re-planned dungeons
   may not fit every new map; it is laid whole or not at all, as on den and warren maps.
+  **Part 2 (same day).** The Overgrown Crypt gets the Ossuary Warden (bone brute x1.35,
+  calls two Grave Knights at 50%) and 3 Mossy Grave Shrines; Riftbloom Hollow the Bloomwarden
+  (witch doctor x1.45, calls two Gloomroot Witchdoctors) and 3 Riftblooms. Both minibosses are
+  `boss_loot: false`. Sir Mordrake and the Tomb King telegraph 3 attacks and call two of their
+  dungeon's knights at 60%. Feats Gravewarden and Bloomcutter. The Abyss stages telegraph 3
+  attacks each; Vorthak and Malgrath have stagger meters, Drakhar calls two Infernal Knights at
+  65%. A first try gave Malgrath two Abyssal Shades at 50% too: Abyss deaths per run rose from
+  about 1.3 to 4.1 (party of 8) and one party of 5 failed, so it became a stagger meter. The
+  Abyss keeps its gates instead of objectives, and its first two stages are not clears of their
+  own, so they have no feats. Measured (10 worlds, bot parties): Crypt 93% to 95% cleared,
+  median 41 to 51 s; Riftbloom 87% to 83%, 41 to 47 s (within the ±12% batch spread);
+  Abyss party of 5 10/10 both, median about 210 to 207 s; party of 8 10/10, 159 to 158 s.
+  Layouts unchanged (`den`, `warren`, the Abyss's own).
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
   [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
 

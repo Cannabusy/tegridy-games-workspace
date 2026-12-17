@@ -21,16 +21,16 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | The Dread Court | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 8 | Automated tests passed | nothing |
 | The Prime Foundry | 8 | 6 | 4 | 1 | 4 | 5 of 8 | 7 | Automated tests passed | nothing |
 | Crimson Monastery | 8 | 6 | 4 | 1 | 4 | 4 of 9 | 9 | Automated tests passed | nothing |
-| The Overgrown Crypt | 9 | 9 | 5 | 0 | 3 | 0 of 7 | 0 | Content configured | a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
+| The Overgrown Crypt | 9 | 9 | 5 | 1 | 3 | 3 of 7 | 0 | Content configured | its own loot table, a forge plan |
 | Rimefather's Hall | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Broken Vow | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Everspring | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Last Noon | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Hollow Fields | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
-| The Abyssal Gate | 10 | 10 | 4 | 2 | 3 | 0 of 7 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
-| Halls of Cinder | 10 | 10 | 3 | 2 | 4 | 0 of 9 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
-| The Hollow Throne | 10 | 10 | 5 | 2 | 4 | 0 of 11 | 0 | Content configured | a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan |
-| Riftbloom Hollow | 10 | 10 | 5 | 0 | 3 | 0 of 7 | 0 | Automated tests passed | a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
+| The Abyssal Gate | 10 | 10 | 4 | 2 | 3 | 3 of 7 | 0 | Content configured | an objective, its own loot table, a forge plan, a feat |
+| Halls of Cinder | 10 | 10 | 3 | 2 | 4 | 3 of 9 | 0 | Content configured | an objective, its own loot table, a forge plan, a feat |
+| The Hollow Throne | 10 | 10 | 5 | 2 | 4 | 3 of 11 | 0 | Content configured | an objective, its own loot table, a forge plan |
+| Riftbloom Hollow | 10 | 10 | 5 | 1 | 3 | 3 of 7 | 0 | Automated tests passed | its own loot table, a forge plan |
 | Primordial Grove | 11 | 10 | 4 | 1 | 2 | 2 of 3 | 7 | Automated tests passed | nothing |
 | Dead Observatory | 12 | 10 | 4 | 1 | 3 | 3 of 8 | 15 | Automated tests passed | nothing |
 | Crownless Keep | 13 | 10 | 4 | 1 | 4 | 6 of 10 | 9 | Automated tests passed | nothing |

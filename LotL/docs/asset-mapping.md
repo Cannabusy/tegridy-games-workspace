@@ -580,6 +580,8 @@ Older-dungeon props (DUNG-007, 2026-12-17), placed by `tools/import_dungeon_prop
 | `warband-totem` (Orc Stronghold) | `PNG/Assets_no_shadow/Witch_totem1.png` | same |
 | `arms-rack` (Renegade Keep) | `Tiled_files/Objects.png` box 63,148-113,186 | `craftpix-net-626036-pixel-art-training-arena-tileset-for-rpg-games.zip` |
 | `hellfire-idol` (Demon Pit) | `PNG/Objects_separately/128/Dark_totem_dark_shadow2.png` | `Free-Top-Down-Pixel-Art-Cave-Objects.zip` |
+| `grave-shrine` (The Overgrown Crypt) | `PNG/Assets_no_shadow/Statue2.png` | `craftpix-net-646446-swamp-objects-top-down-pixel-art.zip` |
+| `rift-bloom` (Riftbloom Hollow) | `PNG/Assets_no_shadow/Predator_plant2-1.png` | `craftpix-net-646446-swamp-objects-top-down-pixel-art.zip` |
 
 Scenery (`content/sprites/decor/arena_*.png`, themes `dungeon-stronghold` and `dungeon-bastion`): banners,
 sword/spear/empty/shield racks, crates, crates with sacks and a bench cut from the training-arena

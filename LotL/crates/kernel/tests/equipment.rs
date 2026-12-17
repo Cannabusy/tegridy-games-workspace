@@ -905,10 +905,11 @@ fn secondary_attacks_fire_on_the_volley_they_name() {
         for _ in 0..30 * 20 {
             w.chars[id as usize].input.fire = true;
             let before = w.chars[id as usize].shots;
-            let live = w.devices.iter().filter(|d| d.live).count();
+            // Its own devices only: the Overgrown dungeons keep objective devices (DUNG-007).
+            let live = w.devices.iter().filter(|d| d.live && d.owner == id).count();
             w.step();
             seen += (w.chars[id as usize].shots - before) as u32;
-            if w.devices.iter().filter(|d| d.live).count() > live {
+            if w.devices.iter().filter(|d| d.live && d.owner == id).count() > live {
                 made += 1;
                 if first == 0 {
                     first = seen;
