@@ -94,3 +94,32 @@ Keep revised guide values, seasonal gold rewards and monetization inactive.
 No public release, save wipe, currency reset or destructive migration is authorized.
 Continue independently until a genuine design decision or blocker requires my input.
 Proceed.
+
+---
+
+## Follow-up decisions (Austin, 2026-12-17 18:12 UTC), word for word
+
+Register rows PC-11..13.
+
+Approve the Bard Inspired damage candidate for private gameplay testing following independent review.
+Bard should remain a support-oriented class, but its solo progression should not be disproportionately slow or frustrating.
+Verify the following before activation:
+
+* Bard's personal damage improvement across early, intermediate and endgame progression.
+* Whether Inspired affects the Bard alone or also amplifies party damage.
+* Multiple Bards cannot create excessive stacking or multiplicative damage bonuses.
+* Group utility remains meaningful without making Bard mandatory for optimal parties.
+* Existing equipment and alternative Bard builds remain relevant.
+
+Keep the change reversible and record the original and revised benchmark results.
+Continue investigating Druid Wolf and Bear performance from Danger 12 onward.
+Determine whether their weaknesses originate from damage scaling, survivability, melee exposure, ability uptime, resource consumption, equipment compatibility or encounter mechanics.
+Wolf should have a meaningful mobile offensive identity, while Bear should provide survivability and close-range control without becoming ineffective at higher danger levels.
+Prepare targeted candidates where appropriate. Do not activate the wider Druid form rework without review.
+Accept the Rogue, Witch and Knight build improvements following independent review, provided their three builds are genuinely distinct in gameplay rather than merely equipment variations.
+Continue the older dungeon loot tables, Renegade Keep portal and Abyss stage rewards under the previously approved economy requirements.
+Complete the latest private release and verify its deployment.
+Continue independently through the remaining approved requirements. Do not wait for additional directives unless a genuine blocker or significant design decision arises.
+Keep revised guide values, seasonal gold rewards and monetization inactive.
+No public release or save wipe is authorized.
+Proceed.
