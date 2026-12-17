@@ -970,10 +970,14 @@ fn the_content_report_is_current_and_the_slice_meets_the_standard() {
     // The two finished slice dungeons lack nothing; Convergence has no objective by design.
     assert!(of("quarantine-sector").missing().is_empty() && of("dead-observatory").missing().is_empty());
     assert_eq!(of("convergence").missing(), vec!["an objective"]);
-    // An old den is counted honestly: one enemy kind, no telegraph, no table.
+    // DUNG-007 (2026-12-17): the old den now has three kinds, a miniboss, telegraphs, a boss
+    // mechanic, an objective and a feat; it is still counted honestly as having no table of
+    // its own and no forge plan (economy items wait on Austin's review of the economy).
     let den = of("wolf-den");
-    assert_eq!((den.cast, den.telegraphed, den.loot_rows, den.way_in), (1, 0, 0, true));
-    assert!(den.missing().contains(&"a miniboss"));
+    assert_eq!((den.cast, den.minibosses, den.telegraphed, den.loot_rows, den.way_in), (3, 1, 3, 0, true));
+    assert_eq!(den.missing(), vec!["its own loot table", "a forge plan"]);
+    // A dungeon not raised yet is counted as lacking it.
+    assert!(of("abyss-gate").missing().contains(&"a telegraphed attack"));
     // A status is only what a person wrote: the ladder's ids, and the default.
     assert_eq!(report::STATUS.len(), report::STATUS_IDS.len());
     assert!(content.dungeons.iter().all(|d| (d.status as usize) < report::STATUS.len()));

@@ -43,7 +43,9 @@ pub use trade::*;
 /// admin layout ops work on the place the admin stands in out in a realm.
 /// Protocol 135 (EDIT-010): realm places carry props (solid ones laid as rock), bare areas and
 /// moved camps (`S_PLACE` lines past the rows; place edits `prop`, `bare`, `spawn`).
-pub const PROTOCOL: u8 = 135;
+/// Protocol 136 (DUNG-007): dungeon styles `stronghold` and `bastion` and a pit that varies by
+/// opening (`dens.rs`): client and server must carve the same maps.
+pub const PROTOCOL: u8 = 136;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

@@ -314,6 +314,13 @@ fn encounter_benchmarks_every_dungeon() {
             shut.push((k, "World::open_instance refused it (no free pocket or another reason)".to_string()));
         }
     }
+    // `LOTL_ENC_ONLY=wolf-den,demon-pit`: only these dungeons (a before/after check of a few).
+    let only: Vec<String> = std::env::var("LOTL_ENC_ONLY").map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
+    let all = content.dungeons.len();
+    if !only.is_empty() {
+        open.retain(|&k| only.contains(&content.dungeons[k].id));
+        shut.retain(|(k, _)| only.contains(&content.dungeons[*k].id));
+    }
     let jobs: Vec<(usize, usize, u64)> = open.iter().flat_map(|&k| (0..parties.len()).flat_map(move |p| (0..seeds).map(move |s| (k, p, s)))).collect();
     let results = par_runs(jobs.len(), threads, |j| {
         let (k, p, salt) = jobs[j];
@@ -384,5 +391,5 @@ fn encounter_benchmarks_every_dungeon() {
     md.push(format!("{} runs on {threads} threads in {secs:.0} s.", jobs.len()));
     std::fs::write(out.join("summary_encounters.md"), md.join("\n") + "\n").expect("write summary_encounters.md");
     println!("{}", md.join("\n"));
-    assert_eq!(open.len() + shut.len(), content.dungeons.len(), "every dungeon is measured or listed");
+    assert_eq!(open.len() + shut.len(), if only.is_empty() { all } else { only.len() }, "every dungeon asked for is measured or listed");
 }

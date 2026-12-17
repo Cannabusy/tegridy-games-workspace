@@ -23,8 +23,13 @@ pub const WARREN: u8 = 2;
 pub const FORT: u8 = 3;
 pub const KEEP: u8 = 4;
 pub const PIT: u8 = 5;
-pub const STYLES: usize = 6;
-pub const STYLE_IDS: [&str; STYLES] = ["cave", "den", "warren", "fort", "keep", "pit"];
+/// DUNG-007 (2026-12-17): the older dungeons' own plans, so they are not the same map every
+/// opening. `fort` and `keep` stay as they are for the newer dungeons that use them
+/// (Convergence among them); Orc Stronghold and Renegade Keep use these instead.
+pub const STRONGHOLD: u8 = 6;
+pub const BASTION: u8 = 7;
+pub const STYLES: usize = 8;
+pub const STYLE_IDS: [&str; STYLES] = ["cave", "den", "warren", "fort", "keep", "pit", "stronghold", "bastion"];
 
 /// How far (in tiles, on either axis) a boss hall may reach from the boss's spot. The kernel's
 /// boss room (`DUNGEON_ROOM_HALF`) is built from this. The stronghold and keep halls reach 16:
@@ -185,6 +190,8 @@ pub fn layout(style: u8, seed: u64) -> Option<Layout> {
         FORT => fort(g),
         KEEP => keep(g),
         PIT => pit(g),
+        STRONGHOLD => stronghold(g),
+        BASTION => bastion(g),
         _ => return None,
     })
 }
@@ -345,28 +352,40 @@ fn keep(mut g: Grid) -> Layout {
 }
 
 /// A demon pit: an ash ledge round a well of lava, cracks of fire across it, and a round
-/// arena above with burning pools and black spires.
+/// arena above with burning pools and black spires. Each opening moves the well, widens or
+/// narrows the ledge, sends the way round either side and scatters the arena's pools anew
+/// (DUNG-007: Demon Pit was the same map every time).
 fn pit(mut g: Grid) -> Layout {
-    let well = (20, 27);
-    g.disc(well.0, well.1, 10, ASH);
+    let well = (20 + g.pick(501, -4, 4), 27 + g.pick(502, -1, 1));
+    let ledge = g.pick(503, 9, 11);
+    g.disc(well.0, well.1, ledge, ASH);
     g.disc(20, 35, 3, ASH);
-    // The arena.
-    g.disc(20, 10, 9, ASH);
+    // The arena, and now and then a side chamber off the ledge for those who wander.
+    let arena = g.pick(504, 8, 10);
+    g.disc(20, 10, arena, ASH);
     g.rect(17, 17, 23, 19, ASH);
+    let left = g.r(500) & 1 == 0;
+    if g.r(505) % 3 != 0 {
+        let cx = if left { 33 } else { 6 };
+        g.blob(506, cx, 30, 3, ASH);
+        g.line((cx, 30), well, 1, ASH);
+    }
     let e = (20, 35);
     let boss = (20, 8);
-    let left = g.r(500) & 1 == 0;
-    let s = |x: i32| if left { x } else { N - 1 - x };
-    let path = g.way(&[e, (s(12), 33), (s(10), 25), (s(14), 19), (20, 17), boss], ASH);
-    g.disc(well.0, well.1, 4, LAVA);
+    let side = |d: i32| if left { (well.0 - d).max(3) } else { (well.0 + d).min(N - 4) };
+    let path = g.way(&[e, (side(7), 33), (side(ledge - 1), well.1 - 2), (side(5), 19), (20, 17), boss], ASH);
+    g.disc(well.0, well.1, 3 + g.pick(507, 0, 1), LAVA);
     // Fire cracks running out from the well, broken where the way crosses.
-    for k in 0..6u64 {
+    let cracks = g.pick(508, 4, 8) as u64;
+    for k in 0..cracks {
         let (c, s) = crate::fx::dir(g.r(510 + k) as u16);
         for d in 5..9 {
             g.set(well.0 + c * d / 16384, well.1 + s * d / 16384, LAVA);
         }
     }
-    for &(x, y) in &[(13, 6), (27, 6), (13, 14), (27, 14)] {
+    // Burning pools in the arena: the four corners, or a ring of six.
+    let pools: Vec<(i32, i32)> = if g.r(509) & 1 == 0 { vec![(13, 6), (27, 6), (13, 14), (27, 14)] } else { vec![(12, 10), (28, 10), (15, 4), (25, 4), (15, 16), (25, 16)] };
+    for &(x, y) in &pools {
         if !g.keep[(y * N + x) as usize] {
             g.disc(x, y, 1, LAVA);
         }
@@ -375,10 +394,156 @@ fn pit(mut g: Grid) -> Layout {
         g.block(g.pick(520 + k, 13, 27), g.pick(530 + k, 4, 16), 1, 1, WALL);
     }
     g.sprinkle(540, ASH, RUBBLE, 8);
-    let homes = vec![
-        (s(28), 31), (s(30), 25), (s(27), 20), (s(12), 30), (s(11), 22), (s(24), 34), (s(16), 33), (s(30), 30),
-        (14, 10), (26, 10), (17, 4), (23, 4),
-    ];
+    let ring = |a: u16, r: i32| {
+        let (c, s) = crate::fx::dir(a);
+        (well.0 + c * r / 16384, well.1 + s * r / 16384)
+    };
+    let mut homes: Vec<(i32, i32)> = (0..8u16).map(|k| ring(k * 8192 + 2000, ledge - 1)).collect();
+    homes.extend([(14, 10), (26, 10), (17, 4), (23, 4)]);
+    g.done(e, boss, homes, path)
+}
+
+/// Orc Stronghold's own plan (DUNG-007): a gate yard, then one of three yards (a parade ground
+/// round a watchtower, two yards split by a palisade with one gap, or a yard with a long
+/// barracks down one side), then the warlord's hall, its door and pillars placed anew each
+/// opening.
+fn stronghold(mut g: Grid) -> Layout {
+    let e = (20, 35);
+    let boss = (20, 7);
+    let flip = g.r(601) & 1 == 0;
+    let s = |x: i32| if flip { N - 1 - x } else { x };
+    g.rect(15, 31, 25, 37, DIRT);
+    // The warlord's hall.
+    g.rect(4, 2, 35, 19, ROCK);
+    let o = g.pick(602, -5, 5);
+    g.rect(17 + o, 19, 23 + o, 21, DIRT);
+    let door = (20 + o, 20);
+    let mut homes = vec![(17, 33), (23, 33)];
+    let mid: Vec<(i32, i32)> = match g.r(600) % 3 {
+        0 => {
+            // Parade ground round a watchtower, a barracks hut each side.
+            g.rect(3, 21, 36, 30, DIRT);
+            for (x0, x1, d) in [(4, 11, 11), (28, 35, 28)] {
+                g.room(x0, 22, x1, 29, ROCK);
+                g.rect(d, 25, d, 26, ROCK);
+            }
+            g.rect(18, 24, 21, 26, WALL);
+            homes.extend([(7, 24), (8, 27), (32, 24), (31, 27), (15, 23), (25, 28)]);
+            vec![(20, 30), (s(15), 27), (s(15), 22), door]
+        }
+        1 => {
+            // Two yards and a palisade between them with one gap.
+            g.rect(4, 26, 35, 30, DIRT);
+            g.rect(4, 21, 35, 24, DIRT);
+            g.rect(s(7).min(s(10)), 25, s(7).max(s(10)), 25, DIRT);
+            g.room(s(27).min(s(35)), 20, s(27).max(s(35)), 25, ROCK);
+            g.rect(s(27), 23, s(27), 23, ROCK);
+            homes.extend([(s(12), 28), (s(26), 28), (s(32), 29), (s(14), 22), (s(31), 22), (s(22), 23)]);
+            vec![(20, 29), (s(9), 28), (s(9), 22), door]
+        }
+        _ => {
+            // A yard with a long barracks down one side, its door onto the yard.
+            g.rect(s(4).min(s(27)), 21, s(4).max(s(27)), 30, DIRT);
+            g.room(s(29).min(s(36)), 9, s(29).max(s(36)), 30, ROCK);
+            g.rect(s(29), 24, s(29), 27, ROCK);
+            g.rect(s(29), 19, s(29), 21, WALL);
+            homes.extend([(s(8), 24), (s(10), 28), (s(32), 14), (s(33), 22), (s(32), 28), (s(16), 25)]);
+            vec![(20, 30), (s(14), 25), door]
+        }
+    };
+    let mut way = vec![e];
+    way.extend(mid);
+    way.extend([(20, 16), boss]);
+    let path = g.way(&way, DIRT);
+    // Pillars down the hall: two rows of three, or four pairs.
+    if g.r(603) & 1 == 0 {
+        for y in [5, 10, 15] {
+            g.block(9, y, 2, 2, WALL);
+            g.block(29, y, 2, 2, WALL);
+        }
+    } else {
+        for x in [7, 13, 26, 32] {
+            g.block(x, 6, 2, 2, WALL);
+            g.block(x, 13, 2, 2, WALL);
+        }
+    }
+    g.sprinkle(300, DIRT, ROCK, 12);
+    homes.extend([(12, 8), (28, 8), (14, 14), (26, 14)]);
+    g.done(e, boss, homes, path)
+}
+
+/// Renegade Keep's own plan (DUNG-007): the corridor jogs to one side halfway, each side has
+/// two offices or one long armoury, and the commander's hall is barricaded one of three ways.
+fn bastion(mut g: Grid) -> Layout {
+    let cx = 20 + g.pick(700, -2, 2);
+    g.rect(cx - 2, 29, cx + 2, 37, CONCRETE);
+    g.rect(18, 20, 22, 30, CONCRETE);
+    g.rect(cx.min(20) - 2, 28, cx.max(20) + 2, 30, CONCRETE);
+    let mut homes = Vec::new();
+    for (k, &(x0, x1, door)) in [(3, 15, 15), (25, 37, 25)].iter().enumerate() {
+        let to = |dy: i32, g: &mut Grid| {
+            g.rect(door.min(18), dy - 1, door.max(18), dy + 1, CONCRETE);
+            g.rect(door.min(22), dy - 1, door.max(22), dy + 1, CONCRETE);
+            g.rect(door.min(cx - 2), dy - 1, door.max(cx + 2), dy + 1, CONCRETE);
+        };
+        if g.r(710 + k as u64) % 3 == 0 {
+            // One long armoury, two doors.
+            g.room(x0, 20, x1, 37, CONCRETE);
+            to(24, &mut g);
+            to(33, &mut g);
+            let cxr = (x0 + x1) / 2;
+            for j in 0..3 {
+                g.block(cxr + g.pick(720 + k as u64 * 4 + j, -3, 2), 23 + j as i32 * 5, 3, 1, WALL);
+            }
+            homes.extend([(cxr - 2, 23), (cxr + 2, 27), (cxr - 2, 31), (cxr + 2, 35)]);
+        } else {
+            for (j, &(y0, y1)) in [(29, 37), (20, 28)].iter().enumerate() {
+                g.room(x0, y0, x1, y1, CONCRETE);
+                let dy = (y0 + y1) / 2 + g.pick(400 + (k * 2 + j) as u64, -1, 1);
+                to(dy, &mut g);
+                let c = (x0 + x1) / 2;
+                g.block(c + g.pick(410 + (k * 2 + j) as u64, -3, 2), (y0 + y1) / 2 + g.pick(420 + (k * 2 + j) as u64, -2, 1), 2, 1, WALL);
+                homes.push((c - 2, (y0 + y1) / 2 - 1));
+                homes.push((c + 2, (y0 + y1) / 2 + 1));
+            }
+        }
+    }
+    g.room(3, 1, 36, 19, CONCRETE);
+    g.rect(17, 19, 23, 20, CONCRETE);
+    let e = (cx, 35);
+    let boss = (20, 6);
+    let path = g.way(&[e, (cx, 29), (20, 27), (20, 22), boss], CONCRETE);
+    match g.r(730) % 3 {
+        0 => {
+            for k in 0..8u64 {
+                let (x, y) = (g.pick(430 + k, 6, 32), g.pick(440 + k, 4, 16));
+                let horiz = g.r(450 + k) & 1 == 0;
+                g.block(x, y, if horiz { 3 } else { 1 }, if horiz { 1 } else { 3 }, WALL);
+            }
+        }
+        1 => {
+            // Two lines of cover across the hall, gaps staggered.
+            for (y, gap) in [(13, g.pick(731, 8, 14)), (9, g.pick(732, 25, 31))] {
+                for x in (5..35).step_by(4) {
+                    if (x - gap).abs() > 2 {
+                        g.block(x, y, 2, 1, WALL);
+                    }
+                }
+            }
+        }
+        _ => {
+            // Pillboxes in the corners and a broken ring round the commander's post.
+            for &(x, y) in &[(7, 4), (31, 4), (7, 15), (31, 15)] {
+                g.block(x, y, 2, 2, WALL);
+            }
+            for a in 0..8u16 {
+                let (c, s) = crate::fx::dir(a * 8192 + 4096);
+                g.block(20 + c * 7 / 16384, 9 + s * 5 / 16384, 1, 1, WALL);
+            }
+        }
+    }
+    g.sprinkle(460, CONCRETE, RUBBLE, 14);
+    homes.extend([(10, 8), (30, 8), (12, 15), (28, 15)]);
     g.done(e, boss, homes, path)
 }
 

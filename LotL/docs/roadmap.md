@@ -79,7 +79,16 @@ change classes. Move items between sections as work lands, with the date.
   (Austin's priority 3): room to grow and solid props (DUNG-001, EDIT-007, protocol 132),
   Abyss layouts (EDIT-008, protocol 133), realm places edited live at every copy (EDIT-009,
   protocol 134), props, solid props and camps in realm places with export/import (EDIT-010,
-  protocol 135). Still open under EDIT-001: realm terrain outside places (biomes, roads).
+  protocol 135; camps kept 4 tiles apart after REV-079). Still open under EDIT-001: realm
+  terrain outside places (biomes, roads).
+
+**Older dungeons (DUNG-007, PB-04, Austin 2026-12-17 14:03 UTC §4).** Part 1 built (protocol
+136): Wolf Den, Goblin Warren, Orc Stronghold, Renegade Keep and Demon Pit have three enemy
+kinds, a miniboss, boss telegraphs and a mechanic, an objective and a feat; Demon Pit, Orc
+Stronghold and Renegade Keep get a different map each opening (new styles `stronghold` and
+`bastion`; `fort`/`keep` and Convergence unchanged). Clear rates the same or better, clears
+2-16 s longer (world.md). Waiting on Austin: their own loot tables, forge plans, a portal
+source for Renegade Keep. Next: part 2, Overgrown Crypt, Riftbloom Hollow, the Abyss stages.
 
 **Stream A, persistence and server authority (2026-12-16, DR-10).** Done and live with protocol 127 (run 49851793512): loot bags saved with their owner (D4, PERSIST-014), wall-clock station and incubator timers (STAB-010), the hand-over (STAB-003), recall rules (STAB-005), death edge cases (STAB-006), client-authority audit (STAB-012), item ids shown to the owner and kept on every path (PERSIST-008), the Market rarity rollback guard in the release workflow, the Market history message. `tools/persist-suite.sh` runs the whole persistence and concurrency suite (PERSIST-009), real sockets included. CLIENT-007 is deferred to the UI polish pass (Austin).
 

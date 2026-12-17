@@ -1986,6 +1986,12 @@ fn keys_work_in_pocket_dim_and_the_way_out_leads_home() {
         w.step();
         let slot = w.terrain.pocket_at(w.chars[me as usize].pos).expect("into the dungeon");
         let (first, count) = (w.instances[slot].first, w.instances[slot].count);
+        // Wolf Den's objective (DUNG-007) taken away, so one blow clears it as before.
+        let content = w.content.clone();
+        w.devices.iter_mut().filter(|d| d.foe == first + count - 1 && content.device(d.kind).objective > 0).for_each(|d| d.live = false);
+        for _ in 0..secs(1) {
+            w.step();
+        }
         w.strike(first + count - 1, me, 100_000_000);
         let exit = w.portals.iter().filter(|p| p.pocket as usize == slot && w.terrain.pocket_at(p.pos) == Some(slot)).map(|p| p.pos).find(|p| p.dist2(w.terrain.pockets[slot].entrance) > sq(tiles(4))).expect("a way out where the boss fell");
         let c = &mut w.chars[me as usize];

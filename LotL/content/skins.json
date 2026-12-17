@@ -17117,6 +17117,66 @@
           "gain": 3.0
         }
       ]
+    },
+    {
+      "id": "gloomfang-packmother",
+      "rig": "dire-wolf",
+      "scale": 1.35,
+      "layers": [
+        {
+          "folder": "chars/dire-wolf",
+          "tint": "#D8B890",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "grubhex-the-elder",
+      "rig": "goblin-shaman",
+      "scale": 1.45,
+      "layers": [
+        {
+          "folder": "chars/goblin-shaman",
+          "tint": "#C8E890",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "bloodtusk-the-champion",
+      "rig": "orc-brute",
+      "scale": 1.3,
+      "layers": [
+        {
+          "folder": "chars/orc-brute",
+          "tint": "#F0B090",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "lieutenant-varro",
+      "rig": "renegade-crusader",
+      "scale": 1.25,
+      "layers": [
+        {
+          "folder": "chars/renegade-crusader",
+          "tint": "#D8C8A8",
+          "gain": 1
+        }
+      ]
+    },
+    {
+      "id": "brimmaw-the-pit-warden",
+      "rig": "hellbeast",
+      "scale": 1.4,
+      "layers": [
+        {
+          "folder": "chars/hellbeast",
+          "tint": "#FF9C80",
+          "gain": 1
+        }
+      ]
     }
   ]
 }
