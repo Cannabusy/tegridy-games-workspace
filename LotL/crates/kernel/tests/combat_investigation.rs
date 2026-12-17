@@ -1893,6 +1893,12 @@ struct EncRun {
     potions: u32,
     /// Bullet damage taken by each party member, in party order.
     member_taken: Vec<i64>,
+    /// Bullet damage the first three members take, by enemy id (group-value diagnosis).
+    first3_by_enemy: BTreeMap<String, i64>,
+    /// Sum over ticks of living monsters targeting each member, and of all engaged monsters.
+    member_aggro: Vec<u64>,
+    engaged_ticks: u64,
+    ticks: u64,
 }
 
 /// A volley's identity for `shooters`: start tick, origin, shot.
@@ -2044,6 +2050,19 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
         if w.monsters[boss].respawn_at == 0 {
             low = low.min(w.monsters[boss].hp);
         }
+        if r.member_aggro.len() < ids.len() {
+            r.member_aggro.resize(ids.len(), 0);
+        }
+        r.ticks += 1;
+        for m in w.monsters.iter() {
+            if m.respawn_at != 0 || m.hp <= 0 || m.target == u32::MAX {
+                continue;
+            }
+            r.engaged_ticks += 1;
+            if let Some(k) = ids.iter().position(|&i| i as u32 == m.target) {
+                r.member_aggro[k] += 1;
+            }
+        }
         for (k, &i) in ids.iter().enumerate() {
             let (pb, mask, d0, pos0, p0) = before[k];
             spent += p0.saturating_sub(w.chars[i].inv[POTION]);
@@ -2053,6 +2072,9 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
             }
             for (e, _, taken, age) in &hits {
                 r.member_taken[k] += taken;
+                if k < 3 {
+                    *r.first3_by_enemy.entry(e.clone()).or_default() += taken;
+                }
                 let x = r.by_enemy.entry(e.clone()).or_default();
                 x.0 += taken;
                 x.1 += 1;
@@ -3492,5 +3514,135 @@ fn dr12_group_utility() {
     }
     rows.push(format!("baseline,\"Knight, Priest, Archer alone\",{},{},{},{:.1},{:.1},0,{:.2}", base.0, base.1, base.2, base.3, base.4, base.5));
     write_csv("dr12_group_utility.csv", "class,build,cleared,runs,median_clear_s,mean_run_s,mates_damage_taken_per_min,mates_damage_vs_alone_pct,deaths_per_run", &rows);
+    println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 / CLASS-004 (REV-077): how much `dr12_group_utility` gaps move between repeat runs,
+/// and why some builds raise the damage their mates take. The baseline (Knight, Priest,
+/// Archer alone) and eight chosen builds play the four end dungeons with 20 worlds each,
+/// split into four batches of 5 worlds (each batch is one `dr12_group_utility` sample). Per
+/// build: the spread of the mates'-damage gap over the batches, a bootstrap 90% interval over
+/// all 80 runs, and diagnostics: enemies on each mate and on the build at once, engaged enemies,
+/// the build's own damage taken, and which enemies hit the mates more than in the baseline.
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_group_spread -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_group_spread() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let pick = |c: u8, label: &str| -> Kit {
+        let mut all: Vec<Kit> = Vec::new();
+        let mut sharp = Kit::tiered(c, item::MAX_TIER, true);
+        sharp.equip[3] = item::ring(ATT as u8, item::RING_MAX_TIER);
+        sharp.label = "damage: T10, attack ring".into();
+        all.push(sharp);
+        if let Some(mut set) = Kit::set(&content, c, true) {
+            set.label = "class set".into();
+            all.push(set);
+        }
+        all.push(designed_kit(&content, c));
+        all.into_iter().find(|k| k.label.starts_with(label)).expect("build")
+    };
+    let kits: Vec<Option<Kit>> = vec![
+        None,
+        Some(pick(PALADIN, "aura")),
+        Some(pick(WIZARD, "class set")),
+        Some(pick(ROGUE, "class set")),
+        Some(pick(SORCERER, "damage")),
+        Some(pick(SORCERER, "class set")),
+        Some(pick(SOLDIER, "damage")),
+        Some(pick(SOLDIER, "class set")),
+        Some(pick(SAMURAI, "berserker")),
+    ];
+    let mut dungeons = vec!["convergence"];
+    dungeons.extend(END_DUNGEONS);
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..dungeons.len() {
+            for salt in 0..20u64 {
+                jobs.push((ki, di, salt));
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, di, salt) = jobs[j];
+        let mut party = mates.clone();
+        if let Some(k) = &kits[ki] {
+            party.push(k.clone());
+        }
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, dungeons[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &party)
+    });
+    let runs = |ki: usize, batch: Option<u64>| -> Vec<&EncRun> {
+        jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && batch.map_or(true, |b| j.2 / 5 == b)).map(|(_, r)| r).collect()
+    };
+    let rate = |rs: &[&EncRun]| -> f64 {
+        let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+        rs.iter().map(|r| r.member_taken.iter().take(3).sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64
+    };
+    let label = |ki: usize| kits[ki].as_ref().map_or("Knight, Priest, Archer alone".to_string(), |k| format!("{} {}", class(k.class).name, k.label));
+    // Deterministic bootstrap (xorshift), resampling build and baseline runs.
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    let mut rnd = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    let base_all = runs(0, None);
+    let base_rate = rate(&base_all);
+    println!("\nBaseline over 80 runs: mates take {:.0} a minute; per batch of 20: {}", base_rate, (0..4).map(|b| format!("{:.0}", rate(&runs(0, Some(b))))).collect::<Vec<_>>().join(", "));
+    println!("\n| Build | Gap per batch of 20 (vs that batch's baseline) | Gap over 80 runs | Bootstrap 90% | Cleared /80 | Mean run s | Enemies on each mate | Enemies on the build | Engaged enemies | Build's own damage a minute | Deaths/run |\n|---|---|---:|---|---|---:|---:|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    let mut diag = Vec::new();
+    for ki in 0..kits.len() {
+        let all = runs(ki, None);
+        let batches: Vec<f64> = (0..4).map(|b| 100.0 * (rate(&runs(ki, Some(b))) / rate(&runs(0, Some(b))) - 1.0)).collect();
+        let gap = 100.0 * (rate(&all) / base_rate - 1.0);
+        let mut boots: Vec<f64> = (0..2000)
+            .map(|_| {
+                let a: Vec<&EncRun> = (0..all.len()).map(|_| all[rnd(all.len())]).collect();
+                let b: Vec<&EncRun> = (0..base_all.len()).map(|_| base_all[rnd(base_all.len())]).collect();
+                100.0 * (rate(&a) / rate(&b) - 1.0)
+            })
+            .collect();
+        boots.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let (lo, hi) = (boots[100], boots[1899]);
+        let ticks: u64 = all.iter().map(|r| r.ticks.max(1)).sum();
+        let on = |k: usize| all.iter().map(|r| r.member_aggro.get(k).copied().unwrap_or(0)).sum::<u64>() as f64 / ticks as f64;
+        let on_mate = (on(0) + on(1) + on(2)) / 3.0;
+        let on_build = if ki == 0 { 0.0 } else { on(3) };
+        let engaged = all.iter().map(|r| r.engaged_ticks).sum::<u64>() as f64 / ticks as f64;
+        let secs: u32 = all.iter().map(|r| r.secs.max(1)).sum();
+        let own = if ki == 0 { 0.0 } else { all.iter().map(|r| r.member_taken.get(3).copied().unwrap_or(0)).sum::<i64>() as f64 * 60.0 / secs as f64 };
+        let cleared = all.iter().filter(|r| r.cleared).count();
+        let mean_s = all.iter().map(|r| r.secs as f64).sum::<f64>() / all.len() as f64;
+        let deaths = all.iter().map(|r| r.deaths).sum::<u32>() as f64 / all.len() as f64;
+        println!("| {} | {} | {:+.0}% | {:+.0}% to {:+.0}% | {}/{} | {:.0} | {:.2} | {:.2} | {:.2} | {:.0} | {:.2} |", label(ki), batches.iter().map(|x| format!("{x:+.0}%")).collect::<Vec<_>>().join(", "), gap, lo, hi, cleared, all.len(), mean_s, on_mate, on_build, engaged, own, deaths);
+        rows.push(format!("{},{},{:.1},{:.1},{:.1},{},{},{:.1},{:.3},{:.3},{:.3},{:.1},{:.2}", q(&label(ki)), batches.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(";"), gap, lo, hi, cleared, all.len(), mean_s, on_mate, on_build, engaged, own, deaths));
+        // Which enemies hit the mates more than in the baseline (per minute).
+        if ki > 0 {
+            let per_min = |rs: &[&EncRun]| -> BTreeMap<String, f64> {
+                let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+                let mut m: BTreeMap<String, f64> = BTreeMap::new();
+                for r in rs {
+                    for (e, v) in &r.first3_by_enemy {
+                        *m.entry(e.clone()).or_default() += *v as f64 * 60.0 / secs as f64;
+                    }
+                }
+                m
+            };
+            let (a, b) = (per_min(&all), per_min(&base_all));
+            let mut d: Vec<(String, f64, f64)> = a.iter().map(|(e, x)| (e.clone(), *x, b.get(e).copied().unwrap_or(0.0))).collect();
+            d.sort_by(|x, y| (y.1 - y.2).partial_cmp(&(x.1 - x.2)).unwrap());
+            diag.push(format!("{}: {}", label(ki), d.iter().take(4).map(|(e, x, y)| format!("{e} {y:.0} -> {x:.0}")).collect::<Vec<_>>().join("; ")));
+        }
+    }
+    println!("\nEnemies whose damage on the mates (a minute) rose most against the baseline:");
+    for l in &diag {
+        println!("- {l}");
+    }
+    write_csv("dr12_group_spread.csv", "build,gap_pct_per_batch_of_20,gap_pct_80_runs,boot_lo_pct,boot_hi_pct,cleared,runs,mean_run_s,enemies_on_each_mate,enemies_on_build,engaged_enemies,build_damage_taken_per_min,deaths_per_run", &rows);
     println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
 }

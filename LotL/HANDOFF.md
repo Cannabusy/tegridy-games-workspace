@@ -5952,3 +5952,7 @@ after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol
   aura bearer -39%, Wizard set -32%. CSVs in /mnt/project-files/dr12/.
 - Open: Druid Wolf builds wait on druid_forms_c after human Bear Daze feedback; Bard
   inspired_dmg off (Austin).
+- REV-077 follow-up: `dr12_group_spread`, plus diagnostics in EncRun (`first3_by_enemy`,
+  `member_aggro`, `engaged_ticks`, `ticks`). A 20-run group gap is noise, often ±25 points. Only
+  the Paladin aura bearer's -23% holds over 80 runs. The Sorcerer and Soldier rises sit in The
+  Last Astronomer fight, not in aggro. Next: trace that fight.

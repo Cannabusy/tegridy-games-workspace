@@ -309,3 +309,27 @@ Priest battle priest 86 s, Wizard class set 86 s. Full table in the CSV.
 Each class now has at least three builds that differ in role and in how they play; 73 builds in
 all. Remaining limits: scripted controllers (no human play), 20 runs a build, no repeat-run
 spread measured, invisibility and decoys not exploited by the controller.
+
+### Repeat-run spread and the builds that raise mates' damage (REV-077, `dr12_group_spread`)
+
+The baseline and eight builds were rerun on 20 worlds per dungeon (80 runs each, 720 runs,
+127 s), split into four batches of 20 runs. Each batch is the size of one `dr12_group_utility`
+sample. CSV: `dr12_group_spread.csv`.
+
+- **Spread.** The three alone take 1,456 to 1,851 damage a minute from one batch of 20 to the
+  next, about ±12%. One build's gap swings by up to 50 points between batches: Rogue class set
+  went +2%, -18%, +24%, -11%. **A single 20-run gap in the table above is not evidence.** Over
+  80 runs with a bootstrap 90% interval, only the Paladin aura bearer is clearly real: -23%
+  (-39% to -6%).
+- **Sorcerer damage and the Soldier builds.** The +67% and +36% were the first batch. Over 80
+  runs they are +18% (-6% to +45%), +9% (-11% to +32%) and +1% (Soldier class set). Samurai
+  berserker is +8%. None of these intervals excludes zero.
+- **Not pulling or aggro.** With any of them in the party, fewer enemies target each mate at
+  once (0.71-0.87 against 0.95 alone), and engaged enemies stay the same (2.6-2.9). The extra
+  damage sits almost all in one boss, The Last Astronomer (Dead Observatory). Mates take 161 a
+  minute from it alone, 811 with Sorcerer damage, 597 with Soldier damage, 416 with Soldier
+  set and 349 with Samurai berserker. The other enemies hardly move. Which Astronomer mechanic
+  does this, and in how many runs, is not yet traced (a few long or bad fights would match the
+  batch pattern).
+- **Rule for balancing.** Use the 80-run interval, not a 20-run gap. Re-measure any build
+  before balancing on its group number.
