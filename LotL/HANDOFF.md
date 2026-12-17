@@ -18,6 +18,34 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 15:10 UTC (freeze thread, lotl-server): PB-01 / STAB-015 tick diagnostics, freeze findings
+
+- The "0.6-1 s freezes with 11-14 players" were the 2026-12-15 STAB-001 lines again (fixed by
+  44f1e41); nothing slow was logged after any start line since. Their player count was
+  `accounts.len()` (characters the world holds), not people online: slow lines now print
+  `visitors_online`.
+- New `crates/server/src/tickstats.rs` (STAB-015): whole-tick and gap histograms, p50/p95/p99/
+  p99.9/max, counts at 50/100/250/500 ms; nine phases (input, sim, brains, frame, status,
+  social, save, logs, handover; the old "status+friends" and "save" are split); commands per
+  tick by kind with their time (`edit` = live layout/place editor). Served on `/status` as
+  `ticks` (since start) and `ticks5m`; one line per 5 min in `data/tickstats.log` (1 MB, 2 old)
+  with machine CPU busy/iowait/steal, process CPU, PSI, game-thread involuntary context
+  switches, memory, load. Aggregates only.
+- slow.log threshold 50 ms work / 100 ms gap (was 100/250); the line ends with "did: ..." (what
+  the tick handled). tools/ops-report.sh: header and 50/100 ms counts, tickstats.log printed with
+  its header and tabs kept.
+- Measured (docs/server-pause-investigation.md 2026-12-17): two worlds on 2 CPUs, 14+4 clients
+  at 70 ms, 15 min: work p99 13-14 ms, p99.9 19-20, 0 ticks over 100 ms; after warm-up 0 over 50.
+  Editing 7-10 ms worst (`layouts::tests::editing_cost_on_a_full_world`, ignored), a 60-login
+  burst no tick over 50 ms, 0.5% packet loss = up to 0.54 s felt with the server at p99 14.5 ms.
+  No code-path stall reproduced; the only stalls were machine-wide (two processes slow in the
+  same second). An empty world's tick is 4-4.6 ms on the VPS since DUNG-001 (frame walks ~90-100k
+  monsters); not a freeze, noted.
+- Tests: lw-server 53 passed, 2 ignored, after merging main (+3 tickstats tests). Server-only, no protocol or save
+  change. Rollback: revert the commit; tickstats.log is left behind harmlessly.
+- Open: PB-01/STAB-015 stays Partial until the build runs live with human players and the ops
+  report shows tickstats lines.
+
 ## 2026-12-17 14:20 UTC (reviewer): PB directive saved, ops report, heads_up no longer fails a release
 
 - Austin's private beta directive is saved word for word in docs/private-beta-directive-2026-12-17.md, with register rows PB-01..08. ED-05 is marked Done (REV-071).
@@ -5956,6 +5984,11 @@ after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol
   `member_aggro`, `engaged_ticks`, `ticks`). A 20-run group gap is noise, often ±25 points. Only
   the Paladin aura bearer's -23% holds over 80 runs. The Sorcerer and Soldier rises sit in The
   Last Astronomer fight, not in aggro. Next: trace that fight.
+- REV-078 follow-up: the Astronomer spikes were a test-bot stall, not a dungeon defect (trace
+  `dr12_astronomer_trace`). The bots stayed in the door while the guarded Shield Anchors stood
+  behind the wall. The route controller now walks to harmless adds it cannot shoot (`harmless`,
+  `in_line`). Dead Observatory is 20/20 for all; the other dungeons are unchanged. Group value,
+  builds_route and builds_more were re-measured (tables stand, CSVs refreshed). No game change.
 
 ## 2026-12-17: Props, solid props and camps in realm places; export/import (EDIT-010, protocol 135)
 

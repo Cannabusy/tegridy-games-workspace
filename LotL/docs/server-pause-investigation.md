@@ -8,6 +8,91 @@ logged since the fix. To stop this misleading again, the server now writes
 `started build <commit> at unix <t>` when it starts and puts `unix <t>` at the start of every
 slow line (game.rs).
 
+## 2026-12-17: PB-01 / STAB-015, the "freezes with 11-14 players" and tick diagnostics
+
+Austin's private beta directive (§1) asked for the live freezes "of 0.6-1 s with only 11-14
+connected players" to be reproduced, instrumented and fixed.
+
+**What those freezes were.** The only evidence was the four lines that release run
+50059092736's health step printed from `slow.log`. They are the STAB-001 lines of 2026-12-15
+(table below, same ticks, no `unix` stamp, no `(of which friends N)`), fixed by 44f1e41. Both
+worlds' `slow.log` held nothing after them but the start lines of 236f3de, f617352 and
+843f307. Their "11 players" and "14 players" were never people online either: the line printed
+`accounts.len()`, the characters this world holds (saved and online), which is why the world
+with nobody on said 0. The reviewer's ops report (14:08 UTC, 8ddac4a up 42 min, 0 players)
+found 75,150 ticks a world, p99.9 about 9.5 ms, max 31-33 ms, 0 ticks over 50 ms; human play
+over the previous 72 h was about 30 minutes in all. So no freeze since the S49 fix has been
+seen on the test server, and there has been very little human play to see one in.
+
+**Diagnostics (STAB-015, always on, aggregates only).** `crates/server/src/tickstats.rs`:
+
+- every tick's whole work (all nine phases: input, sim, brains, frame, status, social, save,
+  logs, handover) and the gap between tick starts (what a player feels) go into histograms;
+  p50/p95/p99/p99.9/max and counts at 50/100/250/500 ms and over;
+- since the start on `/status` (`ticks`), and the last finished five minutes (`ticks5m`);
+  `/status` is public, so a browser reads the live numbers without SSH;
+- `data/tickstats.log`: one line per five minutes per world with those numbers, each phase's
+  worst, players online, residents, monsters, connections, snapshots skipped, kicks, KB/s out,
+  machine CPU busy / iowait / steal, the process's CPU, pressure stalls (cpu, io, memory) where
+  the kernel has them, how often the game thread waited for a CPU (involuntary context
+  switches), memory and load, and the commands handled by kind (count, total ms, worst tick).
+  1 MB, two old files (3 MB a world);
+- `slow.log` now logs ticks with 50 ms of work or a 100 ms gap (was 100/250), with the nine
+  phases, players online (`visitors_online`) and what the tick did: commands by kind with their
+  time (the live editor's ops are their own kind, `edit`), the save batch, the social refresh,
+  economy and Market lines, instances opened in the step;
+- `tools/ops-report.sh` (reviewer's read-only pull) prints `tickstats.log` with its header and
+  the new 50/100 ms counts.
+
+Cost: a few additions per tick and six small `/proc` reads every five minutes.
+
+**Measurements (this build machine: a 4-vCPU Firecracker VM, about 2x slower per tick than
+the VPS; server pinned to 2 CPUs like the KVM 2, bots on the other 2).** Two worlds with the
+live `server.args`, 192 and 169 residents, 102,973 monsters each:
+
+| Run | Ticks | Work p50 / p95 / p99 / p99.9 / max | Gap p99 / p99.9 / max | Work >=50 / 100 / 250 / 500 | Gap >=100 / 250 / 500 |
+|---|---:|---|---|---|---|
+| 15 min, 14 + 4 clients at 70 ms +-10 ms, cuts 2/h, world 1 | 28,829 | 8.3 / 11 / 14 / 19 / 97 | 35 / 39 / 101 | 2 / 0 / 0 / 0 | 1 / 0 / 0 |
+| same, world 2 | 28,829 | 8.0 / 11 / 13 / 20 / 72 | 35 / 39 / 75 | 2 / 0 / 0 / 0 | 0 / 0 / 0 |
+| same, the 10 minutes after the first five, both worlds | 36,000 | 8.0-8.5 / 11-12 / 13 / 17-20 / 34 | 35 / 36-38 / 49 | 0 / 0 / 0 / 0 | 0 / 0 / 0 |
+
+The ticks over 50 ms in the first five minutes are tick 31 of every start (a one-off sim
+warm-up, 63-97 ms) and one tick in each world in the same second (frame 30-54 ms, nothing
+handled that tick), when four clients switched worlds and a new process started on the machine.
+Two processes slowed together in the same second is the machine, not a code path; the same was
+seen twice earlier in the session when a third server or a build ran on the same cores.
+
+Felt by the clients (bots measure it): snapshot gap p99 78 ms (15 a second, so 66 ms is
+normal), worst 118-124 ms; input to acknowledgement p99 151 ms at a 70 ms round trip; portal
+to inside p99 167 ms. With 0.5% segment loss (4 min, 14 clients): input to acknowledgement p99
+333 ms, max 539 ms while server ticks stayed at p99 14.5 ms. **A player on a lossy connection
+feels sub-second hitches that are TCP retransmissions, not server stalls.**
+
+Each suspected path, measured:
+
+- Live editing (`layouts.rs` `editing_cost_on_a_full_world`, ignored test): a realm place edit
+  re-laid at its 40 sites, worst of 6 edits/undos 7.4 ms (10.2 ms rerun after merging EDIT-010); its save 0.2-0.3 ms; a dungeon edit 0.3-0.4 ms.
+- Login bursts: 60 logins at once on a quiet machine, no tick over 50 ms. Logins measured 3-15
+  ms each only while other work (a build, a third world process) shared the two CPUs; alone,
+  0.3 ms mean, 2.9 ms worst. STAB-014's 110-160 ms join ticks came from persist-suite, which
+  runs the bots and the server on the same cores.
+- Commands in the 15-minute run (per five minutes): inputs ~20,000-26,000 at 37-61 ms in all,
+  worst tick 2.5 ms; roster 16 at 2.9 ms worst; join 16 at 1.8 ms worst; Market and shop 32-131.
+- Save snapshot, status, social, logs, handover: worst 6 ms in any tick.
+
+**Synthetic versus live.** The 1,000-player test (performance-1000-report.md) ran one world on
+four cores. The VPS runs two worlds on two vCPUs, shared with the host (steal). And a world now
+costs more at rest: since dungeon expansion (DUNG-001) a world has ~89,000-103,000 monsters
+(31,000 on 12-15), and the frame phase walks every one each tick, so an empty world's tick is
+4-4.6 ms on the VPS (0.6 ms on 12-11; 6-8 ms on this machine). That is well inside the 33 ms
+budget and no freeze, but it is most of the work, and the first thing to shrink if capacity
+or contention ever matters (not changed: no measured stall comes from it).
+
+**No code path stall was reproduced, so nothing was "fixed" beyond the diagnostics and the
+players count.** The remaining unknown is the VPS under real play; the new lines will name a
+stall's phase, what the tick did, and whether the machine (steal, pressure, preemption) or our
+code took the time.
+
 Austin's P0 (directive of 2026-12-15 19:33 UTC): reproduce the pauses, find the cause before
 any fix, and make sure social systems cannot block the simulation thread.
 

@@ -193,12 +193,37 @@ fn login_load_pct(window: &[[f64; 4]], budget_ms: f64) -> f64 {
 }
 
 /// A tick that takes longer than this, or starts this long after the last one, is logged.
-const SLOW_TICK_MS: f64 = 100.0;
-const SLOW_GAP_MS: f64 = 250.0;
+const SLOW_TICK_MS: f64 = 50.0;
+const SLOW_GAP_MS: f64 = 100.0;
+/// How often a `tickstats.log` line is written (STAB-015).
+const TICKSTATS_SECS: u32 = 300;
 /// At most this many slow-tick lines a run, so a server that is just overloaded does not fill the disk.
 const SLOW_LOG_MAX: u32 = 500;
 /// `currency.tsv`'s "active" human gold: held by characters online within this long (7 days).
 const CURRENCY_ACTIVE_SECS: u64 = 7 * 86_400;
+
+/// The `tickstats::KINDS` index of a command.
+fn cmd_kind(cmd: &Cmd) -> usize {
+    match cmd {
+        Cmd::Roster { .. } => 0,
+        Cmd::Join { .. } => 1,
+        Cmd::Delete { .. } => 2,
+        Cmd::Leave { .. } => 3,
+        Cmd::Inputs(_) => 4,
+        Cmd::Action { .. } => 5,
+        Cmd::Trade { .. } => 6,
+        Cmd::Chat { .. } => 7,
+        Cmd::Admin { req, .. } if (lw_protocol::admin::AD_LAYOUT_EDIT..=lw_protocol::admin::AD_LAYOUT_REVERT).contains(&req.op) => 9,
+        Cmd::Admin { .. } => 8,
+        Cmd::Report { .. } => 10,
+        Cmd::Dev { .. } => 11,
+    }
+}
+
+/// Dungeon instances open plus realms up: their rise over a kernel step is what the step opened.
+fn open_instances(w: &lw_kernel::world::World) -> usize {
+    w.instances.iter().filter(|i| i.open).count() + w.realm_up.iter().filter(|&&u| u).count()
+}
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
@@ -427,6 +452,16 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let _ = slow_log.send(format!("started build {} at unix {}\n", if lw_protocol::auth::BUILD.is_empty() { "local" } else { lw_protocol::auth::BUILD }, crate::dev::unix_now()));
     let mut prev_t0: Option<Instant> = None;
     let mut slow_logged = 0u32;
+    // STAB-015: every tick's phases and commands, since the start (on /status) and per five
+    // minutes (data/tickstats.log, aggregates only, capped like every other file).
+    use crate::tickstats::{self, Span, Sys, TickActs, P as NPHASES};
+    let tickstats_log = persist::rotating(cfg.data.join("tickstats.log"), tickstats::HEADER, MB, 2);
+    let (mut ts_all, mut ts_span) = (Span::default(), Span::default());
+    let mut ts_sys = Sys::now();
+    let mut ts_started = Instant::now();
+    let (mut ts_skipped, mut ts_kicked, mut ts_out) = (0u64, 0u64, 0u64);
+    let mut acts = TickActs::default();
+    let (mut ts_all_json, mut ts_span_json) = (String::from("{}"), String::from("{}"));
     // A restart announced by the release (see `lw_protocol::restart`): when, when players were
     // last told, and whether everyone has been saved for it.
     let restart_file = cfg.accounts_dir.join(lw_protocol::restart::RESTART_FILE);
@@ -438,8 +473,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
 
     loop {
         let t0 = Instant::now();
+        let first_tick = prev_t0.is_none();
         let gap_ms = prev_t0.map_or(0.0, |p| (t0 - p).as_secs_f64() * 1000.0);
         prev_t0 = Some(t0);
+        acts.begin();
 
         // 0. What the claims thread has answered: claims (the player waiting on one is let
         //    in now), hand-over requests, rosters, the release's files. And hand-overs the
@@ -557,6 +594,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // 1. Everything the network queued since the last tick, in arrival order.
         //    Requests whose account has just been handed over go first.
         while let Some(cmd) = ready.pop_front().or_else(|| rx.try_recv().ok()) {
+            acts.start(cmd_kind(&cmd), Instant::now());
             // Playing or deleting needs the account's characters here: if another world has
             // them, ask it for them (on the claims thread) and wait. Other players play on.
             if let Cmd::Join { account, .. } | Cmd::Delete { account, .. } = &cmd {
@@ -870,6 +908,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             }
         }
 
+        acts.stop(Instant::now());
+
         // One input per player per tick. With none waiting the character stands for a tick
         // and the input walks when it arrives, so the path is the same, only later. Once a
         // second, a queue that never emptied gives up one input early to shed built-up lag.
@@ -928,7 +968,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
         // The day (UTC) for missions, the pass, the calendar and holiday events.
         h.world.set_today(utc_day());
+        let open_before = open_instances(&h.world);
         h.world.step();
+        acts.opened = open_instances(&h.world).saturating_sub(open_before) as u32;
         // A softcore death (or anything else that must not wait for the timed save).
         save_now |= std::mem::take(&mut h.world.save_soon);
         // World event news, for everyone.
@@ -1041,7 +1083,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 shared.net.trimmed.load(Relaxed),
             );
             (last_out, last_in, last_snaps) = (out, inn, snaps);
-            let status = format!("{},\"run\":{}}}", &status[..status.len() - 1], run.json(out, inn));
+            // STAB-015: whole-tick and gap percentiles since the start, and the last five
+            // minutes (`ticks5m`, empty until the first five minutes are up).
+            let status = format!("{},\"run\":{},\"ticks\":{},\"ticks5m\":{}}}", &status[..status.len() - 1], run.json(out, inn), ts_all_json, ts_span_json);
             *shared.status.lock().unwrap() = status;
             // Live tuning another world wrote, and boosts that ran out.
             let (news, _) = live.tick_stamped(&mut h.world, tuning_stamp.take());
@@ -1058,6 +1102,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // Friends: every few seconds, who is on where; whispers from other worlds twice a second.
         let full = h.world.tick % (TICK_HZ * 3) == 0 || std::mem::take(&mut social_due);
         let half = h.world.tick % (TICK_HZ / 2) == 0;
+        acts.social_full = full;
         if full || half {
             let online = online_players(&h, &accounts, &owners);
             let mut out = if half { social.mail(&online) } else { Vec::new() };
@@ -1200,10 +1245,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let mut held: Vec<&String> = owners.of.values().collect();
             held.sort_unstable();
             held.dedup();
-            let batch = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, a, &me))).collect();
+            let batch: Vec<_> = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, a, &me))).collect();
+            acts.saved = batch.len() as u32;
             let _ = char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None });
             let _ = guides_saver.send(h.world.guides_text());
         }
+        let t5a = Instant::now();
         if h.world.tick % TICK_HZ == 0 && !h.world.exchange.trades.is_empty() {
             let trades = std::mem::take(&mut h.world.exchange.trades);
             for t in &trades {
@@ -1227,6 +1274,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
         for (w, &(_, secs)) in crate::market_log::WINDOWS.iter().enumerate() {
             if h.world.tick > 0 && h.world.tick % (TICK_HZ * secs) == 0 {
+                acts.market = true;
                 let listed = h.world.exchange.listed_codes();
                 let ex = &h.world.exchange;
                 let text = stats.take_lines(w, unix_now() as i64, &listed, |c| (ex.quote(c), ex.depth(c)));
@@ -1242,6 +1290,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             }
         }
         if h.world.tick % (TICK_HZ * 600) == 0 && h.world.tick > 0 {
+            acts.econ = true;
             let _ = econ_log.send(h.world.economy_lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ)));
             let coins = h.world.econ.coin_danger_lines(&format!("{}\t{}\t", unix_now(), h.world.tick / TICK_HZ));
             if !coins.is_empty() {
@@ -1264,6 +1313,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let _ = items_log.send(text);
         }
 
+        let t5b = Instant::now();
         // Every `HANDOVER_EVERY` ticks: hand over accounts other worlds ask for (once nobody
         // plays them here), and see whether the ones this world waits for have come. The disk
         // work is on the claims thread, one listing and one claim per account in flight, so a
@@ -1294,14 +1344,49 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
         let t6 = Instant::now();
         let total = ms(t0, t6);
+        let phases: [f64; NPHASES] = [ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t4b), ms(t4b, t5), ms(t5, t5a), ms(t5a, t5b), ms(t5b, t6)];
+        // The first tick has no gap (nothing came before it).
+        let gap = (!first_tick).then_some(gap_ms);
+        ts_all.add(total, gap, &phases, &acts);
+        ts_span.add(total, gap, &phases, &acts);
         if (total > SLOW_TICK_MS || gap_ms > SLOW_GAP_MS) && slow_logged < SLOW_LOG_MAX {
             slow_logged += 1;
+            // The game thread's own view of the machine at this moment: a long gap with
+            // little work means the process was not running (CPU steal, another process, a
+            // page fault storm); a big phase names the code path.
             let line = format!(
-                "unix {} slow tick {}: {:.0} ms of work (input {:.0}, sim {:.0}, brains {:.0}, frame {:.0}, status+friends {:.0} (of which friends {:.0}), save {:.0}), {:.0} ms since the last tick began, {} players, {} monsters",
-                crate::dev::unix_now(), h.world.tick, total, ms(t0, t1), ms(t1, t2), ms(t2, t3), ms(t3, t4), ms(t4, t5), ms(t4b, t5), ms(t5, t6), gap_ms, accounts.len(), h.world.monsters.len()
+                "unix {} slow tick {}: {:.0} ms of work (input {:.0}, sim {:.0}, brains {:.0}, frame {:.0}, status {:.0}, social {:.0}, save {:.0}, logs {:.0}, handover {:.0}), {:.0} ms since the last tick began, {} players, {} monsters; did: {}",
+                crate::dev::unix_now(), h.world.tick, total, phases[0], phases[1], phases[2], phases[3], phases[4], phases[5], phases[6], phases[7], phases[8], gap_ms, h.seats.visitors_online, h.world.monsters.len(), acts.describe()
             );
             println!("  {line}");
             let _ = slow_log.send(format!("{line}\n"));
+        }
+        if ts_started.elapsed().as_secs() >= TICKSTATS_SECS as u64 {
+            let now_sys = Sys::now();
+            let secs = ts_started.elapsed().as_secs_f64();
+            let (skipped, kicked, out) = (shared.net.skipped.load(Relaxed), shared.net.kicked.load(Relaxed), shared.net.bytes_out.load(Relaxed));
+            let ctx = tickstats::LineCtx {
+                unix: crate::dev::unix_now(),
+                build: lw_protocol::auth::BUILD,
+                secs,
+                players: h.seats.visitors_online as usize,
+                residents: h.world.chars.iter().filter(|c| c.kind == Kind::Resident && c.online).count(),
+                monsters: h.world.monsters.len(),
+                conns: shared.net.conns.load(Relaxed) as u64,
+                skipped: skipped - ts_skipped,
+                kicked: kicked - ts_kicked,
+                out_kbps: (out - ts_out) as f64 / 1024.0 / secs.max(0.001),
+            };
+            let _ = tickstats_log.send(tickstats::line(&ts_span, &ctx, &now_sys, &ts_sys));
+            ts_span_json = ts_span.json();
+            (ts_skipped, ts_kicked, ts_out) = (skipped, kicked, out);
+            ts_span = Span::default();
+            ts_sys = now_sys;
+            ts_started = Instant::now();
+        }
+        if h.world.tick % TICK_HZ == TICK_HZ - 1 {
+            // Ready for the status document of the next tick.
+            ts_all_json = ts_all.json();
         }
 
         // 5. Sleep until the next tick. An overrun slides the schedule instead of catching up,
