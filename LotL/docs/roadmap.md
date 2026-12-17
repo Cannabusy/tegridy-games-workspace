@@ -54,6 +54,8 @@ change classes. Move items between sections as work lands, with the date.
 - UI overhaul (dark slate, tabs, minimap icons, drag preview, settings), cursors, audio with
   Austin's music and voice lines (new set 2026-12-13: menu theme, Loop3, Boss4-6, event-boss
   music; dungeons play boss music throughout; potion sip).
+- Tooltips wrap at a fixed width and stay on screen (UX-024, 2026-12-17): item cards, disabled
+  reasons, requirement cells, buff chips, Market/Bank hovers. Awaiting reviewer + Austin's UI OK.
 - Release pipeline: GitHub Actions to the Hostinger VPS, signed auto-updating launcher,
   content.pak, daily backups.
 
