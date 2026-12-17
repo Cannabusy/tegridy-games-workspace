@@ -723,7 +723,6 @@ impl EconConfig {
         }
     }
 
-    /// Divine Catalysts the forge's next step on `g` takes (`--divine-catalyst`).
     /// The catalyst multiplier at `danger`: `catalyst_x`, doubled at danger 10-15 under F1 (D3).
     pub fn catalyst_x_at(&self, danger: u8) -> u32 {
         if self.forge_f1 {
@@ -733,6 +732,7 @@ impl EconConfig {
         }
     }
 
+    /// Divine Catalysts the forge's next step on `g` takes (`--divine-catalyst`).
     pub fn forge_catalysts(&self, g: crate::item::Gear) -> u32 {
         match item::item(g) {
             Some(it) if self.catalyst_x > 0 && it.slot <= item::RING => {
