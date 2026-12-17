@@ -18,6 +18,12 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-17 14:20 UTC (reviewer): PB directive saved, ops report, heads_up no longer fails a release
+
+- Austin's private beta directive is saved word for word in docs/private-beta-directive-2026-12-17.md, with register rows PB-01..08. ED-05 is marked Done (REV-071).
+- PB-02 safe log retrieval: tools/ops-report.sh runs read-only on the VPS and prints aggregates only. .github/workflows/lotl-ops-report.yml runs it every 6 h or on dispatch (input hours). The repo is public: no artifacts and no raw rows. It reads tickstats.log when the freeze thread adds it.
+- heads_up in run 50059092736 failed because its runner had no SSH to the VPS (DEPLOY-008: 7 timeouts, game port and web also unreachable from that runner), while publish's runner got through. heads_up now warns, records announced=no and exits 0. publish waits for it (it finishes well before the builds) and the release summary says whether the heads-up was sent, so a red run means the build or the deploy failed.
+
 ## 1. What this is
 
 A top-down 2D pixel-art online action RPG: a bullet-hell shooter in the spirit of Realm of the
