@@ -692,6 +692,105 @@
     53
    ],
    "tiles": 1.38
+  },
+  "arena_banner_red": {
+   "file": "decor/arena_banner_red.png",
+   "frames": 1,
+   "anchor": [
+    15,
+    74
+   ],
+   "tiles": 2.0
+  },
+  "arena_banner_small1": {
+   "file": "decor/arena_banner_small1.png",
+   "frames": 1,
+   "anchor": [
+    4,
+    39
+   ],
+   "tiles": 1.4
+  },
+  "arena_banner_small2": {
+   "file": "decor/arena_banner_small2.png",
+   "frames": 1,
+   "anchor": [
+    4,
+    39
+   ],
+   "tiles": 1.4
+  },
+  "arena_rack_swords": {
+   "file": "decor/arena_rack_swords.png",
+   "frames": 1,
+   "anchor": [
+    24,
+    30
+   ],
+   "tiles": 1.1
+  },
+  "arena_rack_spear": {
+   "file": "decor/arena_rack_spear.png",
+   "frames": 1,
+   "anchor": [
+    24,
+    30
+   ],
+   "tiles": 1.1
+  },
+  "arena_rack_empty": {
+   "file": "decor/arena_rack_empty.png",
+   "frames": 1,
+   "anchor": [
+    24,
+    23
+   ],
+   "tiles": 0.9
+  },
+  "arena_rack_shields1": {
+   "file": "decor/arena_rack_shields1.png",
+   "frames": 1,
+   "anchor": [
+    19,
+    26
+   ],
+   "tiles": 0.9
+  },
+  "arena_rack_shields2": {
+   "file": "decor/arena_rack_shields2.png",
+   "frames": 1,
+   "anchor": [
+    18,
+    26
+   ],
+   "tiles": 0.9
+  },
+  "arena_crates": {
+   "file": "decor/arena_crates.png",
+   "frames": 1,
+   "anchor": [
+    17,
+    48
+   ],
+   "tiles": 1.4
+  },
+  "arena_crates_sacks": {
+   "file": "decor/arena_crates_sacks.png",
+   "frames": 1,
+   "anchor": [
+    27,
+    42
+   ],
+   "tiles": 1.3
+  },
+  "arena_bench": {
+   "file": "decor/arena_bench.png",
+   "frames": 1,
+   "anchor": [
+    18,
+    13
+   ],
+   "tiles": 0.6
   }
  },
  "themes": {
@@ -1054,6 +1153,53 @@
     "ruins_shadow2_3",
     "pile_sculls_shadow1",
     "pile_sculls_shadow1"
+   ]
+  },
+  "dungeon-stronghold": {
+   "every": 10,
+   "props": [
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "bones_shadow1_6",
+    "bones_shadow1_9",
+    "bones_shadow1_15",
+    "bones_shadow2_7",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "rock_shadow2_2",
+    "ruin_shadow1_3",
+    "ruin_shadow1_4",
+    "ruin_shadow1_5",
+    "pile_sculls_shadow1",
+    "arena_banner_red",
+    "arena_banner_small1",
+    "arena_banner_small2",
+    "arena_rack_swords",
+    "arena_rack_spear",
+    "arena_rack_shields1",
+    "arena_rack_shields2",
+    "arena_crates"
+   ]
+  },
+  "dungeon-bastion": {
+   "every": 12,
+   "props": [
+    "ruin_shadow1_3",
+    "ruin_shadow1_4",
+    "ruin_shadow1_5",
+    "ruin_shadow2_3",
+    "ruin_shadow2_4",
+    "ruin_shadow3_5",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "bones_shadow1_3",
+    "bones_shadow1_4",
+    "arena_crates",
+    "arena_crates_sacks",
+    "arena_rack_empty",
+    "arena_rack_swords",
+    "arena_bench",
+    "arena_rack_shields2"
    ]
   }
  }

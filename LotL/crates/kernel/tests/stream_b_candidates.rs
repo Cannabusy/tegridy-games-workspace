@@ -127,6 +127,12 @@ fn candidate_rows_roll_only_with_the_flag() {
             let id = w.add_character(Kind::Visitor, 1, lw_kernel::class::KNIGHT);
             w.set_online(id, true);
             w.chars[id as usize].pos = w.monsters[boss as usize].pos;
+            // Renegade Keep's Arms Racks (DUNG-007 objective) taken away so the blow lands.
+            let c = w.content.clone();
+            w.devices.iter_mut().filter(|d| d.foe == boss && c.device(d.kind).objective > 0).for_each(|d| d.live = false);
+            for _ in 0..secs(1) {
+                w.step();
+            }
             w.bags.clear();
             w.strike(boss, id, 2_000_000_000);
             w.step();
@@ -166,6 +172,12 @@ fn redistribution_raises_ordinary_dungeon_bosses_only() {
             let id = w.add_character(Kind::Visitor, 1, lw_kernel::class::KNIGHT);
             w.set_online(id, true);
             w.chars[id as usize].pos = w.monsters[boss as usize].pos;
+            // Renegade Keep's Arms Racks (DUNG-007 objective) taken away so the blow lands.
+            let c = w.content.clone();
+            w.devices.iter_mut().filter(|d| d.foe == boss && c.device(d.kind).objective > 0).for_each(|d| d.live = false);
+            for _ in 0..secs(1) {
+                w.step();
+            }
             w.bags.clear();
             w.strike(boss, id, 2_000_000_000);
             w.step();

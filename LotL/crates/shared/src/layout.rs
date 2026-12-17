@@ -545,8 +545,23 @@ pub fn check_place(before: &PoiDef, after: &PoiDef) -> Result<(), String> {
             return Err(format!("camp {j} at {cx},{cy} must stand on open ground that can be reached"));
         }
     }
+    // Camps never gather into one spot (no stacked spawns to farm, REV-079): two camps stand at
+    // least `CAMP_GAP` tiles apart, unless the place already had them closer and this edit
+    // brings them no nearer.
+    let gap = |c: &[(u8, u8)], a: usize, b: usize| (c[a].0 as i32 - c[b].0 as i32).abs().max((c[a].1 as i32 - c[b].1 as i32).abs());
+    for a in 0..after.camps.len() {
+        for b in a + 1..after.camps.len() {
+            let d = gap(&after.camps, a, b);
+            if d < CAMP_GAP && d < gap(&before.camps, a, b) {
+                return Err(format!("camps {a} and {b} would stand {d} tiles apart; keep them at least {CAMP_GAP}"));
+            }
+        }
+    }
     Ok(())
 }
+
+/// The fewest tiles (on either axis) between two camps of a realm place after a live edit.
+pub const CAMP_GAP: i32 = 4;
 
 /// EDIT-009/010: one live edit to a realm prefab (a place the generator scatters), as the
 /// admin's palette sends it, from the place's corner:
@@ -815,6 +830,18 @@ mod tests {
         assert!(edit_place(&d, "spawn 1 corner 6 5").is_err());
         let walled = edit_place(&d, "tile wall corner 7 0 1 1").unwrap();
         assert!(edit_place(&walled, "spawn 0 corner 7 0").is_err());
+        // Two camps never gather (REV-079): CAMP_GAP tiles apart at least, though a pair the
+        // place already had closer may stay as it is or move apart.
+        let mut two = d.clone();
+        two.camps.push((8, 6));
+        two.cells[(6 * 9 + 8) as usize] = crate::terrain::DIRT;
+        assert!(edit_place(&two, "spawn 1 corner 5 4").unwrap_err().contains("at least"));
+        assert!(edit_place(&two, "spawn 1 corner 8 3").is_ok(), "4 tiles apart is far enough");
+        let mut close = two.clone();
+        close.camps[1] = (6, 3);
+        assert_eq!(check_place(&close, &close), Ok(()), "a pack's own close pair stays allowed");
+        assert!(edit_place(&close, "spawn 1 corner 7 3").is_ok(), "moving them apart is fine");
+        assert!(edit_place(&close, "spawn 1 corner 5 4").is_err(), "nearer still is refused");
         // Shutting ground off from the edge is refused, by walls or by solid props.
         let ring = ["tile wall corner 1 1 3 1", "tile wall corner 1 3 3 1", "tile wall corner 1 2 1 1"];
         let mut r = d.clone();

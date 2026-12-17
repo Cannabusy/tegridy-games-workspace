@@ -43,6 +43,15 @@ fn setup_in(pick: impl Fn(&lw_kernel::dungeon::DungeonDef) -> bool) -> Setup {
     Setup { h, id, potion, slot }
 }
 
+/// Take a dungeon's objective away (its devices gone) and wait until its boss can be hurt.
+fn clear_objective(w: &mut lw_kernel::world::World, boss: u32) {
+    let content = w.content.clone();
+    w.devices.iter_mut().filter(|d| d.foe == boss && content.device(d.kind).objective > 0).for_each(|d| d.live = false);
+    for _ in 0..secs(1) {
+        w.step();
+    }
+}
+
 /// Go home with the recall key (which marks where they stood) and stay in Pocket Dim.
 fn go_home(s: &mut Setup) {
     s.h.world.command(s.id, Command::Recall);
@@ -160,9 +169,13 @@ fn paid(s: &Setup) -> (usize, u32) {
 
 #[test]
 fn a_cleared_dungeon_can_be_recalled_into_but_pays_nothing_twice() {
-    let mut s = setup_in(|d| d.objective.is_none());
+    // The first dungeon (Wolf Den). Since DUNG-007 it has an objective: take it away by hand,
+    // as if set right before this test begins (the test is about recall, and the first plain
+    // dungeon after it is a danger-9 one that kills a new Knight before the clear).
+    let mut s = setup();
     let inst = s.h.world.instances[s.slot];
     let boss = inst.first + inst.count - 1;
+    clear_objective(&mut s.h.world, boss);
     let before = paid(&s);
     s.h.world.strike(boss, s.id, 100_000_000);
     s.h.world.step();

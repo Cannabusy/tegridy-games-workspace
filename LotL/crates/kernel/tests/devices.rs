@@ -200,9 +200,13 @@ fn a_decoy_draws_fire_and_an_owner_keeps_only_what_the_row_allows() {
         }
     }
     assert!(worn < full, "enemy fire wears the decoy down ({worn} of {full})");
-    // It lasts five seconds at most.
+    // It lasts five seconds at most. (Its freed slot may be taken again by then: since DUNG-007
+    // Orc Stronghold, which stands open in the world, sets out its Warband Totems in a free
+    // slot when it opens again, so the check is that no decoy of this soldier is there.)
     s.run(secs(2));
-    assert!(s.w.device(second).is_none());
+    if let Some(d) = s.w.device(second) {
+        assert!(d.kind != decoy || d.owner != s.id, "the decoy outlived its five seconds");
+    }
     println!("decoy: {} of {full} health lost to enemy fire before it expired", full - worn);
 }
 

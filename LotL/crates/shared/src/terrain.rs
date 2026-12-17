@@ -2003,8 +2003,12 @@ mod tests {
         // Prints taken from the single shared array just before stage C1 (2026-12-14), and
         // taken again when realms grew to twenty rings (stage D2) and when the Wilderness Ditch
         // went and the waystones came (same day): the ground changed, the storage did not.
-        assert_eq!(print_world(7, 200), 0xe1823969e4070c19);
-        assert_eq!(print_world(99, 320), 0x49820799428fd39);
+        // Retaken for protocol 136 (DUNG-007): `pit` varies by seed and styles 6-7 (`stronghold`,
+        // `bastion`) exist, where 6-7 fell back to the old cave before. With styles 0-4 only, the
+        // old and new generators print the same (0x5018_791d_4ecc_b48f, 0xabc2_d69d_78ef_243c),
+        // so nothing else moved. Before: 0xe182_3969_e407_0c19 and 0x0498_2079_9428_fd39.
+        assert_eq!(print_world(7, 200), 0x17a2_d797_384c_0df5);
+        assert_eq!(print_world(99, 320), 0x536c_47b3_46ed_1e7f);
         // (Protocol 132: dungeon slots grew to 64 tiles with the 40-tile generated maps in
         // their middle, in as many columns as hold the same number of slots, so the strip and
         // the map grew; the prints above were retaken then, see

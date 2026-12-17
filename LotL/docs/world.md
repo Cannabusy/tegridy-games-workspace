@@ -122,8 +122,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 |---|---|---|---|---|---|
 | wolf-den | Wolf Den | 2 | den | verdant | Old Grizzly |
 | goblin-warren | Goblin Warren | 3 | warren | tide | Orc Warlord |
-| orc-stronghold | Orc Stronghold | 3 | fort | tide | Orc Warlord |
-| renegade-keep | Renegade Keep | 4 | keep | tide | Renegade Commander |
+| orc-stronghold | Orc Stronghold | 3 | stronghold (DUNG-007; was fort) | tide | Orc Warlord |
+| renegade-keep | Renegade Keep | 4 | bastion (DUNG-007; was keep) | tide | Renegade Commander |
 | demon-pit | Demon Pit | 5 | pit | ember | Demon Lord |
 | overgrown-crypt | The Overgrown Crypt | 9 | den | overgrown | Sir Mordrake |
 | riftbloom-hollow | Riftbloom Hollow | 10 | warren | overgrown | Tomb King |
@@ -253,7 +253,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   `layout::check_place`: no ground that could be walked to from the place's edge may be shut
   off (nobody walled in, no way through cut, nothing sealed to shoot out of), and every camp
   stays on open ground that can be reached; a wall brush skips a camp's own tile. Saved files
-  are checked again against the pack's place at load. Place files and `S_PLACE` carry the
+  are checked again against the pack's place at load. Camps also keep `layout::CAMP_GAP` (4)
+  tiles apart on either axis (REV-079: no stacked spawns to farm); a pair the pack already
+  had closer may stay or move apart, never nearer. Place files and `S_PLACE` carry the
   props and bare areas as `extra` lines after the rows; `world.json` places may have them
   too (`"extra": [...]`), and a pack without them hashes as before.
 - **Export, import, revisions** (EDIT-010): `server --layouts-export DIR` writes every live
@@ -300,6 +302,38 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   in `admin.log`. To ship a live layout with the game, copy the file into
   `content/layouts/` (then it changes the pack hash). Headless:
   `--say /admin --admin-do "dungeon;27:0:tile snow entrance 1 -3 3 3;29:0:"`.
+- **Older dungeons raised to the standard** (DUNG-007 part 1, 2026-12-17, protocol 136;
+  Austin 14:03 UTC §4). Wolf Den, Goblin Warren, Orc Stronghold, Renegade Keep and Demon
+  Pit, each on its own:
+
+  | Dungeon | Cast (minion + minions) | Miniboss (new row, existing rig scaled and tinted) | Objective (2d-art pick) | Feat |
+  |---|---|---|---|---|
+  | Wolf Den | Ashpelt Wolf, Gloomfang Alpha, Bramble Bear | Gloomfang Packmother (dire wolf x1.35) | 2 Skull Cairns | Packbreaker |
+  | Goblin Warren | Goblin Cutthroat, Goblin Pigsticker, Goblin Hexer | Grubhex the Elder (goblin shaman x1.45) | 2 Goblin Stewpots | Warren Raider |
+  | Orc Stronghold | Bloodrage Berserker, Ironjaw Orc, Orc Bonecaller | Bloodtusk the Champion (orc brute x1.3) | 2 Warband Totems | Gatecrasher |
+  | Renegade Keep | Renegade Trooper, Renegade Hexcaster, Wasteland Gunner | Lieutenant Varro (renegade crusader x1.25) | 3 Arms Racks | Turncoat Hunter |
+  | Demon Pit | Hellspawn, Cinder Imp, Brimstone Hellbeast | Brimmaw the Pit Warden (hellbeast x1.4) | 3 Hellfire Idols | Pitwalker |
+
+  Each miniboss has two phases (the second calls two of the dungeon's minion and telegraphs
+  its big attacks). The old bosses keep their health and damage; their big volleys now show
+  a mark first (3 of 7 or 8 attacks each: `warn-burst`, `warn-cone`, `warn-cone-wide`,
+  `warn-line`), and each gained one mechanic: Old Grizzlemaw calls two wolves at 60%,
+  Warlord Gorrak two Ironjaw Orcs at 55%, Commander Vex two Troopers at 65%, Azgoroth a
+  stagger meter (burst him for a 2 s stun). These bosses are also realm lair and region
+  bosses, so the lairs get the same marks and mechanics. Two first picks were measured too
+  hard and swapped: the Goblin Quillshot and the Renegade Deadeye (its 150-damage Exposed
+  shot every 0.8 s, aggro 13) emptied Goblin Warren to 72% and Renegade Keep to 44% clears.
+  Layouts: Demon Pit (`pit`, used by no other dungeon) moves its well, ledge, side chamber,
+  cracks and arena pools each opening; Orc Stronghold and Renegade Keep have new styles
+  (`stronghold`: one of three yards, hall door and pillars placed anew; `bastion`: a
+  corridor that jogs, two offices or one long armoury per side, three ways of barricading
+  the hall) so `fort` and `keep` stay as they are for the newer dungeons and Convergence.
+  Their scenery themes (`dungeon-stronghold`, `dungeon-bastion`) add banners, weapon and
+  shield racks, crates and a bench from the training-arena pack to the old themes. Props and
+  objectives come from `tools/import_dungeon_props.py --art <2d-art clone>`. Not done (an
+  economy decision for Austin): their own loot tables and forge plans, and a portal source
+  for Renegade Keep. A live layout an admin saved for one of the three re-planned dungeons
+  may not fit every new map; it is laid whole or not at all, as on den and warren maps.
 - A new dungeon should get a layout `style` and a `portal` theme (Austin's mapping in
   [vision-and-rules.md](vision-and-rules.md#art-ui-and-sound)).
 

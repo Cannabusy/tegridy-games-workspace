@@ -108,11 +108,14 @@
       "name": "Wolf Den",
       "tier": 2,
       "minion": "grey-wolf",
+      "minions": ["gloomfang-wolf", "bramble-bear"],
+      "elites": ["gloomfang-packmother"],
       "boss": "old-grizzly",
       "dropped_by": ["grey-wolf", "hyena"],
       "drop_per_1000": 15,
       "in_world": false,
-      "color": "#B58A5A"
+      "color": "#B58A5A",
+      "objective": {"device": "skull-cairn", "count": 2}
     },
     {
       "id": "goblin-warren",
@@ -127,11 +130,14 @@
       "name": "Goblin Warren",
       "tier": 3,
       "minion": "goblin-scout",
+      "minions": ["goblin-lancer", "goblin-hexer"],
+      "elites": ["grubhex-the-elder"],
       "boss": "orc-warlord",
       "dropped_by": ["goblin-scout", "goblin-lancer"],
       "drop_per_1000": 15,
       "in_world": false,
-      "color": "#C9A15A"
+      "color": "#C9A15A",
+      "objective": {"device": "goblin-stewpot", "count": 2}
     },
     {
       "id": "orc-stronghold",
@@ -141,15 +147,18 @@
         {"item": "leather-nullguard-garb", "per_1000": 0, "homes_per_1000": 87}
       ],
       "portal": "tide",
-      "style": "fort",
+      "style": "stronghold",
       "name": "Orc Stronghold",
       "tier": 3,
       "minion": "orc-berserker",
+      "minions": ["orc-warrior", "orc-bonecaller"],
+      "elites": ["bloodtusk-the-champion"],
       "boss": "orc-warlord",
       "dropped_by": [],
       "drop_per_1000": 0,
       "in_world": true,
-      "color": "#7FB04A"
+      "color": "#7FB04A",
+      "objective": {"device": "warband-totem", "count": 2}
     },
     {
       "id": "renegade-keep",
@@ -160,15 +169,18 @@
       ],
       "status": "automated-tests-passed",
       "portal": "tide",
-      "style": "keep",
+      "style": "bastion",
       "name": "Renegade Keep",
       "tier": 4,
       "minion": "renegade-soldier",
+      "minions": ["renegade-caster", "bandit-shooter"],
+      "elites": ["lieutenant-varro"],
       "boss": "renegade-commander",
       "dropped_by": [],
       "drop_per_1000": 0,
       "in_world": false,
-      "color": "#8E9AB0"
+      "color": "#8E9AB0",
+      "objective": {"device": "arms-rack", "count": 3}
     },
     {
       "id": "demon-pit",
@@ -182,11 +194,14 @@
       "name": "Demon Pit",
       "tier": 5,
       "minion": "demon-spawn",
+      "minions": ["imp", "hellbeast"],
+      "elites": ["brimmaw-the-pit-warden"],
       "boss": "demon-lord",
       "dropped_by": ["demon-spawn", "hellbeast"],
       "drop_per_1000": 20,
       "in_world": true,
-      "color": "#E0402E"
+      "color": "#E0402E",
+      "objective": {"device": "hellfire-idol", "count": 3}
     },
     {
       "id": "abyss-gate",
@@ -1279,7 +1294,12 @@
     {"id": "turret-laser", "name": "Laser Turret", "color": "#B040E0", "life_ticks": 450, "hp": 500, "radius": 0.5, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 60, "every_ticks": 10, "range": 8}, "look_of": "turret", "look_items": ["grenade-rift-charge"]},
     {"id": "turret-plasma", "name": "Plasma Turret", "color": "#40E0F0", "life_ticks": 450, "hp": 500, "radius": 0.5, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 60, "every_ticks": 10, "range": 8}, "look_of": "turret", "look_items": ["grenade-plasma-charge"]},
     {"id": "turret-beam", "name": "Beam Turret", "color": "#E8F0FF", "life_ticks": 450, "hp": 500, "radius": 0.5, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 60, "every_ticks": 10, "range": 8}, "look_of": "turret", "look_items": ["grenade-singularity"]},
-    {"id": "turret-missile", "name": "Missile Turret", "color": "#E8C030", "life_ticks": 450, "hp": 500, "radius": 0.5, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 60, "every_ticks": 10, "range": 8}, "look_of": "turret", "look_items": ["grenade-project-overkill"]}
+    {"id": "turret-missile", "name": "Missile Turret", "color": "#E8C030", "life_ticks": 450, "hp": 500, "radius": 0.5, "limit": 1, "fire": {"shot": "rifle-round", "shots": 1, "damage_pct": 60, "every_ticks": 10, "range": 8}, "look_of": "turret", "look_items": ["grenade-project-overkill"]},
+    {"id": "skull-cairn", "name": "Skull Cairn", "color": "#D8CCB0", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "goblin-stewpot", "name": "Goblin Stewpot", "color": "#9AD06A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "warband-totem", "name": "Warband Totem", "color": "#C8A070", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "arms-rack", "name": "Arms Rack", "color": "#A8B4C8", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "hellfire-idol", "name": "Hellfire Idol", "color": "#FF6A4A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "skin": "form-wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},
@@ -1487,6 +1507,11 @@
     {"id": "bunker-25", "name": "Clear Bunker 17 25 times", "kind": "dungeon", "of": "bunker-17", "count": 25, "title": "Discharged"},
     {"id": "voss-50", "name": "Slay Commander Voss 50 times", "kind": "boss", "of": "commander-voss", "count": 50, "title": "Mutineer"},
     {"id": "monastery-25", "name": "Clear Crimson Monastery 25 times", "kind": "dungeon", "of": "crimson-monastery", "count": 25, "title": "Unbowed Disciple"},
-    {"id": "akatsume-50", "name": "Slay Lord Akatsume 50 times", "kind": "boss", "of": "lord-akatsume", "count": 50, "title": "Masterless"}
+    {"id": "akatsume-50", "name": "Slay Lord Akatsume 50 times", "kind": "boss", "of": "lord-akatsume", "count": 50, "title": "Masterless"},
+    {"id": "wolf-den-25", "name": "Clear Wolf Den 25 times", "kind": "dungeon", "of": "wolf-den", "count": 25, "title": "Packbreaker"},
+    {"id": "goblin-warren-25", "name": "Clear Goblin Warren 25 times", "kind": "dungeon", "of": "goblin-warren", "count": 25, "title": "Warren Raider"},
+    {"id": "orc-stronghold-25", "name": "Clear Orc Stronghold 25 times", "kind": "dungeon", "of": "orc-stronghold", "count": 25, "title": "Gatecrasher"},
+    {"id": "renegade-keep-25", "name": "Clear Renegade Keep 25 times", "kind": "dungeon", "of": "renegade-keep", "count": 25, "title": "Turncoat Hunter"},
+    {"id": "demon-pit-25", "name": "Clear Demon Pit 25 times", "kind": "dungeon", "of": "demon-pit", "count": 25, "title": "Pitwalker"}
   ]
 }

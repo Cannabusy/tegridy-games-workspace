@@ -81,7 +81,16 @@ change classes. Move items between sections as work lands, with the date.
   (Austin's priority 3): room to grow and solid props (DUNG-001, EDIT-007, protocol 132),
   Abyss layouts (EDIT-008, protocol 133), realm places edited live at every copy (EDIT-009,
   protocol 134), props, solid props and camps in realm places with export/import (EDIT-010,
-  protocol 135). Still open under EDIT-001: realm terrain outside places (biomes, roads).
+  protocol 135; camps kept 4 tiles apart after REV-079). Still open under EDIT-001: realm
+  terrain outside places (biomes, roads).
+
+**Older dungeons (DUNG-007, PB-04, Austin 2026-12-17 14:03 UTC §4).** Part 1 built (protocol
+136): Wolf Den, Goblin Warren, Orc Stronghold, Renegade Keep and Demon Pit have three enemy
+kinds, a miniboss, boss telegraphs and a mechanic, an objective and a feat; Demon Pit, Orc
+Stronghold and Renegade Keep get a different map each opening (new styles `stronghold` and
+`bastion`; `fort`/`keep` and Convergence unchanged). Clear rates the same or better, clears
+2-16 s longer (world.md). Waiting on Austin: their own loot tables, forge plans, a portal
+source for Renegade Keep. Next: part 2, Overgrown Crypt, Riftbloom Hollow, the Abyss stages.
 
 **Live freezes (PB-01, STAB-015, 2026-12-17).** Tick diagnostics on `/status` (`ticks`, `ticks5m`) and in `data/tickstats.log` (percentiles, over-50/100/250/500 counts, phases, commands, CPU steal/pressure); slow.log at 50/100 ms with what the tick did. The reported freezes were the old STAB-001 lines; no code-path stall reproduced on live-like runs (docs/server-pause-investigation.md). Next: read the ops report once humans play on the new build.
 

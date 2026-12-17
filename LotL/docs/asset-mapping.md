@@ -569,3 +569,18 @@ what is used, what is unused and fits the planned dungeons, and what is still mi
 Divine Catalyst (REV-010, 2026-12-16): `res/28` in `content/sprites/items/icons.png` is
 `PNG/Transperent/Icon27.png` (amber crystal; REV-014 swapped out Icon20, golden shards that read as a flaming weapon) from 2d-art `craftpix-754441-magic-gems-pixel-art-icons.zip`
 (Craftpix licence in the zip), placed by `tools/import_catalyst_icon.py`.
+
+Older-dungeon props (DUNG-007, 2026-12-17), placed by `tools/import_dungeon_props.py --art <2d-art clone>`
+(trimmed, native size, one frame). Objectives (`content/sprites/props/dv-<device>.png`):
+
+| Device | Original file | Pack (2d-art zip) |
+|---|---|---|
+| `skull-cairn` (Wolf Den) | `PNG/Assets_no_shadow/Witch_totem3.png` | `craftpix-net-646446-swamp-objects-top-down-pixel-art.zip` |
+| `goblin-stewpot` (Goblin Warren) | `PNG/Assets_no_shadow/Cauldron_element2.png` | same |
+| `warband-totem` (Orc Stronghold) | `PNG/Assets_no_shadow/Witch_totem1.png` | same |
+| `arms-rack` (Renegade Keep) | `Tiled_files/Objects.png` box 63,148-113,186 | `craftpix-net-626036-pixel-art-training-arena-tileset-for-rpg-games.zip` |
+| `hellfire-idol` (Demon Pit) | `PNG/Objects_separately/128/Dark_totem_dark_shadow2.png` | `Free-Top-Down-Pixel-Art-Cave-Objects.zip` |
+
+Scenery (`content/sprites/decor/arena_*.png`, themes `dungeon-stronghold` and `dungeon-bastion`): banners,
+sword/spear/empty/shield racks, crates, crates with sacks and a bench cut from the training-arena
+`Tiled_files/Objects.png` (boxes in the script's `SCENERY`). Craftpix licence (in the zip).

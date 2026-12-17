@@ -32,8 +32,13 @@ fn world_hash() -> u64 {
 /// position moved with them (the hash holds positions); the same run hashed without positions
 /// (every character's level, XP, health, bank, inventory and gear; every monster's health and
 /// respawn; every instance's dungeon and seed) was 0x2374_42e8_6b97_5278 on main 8fccfc9 and
-/// on this change alike. Before it the hash was 0x62cb_308d_ee09_9e3b.
-const LIVE_HASH: u64 = 0x4233_f993_4f4f_c617;
+/// on this change alike. Before it the hash was 0x62cb_308d_ee09_9e3b. Re-pinned for protocol
+/// 136 (DUNG-007, 2026-12-17): five older dungeons gained enemy kinds, a miniboss (a boss, so
+/// its own loot roll), objectives and boss mechanics, and Demon Pit's map varies, which
+/// changes what residents fight and find on purpose. With those five dungeons' content and
+/// `dens.rs` put back and everything else of this change kept, the hash is still
+/// 0x4233_f993_4f4f_c617 (checked), so nothing else moved.
+const LIVE_HASH: u64 = 0xb082_eb1f_1aae_1481;
 
 #[test]
 fn switches_off_are_the_live_game() {

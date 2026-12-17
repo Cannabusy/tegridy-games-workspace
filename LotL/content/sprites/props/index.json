@@ -3086,5 +3086,70 @@
   "fit": false,
   "gone": "fx-wreck",
   "facings": 8
+ },
+ "dv-skull-cairn": {
+  "file": "props/dv-skull-cairn.png",
+  "frames": 1,
+  "w": 56,
+  "h": 65,
+  "anchor": [
+   28,
+   62
+  ],
+  "fps": 1,
+  "tiles": 1.7,
+  "fit": false
+ },
+ "dv-goblin-stewpot": {
+  "file": "props/dv-goblin-stewpot.png",
+  "frames": 1,
+  "w": 67,
+  "h": 54,
+  "anchor": [
+   33,
+   51
+  ],
+  "fps": 1,
+  "tiles": 1.5,
+  "fit": false
+ },
+ "dv-warband-totem": {
+  "file": "props/dv-warband-totem.png",
+  "frames": 1,
+  "w": 67,
+  "h": 70,
+  "anchor": [
+   33,
+   67
+  ],
+  "fps": 1,
+  "tiles": 1.8,
+  "fit": false
+ },
+ "dv-arms-rack": {
+  "file": "props/dv-arms-rack.png",
+  "frames": 1,
+  "w": 48,
+  "h": 34,
+  "anchor": [
+   24,
+   31
+  ],
+  "fps": 1,
+  "tiles": 1.3,
+  "fit": false
+ },
+ "dv-hellfire-idol": {
+  "file": "props/dv-hellfire-idol.png",
+  "frames": 1,
+  "w": 86,
+  "h": 85,
+  "anchor": [
+   43,
+   82
+  ],
+  "fps": 1,
+  "tiles": 2.0,
+  "fit": false
  }
 }

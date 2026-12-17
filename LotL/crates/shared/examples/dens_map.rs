@@ -6,7 +6,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let seed: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1);
     let out = args.get(2).cloned().unwrap_or_else(|| "dens.ppm".into());
-    let n = lw_shared::dungeon::POCKET;
+    let n = lw_shared::dungeon::DEN_SIDE;
     let styles = lw_shared::dens::STYLES as i32 - 1;
     let (w, h) = ((n + 2) * styles, n);
     let mut px = vec![[0u8; 3]; (w * h) as usize];

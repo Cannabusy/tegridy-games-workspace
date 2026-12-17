@@ -9,12 +9,12 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | Dungeon | Danger | Loot tier | Cast | Minibosses | Boss phases | Telegraphed | Own loot rows | Status | Lacks |
 |---|---|---|---|---|---|---|---|---|---|
 | Forgotten Hamlet | 1 | 1 | 4 | 1 | 4 | 3 of 9 | 7 | Automated tests passed | nothing |
-| Wolf Den | 2 | 2 | 1 | 0 | 3 | 0 of 7 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
-| Goblin Warren | 3 | 3 | 1 | 0 | 3 | 0 of 7 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
-| Orc Stronghold | 3 | 3 | 1 | 0 | 3 | 0 of 7 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
-| Renegade Keep | 4 | 4 | 1 | 0 | 3 | 0 of 8 | 0 | Automated tests passed | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat, a portal source (key only) |
+| Wolf Den | 2 | 2 | 3 | 1 | 3 | 3 of 7 | 0 | Content configured | its own loot table, a forge plan |
+| Goblin Warren | 3 | 3 | 3 | 1 | 3 | 3 of 7 | 0 | Content configured | its own loot table, a forge plan |
+| Orc Stronghold | 3 | 3 | 3 | 1 | 3 | 3 of 7 | 0 | Content configured | its own loot table, a forge plan |
+| Renegade Keep | 4 | 4 | 3 | 1 | 3 | 3 of 8 | 0 | Automated tests passed | its own loot table, a forge plan, a portal source (key only) |
 | Quarantine Sector | 4 | 4 | 4 | 1 | 3 | 3 of 8 | 10 | Automated tests passed | nothing |
-| Demon Pit | 5 | 5 | 1 | 0 | 3 | 0 of 8 | 0 | Content configured | three enemy kinds, a miniboss, a telegraphed attack, a boss mechanic, an objective, its own loot table, a forge plan, a feat |
+| Demon Pit | 5 | 5 | 3 | 1 | 3 | 3 of 8 | 0 | Content configured | its own loot table, a forge plan |
 | Witchmire | 6 | 5 | 4 | 1 | 4 | 2 of 8 | 7 | Automated tests passed | nothing |
 | Bunker 17 | 7 | 6 | 4 | 1 | 4 | 2 of 9 | 6 | Automated tests passed | nothing |
 | Titan's Breach | 8 | 6 | 4 | 1 | 4 | 6 of 8 | 7 | Automated tests passed | nothing |
