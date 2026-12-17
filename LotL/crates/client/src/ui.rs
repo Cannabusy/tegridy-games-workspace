@@ -196,7 +196,6 @@ thread_local! {
 /// Draws the hovered disabled button's reason over everything, and clears it for the next frame.
 pub fn draw_why(c: &mut Canvas, art: &Art) {
     if let Some((x, y, t)) = HOVER_WHY.with(|t| t.borrow_mut().take()) {
-        let y = y.min(c.h as i32 - art.small.line - 12);
         text_tip(c, art, x, y, &t);
     }
 }
@@ -283,12 +282,50 @@ pub fn title_note(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, text: &str,
     c.text(&art.small, x + w - 44 - art.small.width(text), y + 14, text, color);
 }
 
-/// A one-line tooltip box at (x, y), kept inside the canvas.
+/// The widest a tooltip's text runs before it wraps (UX-024): a tooltip is a compact card,
+/// never a band across the window, whatever the text.
+pub const TIP_TEXT_W: i32 = 320;
+
+/// `lines` wrapped to `w` for a tooltip: each source line becomes one or more rows of
+/// (text, colour, indent). A line led by a short label (a set bonus's "4: ") keeps its
+/// continuation rows under the text after the label, so a wrapped set bonus still reads as one
+/// entry. `TIP_RULE` rows pass through.
+pub fn tip_rows(font: &Font, lines: &[(String, u32)], w: i32) -> Vec<(String, u32, i32)> {
+    let mut rows = Vec::new();
+    for (l, col) in lines {
+        if l == TIP_RULE || font.width(l) <= w {
+            rows.push((l.clone(), *col, 0));
+            continue;
+        }
+        // A hanging indent after a short leading label, if there is one.
+        let indent = l.find(": ").filter(|&i| i <= 3).map_or(0, |i| font.width(&l[..i + 2]));
+        let wrapped = wrap(font, l, w);
+        let first = wrapped.first().cloned().unwrap_or_default();
+        let rest = wrap(font, l[first.len()..].trim_start(), w - indent);
+        rows.push((first.trim_end().to_string(), *col, 0));
+        rows.extend(rest.into_iter().map(|r| r.trim().to_string()).filter(|r| !r.is_empty()).map(|r| (r, *col, indent)));
+    }
+    rows
+}
+
+/// A tooltip box of `lines` at (x, y), wrapped at `TIP_TEXT_W` and kept inside the canvas
+/// (UX-024: every hover box but the item card goes through here).
+pub fn lines_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, lines: &[(String, u32)]) {
+    let font = &art.small;
+    let rows = tip_rows(font, lines, TIP_TEXT_W);
+    let tw = rows.iter().map(|(l, _, i)| i + font.width(l)).max().unwrap_or(0) + 2 * SP_M;
+    let th = rows.len() as i32 * font.line + SP_M;
+    let x = x.min(c.w as i32 - tw - SP_XS).max(SP_XS);
+    let y = y.min(c.h as i32 - th - SP_XS).max(SP_XS);
+    skin::boxed(c, x, y, tw, th);
+    for (k, (l, col, i)) in rows.iter().enumerate() {
+        c.text(font, x + SP_M + i, y + SP_XS + k as i32 * font.line, l, *col);
+    }
+}
+
+/// A one-line tooltip box at (x, y), kept inside the canvas; long text wraps (`lines_tip`).
 pub fn text_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, text: &str) {
-    let tw = art.small.width(text) + 2 * SP_M;
-    let x = x.min(c.w as i32 - tw - SP_XS);
-    skin::boxed(c, x, y, tw, art.small.line + SP_M);
-    c.text(&art.small, x + SP_M, y + SP_XS, text, FROST);
+    lines_tip(c, art, x, y, &[(text.to_string(), FROST)]);
 }
 
 /// The "Space   Do this" prompt at a station or NPC, bottom middle. True when clicked.
@@ -437,10 +474,7 @@ pub fn need_grid(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32,
         }
     }
     if let Some(t) = tip {
-        let tw = font.width(&t) + 16;
-        let (tx, ty) = ((ev.mouse.0 + 14).min(c.w as i32 - tw - 4), ev.mouse.1 + 14);
-        skin::boxed(c, tx, ty, tw, font.line + 8);
-        c.text(font, tx + 8, ty + 4, &t, FROST);
+        HOVER_WHY.with(|w| *w.borrow_mut() = Some((ev.mouse.0 + 14, ev.mouse.1 + 14, t)));
     }
     need_grid_h(needs.len(), w)
 }
@@ -1978,11 +2012,12 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             sx += cell + gap;
         }
         if let Some((name, detail, col)) = tip {
-            let tw = small.width(&name).max(small.width(&detail)) + 20;
-            let (tx, ty) = ((ev.mouse.0 - tw / 2).clamp(4, vw - tw - 4), sy - 8 - 2 * small.line - 10);
-            skin::boxed(c, tx, ty, tw, 2 * small.line + 10);
-            c.text(small, tx + 10, ty + 5, &name, col);
-            c.text(small, tx + 10, ty + 5 + small.line, &detail, MUTE);
+            // Above the chip, wrapped like every other tooltip (UX-024).
+            let lines = [(name, col), (detail, MUTE)];
+            let rows = tip_rows(small, &lines, TIP_TEXT_W);
+            let tw = rows.iter().map(|(l, _, i)| i + small.width(l)).max().unwrap_or(0) + 2 * SP_M;
+            let th = rows.len() as i32 * small.line + SP_M;
+            lines_tip(c, art, (ev.mouse.0 - tw / 2).clamp(4, (vw - tw - 4).max(4)), sy - 8 - th, &lines);
         }
         // R is listed under Esc > Settings > Controls; the view only says so while it waits.
         if now - st.denied_at < 1.6 && g.teleport_wait() > 0 {
@@ -2053,10 +2088,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         st.item_tip = map_tip;
     }
     if let Some(tip) = st.tip {
-        let tw = small.width(tip) + 16;
-        let (tx, ty) = ((ev.mouse.0 - tw / 2).min(c.w as i32 - tw - 4), ev.mouse.1 + 22);
-        skin::boxed(c, tx, ty, tw, 24);
-        c.text(small, tx + 8, ty + 3, tip, FROST);
+        let tw = small.width(tip).min(TIP_TEXT_W) + 2 * SP_M;
+        text_tip(c, art, ev.mouse.0 - tw / 2, ev.mouse.1 + 22, tip);
     }
     acts
 }
@@ -2340,11 +2373,15 @@ pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     let lead = if icon.is_some() { CELL + 10 } else { 0 };
     let head_h = if icon.is_some() { CELL + 10 } else if t.sub.is_empty() { 28 } else { 46 };
     let line_h = |l: &str| if l == TIP_RULE { 11 } else { 18 };
-    let tw = t.lines.iter().filter(|(l, _)| l != TIP_RULE).map(|(l, _)| small.width(l)).max().unwrap_or(0).max(lead + body.width(&t.name)).max(lead + small.width(&t.sub)) + SP_L;
-    let th = 6 + head_h + t.lines.iter().map(|(l, _)| line_h(l)).sum::<i32>() + 6;
-    let h = c.h as i32;
-    // Left of the mouse when there is room (the sidebar is on the right), else right of it.
-    let tx = if mouse.0 - tw - 14 >= 4 { mouse.0 - tw - 14 } else { (mouse.0 + 18).min(c.w as i32 - tw - 4) };
+    // UX-024: the body wraps at a fixed width (it ran across the whole window on a long set
+    // bonus); the card is as wide as its widest row, the name or the line under it.
+    let rows = tip_rows(small, &t.lines, TIP_TEXT_W);
+    let tw = rows.iter().filter(|(l, _, _)| l != TIP_RULE).map(|(l, _, i)| i + small.width(l)).max().unwrap_or(0).max(lead + body.width(&t.name)).max(lead + small.width(&t.sub)) + SP_L;
+    let th = 6 + head_h + rows.iter().map(|(l, _, _)| line_h(l)).sum::<i32>() + 6;
+    let (w, h) = (c.w as i32, c.h as i32);
+    // Left of the mouse when there is room (the sidebar is on the right), else right of it;
+    // always inside the window.
+    let tx = if mouse.0 - tw - 14 >= 4 { mouse.0 - tw - 14 } else { (mouse.0 + 18).min(w - tw - 4) }.max(4);
     let ty = (mouse.1 - 20).clamp(4, (h - th - 4).max(4));
     skin::boxed(c, tx, ty, tw, th);
     if let Some(col) = t.band {
@@ -2367,11 +2404,11 @@ pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
         c.text(small, nx, ty + 30, &t.sub, MUTE);
     }
     let mut y = ty + 6 + head_h;
-    for (l, col) in &t.lines {
+    for (l, col, indent) in &rows {
         if l == TIP_RULE {
             c.fill(tx + 10, y + 4, tw - 20, 1, LINE);
         } else {
-            c.text(small, tx + 12, y, l, *col);
+            c.text(small, tx + 12 + indent, y, l, *col);
         }
         y += line_h(l);
     }
@@ -3211,6 +3248,26 @@ mod tests {
 
 #[cfg(test)]
 mod layout_tests {
+    /// UX-024: tooltip text wraps at `TIP_TEXT_W`, loses no words, and a set bonus's
+    /// continuation rows hang under the text after "4: ".
+    #[test]
+    fn tooltip_rows_wrap_and_keep_every_word() {
+        use super::{tip_rows, TIP_RULE, TIP_TEXT_W};
+        let small = lw_draw::Fonts::load().small;
+        let long = "4: +5% weapon damage. Every kill of a Poisoned enemy: Contamination, which spreads from each poisoned enemy it kills, 5 times at most, 4 new enemies each, 64 in all, 85% as strong each time".to_string();
+        let lines = vec![("Power +120%".to_string(), 1), (TIP_RULE.to_string(), 0), (long.clone(), 2)];
+        let rows = tip_rows(&small, &lines, TIP_TEXT_W);
+        assert!(rows.len() >= 5, "{rows:?}");
+        assert!(rows.iter().all(|(l, _, i)| l == TIP_RULE || i + small.width(l) <= TIP_TEXT_W), "{rows:?}");
+        let indent = small.width("4: ");
+        assert!(rows[3..].iter().all(|(_, c, i)| *c == 2 && *i == indent));
+        let words = |s: &str| s.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+        let joined = rows[2..].iter().map(|r| r.0.clone()).collect::<Vec<_>>().join(" ");
+        assert_eq!(words(&joined), words(&long));
+        // A short line is left alone.
+        assert_eq!(rows[0], ("Power +120%".to_string(), 1, 0));
+    }
+
     /// UX-001: the class grid and its detail panel stay inside the window at every supported width.
     #[test]
     fn class_screen_fits_every_supported_width() {

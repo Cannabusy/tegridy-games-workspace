@@ -6027,3 +6027,20 @@ Limits: camps move but are never added or removed; the check is per place (its e
 way in); imports take effect at the next start. Noticed: an admin standing still in the
 editor out in a realm can be killed by monsters (headless run did); a human admin moves.
 
+## 2026-12-17 16:10 UTC (tooltip thread, lotl-ui): UX-024 tooltips wrap at a fixed width
+
+- Austin: the item hover tooltip ran across the whole screen on long text (Final Infection's
+  Black Plague 4-piece line). Root cause: every hover box sized itself to its longest line.
+- `ui::TIP_TEXT_W` (320 canvas px) and `ui::tip_rows` wrap every tooltip line; a short leading
+  label ("4: ") gets a hanging indent. `ui::lines_tip` is the one multi-line hover box (wraps,
+  clamps to the window on both axes); `text_tip`, disabled-button reasons, requirement cells,
+  the HUD tab/hint tip, buff chips and the Market/Bank `tooltip` all go through it.
+  `draw_tip_at` (item cards, also stations, Shop, Market, Bank, loot, map tips) wraps its body
+  and never starts off the left edge.
+- `shared::set::set_lines` joins a threshold's effects with ". " instead of ", " (it read
+  "+5% weapon damage, Every kill..."). Text only; no protocol change.
+- Tests: `layout_tests::tooltip_rows_wrap_and_keep_every_word`; lw-client and lw-shared suites
+  pass. Shots in project files previews/ui-tooltip-wrap/ at 2560x1369, 1920x1080, 1366x768,
+  1024x768 (item cards at both screen sides, Shop hover, pack hover by the sidebar, buff chip).
+- Not deployed: UI changes wait for Austin's OK (sent to the reviewer thread).
+

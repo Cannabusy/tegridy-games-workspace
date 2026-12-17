@@ -671,12 +671,7 @@ impl Trade {
     }
 
     fn tooltip(c: &mut Canvas, art: &Art, ev: &Events, lines: &[(String, u32)]) {
-        let w = lines.iter().map(|(l, _)| art.small.width(l)).max().unwrap_or(0) + 20;
-        let (x, y) = ((ev.mouse.0 + 16).min(c.w as i32 - w - 4), (ev.mouse.1 + 12).min(c.h as i32 - 20 * lines.len() as i32 - 12));
-        c.panel(x, y, w, 18 * lines.len() as i32 + 10, PANEL_2, ACCENT);
-        for (i, (l, col)) in lines.iter().enumerate() {
-            c.text(&art.small, x + 10, y + 5 + 18 * i as i32, l, *col);
-        }
+        crate::ui::lines_tip(c, art, ev.mouse.0 + 16, ev.mouse.1 + 12, lines);
     }
 
     // ---- The bank ---------------------------------------------------------------------------
