@@ -1612,7 +1612,7 @@ fn lay_block(camps: &mut [Camp], monsters: &mut [Monster], b: &mut RealmBlock, c
 /// Everything that lives in realm `rk` as its island stands now: hunting grounds, lair bosses
 /// and guards, point-of-interest camps, roamers, and the standing dungeon portals. Monsters'
 /// camps count from 0 (`lay_block` moves them to the realm's block).
-fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Content, roamers_pct: i32) -> (Vec<Camp>, Vec<Monster>, Vec<Site>) {
+fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Content, places: &[terrain::PoiDef], roamers_pct: i32) -> (Vec<Camp>, Vec<Monster>, Vec<Site>) {
     let seed = terrain.realm_seeds[rk];
     let inner = terrain::RING_INNER;
     let band = terrain::ring_band(cfg.side_tiles);
@@ -1651,7 +1651,7 @@ fn realm_stock(terrain: &Terrain, rk: usize, cfg: &WorldConfig, content: &Conten
     // Points of interest hold camps of their own, as dangerous as the ring they stand in,
     // of the enemies the prefab names (or the ring's own).
     for (s, site) in terrain.pois.iter().filter(|p| p.realm as usize == rk).enumerate() {
-        let Some(def) = content.pois.get(site.def as usize) else { continue };
+        let Some(def) = places.get(site.def as usize) else { continue };
         for (j, &(cx, cy)) in def.camps.iter().enumerate() {
             let k = camps.len() as u32;
             let pos = V2::new(tiles(site.corner.0 + cx as i32) + ONE / 2, tiles(site.corner.1 + cy as i32) + ONE / 2);
@@ -1745,7 +1745,7 @@ impl World {
         let (mut camps, mut monsters, mut sites) = (Vec::new(), Vec::new(), Vec::new());
         let mut blocks = [RealmBlock::default(); REALMS];
         for rk in 0..REALMS {
-            let (c, m, s) = realm_stock(&terrain, rk, &cfg, &content, 100);
+            let (c, m, s) = realm_stock(&terrain, rk, &cfg, &content, &places, 100);
             let b = RealmBlock { camps: camps.len() as u32, camp_cap: block_cap(c.len()), mons: monsters.len() as u32, mon_cap: block_cap(m.len()), live: 0 };
             camps.resize(camps.len() + b.camp_cap as usize, NO_CAMP);
             monsters.resize(monsters.len() + b.mon_cap as usize, dormant(&content));
@@ -5067,10 +5067,27 @@ impl World {
         if old.id != d.id || (old.w, old.h) != (d.w, d.h) || d.cells.len() != d.w as usize * d.h as usize {
             return Err("a place keeps its size".into());
         }
+        if old.camps.len() != d.camps.len() {
+            return Err("a place keeps its number of camps".into());
+        }
         if *old == d {
             return Ok(());
         }
+        let moved: Vec<(usize, (u8, u8), (u8, u8))> = old.camps.iter().zip(&d.camps).enumerate().filter(|(_, (a, b))| a != b).map(|(j, (a, b))| (j, *a, *b)).collect();
         self.places[def as usize] = d;
+        // Camps moved (EDIT-010): in every open copy the camp and its monsters' homes go along.
+        for &(_, (ax, ay), (bx, by)) in &moved {
+            let delta = V2::new(tiles(bx as i32 - ax as i32), tiles(by as i32 - ay as i32));
+            for s in self.terrain.pois.iter().filter(|s| s.def == def) {
+                let at = |x: u8, y: u8| V2::new(tiles(s.corner.0 + x as i32) + ONE / 2, tiles(s.corner.1 + y as i32) + ONE / 2);
+                let (from, to) = (at(ax, ay), at(bx, by));
+                let Some(k) = self.camps.iter().position(|c| c.realm == s.realm && !c.boss && c.pos == from) else { continue };
+                self.camps[k].pos = to;
+                for m in self.monsters.iter_mut().filter(|m| m.camp == k as u32 && m.pocket == 255) {
+                    m.home = V2::new(m.home.x + delta.x, m.home.y + delta.y);
+                }
+            }
+        }
         let changed = self.terrain.relay_place(def, &self.places[def as usize]);
         // Out of new walls: everyone and everything standing on a tile that just closed.
         let shut: std::collections::HashSet<(i32, i32)> = changed.into_iter().filter(|&(x, y)| terrain::blocked(self.terrain.tile(x, y))).collect();
@@ -5099,6 +5116,15 @@ impl World {
                 }
                 if let Some(q) = out(m.home) {
                     m.home = q;
+                }
+            }
+        }
+        // A moved camp's monster whose new home is not open ground goes home to the camp itself.
+        if !moved.is_empty() {
+            let camps = &self.camps;
+            for m in self.monsters.iter_mut().filter(|m| m.pocket == 255 && (m.camp as usize) < camps.len()) {
+                if terrain::blocked(self.terrain.at(m.home)) && self.terrain.poi_at(m.home, &self.places).is_some() {
+                    m.home = camps[m.camp as usize].pos;
                 }
             }
         }
@@ -5544,7 +5570,7 @@ impl World {
                 self.terrain.relay_place(i as u8, &self.places[i]);
             }
         }
-        let (c, m, s) = realm_stock(&self.terrain, k, &self.cfg, &self.content, self.tune.get(tn::ROAMERS));
+        let (c, m, s) = realm_stock(&self.terrain, k, &self.cfg, &self.content, &self.places, self.tune.get(tn::ROAMERS));
         let content = self.content.clone();
         let old = self.realm_blocks[k];
         self.wake_range(old.mons as usize, (old.mons + old.mon_cap) as usize);

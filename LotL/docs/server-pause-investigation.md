@@ -71,7 +71,7 @@ feels sub-second hitches that are TCP retransmissions, not server stalls.**
 Each suspected path, measured:
 
 - Live editing (`layouts.rs` `editing_cost_on_a_full_world`, ignored test): a realm place edit
-  re-laid at its 40 sites, worst of 6 edits/undos 7.4 ms; its save 0.3 ms; a dungeon edit 0.4 ms.
+  re-laid at its 40 sites, worst of 6 edits/undos 7.4 ms (10.2 ms rerun after merging EDIT-010); its save 0.2-0.3 ms; a dungeon edit 0.3-0.4 ms.
 - Login bursts: 60 logins at once on a quiet machine, no tick over 50 ms. Logins measured 3-15
   ms each only while other work (a build, a third world process) shared the two CPUs; alone,
   0.3 ms mean, 2.9 ms worst. STAB-014's 110-160 ms join ticks came from persist-suite, which

@@ -36,12 +36,12 @@ Keep adding a dated section here for each round of work, and update the matching
   its header and tabs kept.
 - Measured (docs/server-pause-investigation.md 2026-12-17): two worlds on 2 CPUs, 14+4 clients
   at 70 ms, 15 min: work p99 13-14 ms, p99.9 19-20, 0 ticks over 100 ms; after warm-up 0 over 50.
-  Editing 7.4 ms worst (`layouts::tests::editing_cost_on_a_full_world`, ignored), a 60-login
+  Editing 7-10 ms worst (`layouts::tests::editing_cost_on_a_full_world`, ignored), a 60-login
   burst no tick over 50 ms, 0.5% packet loss = up to 0.54 s felt with the server at p99 14.5 ms.
   No code-path stall reproduced; the only stalls were machine-wide (two processes slow in the
   same second). An empty world's tick is 4-4.6 ms on the VPS since DUNG-001 (frame walks ~90-100k
   monsters); not a freeze, noted.
-- Tests: lw-server 52 passed, 2 ignored (+3 tickstats tests). Server-only, no protocol or save
+- Tests: lw-server 53 passed, 2 ignored, after merging main (+3 tickstats tests). Server-only, no protocol or save
   change. Rollback: revert the commit; tickstats.log is left behind harmlessly.
 - Open: PB-01/STAB-015 stays Partial until the build runs live with human players and the ops
   report shows tickstats lines.
@@ -5984,3 +5984,41 @@ after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol
   `member_aggro`, `engaged_ticks`, `ticks`). A 20-run group gap is noise, often ±25 points. Only
   the Paladin aura bearer's -23% holds over 80 runs. The Sorcerer and Soldier rises sit in The
   Last Astronomer fight, not in aggro. Next: trace that fight.
+
+## 2026-12-17: Props, solid props and camps in realm places; export/import (EDIT-010, protocol 135)
+
+Austin's 14:03 UTC directive §3 ("extend realm place editing to support props, solid props and
+spawn editing", with checks and undo/backups/export/import).
+
+- Shared: `PoiDef` gains `props` (`PlaceProp`, solid or not) and `bare` areas; `PoiDef::laid`
+  (rock under a solid prop, else its ground) is what the generator and `relay_place` stamp;
+  `extra_lines`/`read_extra` are the file and wire form (`world.json` places may carry
+  `"extra"`; a pack without hashes as before). `Terrain::place_decor` lists what places add
+  to the drawing. `layout::edit_place` gains `prop`, `bare` and `spawn` (moves a camp; dirt
+  under it, as `M` reads); a wall brush skips camp tiles. `layout::check_place`: nothing
+  open that could be walked to from the place's edge may be shut off, every camp stays on
+  reachable open ground, the camp count never changes. Every shipped place passes.
+- Kernel: `set_place` refuses another camp count and moves a moved camp's `Camp::pos` and
+  its monsters' homes in every open copy; `realm_stock` builds camps from `World::places`.
+- Server: saved places are checked against the pack's at load; `backup_path` keeps two saves
+  in one second as two revisions; `layouts::export`/`import` behind `server
+  --layouts-export DIR` / `--layouts-import DIR` (offline, like `--scan-items`).
+- Client: place palette has Props (+Solid; right clears props and the realm's scattered
+  scenery off the tile) and Spawn (numbered camps); `Game::place_decor` feeds `Decor::at`
+  and the solid-ground patch, which for a realm grid is cached until the grid or the solid
+  list changes (`REALM_PATCHED`), not copied every frame.
+
+Tests: shared `place_props_spawns_and_nothing_sealed`; kernel
+`realm_place_props_and_camps_change_live`; server `revisions_export_and_import`. Moved to
+the new rules (not to hide failures): `place_edits_paint_inside_the_place_and_keep_camps_open`
+and `a_realm_place_changes_at_every_copy_and_in_new_realms` expected a wall over a camp to be
+refused (now the brush skips the camp's tile and walling a camp in is refused), and
+`realm_places_edit_undo_save_load_and_revert` used a prop line as its refusal example.
+Real server (seed 77, gas station): solid rock, a tree, a bare strip and camp 0 moved, saved;
+a wall that would shut off part of the station refused with "that would shut off ground at
+2,7 from the way in"; a second account drew it; restart loaded it; export then import into
+an empty accounts folder gave an identical file (project files `edit-010/`).
+Limits: camps move but are never added or removed; the check is per place (its edge is the
+way in); imports take effect at the next start. Noticed: an admin standing still in the
+editor out in a realm can be killed by monsters (headless run did); a human admin moves.
+

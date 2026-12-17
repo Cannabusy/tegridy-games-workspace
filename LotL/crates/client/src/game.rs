@@ -375,6 +375,8 @@ pub struct Game {
     pub places: Vec<terrain::PoiDef>,
     /// Has the server sent any place (`S_PLACE`) yet?
     places_got: bool,
+    /// What the places add to the drawing (props, bare areas, ground under solid props).
+    pub place_decor: terrain::PlaceDecor,
     /// Server time: seconds on the local clock at which server tick 0 would have arrived.
     clock: Option<f64>,
     /// Server tick the newest local input lands on, minus the local tick count.
@@ -475,6 +477,7 @@ impl Game {
         let camps = camps_of(welcome.get(WELCOME_HEAD + WELCOME_SEEDS..).unwrap_or_default());
         let home = map.lobby();
         let places = content.pois.clone();
+        let place_decor = map.place_decor(&places);
         Ok(Game {
             fixture_status: 0,
             base_content: content.clone(),
@@ -555,6 +558,7 @@ impl Game {
             live_layout: None,
             places,
             places_got: false,
+            place_decor,
             clock: None,
             lead: None,
             serial: 0,
@@ -878,14 +882,14 @@ impl Game {
                 }
             }
             Some(&lw_protocol::S_PLACE) => {
-                if let Some((def, rows)) = lw_protocol::decode_place(b) {
+                if let Some((def, lines)) = lw_protocol::decode_place(b) {
                     self.places_got = true;
-                    let rows: Vec<&str> = rows.iter().map(String::as_str).collect();
-                    if let Some(d) = self.places.get_mut(def as usize) {
-                        let mut next = d.clone();
-                        if next.set_rows(&rows).is_ok() && (next.w, next.h) == (d.w, d.h) && next != *d {
-                            *d = next;
+                    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+                    if let Some(next) = self.content.pois.get(def as usize).and_then(|base| lw_shared::layout::read_place_lines(base, &lines).ok()) {
+                        if self.places[def as usize] != next {
+                            self.places[def as usize] = next;
                             self.map.relay_place(def, &self.places[def as usize]);
+                            self.place_decor = self.map.place_decor(&self.places);
                         }
                     }
                 }
@@ -1581,6 +1585,7 @@ impl Game {
                             self.map.relay_place(i as u8, d);
                         }
                     }
+                    self.place_decor = self.map.place_decor(&self.places);
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => k += 1,
                 Err(_) => {

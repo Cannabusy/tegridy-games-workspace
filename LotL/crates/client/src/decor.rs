@@ -63,8 +63,15 @@ impl Decor {
     }
 
     /// The prop standing on tile (x, y), if any, and where in the tile (in tiles, 0..1).
-    pub fn at(&self, map: &Terrain, x: i32, y: i32) -> Option<(usize, f32, f32)> {
+    pub fn at(&self, map: &Terrain, places: &lw_shared::terrain::PlaceDecor, x: i32, y: i32) -> Option<(usize, f32, f32)> {
         let (every, list) = if map.realm_of_tile(x, y).is_some() {
+            // A realm place's own props first (EDIT-010), then its bare areas.
+            if let Some(name) = places.prop(x, y) {
+                return self.names.iter().position(|n| n == name).map(|k| (k, 0.5, 0.5));
+            }
+            if places.is_bare(x, y) {
+                return None;
+            }
             self.themes.get(map.zone_tile(x, y) as usize)?
         } else {
             // In a dungeon: its style's scenery (bones in a bear's den...), on any open ground.
