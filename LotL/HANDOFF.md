@@ -5923,3 +5923,41 @@ is the p99). Real players reconnecting together after a release could be turned 
 way. Fix (crates/server/src/game.rs `login_load_pct`): the gate reads the p99 of sim + brains +
 frame only; status `loadPct` unchanged. Reproduced 4 refused in 2 of 3 runs before, 0 in 5 of 5
 after; persist-suite PASSED; lw-server 49 passed incl. `login_gate`. No protocol change.
+
+## 2026-12-17: Props, solid props and camps in realm places; export/import (EDIT-010, protocol 135)
+
+Austin's 14:03 UTC directive §3 ("extend realm place editing to support props, solid props and
+spawn editing", with checks and undo/backups/export/import).
+
+- Shared: `PoiDef` gains `props` (`PlaceProp`, solid or not) and `bare` areas; `PoiDef::laid`
+  (rock under a solid prop, else its ground) is what the generator and `relay_place` stamp;
+  `extra_lines`/`read_extra` are the file and wire form (`world.json` places may carry
+  `"extra"`; a pack without hashes as before). `Terrain::place_decor` lists what places add
+  to the drawing. `layout::edit_place` gains `prop`, `bare` and `spawn` (moves a camp; dirt
+  under it, as `M` reads); a wall brush skips camp tiles. `layout::check_place`: nothing
+  open that could be walked to from the place's edge may be shut off, every camp stays on
+  reachable open ground, the camp count never changes. Every shipped place passes.
+- Kernel: `set_place` refuses another camp count and moves a moved camp's `Camp::pos` and
+  its monsters' homes in every open copy; `realm_stock` builds camps from `World::places`.
+- Server: saved places are checked against the pack's at load; `backup_path` keeps two saves
+  in one second as two revisions; `layouts::export`/`import` behind `server
+  --layouts-export DIR` / `--layouts-import DIR` (offline, like `--scan-items`).
+- Client: place palette has Props (+Solid; right clears props and the realm's scattered
+  scenery off the tile) and Spawn (numbered camps); `Game::place_decor` feeds `Decor::at`
+  and the solid-ground patch, which for a realm grid is cached until the grid or the solid
+  list changes (`REALM_PATCHED`), not copied every frame.
+
+Tests: shared `place_props_spawns_and_nothing_sealed`; kernel
+`realm_place_props_and_camps_change_live`; server `revisions_export_and_import`. Moved to
+the new rules (not to hide failures): `place_edits_paint_inside_the_place_and_keep_camps_open`
+and `a_realm_place_changes_at_every_copy_and_in_new_realms` expected a wall over a camp to be
+refused (now the brush skips the camp's tile and walling a camp in is refused), and
+`realm_places_edit_undo_save_load_and_revert` used a prop line as its refusal example.
+Real server (seed 77, gas station): solid rock, a tree, a bare strip and camp 0 moved, saved;
+a wall that would shut off part of the station refused with "that would shut off ground at
+2,7 from the way in"; a second account drew it; restart loaded it; export then import into
+an empty accounts folder gave an identical file (project files `edit-010/`).
+Limits: camps move but are never added or removed; the check is per place (its edge is the
+way in); imports take effect at the next start. Noticed: an admin standing still in the
+editor out in a realm can be killed by monsters (headless run did); a human admin moves.
+

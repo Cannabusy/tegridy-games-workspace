@@ -32,6 +32,11 @@ use lw_shared::fx::ONE;
 use lw_shared::shot::Shape;
 
 /// The character hit circle, in tiles (kernel `CHAR_RADIUS`).
+/// The realm grid with its solid place props drawn as ground (EDIT-010): (origin, solid props,
+/// the grid it was made from, the patched grid).
+#[allow(clippy::type_complexity)]
+static REALM_PATCHED: std::sync::Mutex<Option<((i32, i32), Vec<(i32, i32, u8)>, Vec<u8>, Vec<u8>)>> = std::sync::Mutex::new(None);
+
 const HIT_RADIUS: f32 = lw_shared::class::CHAR_HIT_TILES;
 
 /// How tall walls stand, in tiles.
@@ -190,13 +195,41 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
     // Blocking props (EDIT-007) stand on rock in the map: draw the ground they stand on
     // instead, and the prop over it.
     let patched: Vec<u8>;
-    let tiles = match g.inside().map(|slot| &g.map.pockets[slot].solid).filter(|s| !s.is_empty() && side > 0) {
+    let solid = match g.inside() {
+        Some(slot) => &g.map.pockets[slot].solid,
+        // Out in a realm, solid props in its places (EDIT-010).
+        None => &g.place_decor.solid,
+    };
+    // A realm's grid is millions of tiles: its patched copy is kept until the map or the
+    // solid props change (a compare is far cheaper than a copy every frame).
+    let cache;
+    let tiles = match Some(solid).filter(|s| !s.is_empty() && side > 0) {
+        Some(solid) if g.inside().is_none() => {
+            cache = {
+                let mut cache = REALM_PATCHED.lock().unwrap_or_else(|e| e.into_inner());
+                let fresh = cache.as_ref().is_some_and(|(o, sd, src, _)| *o == origin && sd == solid && src[..] == *tiles);
+                if !fresh {
+                    let mut t = tiles.to_vec();
+                    for &(x, y, k) in solid {
+                        let (gx, gy) = (x - origin.0, y - origin.1);
+                        if gx >= 0 && gy >= 0 && gx < side && ((gy * side + gx) as usize) < t.len() {
+                            t[(gy * side + gx) as usize] = k;
+                        }
+                    }
+                    *cache = Some((origin, solid.clone(), tiles.to_vec(), t));
+                }
+                cache
+            };
+            cache.as_ref().map_or(tiles, |c| &c.3[..])
+        }
         Some(solid) => {
             let mut t = tiles.to_vec();
             for &(x, y, k) in solid {
-                if let Some(c) = t.get_mut(((y - origin.1) * side + (x - origin.0)) as usize) {
-                    *c = k;
+                let (gx, gy) = (x - origin.0, y - origin.1);
+                if gx < 0 || gy < 0 || gx >= side || (gy * side + gx) as usize >= t.len() {
+                    continue;
                 }
+                t[(gy * side + gx) as usize] = k;
             }
             patched = t;
             &patched[..]
@@ -344,7 +377,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
                     }
                     continue;
                 }
-                if let Some((k, ox, oy)) = art.decor.at(&g.map, x, y) {
+                if let Some((k, ox, oy)) = art.decor.at(&g.map, &g.place_decor, x, y) {
                     let (sx, sy) = v.at(x as f32 + ox, y as f32 + oy);
                     if sx > -4.0 * v.tile && sx < v.w + 4.0 * v.tile && sy > -v.tile && sy < v.h + 6.0 * v.tile {
                         order.push((sx, sy, Draw::Decor(k)));

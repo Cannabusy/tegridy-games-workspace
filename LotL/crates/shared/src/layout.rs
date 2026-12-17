@@ -461,62 +461,175 @@ impl Anchor {
     }
 }
 
-/// A realm place's live cells as a file: `{"id": ..., "rows": [...]}` (EDIT-009).
-pub fn place_json(d: &PoiDef) -> String {
-    let rows = d.rows().into_iter().map(Json::Str).collect();
-    Json::Obj(vec![("id".into(), Json::Str(d.id.clone())), ("rows".into(), Json::Arr(rows))]).write()
+/// A realm place as lines: its rows (camps marked `M`), then its props and bare areas
+/// (`PoiDef::extra_lines`). The wire form (`S_PLACE`) and the file form's content.
+pub fn place_lines(d: &PoiDef) -> Vec<String> {
+    d.rows().into_iter().chain(d.extra_lines()).collect()
 }
 
-/// Read a live place file over the content pack's place of that id: the same size, its
-/// cells and camps from the file.
+/// Read `place_lines` over the content pack's place `base`: the same size, the rest from
+/// the lines.
+pub fn read_place_lines(base: &PoiDef, lines: &[&str]) -> Result<PoiDef, String> {
+    let h = base.h as usize;
+    if lines.len() < h {
+        return Err(format!("{} rows, the place has {h}", lines.len()));
+    }
+    let mut d = base.clone();
+    d.set_rows(&lines[..h])?;
+    if (d.w, d.h) != (base.w, base.h) {
+        return Err(format!("{}x{} is not the place's size ({}x{})", d.w, d.h, base.w, base.h));
+    }
+    (d.props, d.bare) = (Vec::new(), Vec::new());
+    for l in &lines[h..] {
+        d.read_extra(l)?;
+    }
+    Ok(d)
+}
+
+/// A realm place's live state as a file (EDIT-009/010): `{"id", "rows": [...], "extra": [...]}`.
+pub fn place_json(d: &PoiDef) -> String {
+    let rows = d.rows().into_iter().map(Json::Str).collect();
+    let mut f = vec![("id".into(), Json::Str(d.id.clone())), ("rows".into(), Json::Arr(rows))];
+    let extra = d.extra_lines();
+    if !extra.is_empty() {
+        f.push(("extra".into(), Json::Arr(extra.into_iter().map(Json::Str).collect())));
+    }
+    Json::Obj(f).write()
+}
+
+/// Read a live place file over the content pack's place of that id.
 pub fn read_place(text: &str, base: &PoiDef) -> Result<PoiDef, String> {
     let j = Json::parse(text)?;
     if j.get("id").and_then(Json::str) != Some(base.id.as_str()) {
         return Err("the file names another place".into());
     }
-    let rows: Vec<&str> = j.get("rows").ok_or("needs \"rows\"")?.items().iter().filter_map(Json::str).collect();
-    let mut d = base.clone();
-    d.set_rows(&rows)?;
-    if (d.w, d.h) != (base.w, base.h) {
-        return Err(format!("{}x{} is not the place's size ({}x{})", d.w, d.h, base.w, base.h));
-    }
-    Ok(d)
+    let lines: Vec<&str> = j.get("rows").ok_or("needs \"rows\"")?.items().iter().chain(j.get("extra").map(Json::items).unwrap_or(&[])).filter_map(Json::str).collect();
+    read_place_lines(base, &lines)
 }
 
-/// EDIT-009: one live edit to a realm prefab (a place the generator scatters), as the admin's
-/// palette sends it: `tile <kind> corner <x> <y> <w> <h>` over the prefab's own cells, from
-/// its corner; kind `keep` gives cells back to the realm's own ground. Only ground and walls
-/// (a place has no props or spawn points of its own). Its camps must stay on open ground.
-pub fn edit_place(d: &PoiDef, line: &str) -> Result<PoiDef, String> {
-    let w: Vec<&str> = line.split_whitespace().collect();
-    if w.first() != Some(&"tile") {
-        return Err("in a realm only walls and ground can be edited".into());
+/// The cells of place `d` nobody can walk to from its edge (walls, deep water and lava,
+/// solid props block; cells that keep the realm's ground count as open).
+fn sealed(d: &PoiDef) -> Vec<bool> {
+    let (w, h) = (d.w as i32, d.h as i32);
+    let open = |x: i32, y: i32| !d.solid_at(x, y) && (d.cell(x, y) == POI_KEEP || !blocked(d.cell(x, y)));
+    let mut seen = vec![false; (w * h) as usize];
+    let mut todo: Vec<(i32, i32)> = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|&(x, y)| (x == 0 || y == 0 || x == w - 1 || y == h - 1) && open(x, y)).collect();
+    for &(x, y) in &todo {
+        seen[(y * w + x) as usize] = true;
     }
-    if w.len() != 7 || w[2] != "corner" {
-        return Err("a place edit is tile <kind> corner x y w h".into());
-    }
-    let kind = if w[1] == "keep" { POI_KEEP } else { KINDS.iter().find(|(id, _)| *id == w[1]).map(|(_, k)| *k).ok_or("unknown ground kind")? };
-    let num = |i: usize| w[i].parse::<i32>().ok().filter(|v| (-SPAN..=SPAN).contains(v)).ok_or(format!("word {} must be a number", i + 1));
-    let (x, y, ew, eh) = (num(3)?, num(4)?, num(5)?, num(6)?);
-    let (x0, y0, x1, y1) = (x.max(0), y.max(0), (x + ew - 1).min(d.w as i32 - 1), (y + eh - 1).min(d.h as i32 - 1));
-    if ew < 1 || eh < 1 || x0 > x1 || y0 > y1 {
-        return Err("that is outside the place".into());
-    }
-    let in_edit = |&&(cx, cy): &&(u8, u8)| (x0..=x1).contains(&(cx as i32)) && (y0..=y1).contains(&(cy as i32));
-    if blocked(kind) {
-        if let Some(&(cx, cy)) = d.camps.iter().find(in_edit) {
-            return Err(format!("a camp stands at {cx},{cy}: keep it on open ground"));
-        }
-    }
-    // A camp's own tile stays as it is (the place's rows mark it, not its ground).
-    let mut out = d.clone();
-    for yy in y0..=y1 {
-        for xx in x0..=x1 {
-            if !d.camps.contains(&(xx as u8, yy as u8)) {
-                out.cells[(yy * d.w as i32 + xx) as usize] = kind;
+    while let Some((x, y)) = todo.pop() {
+        for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+            if nx >= 0 && ny >= 0 && nx < w && ny < h && !seen[(ny * w + nx) as usize] && open(nx, ny) {
+                seen[(ny * w + nx) as usize] = true;
+                todo.push((nx, ny));
             }
         }
     }
+    (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).map(|(x, y)| open(x, y) && !seen[(y * w + x) as usize]).collect()
+}
+
+/// May place `before` become `after` (EDIT-010)? No open ground that could be walked to from
+/// the edge is shut off (nobody is walled in, no way through is cut, nothing sealed to shoot
+/// out of), every camp stays on open ground that can be reached, and the camps stay as many.
+pub fn check_place(before: &PoiDef, after: &PoiDef) -> Result<(), String> {
+    if after.camps.len() != before.camps.len() {
+        return Err("a place keeps its number of camps".into());
+    }
+    let (was, now) = (sealed(before), sealed(after));
+    if let Some(i) = (0..now.len()).find(|&i| now[i] && !was[i]) {
+        return Err(format!("that would shut off ground at {},{} from the way in", i % after.w as usize, i / after.w as usize));
+    }
+    for (j, &(cx, cy)) in after.camps.iter().enumerate() {
+        let (x, y) = (cx as i32, cy as i32);
+        if after.solid_at(x, y) || blocked(after.ground(x, y, DIRT)) || now[(y * after.w as i32 + x) as usize] {
+            return Err(format!("camp {j} at {cx},{cy} must stand on open ground that can be reached"));
+        }
+    }
+    Ok(())
+}
+
+/// EDIT-009/010: one live edit to a realm prefab (a place the generator scatters), as the
+/// admin's palette sends it, from the place's corner:
+/// - `tile <kind|keep> corner x y w h`: ground or walls (`keep`: the realm's own ground);
+/// - `prop <sprite> corner x y [block]`: a prop on that cell (one a cell; `block`: solid);
+/// - `bare corner x y w h`: takes placed props off those cells and hides the realm's own
+///   scattered scenery there;
+/// - `spawn <camp> corner x y`: moves one of its monster camps (never adds one).
+///
+/// Then `check_place`. A camp's own tile is never repainted (the rows mark camps, not their
+/// ground), and a camp moved takes dirt under it (as `M` reads).
+pub fn edit_place(d: &PoiDef, line: &str) -> Result<PoiDef, String> {
+    let w: Vec<&str> = line.split_whitespace().collect();
+    let num = |i: usize| w.get(i).and_then(|v| v.parse::<i32>().ok()).filter(|v| (-SPAN..=SPAN).contains(v)).ok_or(format!("word {} must be a number", i + 1));
+    let on = |x: i32, y: i32| x >= 0 && y >= 0 && x < d.w as i32 && y < d.h as i32;
+    let mut out = d.clone();
+    match (w.first().copied(), w.len()) {
+        (Some("tile"), 7) if w[2] == "corner" => {
+            let kind = if w[1] == "keep" { POI_KEEP } else { KINDS.iter().find(|(id, _)| *id == w[1]).map(|(_, k)| *k).ok_or("unknown ground kind")? };
+            let (x, y, ew, eh) = (num(3)?, num(4)?, num(5)?, num(6)?);
+            let (x0, y0, x1, y1) = (x.max(0), y.max(0), (x + ew - 1).min(d.w as i32 - 1), (y + eh - 1).min(d.h as i32 - 1));
+            if ew < 1 || eh < 1 || x0 > x1 || y0 > y1 {
+                return Err("that is outside the place".into());
+            }
+            for yy in y0..=y1 {
+                for xx in x0..=x1 {
+                    if !d.camps.contains(&(xx as u8, yy as u8)) {
+                        out.cells[(yy * d.w as i32 + xx) as usize] = kind;
+                    }
+                }
+            }
+        }
+        (Some("prop"), 5 | 6) if w[2] == "corner" && (w.len() == 5 || w[5] == "block") => {
+            let (x, y) = (num(3)?, num(4)?);
+            if !on(x, y) {
+                return Err("that is outside the place".into());
+            }
+            if !sprite_ok(w[1]) {
+                return Err("a prop's name is letters, digits, - and _".into());
+            }
+            if d.cell(x, y) != POI_KEEP && blocked(d.cell(x, y)) {
+                return Err("a prop stands on open ground, not in a wall".into());
+            }
+            out.props.retain(|p| (p.x as i32, p.y as i32) != (x, y));
+            if out.props.len() >= PLACE_MAX_PROPS {
+                return Err(format!("a place holds at most {PLACE_MAX_PROPS} props"));
+            }
+            out.props.push(PlaceProp { x: x as u8, y: y as u8, sprite: w[1].to_string(), block: w.len() == 6 });
+        }
+        (Some("bare"), 6) if w[1] == "corner" => {
+            let (x, y, ew, eh) = (num(2)?, num(3)?, num(4)?, num(5)?);
+            let (x0, y0, x1, y1) = (x.max(0), y.max(0), (x + ew - 1).min(d.w as i32 - 1), (y + eh - 1).min(d.h as i32 - 1));
+            if ew < 1 || eh < 1 || x0 > x1 || y0 > y1 {
+                return Err("that is outside the place".into());
+            }
+            out.props.retain(|p| !((x0..=x1).contains(&(p.x as i32)) && (y0..=y1).contains(&(p.y as i32))));
+            let r = (x0 as u8, y0 as u8, (x1 - x0 + 1) as u8, (y1 - y0 + 1) as u8);
+            let covered = out.bare.iter().any(|&(bx, by, bw, bh)| bx <= r.0 && by <= r.1 && bx + bw >= r.0 + r.2 && by + bh >= r.1 + r.3);
+            if !covered {
+                if out.bare.len() >= PLACE_MAX_BARE {
+                    return Err(format!("a place holds at most {PLACE_MAX_BARE} bare areas"));
+                }
+                out.bare.push(r);
+            }
+        }
+        (Some("spawn"), 5) if w[2] == "corner" => {
+            let j = w[1].parse::<usize>().ok().filter(|&j| j < d.camps.len()).ok_or("no such camp in this place")?;
+            let (x, y) = (num(3)?, num(4)?);
+            if !on(x, y) {
+                return Err("that is outside the place".into());
+            }
+            if d.camps.iter().enumerate().any(|(k, &c)| k != j && c == (x as u8, y as u8)) {
+                return Err("another camp stands there".into());
+            }
+            if d.cell(x, y) != POI_KEEP && blocked(d.cell(x, y)) {
+                return Err("a camp stands on open ground".into());
+            }
+            out.camps[j] = (x as u8, y as u8);
+            out.cells[(y * d.w as i32 + x) as usize] = DIRT;
+        }
+        _ => return Err("a place edit is tile, prop, bare or spawn, from the corner".into()),
+    }
+    check_place(d, &out)?;
     Ok(out)
 }
 
@@ -665,10 +778,11 @@ mod tests {
         let e2 = edit_place(&e, "tile sand corner 7 5 5 5").unwrap();
         assert_eq!((e2.cell(8, 6), e2.cell(6, 6)), (SAND, crate::terrain::POI_KEEP));
         assert_eq!(edit_place(&e, "tile keep corner 0 0 1 1").unwrap().cell(0, 0), crate::terrain::POI_KEEP);
-        // Ground painted over a camp leaves the camp's tile; a wall over it is refused.
+        // Ground or walls painted over a camp leave the camp's tile as it is (EDIT-010: a wall
+        // brush near a camp still works; walling the camp in is refused by `check_place`).
         assert_eq!(edit_place(&d, "tile sand corner 3 2 3 3").unwrap().cell(4, 3), crate::terrain::DIRT);
-        assert!(edit_place(&d, "tile wall corner 4 3 1 1").unwrap_err().contains("camp"));
-        for bad in ["prop rock corner 1 1", "tile wall entrance 0 0 1 1", "tile goo corner 0 0 1 1", "tile wall corner 9 0 1 1", "tile wall corner 0 0 0 1"] {
+        assert!(edit_place(&d, "tile wall corner 3 2 3 3").unwrap_err().contains("4,3"));
+        for bad in ["prop rock corner 9 1", "prop ro.ck corner 1 1", "tile wall entrance 0 0 1 1", "tile goo corner 0 0 1 1", "tile wall corner 9 0 1 1", "tile wall corner 0 0 0 1"] {
             assert!(edit_place(&d, bad).is_err(), "{bad}");
         }
         // Every ground the palette offers can be written in a place's rows and read back.
@@ -677,6 +791,52 @@ mod tests {
             assert_eq!(read_place(&place_json(&e), &d), Ok(e), "{id}");
         }
         assert!(read_place(&place_json(&d).replace("test-place", "other"), &d).is_err());
+    }
+
+    /// EDIT-010: props (solid ones stand like rock), bare areas and camps moved in a realm
+    /// place; nothing may shut ground off from the edge or wall a camp in; the file form keeps
+    /// all of it.
+    #[test]
+    fn place_props_spawns_and_nothing_sealed() {
+        let mut d = PoiDef::new("test-place");
+        d.camps = vec![(4, 3)];
+        d.cells[(3 * 9 + 4) as usize] = crate::terrain::DIRT;
+        let e = edit_place(&d, "prop crate_1 corner 1 1 block").unwrap();
+        assert!(e.solid_at(1, 1) && e.laid(1, 1, GRASS) == WALL && e.ground(1, 1, GRASS) == GRASS);
+        let e = edit_place(&e, "prop barrel corner 1 1").unwrap();
+        assert_eq!(e.props.len(), 1, "one prop a cell: the new one replaces it");
+        assert!(!e.solid_at(1, 1));
+        let e = edit_place(&e, "bare corner 0 0 3 3").unwrap();
+        assert!(e.props.is_empty() && e.bare == vec![(0, 0, 3, 3)]);
+        assert_eq!(edit_place(&e, "bare corner 1 1 1 1").unwrap().bare.len(), 1, "inside one already: not kept twice");
+        // A camp moves (onto dirt, as `M` reads); never onto a wall or another camp, never added.
+        let m = edit_place(&d, "spawn 0 corner 6 5").unwrap();
+        assert_eq!((m.camps.clone(), m.cell(6, 5)), (vec![(6, 5)], crate::terrain::DIRT));
+        assert!(edit_place(&d, "spawn 1 corner 6 5").is_err());
+        let walled = edit_place(&d, "tile wall corner 7 0 1 1").unwrap();
+        assert!(edit_place(&walled, "spawn 0 corner 7 0").is_err());
+        // Shutting ground off from the edge is refused, by walls or by solid props.
+        let ring = ["tile wall corner 1 1 3 1", "tile wall corner 1 3 3 1", "tile wall corner 1 2 1 1"];
+        let mut r = d.clone();
+        for l in ring {
+            r = edit_place(&r, l).unwrap();
+        }
+        assert!(edit_place(&r, "tile wall corner 3 2 1 1").unwrap_err().contains("shut off"));
+        assert!(edit_place(&r, "prop rock corner 3 2 block").unwrap_err().contains("shut off"));
+        assert!(edit_place(&r, "prop rock corner 3 2").is_ok(), "a prop that is not solid closes nothing");
+        // Ground already shut off in the pack's own place stays allowed (only new sealing counts).
+        let mut shut = r.clone();
+        shut.cells[(2 * 9 + 3) as usize] = WALL;
+        assert!(check_place(&shut, &edit_place(&shut, "tile sand corner 2 2 1 1").unwrap_or(shut.clone())).is_ok());
+        // Every shipped place passes as it is, so each can be edited.
+        for p in crate::content::Content::shipped().pois {
+            assert_eq!(check_place(&p, &p), Ok(()), "{}", p.id);
+        }
+        // The file and wire forms keep props and bare areas.
+        let f = edit_place(&edit_place(&m, "prop skull_2 corner 2 4 block").unwrap(), "bare corner 5 0 2 2").unwrap();
+        assert_eq!(read_place(&place_json(&f), &d), Ok(f.clone()));
+        let lines = place_lines(&f);
+        assert_eq!(read_place_lines(&d, &lines.iter().map(String::as_str).collect::<Vec<_>>()), Ok(f));
     }
 
     #[test]

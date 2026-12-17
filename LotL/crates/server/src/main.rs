@@ -37,7 +37,7 @@ mod worlds;
 
 use lw_kernel::config::WorldConfig;
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -90,6 +90,35 @@ fn main() {
             }
             println!("{} claimed more than once", dupes.len());
             std::process::exit(if dupes.is_empty() { 0 } else { 1 });
+        }
+        // `--layouts-export DIR` / `--layouts-import DIR` (EDIT-010): copy every live dungeon
+        // layout and realm place that fits the content pack out to DIR, or bring DIR's into the
+        // accounts folder (each replaced file backed up first; a running server reads them at its
+        // next start). Prints what was skipped and why.
+        for (flag, export) in [("--layouts-export", true), ("--layouts-import", false)] {
+            if let Some(dir) = value(flag) {
+                let content = match lw_kernel::content::Content::load(&PathBuf::from(value("--content").unwrap_or_else(|| "content".into()))) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        eprintln!("content: {e}");
+                        std::process::exit(2);
+                    }
+                };
+                let r = if export { layouts::export(&accounts_dir, &content, Path::new(&dir)) } else { layouts::import(&accounts_dir, &content, Path::new(&dir)) };
+                match r {
+                    Ok((l, p, skipped)) => {
+                        println!("{} {l} dungeon layouts and {p} realm places", if export { "exported" } else { "imported" });
+                        for s in &skipped {
+                            println!("skipped {s}");
+                        }
+                        std::process::exit(0);
+                    }
+                    Err(e) => {
+                        eprintln!("{flag}: {e}");
+                        std::process::exit(1);
+                    }
+                }
+            }
         }
         // `--rollback-check`: may the binary be rolled back to a build whose Market lists plain
         // codes only (protocol 126 and before)? Such a build reads every saved offer as

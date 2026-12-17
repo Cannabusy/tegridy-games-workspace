@@ -9,8 +9,10 @@
 //! shown on the palette. Nothing here changes the map by itself.
 //!
 //! Out in a realm, standing in a place (a prefab: a camp, a ruin, EDIT-009), the same palette
-//! edits that place at every copy of it in every realm, and every new realm. There only Walls
-//! and Ground work: left builds or paints, right puts the realm's own ground back.
+//! edits that place at every copy of it in every realm, and every new realm: Walls and Ground
+//! (right puts the realm's own ground back), Props with Solid (right clears props and the
+//! realm's scattered scenery off the tile) and Spawn, which moves one of its monster camps
+//! (EDIT-010).
 
 use crate::assets::Art;
 use crate::game::Game;
@@ -252,9 +254,7 @@ impl LayoutEdit {
         let Some(d) = g.places.get(s.def as usize) else { return (out, false) };
         let (pw, ph) = (d.w as i32, d.h as i32);
         let (px, py) = s.corner;
-        if self.tool != WALLS && self.tool != GROUND {
-            (self.tool, self.home) = (WALLS, None);
-        }
+        let props = art.decor.style_names(u8::MAX);
         let small = &art.small;
         let (w, h) = (880.min(view_w - 16), 66);
         let (x, y) = ((view_w - w) / 2, 8);
@@ -265,28 +265,34 @@ impl LayoutEdit {
         let mut bx = x + 10;
         let by = y + 32;
         for (i, t) in TOOLS.iter().enumerate() {
-            // Props and spawns belong to dungeons; a place has only its tiles.
-            let can = i == WALLS || i == GROUND;
-            if toggle(c, small, ev, bx, by, 62, 26, t, self.tool == i, can) && can {
-                self.tool = i;
+            if toggle(c, small, ev, bx, by, 62, 26, t, self.tool == i, true) {
+                (self.tool, self.home) = (i, None);
             }
             bx += 66;
         }
         bx += 6;
-        if self.tool == GROUND {
-            let n = KINDS.len();
+        let choice: Option<(String, usize)> = match self.tool {
+            GROUND => Some((KINDS[self.kind % KINDS.len()].0.to_string(), KINDS.len())),
+            PROPS if !props.is_empty() => Some((props[self.prop % props.len()].clone(), props.len())),
+            _ => None,
+        };
+        if let Some((label, n)) = choice {
+            let cur = if self.tool == GROUND { &mut self.kind } else { &mut self.prop };
             if button(c, small, ev, bx, by, 26, 26, "<", true) {
-                self.kind = (self.kind + n - 1) % n;
+                *cur = (*cur + n - 1) % n;
             }
-            c.text(small, bx + 32, by + 5, &clip_text(small, KINDS[self.kind % n].0, 130), SOFT);
+            c.text(small, bx + 32, by + 5, &clip_text(small, &label, 130), SOFT);
             if button(c, small, ev, bx + 166, by, 26, 26, ">", true) {
-                self.kind = (self.kind + 1) % n;
+                *cur = (*cur + 1) % n;
             }
         }
         bx += 198;
-        let sz = SIZES[self.size % SIZES.len()];
-        if button(c, small, ev, bx, by, 54, 26, &format!("{sz}x{sz}"), true) {
+        let sz = if matches!(self.tool, WALLS | GROUND) { SIZES[self.size % SIZES.len()] } else { 1 };
+        if matches!(self.tool, WALLS | GROUND) && button(c, small, ev, bx, by, 54, 26, &format!("{sz}x{sz}"), true) {
             self.size = (self.size + 1) % SIZES.len();
+        }
+        if self.tool == PROPS && toggle(c, small, ev, bx, by, 62, 26, "Solid", self.block, true) {
+            self.block = !self.block;
         }
         let mut rx = x + w - 10;
         for (label, k) in [("Exit", 0), ("Revert", 1), ("Save", 2), ("Undo", 3)] {
@@ -304,7 +310,17 @@ impl LayoutEdit {
         let answer = g.chat.iter().rev().take(8).find(|l| l.kind == lw_protocol::chat::KIND_NOTICE && l.text.starts_with("Layout") && now - l.at < 8.0);
         let (hint, col) = match answer {
             Some(l) => (l.text.as_str(), if l.text.contains("saved") || l.text.contains("back") { ACCENT } else { EMBER }),
-            None => (if self.tool == WALLS { "Every copy of this place: Left build wall   Right realm ground" } else { "Every copy of this place: Left paint   Right realm ground" }, MUTE),
+            None => (
+                match self.tool {
+                    WALLS => "Every copy of this place: Left build wall   Right realm ground",
+                    GROUND => "Every copy of this place: Left paint   Right realm ground",
+                    PROPS if self.block => "Every copy: Left place solid prop   Right clear props",
+                    PROPS => "Every copy: Left place prop   Right clear props",
+                    _ if self.home.is_some() => "Click where the camp should stand",
+                    _ => "Click a numbered camp to pick it up",
+                },
+                MUTE,
+            ),
         };
         c.text(small, x + 220, y + 8, &clip_text(small, hint, w - 230), col);
         // The place's outline, so its edge is plain.
@@ -317,6 +333,14 @@ impl LayoutEdit {
                 c.fill((a.0 + (b.0 - a.0) * t) as i32, (a.1 + (b.1 - a.1) * t) as i32, 2, 2, FROST);
             }
         }
+        if self.tool == SPAWN {
+            for (j, &(cx, cy)) in d.camps.iter().enumerate() {
+                let (sx, sy) = view.at(px as f32 + cx as f32 + 0.5, py as f32 + cy as f32 + 0.5);
+                let col = if self.home == Some(j as u8) { FROST } else { 0xFF9A3A };
+                c.outlined(small, sx as i32 - 4, sy as i32 - 8, &j.to_string(), col);
+            }
+        }
+        let camps = d.camps.clone();
         if over || busy {
             self.last = None;
             return (out, over);
@@ -346,12 +370,24 @@ impl LayoutEdit {
             return (out, false);
         }
         self.last = Some((tx, ty, rightb));
-        let kind = match (self.tool, rightb) {
-            (_, true) => "keep",
-            (WALLS, false) => "wall",
-            _ => KINDS[self.kind % KINDS.len()].0,
+        let line = match (self.tool, rightb) {
+            (WALLS | GROUND, true) => Some(format!("tile keep corner {} {} {sz} {sz}", tx - half, ty - half)),
+            (WALLS, false) => Some(format!("tile wall corner {} {} {sz} {sz}", tx - half, ty - half)),
+            (GROUND, false) => Some(format!("tile {} corner {} {} {sz} {sz}", KINDS[self.kind % KINDS.len()].0, tx - half, ty - half)),
+            (PROPS, false) if ev.click && !props.is_empty() => Some(format!("prop {} corner {tx} {ty}{}", props[self.prop % props.len()], if self.block { " block" } else { "" })),
+            (PROPS, true) => Some(format!("bare corner {tx} {ty} 1 1")),
+            (SPAWN, false) if ev.click => match self.home.take() {
+                None => {
+                    self.home = camps.iter().position(|&(cx, cy)| (cx as i32 - tx).abs() <= 1 && (cy as i32 - ty).abs() <= 1).map(|j| j as u8);
+                    None
+                }
+                Some(j) => Some(format!("spawn {j} corner {tx} {ty}")),
+            },
+            _ => None,
         };
-        out.push(req(AD_LAYOUT_EDIT, 0, &format!("tile {kind} corner {} {} {sz} {sz}", tx - half, ty - half)));
+        if let Some(l) = line {
+            out.push(req(AD_LAYOUT_EDIT, 0, &l));
+        }
         (out, false)
     }
 }

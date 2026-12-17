@@ -241,9 +241,11 @@ fn a_realm_place_changes_at_every_copy_and_in_new_realms() {
     let p = w.chars[c].pos;
     assert!(!blocked(w.terrain.at(p)), "stepped out of the wall");
     assert!(((p.y >> FX_SHIFT) - (s0.corner.1 + row)).abs() <= 3, "to a tile close by");
-    // Refused, nothing changes: a wall over a camp, another size.
+    // A wall over a camp leaves the camp's tile open (EDIT-010: the brush skips it; walling
+    // the camp in is refused by `check_place`). Refused, nothing changes: another size.
     if let Some(&(cx, cy)) = old.camps.first() {
-        assert!(lw_kernel::layout::edit_place(&d, &format!("tile wall corner {cx} {cy} 1 1")).is_err());
+        let e = lw_kernel::layout::edit_place(&d, &format!("tile wall corner {cx} {cy} 1 1")).unwrap();
+        assert!(!blocked(e.cell(cx as i32, cy as i32)));
     }
     let mut big = d.clone();
     big.w += 1;
@@ -264,5 +266,61 @@ fn a_realm_place_changes_at_every_copy_and_in_new_realms() {
     w.set_place(def, old.clone()).unwrap();
     for s in w.terrain.pois.iter().filter(|s| s.def == def) {
         assert!((0..old.w as i32).all(|x| (old.cell(x, row) == lw_kernel::terrain::POI_KEEP) || w.terrain.tile(s.corner.0 + x, s.corner.1 + row) == old.cell(x, row)));
+    }
+}
+
+/// Protocol 135 (EDIT-010): a solid prop in a realm place stands like rock at every copy (and
+/// anyone on it steps out); a camp moved takes its monsters' homes along in every open copy,
+/// and a new realm's camps stand where the place now has them; the number of camps never
+/// changes.
+#[test]
+fn realm_place_props_and_camps_change_live() {
+    use lw_kernel::fx::{V2, ONE};
+    use lw_kernel::terrain::{blocked, WALL};
+    use lw_kernel::world::Kind;
+    let shipped = Content::shipped();
+    let mut w = World::new(WorldConfig::for_seats(0x1A70, 48), Arc::new(shipped.clone()));
+    let def = (0..w.places.len()).filter(|&i| !w.places[i].camps.is_empty()).max_by_key(|&i| w.terrain.pois.iter().filter(|s| s.def as usize == i).count()).unwrap() as u8;
+    let pack = w.places[def as usize].clone();
+    let sites: Vec<_> = w.terrain.pois.iter().copied().filter(|s| s.def == def).collect();
+    // A solid prop on an open cell away from the camps, with someone standing there.
+    let (px, py) = (0..pack.h as i32).flat_map(|y| (0..pack.w as i32).map(move |x| (x, y))).find(|&(x, y)| lw_kernel::layout::edit_place(&pack, &format!("prop crate_1 corner {x} {y} block")).is_ok() && pack.camps.iter().all(|&(cx, cy)| (cx as i32 - x).abs() + (cy as i32 - y).abs() > 2)).unwrap();
+    let d = lw_kernel::layout::edit_place(&pack, &format!("prop crate_1 corner {px} {py} block")).unwrap();
+    let s0 = sites[0];
+    let c = w.add_character(Kind::Visitor, 7, 0) as usize;
+    w.chars[c].pos = V2::new((s0.corner.0 + px) * ONE + ONE / 2, (s0.corner.1 + py) * ONE + ONE / 2);
+    w.set_place(def, d.clone()).unwrap();
+    for s in &sites {
+        assert_eq!(w.terrain.tile(s.corner.0 + px, s.corner.1 + py), WALL, "solid at {:?}", s.corner);
+    }
+    assert!(!blocked(w.terrain.at(w.chars[c].pos)), "stepped off the solid prop");
+    // The camp moves: its camp and monsters' homes go along in each copy.
+    let (cx, cy) = pack.camps[0];
+    let (nx, ny) = (0..pack.h as i32).flat_map(|y| (0..pack.w as i32).map(move |x| (x, y))).filter(|&(x, y)| (x, y) != (cx as i32, cy as i32)).find(|&(x, y)| lw_kernel::layout::edit_place(&d, &format!("spawn 0 corner {x} {y}")).is_ok() && (x - cx as i32).abs() + (y - cy as i32).abs() >= 2).unwrap();
+    let m = lw_kernel::layout::edit_place(&d, &format!("spawn 0 corner {nx} {ny}")).unwrap();
+    let at = |s: &lw_kernel::terrain::PoiSite, x: i32, y: i32| V2::new((s.corner.0 + x) * ONE + ONE / 2, (s.corner.1 + y) * ONE + ONE / 2);
+    let camp_of = |w: &World, s: &lw_kernel::terrain::PoiSite, x: i32, y: i32| w.camps.iter().position(|k| k.realm == s.realm && k.pos == at(s, x, y));
+    let before: Vec<Option<usize>> = sites.iter().map(|s| camp_of(&w, s, cx as i32, cy as i32)).collect();
+    assert!(before.iter().any(|k| k.is_some()), "the copies' camps are found where the place puts them");
+    let camps_before = w.camps.iter().filter(|k| k.pos != V2::default()).count();
+    w.set_place(def, m.clone()).unwrap();
+    for (s, k) in sites.iter().zip(&before) {
+        let Some(k) = *k else { continue };
+        assert_eq!(w.camps[k].pos, at(s, nx, ny), "camp moved at {:?}", s.corner);
+        for mon in w.monsters.iter().filter(|mon| mon.camp == k as u32) {
+            let d = (mon.home.x - w.camps[k].pos.x).abs().max((mon.home.y - w.camps[k].pos.y).abs());
+            assert!(d <= 3 * ONE && !blocked(w.terrain.at(mon.home)), "home went along");
+        }
+    }
+    assert_eq!(w.camps.iter().filter(|k| k.pos != V2::default()).count(), camps_before, "no camp added or lost");
+    // Adding a camp is refused.
+    let mut more = m.clone();
+    more.camps.push((0, 0));
+    assert!(w.set_place(def, more).is_err());
+    // A new realm 0 puts the camp where the place has it now.
+    w.close_realm(0);
+    for s in w.terrain.pois.iter().filter(|s| s.def == def && s.realm == 0) {
+        assert!(camp_of(&w, s, nx, ny).is_some() && camp_of(&w, s, cx as i32, cy as i32).is_none(), "new copy at {:?}", s.corner);
+        assert_eq!(w.terrain.tile(s.corner.0 + px, s.corner.1 + py), WALL);
     }
 }

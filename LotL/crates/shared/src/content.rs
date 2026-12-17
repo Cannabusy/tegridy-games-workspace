@@ -1010,6 +1010,10 @@ fn read_poi(o: &Json, enemies: &[&str]) -> Result<PoiDef, String> {
     p.name = o.get("name").and_then(Json::str).unwrap_or(&id).to_string();
     let rows: Vec<&str> = o.get("rows").map(Json::items).unwrap_or(&[]).iter().filter_map(Json::str).collect();
     p.set_rows(&rows)?;
+    // Hand-placed props and bare areas (EDIT-010), as `PoiDef::extra_lines`.
+    for l in o.get("extra").map(Json::items).unwrap_or(&[]).iter().filter_map(Json::str) {
+        p.read_extra(l)?;
+    }
     let rings = o.get("rings").map(Json::items).unwrap_or(&[]);
     let ring = |i: usize, d: f64| rings.get(i).and_then(Json::num).unwrap_or(d).clamp(1.0, crate::terrain::RINGS as f64) as u8;
     p.rings = (ring(0, 1.0), ring(1, 5.0));
@@ -1966,6 +1970,9 @@ impl Content {
                     f.push(("enemies", Json::Arr(p.kinds.iter().map(|&k| enemy_id(k)).collect())));
                 }
                 f.push(("rows", rows));
+                if !p.props.is_empty() || !p.bare.is_empty() {
+                    f.push(("extra", Json::Arr(p.extra_lines().iter().map(|l| s(l)).collect())));
+                }
                 obj(f)
             })
             .collect();

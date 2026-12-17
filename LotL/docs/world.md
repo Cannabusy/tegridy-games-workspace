@@ -239,9 +239,30 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   writes `<accounts>/places/<id>.json` (`{"id", "rows"}` in the place's legend, backups in
   `places/backup/`), loaded over the pack's at the next start; Revert (arg 1) walks back
   through the saves to the pack's. Players are sent each changed place (`S_PLACE`) on arrival
-  and when it changes. Props and spawns are not part of a place (Props/Spawn greyed out). To
-  ship one, copy its rows into `world.json`. Headless: `--say /admin --admin-do
-  "place;27:0:tile wall corner 1 4 9 1;29:0:"` (with `LOTL_LANDING=x,y` on a place).
+  and when it changes. To ship one, copy its rows (and `extra` lines) into `world.json`.
+  Headless: `--say /admin --admin-do "place;27:0:tile wall corner 1 4 9 1;29:0:"` (with
+  `LOTL_LANDING=x,y` on a place).
+- **Props and camps in realm places** (EDIT-010, protocol 135, 2026-12-17): the place palette
+  also has **Props** (left places the chosen prop, Solid makes it stand like rock; right clears
+  placed props and the realm's own scattered scenery off the tile, `bare`) and **Spawn** (click
+  a numbered camp, then where it should stand). Lines: `prop <sprite> corner x y [block]`,
+  `bare corner x y w h`, `spawn <camp> corner x y`. A solid prop's tile is laid as `WALL` and
+  drawn as its ground (`PoiDef::laid`, `Terrain::place_decor`). A camp moved takes its
+  monsters' homes along in every open copy and stands there in every new realm; a place never
+  gains a camp (`World::set_place` refuses another count). Every place edit passes
+  `layout::check_place`: no ground that could be walked to from the place's edge may be shut
+  off (nobody walled in, no way through cut, nothing sealed to shoot out of), and every camp
+  stays on open ground that can be reached; a wall brush skips a camp's own tile. Saved files
+  are checked again against the pack's place at load. Place files and `S_PLACE` carry the
+  props and bare areas as `extra` lines after the rows; `world.json` places may have them
+  too (`"extra": [...]`), and a pack without them hashes as before.
+- **Export, import, revisions** (EDIT-010): `server --layouts-export DIR` writes every live
+  dungeon layout and realm place that fits the content pack to `DIR/layouts/` and
+  `DIR/places/` (the accounts folder is only read); `server --layouts-import DIR` saves DIR's
+  as the live ones, backing up each file it replaces (Revert walks back to it). Both stop
+  without listening and print what was skipped and why; a running server reads imports at its
+  next start. Two saves in one second keep both revisions (the backup name moves on a
+  second).
 - **Editing overlays** (EDIT-003, 2026-12-16): `lotl-editor`, Dungeons tab. The stage shows
   the dungeon's map for a preview seed (carved as the server carves it) with its overlay laid
   on: entrance, boss, numbered spawns and the residents' way through marked, edited tiles

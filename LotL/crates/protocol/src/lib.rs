@@ -41,7 +41,9 @@ pub use trade::*;
 /// lines with `home-N` and `spawn N` past 11, offsets to 255 tiles).
 /// Protocol 134 (EDIT-009): `S_PLACE`, a realm place (prefab) an admin changed live; the
 /// admin layout ops work on the place the admin stands in out in a realm.
-pub const PROTOCOL: u8 = 134;
+/// Protocol 135 (EDIT-010): realm places carry props (solid ones laid as rock), bare areas and
+/// moved camps (`S_PLACE` lines past the rows; place edits `prop`, `bare`, `spawn`).
+pub const PROTOCOL: u8 = 135;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 
@@ -184,7 +186,8 @@ pub fn decode_layout(b: &[u8]) -> Option<(u8, u32, String, Vec<String>)> {
 }
 
 /// A realm place (prefab) whose cells are not the content pack's (EDIT-009): `S_PLACE, def u8`,
-/// then its rows (`terrain::PoiDef::rows`) as lines of text. Sent on arrival and whenever an
+/// then its rows and, since protocol 135, its props and bare areas (`layout::place_lines`) as
+/// lines of text. Sent on arrival and whenever an
 /// admin changes one; the client lays it again at every site and builds new islands with it.
 pub const S_PLACE: u8 = 0x2C;
 
