@@ -438,3 +438,126 @@ What it shows (T10 gear, level 20, human-like dodge):
   - The Wolf builds are the identity gap: 0/3 solo from D12 and a 10-16% share. The
     `druid_forms_c` candidate (Wolf+Bear rework) addresses exactly that. It waits on Austin's
     gameplay feedback on Bear Daze.
+
+## 2026-12-17 18:12 decisions: Bard Inspired, Druid Wolf and Bear, group support, party size
+
+Austin approved Bard Inspired damage for private testing once it has been reviewed (PC-11). He
+asked for the Druid Wolf and Bear to be investigated from danger 12, with targeted candidates
+(PC-12). The reviewer (REV-084) asked for group support beyond damage and a separate look at
+party HP scaling. Everything new is off by default. CSVs are in `/mnt/project-files/dr12/`.
+
+### Bard Inspired (`--inspired-dmg`, `dr12_bard_inspired`, 10 worlds a cell)
+
+The switch is a server.args line, so removing it reverts the change. It gives Inspired weapons
++20% and runs the same code path as the dev knob `inspired_dmg` at 20. Original (off) and revised
+(on) results:
+
+- **The Bard's own damage, one dummy:**
+
+  | Stage | Ballad off | Ballad on | Other styles (unaffected) |
+  |---|---:|---:|---|
+  | Goblin Warren (T3) | 102 | 162 | Vigor 102, War Song 122, Discord 149 |
+  | Broken Vow (D9) | 527 | 680 | Vigor 527, War Song 632, Discord 710 |
+  | Endgame (T10) | 1,027 | 1,287 | Vigor 1,027, War Song 1,273, Discord 1,358 |
+
+  The early gain is largest because armour takes a fixed bite before the +20% shows. With the
+  switch on, Ballad sits between War Song and Discord in own damage, so the other styles stay
+  relevant.
+- **Ballad solo clears:**
+
+  | Dungeon | Off | On |
+  |---|---|---|
+  | Goblin Warren | 10/10 | 10/10 |
+  | Broken Vow (D9) | 9/10, 203 s | 9/10, 159 s |
+  | Broken Hour (D16) | 1/10 | 4/10 |
+  | Convergence (D20) | 0/10 | 5/10 |
+
+  The other styles, unchanged, do Broken Hour 3-6/10 and Convergence 2-3/10. Ballad was the
+  worst Bard style solo at endgame and is now on par.
+- **Party damage (four end dungeons):** Knight, Priest and Archer alone deal 118k a minute.
+
+  | Fourth member | Off | On |
+  |---|---|---|
+  | Ballad Bard | 152k (mates 119k) | 172k (mates 131k, +9.5%) |
+  | Wizard damage build (no Bard) | 210k, median clear 80 s | - |
+  | War Song Bard | 161k | 162k |
+
+  So Inspired does amplify the party. A Bard is not required: the Wizard as fourth is still far
+  stronger than a Ballad Bard (210k against 172k, 80 s against 104 s median clears).
+- **Stacking:** Inspired is one status bit. Several Bards only keep it up longer; they never
+  multiply it.
+  - Two Ballad Bards with Knight and Priest: the others gain +18% (82k to 97k) against +9.5%
+    with one Bard. That is coverage, not compounding.
+  - Four Ballad Bards: +26% (117k to 147k), still below the three alone plus a Wizard.
+  - The most a weapon gains is 1.2x, or 1.5x with Damaging (1.25 x 1.2).
+- **Known gap:** Ballad's ability text still says only "their shots fly farther". It needs a
+  text line once the switch is live; I left that to the reviewer and UI.
+
+### Druid Wolf and Bear from danger 12 (`dr12_druid_diag`, solo, 10 worlds a cell)
+
+| Variant | Broken Vow D9 | Dead Observatory D12 | Crownless Keep D13 | Taken a minute (D12-13) | Damage taken from point-blank bullets | Form uptime | Short of mana | One dummy, form / weapon only |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| Wolf (live) | 7/10 | 0/10 | 0/10 | 2,174-5,023 | 63-67% | 66-83% | 0% | 2,277 / 2,046 |
+| Wolf, `wolf-c` | 10/10 | 9/10 | 10/10 | 1,117-1,165 | 10-36% | 62-79% | 0% | 4,270 / 2,046 |
+| Bear guard, live Daze | 10/10 | 2/10 | 7/10 | 1,721-1,905 | 48-65% | 76% | 0% | 2,755 / 1,854 |
+| Bear guard, `bear-c` | 10/10 | 10/10 | 10/10 | 344-528 | 12-40% | 67-90% | 0% | 3,556 / 1,854 |
+| Hawk caster | 10/10 | 10/10 | 9/10 | 435-457 | 18-22% | 75-82% | 0% | 3,531 / 1,854 |
+
+**Cause.** Mana, uptime and equipment are not the problem: no variant is ever short of mana for
+a form, and uptime is 66-90%. Two things are:
+- **Melee exposure.** The live claw (`claw`, speed 7 x life 7) reaches about 1.5 tiles. The Wolf
+  and Bear take 48-67% of their damage from bullets under 0.2 s old, which there is no time to
+  dodge. Hawk takes 18-22%. At D12+ bosses fire dense close-range volleys: the Astronomer's frost
+  shards kill the Wolf in every Dead Observatory run, and the Usurper's daggers and archers do it
+  in Crownless Keep.
+- **Wolf damage scaling.** Wolf Form adds only 11% over the bare weapon (form damage 90%, fire
+  rate 125%). The Wolf takes melee risk for almost no damage, so it loses health faster than it
+  kills.
+
+**Targeted candidates (off).** These are new server.args switches using the existing `-c` rows,
+one form each, not the `druid_forms_c` rework:
+- **`--druid-wolf-c`** (`wolf-c`: speed 140, fire rate 135, damage 150%, Def +10, immune Slowed,
+  longer `form-claw`). Wolf becomes the mobile striker: best Druid single target (4,270), 9-10/10
+  at D12-13, half the point-blank damage. I recommend this one for review.
+- **`--druid-bear-c`** (`bear-c`: Def +30, immune to Slowed, Dazed, Stunned and Paralyzed, Daze on
+  hit, longer claw). It fixes survival (10/10, 0 deaths, the least damage taken of any Druid
+  form). However, its damage (53-59k a minute, 3,556 on the dummy) nearly matches the Hawk's, so a
+  guard would also be a top damage dealer. It needs the reviewer's judgement on identity; a
+  lower `damage_pct` may be wanted.
+
+Tests: `forms.rs::druid_wolf_and_bear_switches_pick_only_their_own_rows` (each switch changes
+only its own form; `bear-c` beats `bear-daze`; Hawk is untouched) and
+`progression::class_candidate_flags_parse_and_are_forwarded`.
+
+### Group support beyond damage (`dr12_group_support`, 73 builds, 20 runs each)
+
+Each build was measured against Knight, Priest and Archer alone.
+- **Buff uptime on the mates:**
+  - Paladin aura bearer: Armored +52 points
+  - Bard Ballad builds: Inspired +45-49; the Bard set adds Damaging +46
+  - Warrior bulwark: Armored +30
+  - Knight warden: Warded +21
+  - Sorcerer stunner: Damaging +6
+- **Statuses on fighting enemies:**
+  - Priest battle priest: Weak +28 per 100 enemy-seconds
+  - Assassin damage: Poisoned +21
+  - Ninja bleeder: Bleeding +18
+  - Samurai: Exposed +14-16
+  - Death Knight damage: Cursed +11
+  - Mage time weaver: Temporal Slow +14
+- **Health the mates regained:** this tracks the damage they took. Builds that prevent damage
+  show less healing. It is not a measure of healing given and is reported only for completeness.
+- Treat gaps from 20 runs as indicative (the 80-run rule above).
+
+### Party size (`dr12_party_size`, 1-4 of one build, 10 worlds)
+
+Enemy health grows 70% for each member past the first.
+- **Ranged and mixed builds** clear more reliably in groups than alone. Convergence goes from
+  7-8/10 solo to 10/10 with 2-4 Wizards, Knight ralliers or War Song Bards.
+- **Rogue dagger damage** gets worse with size:
+  - Convergence: 9/10 solo, 6/10 with two, 1/10 with three or four;
+  - damage a member drops from 73k to 20-22k a minute.
+
+  The scaling formula is not the cause, because the other builds handle it. It points at four
+  melee players crowding one target or the controller's melee spacing. That needs a melee-group
+  look before any change to `PARTY_HP_PCT`.

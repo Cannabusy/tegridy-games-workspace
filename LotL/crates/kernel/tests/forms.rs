@@ -287,3 +287,39 @@ fn bear_daze_switch_dazes_ordinary_enemies_and_never_a_boss() {
     assert!(content.monster(boss).immune_to(0, status::DAZED));
     assert!(!claws(&mut w), "a boss is never Dazed");
 }
+
+/// CLASS-001 targeted candidates (Austin 2026-12-17 18:12): `--druid-wolf-c` and `--druid-bear-c`
+/// switch only their own form to the `-c` row, each without the other; off, both stay live.
+#[test]
+fn druid_wolf_and_bear_switches_pick_only_their_own_rows() {
+    use lw_kernel::{class, item};
+    let (mut w, _, _, at) = scene(2);
+    let content = w.content.clone();
+    let id = w.add_character(Kind::Visitor, 23, class::DRUID);
+    w.set_online(id, true);
+    w.grant_maturity(id, 20, item::MAX_TIER);
+    let cast = |w: &mut World, style: u8| -> u8 {
+        let c = &mut w.chars[id as usize];
+        c.equip[1] = item::ability(class::DRUID, item::MAX_TIER) | item::Mods { variant: style, ..Default::default() }.pack();
+        c.recompute();
+        let c = &mut w.chars[id as usize];
+        (c.form, c.form_until, c.ability_cd, c.mp) = (0, 0, 0, c.max_mp());
+        c.pos = V2::new(at.x - tiles(2), at.y);
+        (c.input.ability, c.input.aim) = (true, c.pos.angle_to(at));
+        w.step();
+        w.chars[id as usize].input.ability = false;
+        w.chars[id as usize].form
+    };
+    let f = |s: &str| content.form_id(s);
+    assert_eq!((cast(&mut w, 0), cast(&mut w, 1)), (f("wolf"), f("bear")), "off: live rows");
+    w.econ_cfg.druid_wolf_c = true;
+    assert_eq!((cast(&mut w, 0), cast(&mut w, 1)), (f("wolf-c"), f("bear")), "Wolf switch only");
+    w.econ_cfg = lw_kernel::progression::EconConfig::LIVE;
+    w.econ_cfg.druid_bear_c = true;
+    assert_eq!((cast(&mut w, 0), cast(&mut w, 1)), (f("wolf"), f("bear-c")), "Bear switch only");
+    w.econ_cfg.bear_daze = true;
+    assert_eq!(cast(&mut w, 1), f("bear-c"), "bear-c wins over bear-daze (it carries Daze itself)");
+    w.econ_cfg = lw_kernel::progression::EconConfig::LIVE;
+    w.econ_cfg.inspired_dmg = true;
+    assert_eq!(cast(&mut w, 2), f("hawk"), "the Hawk is never switched by these");
+}

@@ -421,6 +421,15 @@ pub struct EconConfig {
     /// of world.json `forms`, the live `bear` row plus `"inflict"`). Bosses shrug Daze off
     /// (`status::BOSS_IMMUNE`). Not an economy switch; it rides on the same server.args path.
     pub bear_daze: bool,
+    /// CLASS-002 (`--inspired-dmg`, off; Austin 2026-12-17 18:12 UTC approved for private testing
+    /// after review): Inspired also raises weapon damage by `INSPIRED_DMG_PCT`. Inspired is one
+    /// status bit, so several Bards never stack it.
+    pub inspired_dmg: bool,
+    /// CLASS-001 targeted candidates (off; not the whole `druid_forms_c` rework): the Wolf form
+    /// uses the `wolf-c` row (`--druid-wolf-c`), the Bear form the `bear-c` row (`--druid-bear-c`,
+    /// which carries Daze itself).
+    pub druid_wolf_c: bool,
+    pub druid_bear_c: bool,
 }
 
 /// SB-02 (`--boss-redistribution`): Legendary and Divine multipliers in percent for a boss of an
@@ -580,11 +589,14 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
     }
 }
 
+/// `--inspired-dmg`: how much harder an Inspired character's weapon hits (percent).
+pub const INSPIRED_DMG_PCT: i32 = 20;
+
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -618,6 +630,9 @@ impl EconConfig {
             boss_redistribution: on("--boss-redistribution"),
             forge_f1: on("--forge-f1") && on("--divine-catalyst"),
             bear_daze: on("--bear-daze"),
+            inspired_dmg: on("--inspired-dmg"),
+            druid_wolf_c: on("--druid-wolf-c"),
+            druid_bear_c: on("--druid-bear-c"),
         }
     }
 
@@ -673,6 +688,15 @@ impl EconConfig {
         }
         if self.bear_daze {
             v.push("Bear form claws Daze 1 s".to_string());
+        }
+        if self.inspired_dmg {
+            v.push(format!("Inspired weapon damage +{INSPIRED_DMG_PCT}%"));
+        }
+        if self.druid_wolf_c {
+            v.push("Druid Wolf form: wolf-c row".to_string());
+        }
+        if self.druid_bear_c {
+            v.push("Druid Bear form: bear-c row".to_string());
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
@@ -828,12 +852,24 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 17] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze"];
+    pub const FLAGS: [&'static str; 20] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze", "--inspired-dmg", "--druid-wolf-c", "--druid-bear-c"];
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_candidate_flags_parse_and_are_forwarded() {
+        let a = |v: &[&str]| EconConfig::from_args(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let c = a(&["--inspired-dmg", "--druid-wolf-c"]);
+        assert!(c.inspired_dmg && c.druid_wolf_c && !c.druid_bear_c && !c.bear_daze);
+        assert!(!a(&[]).inspired_dmg && !EconConfig::LIVE.druid_bear_c);
+        for f in ["--inspired-dmg", "--druid-wolf-c", "--druid-bear-c"] {
+            assert!(EconConfig::FLAGS.contains(&f), "{f} reaches child worlds");
+        }
+        assert_eq!(INSPIRED_DMG_PCT, 20);
+    }
 
     #[test]
     fn rows_sum_to_a_million_and_rarity_climbs_with_danger() {

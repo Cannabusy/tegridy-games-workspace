@@ -6188,3 +6188,15 @@ Malgrath (stagger, 3 marks). No HP or damage raised; Convergence untouched.
   share of group damage dealt/taken (`EncRun.member_dealt`). See class-builds doc, last section.
   Open: Druid Wolf (druid_forms_c, waits on Bear Daze feedback), Bard own damage (inspired_dmg,
   Austin), solo Convergence > four of one build (party HP scaling) to look at.
+
+## 2026-12-17 18:12 decisions: Bard Inspired switch, Druid candidates, group support (PC-11, PC-12)
+- New server.args switches, all off by default: `--inspired-dmg` (Inspired weapons +20%,
+  `progression::INSPIRED_DMG_PCT`), `--druid-wolf-c` and `--druid-bear-c` (existing `-c` form
+  rows, one form each). They are in `EconConfig::FLAGS` (now 20) and forwarded to child worlds.
+  No protocol or save change. Tests: forms.rs `druid_wolf_and_bear_switches_pick_only_their_own_rows`,
+  progression `class_candidate_flags_parse_and_are_forwarded`.
+- New measurements (all `--features investigation`): `dr12_bard_inspired`, `dr12_druid_diag`,
+  `dr12_group_support`, `dr12_party_size`; results in the class-builds doc, last section.
+- Open: reviewer to switch on `--inspired-dmg` (and decide the Ballad text). Wolf candidate is
+  recommended; the Bear candidate's damage is an identity call. Look at melee-group spacing
+  (four Rogues fall off with party size).

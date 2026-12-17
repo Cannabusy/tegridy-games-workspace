@@ -2830,8 +2830,10 @@ impl World {
                 let far = status::far(((spec.life_pct - 100) / 10).min(7) as u8, c.smask());
                 // Weak: Attack counts for nothing. Damaging: a quarter more.
                 let (att, damaging) = status::attack(c.stats[ATT], c.smask());
-                // DR-12 candidate (`inspired_dmg`, 0 by default): Inspired also hits harder.
-                let damaging = if status::has(c.smask(), status::INSPIRED) { damaging * (100 + tune.get(tn::INSPIRED_DMG)) / 100 } else { damaging };
+                // CLASS-002 (`--inspired-dmg`, or the dev knob `inspired_dmg`; both off by default):
+                // Inspired also hits harder. One status bit: Bards never stack it.
+                let inspired_pct = if self.econ_cfg.inspired_dmg { crate::progression::INSPIRED_DMG_PCT } else { tune.get(tn::INSPIRED_DMG) };
+                let damaging = if status::has(c.smask(), status::INSPIRED) { damaging * (100 + inspired_pct) / 100 } else { damaging };
                 let shot = Volley {
                     origin: c.pos,
                     start: tick,
@@ -3010,6 +3012,12 @@ impl World {
                     _ => content.form_id(&format!("{}-c", a.form.0)),
                 };
                 // CLASS-001 (`--bear-daze`, off by default): the live Bear's row with Daze on its claws.
+                // CLASS-001 targeted candidates (`--druid-wolf-c`, `--druid-bear-c`, off by default).
+                let cand = match a.form.0 {
+                    "wolf" if cand == 0 && self.econ_cfg.druid_wolf_c => content.form_id("wolf-c"),
+                    "bear" if cand == 0 && self.econ_cfg.druid_bear_c => content.form_id("bear-c"),
+                    _ => cand,
+                };
                 let cand = if cand == 0 && a.form.0 == "bear" && self.econ_cfg.bear_daze { content.form_id("bear-daze") } else { cand };
                 if let (n @ 1.., false) = (if cand > 0 { cand } else { content.form_id(a.form.0) }, c.form_hexed) {
                     (c.form, c.form_until) = (n, tick + status::ticks(a.form.1 as u32) as u32);
