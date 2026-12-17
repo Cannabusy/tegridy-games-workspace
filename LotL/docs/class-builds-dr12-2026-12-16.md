@@ -438,3 +438,182 @@ What it shows (T10 gear, level 20, human-like dodge):
   - The Wolf builds are the identity gap: 0/3 solo from D12 and a 10-16% share. The
     `druid_forms_c` candidate (Wolf+Bear rework) addresses exactly that. It waits on Austin's
     gameplay feedback on Bear Daze.
+
+## 2026-12-17 18:12 decisions: Bard Inspired, Druid Wolf and Bear, group support, party size
+
+Austin approved Bard Inspired damage for private testing once it has been reviewed (PC-11). He
+asked for the Druid Wolf and Bear to be investigated from danger 12, with targeted candidates
+(PC-12). The reviewer (REV-084) asked for group support beyond damage and a separate look at
+party HP scaling. Everything new is off by default. CSVs are in `/mnt/project-files/dr12/`.
+
+### Bard Inspired (`--inspired-dmg`, `dr12_bard_inspired`, 10 worlds a cell)
+
+The switch is a server.args line, so removing it reverts the change. It gives Inspired weapons
++20% and runs the same code path as the dev knob `inspired_dmg` at 20. Original (off) and revised
+(on) results:
+
+- **The Bard's own damage, one dummy:**
+
+  | Stage | Ballad off | Ballad on | Other styles (unaffected) |
+  |---|---:|---:|---|
+  | Goblin Warren (T3) | 102 | 162 | Vigor 102, War Song 122, Discord 149 |
+  | Broken Vow (D9) | 527 | 680 | Vigor 527, War Song 632, Discord 710 |
+  | Endgame (T10) | 1,027 | 1,287 | Vigor 1,027, War Song 1,273, Discord 1,358 |
+
+  The early gain is largest because armour takes a fixed bite before the +20% shows. With the
+  switch on, Ballad sits between War Song and Discord in own damage, so the other styles stay
+  relevant.
+- **Ballad solo clears:**
+
+  | Dungeon | Off | On |
+  |---|---|---|
+  | Goblin Warren | 10/10 | 10/10 |
+  | Broken Vow (D9) | 9/10, 203 s | 9/10, 159 s |
+  | Broken Hour (D16) | 1/10 | 4/10 |
+  | Convergence (D20) | 0/10 | 5/10 |
+
+  The other styles, unchanged, do Broken Hour 3-6/10 and Convergence 2-3/10. Ballad was the
+  worst Bard style solo at endgame and is now on par.
+- **Party damage (four end dungeons):** Knight, Priest and Archer alone deal 118k a minute.
+
+  | Fourth member | Off | On |
+  |---|---|---|
+  | Ballad Bard | 152k (mates 119k) | 172k (mates 131k, +9.5%) |
+  | Wizard damage build (no Bard) | 210k, median clear 80 s | - |
+  | War Song Bard | 161k | 162k |
+
+  So Inspired does amplify the party. A Bard is not required: the Wizard as fourth is still far
+  stronger than a Ballad Bard (210k against 172k, 80 s against 104 s median clears).
+- **Stacking:** Inspired is one status bit. Several Bards only keep it up longer; they never
+  multiply it.
+  - Two Ballad Bards with Knight and Priest: the others gain +18% (82k to 97k) against +9.5%
+    with one Bard. That is coverage, not compounding.
+  - Four Ballad Bards: +26% (117k to 147k), still below the three alone plus a Wizard.
+  - The most a weapon gains is 1.2x, or 1.5x with Damaging (1.25 x 1.2).
+- **Ballad text** (REV-085): now "All nearby are Inspired: shots fly farther and, if enabled, hit harder", true with the switch on or off. (Earlier it said only "their shots fly farther".)
+
+### Druid Wolf and Bear from danger 12 (`dr12_druid_diag`, solo, 10 worlds a cell)
+
+| Variant | Broken Vow D9 | Dead Observatory D12 | Crownless Keep D13 | Taken a minute (D12-13) | Damage taken from point-blank bullets | Form uptime | Short of mana | One dummy, form / weapon only |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| Wolf (live) | 7/10 | 0/10 | 0/10 | 2,174-5,023 | 63-67% | 66-83% | 0% | 2,277 / 2,046 |
+| Wolf, `wolf-c` | 10/10 | 9/10 | 10/10 | 1,117-1,165 | 10-36% | 62-79% | 0% | 4,270 / 2,046 |
+| Bear guard, live Daze | 10/10 | 2/10 | 7/10 | 1,721-1,905 | 48-65% | 76% | 0% | 2,755 / 1,854 |
+| Bear guard, `bear-c` | 10/10 | 10/10 | 10/10 | 344-528 | 12-40% | 67-90% | 0% | 3,556 / 1,854 |
+| Hawk caster | 10/10 | 10/10 | 9/10 | 435-457 | 18-22% | 75-82% | 0% | 3,531 / 1,854 |
+
+**Cause.** Mana, uptime and equipment are not the problem: no variant is ever short of mana for
+a form, and uptime is 66-90%. Two things are:
+- **Melee exposure.** The live claw (`claw`, speed 7 x life 7) reaches about 1.5 tiles. The Wolf
+  and Bear take 48-67% of their damage from bullets under 0.2 s old, which there is no time to
+  dodge. Hawk takes 18-22%. At D12+ bosses fire dense close-range volleys: the Astronomer's frost
+  shards kill the Wolf in every Dead Observatory run, and the Usurper's daggers and archers do it
+  in Crownless Keep.
+- **Wolf damage scaling.** Wolf Form adds only 11% over the bare weapon (form damage 90%, fire
+  rate 125%). The Wolf takes melee risk for almost no damage, so it loses health faster than it
+  kills.
+
+**Targeted candidates (off).** These are new server.args switches using the existing `-c` rows,
+one form each, not the `druid_forms_c` rework:
+- **`--druid-wolf-c`** (`wolf-c`: speed 140, fire rate 135, damage 150%, Def +10, immune Slowed,
+  longer `form-claw`). Wolf becomes the mobile striker: best Druid single target (4,270), 9-10/10
+  at D12-13, half the point-blank damage. I recommend this one for review.
+- **`--druid-bear-c`** (`bear-c`: Def +30, immune to Slowed, Dazed, Stunned and Paralyzed, Daze on
+  hit, longer claw). It fixes survival (10/10, 0 deaths, the least damage taken of any Druid
+  form). However, its damage (53-59k a minute, 3,556 on the dummy) nearly matches the Hawk's, so a
+  guard would also be a top damage dealer. It needs the reviewer's judgement on identity; a
+  lower `damage_pct` may be wanted.
+
+Tests: `forms.rs::druid_wolf_and_bear_switches_pick_only_their_own_rows` (each switch changes
+only its own form; `bear-c` beats `bear-daze`; Hawk is untouched) and
+`progression::class_candidate_flags_parse_and_are_forwarded`.
+
+### Group support beyond damage (`dr12_group_support`, 73 builds, 20 runs each)
+
+Each build was measured against Knight, Priest and Archer alone.
+- **Buff uptime on the mates:**
+  - Paladin aura bearer: Armored +52 points
+  - Bard Ballad builds: Inspired +45-49; the Bard set adds Damaging +46
+  - Warrior bulwark: Armored +30
+  - Knight warden: Warded +21
+  - Sorcerer stunner: Damaging +6
+- **Statuses on fighting enemies:**
+  - Priest battle priest: Weak +28 per 100 enemy-seconds
+  - Assassin damage: Poisoned +21
+  - Ninja bleeder: Bleeding +18
+  - Samurai: Exposed +14-16
+  - Death Knight damage: Cursed +11
+  - Mage time weaver: Temporal Slow +14
+- **Health the mates regained:** this tracks the damage they took. Builds that prevent damage
+  show less healing. It is not a measure of healing given and is reported only for completeness.
+- Treat gaps from 20 runs as indicative (the 80-run rule above).
+
+### Party size (`dr12_party_size`, 1-4 of one build, 10 worlds)
+
+Enemy health grows 70% for each member past the first.
+- **Ranged and mixed builds** clear more reliably in groups than alone. Convergence goes from
+  7-8/10 solo to 10/10 with 2-4 Wizards, Knight ralliers or War Song Bards.
+- **Rogue dagger damage** gets worse with size:
+  - Convergence: 9/10 solo, 6/10 with two, 1/10 with three or four;
+  - damage a member drops from 73k to 20-22k a minute.
+
+  The scaling formula is not the cause, because the other builds handle it. It points at four
+  melee players crowding one target or the controller's melee spacing. That needs a melee-group
+  look before any change to `PARTY_HP_PCT`.
+
+### Melee spacing (REV-085, `dr12_melee_spacing`, 1/2/4 of one build, 6 worlds)
+
+This is **not melee spacing and not `PARTY_HP_PCT`**: four Samurai (Greatsword) scale fine
+(Convergence 4/6 alone → 6/6 as four, 58k a member). The fall-off belongs to the Rogue damage
+build's ability, **Vanish** (style 0). Measured with Vanish, by party size 1 → 2 → 4:
+- members fire 73% → 32% → 17% of their alive time in Convergence;
+- the controller spends 5% → 21% → 25% of its time falling back;
+- point-blank damage stays low (0-11%).
+
+The same build with Ambush instead (style 1) holds up: 69% → 64% → 54% firing, Convergence 6/6
+as four, Crownless Keep 110-114 s at every size.
+
+Cause: while party members are invisible, ordinary enemies lose their target. The route
+controller then sees no fight and regroups. An enemy that has lost every target heals 10% of
+its health a second (bosses only after `BOSS_CALM_SECS`), so trash heals back between Vanishes.
+
+Reading: a Vanish Rogue is an escape build. In a group, Ambush is its damage pick (the class
+set and the sprinter already play that way). Two questions for review, with no change made:
+- whether to keep the instant heal of an enemy that loses every target to invisibility;
+- whether the controller should hold position through a Vanish.
+
+Group support (`dr12_group_support`) already covers all 20 playable classes, 73 builds.
+
+### Vanish: test bots hold the fight, and the `--regen-after-hurt` candidate (`dr12_vanish`)
+
+The reviewer asked for two things at 19:05 UTC.
+
+**1. Test bots.** The route controller now holds its fight through a Vanish. While any member
+is invisible, and for up to 6 s after the last fight tick, it keeps fighting the wounded enemies
+within 12 tiles. This changes results only for builds that turn invisible.
+
+**2. Candidate `--regen-after-hurt` (off by default).** An ordinary monster that has lost every
+target heals only once it has gone `REGEN_AFTER_HURT_SECS` (8 s) without losing health (new
+`Monster::hurt_at`). Live, it starts healing 10% a second at once. Bosses keep `BOSS_CALM_SECS`.
+Test: `forms.rs::regen_after_hurt_waits_before_an_ordinary_monster_heals`.
+
+Results in Crownless Keep and Convergence, 6 worlds each (12 runs per cell), off → on:
+
+| Build | Party | Cleared | Party damage a minute |
+|---|---|---|---|
+| Rogue damage (Vanish) | alone | 7 → 9 | 31k → 55k |
+| Rogue damage (Vanish) | four of it | 9 → 12 | 110k → 204k |
+| Rogue shadow (Vanish) | alone | 6 → 9 | - |
+| Rogue shadow (Vanish) | four of it | 10 → 12 | 146k → 206k |
+| Witch decoy (Mirror Step, unseen) | alone | 7 → 10 | - |
+| Witch decoy (Mirror Step, unseen) | four of it | 10 → 12 | 143k → 203k |
+| Witch flyer (Flight, no invisibility; control) | any | unchanged | unchanged |
+| All builds | with Knight, Priest and Archer | 10-12 → 10-12 | within 5% |
+
+In the mixed party, enemies switch to the visible members, so nothing heals.
+
+**Reading.** Live, a Vanish or Mirror Step lets ordinary enemies heal while the user hides. That
+undoes a solo player's or an all-stealth group's damage: firing time falls to 26-40% and
+falling back rises to 13-25% of the time. With the candidate on, the same builds fire 48-56%
+of the time, and the escape still works because the enemies still lose them. It fixes a real
+defect, not a balance number, and it is off until review.

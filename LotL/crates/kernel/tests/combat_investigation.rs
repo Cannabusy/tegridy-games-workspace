@@ -258,6 +258,14 @@ fn hero(w: &mut World, k: &Kit, seed: u64, at: V2) -> u32 {
     for &(i, v) in &k.tune {
         if i == BEAR_DAZE {
             w.econ_cfg.bear_daze = v != 0;
+        } else if i == INSPIRED_FLAG {
+            w.econ_cfg.inspired_dmg = v != 0;
+        } else if i == WOLF_C_FLAG {
+            w.econ_cfg.druid_wolf_c = v != 0;
+        } else if i == BEAR_C_FLAG {
+            w.econ_cfg.druid_bear_c = v != 0;
+        } else if i == REGEN_FLAG {
+            w.econ_cfg.regen_after_hurt = v != 0;
         } else {
             w.tune.set(i, v);
         }
@@ -1902,6 +1910,22 @@ struct EncRun {
     /// Damage each member dealt to monsters (from `World::dealt`; misses the damage of the
     /// tick a monster dies in, about one hit per kill).
     member_dealt: Vec<i64>,
+    /// Ticks the first three members spent under each status, ticks enemies that had a target
+    /// spent under each status, and health the first three regained (all sources).
+    mate_status: Vec<u64>,
+    foe_status: Vec<u64>,
+    mate_healed: i64,
+    /// Member 0: ticks alive, in a form, and with under 35 mana (a form costs 35).
+    first_alive_ticks: u64,
+    first_form_ticks: u64,
+    first_low_mp_ticks: u64,
+    /// Ticks each member was alive and pressing fire, and the route controller's fight,
+    /// fall-back and between-fights ticks.
+    member_fire: Vec<u64>,
+    member_alive: Vec<u64>,
+    route_fight: u64,
+    route_retreat: u64,
+    route_between: u64,
     /// Second the boss first took a target.
     boss_engage_s: Option<u32>,
 }
@@ -1992,6 +2016,14 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
     for &(i, v) in knobs.iter().chain(kits.iter().flat_map(|k| k.tune.iter())) {
         if i == BEAR_DAZE {
             h.world.econ_cfg.bear_daze = v != 0;
+        } else if i == INSPIRED_FLAG {
+            h.world.econ_cfg.inspired_dmg = v != 0;
+        } else if i == WOLF_C_FLAG {
+            h.world.econ_cfg.druid_wolf_c = v != 0;
+        } else if i == BEAR_C_FLAG {
+            h.world.econ_cfg.druid_bear_c = v != 0;
+        } else if i == REGEN_FLAG {
+            h.world.econ_cfg.regen_after_hurt = v != 0;
         } else {
             h.world.tune.set(i, v);
         }
@@ -2027,6 +2059,7 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
     let inside = |h: &Harness| ids.iter().filter(|&&i| h.world.chars[i].online && h.world.chars[i].alive() && h.world.terrain.pocket_at(h.world.chars[i].pos) == Some(slot)).count();
     let mut r = EncRun { trash: (boss - inst.first as usize) as u32, ..Default::default() };
     let mut dealt_prev: std::collections::HashMap<(u32, u32), i32> = std::collections::HashMap::new();
+    let mut mate_hp_prev = [0i32; 3];
     let mut low = boss_max;
     let mut t = 0u32;
     let mut spent = 0u32;
@@ -2034,6 +2067,20 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
     while t < limit_s * TICK_HZ && h.world.monsters[boss].respawn_at == 0 && h.world.instances[slot].open && (t < 60 || inside(&h) > 0) {
         if route {
             plan.tick(&mut h.world, &ids, slot, inst.first as usize, boss, &dodge_sk.unwrap_or(HUMANLIKE), t);
+            if r.member_fire.len() < ids.len() {
+                r.member_fire.resize(ids.len(), 0);
+                r.member_alive.resize(ids.len(), 0);
+            }
+            for (k, &i) in ids.iter().enumerate() {
+                let c = &h.world.chars[i];
+                if c.alive() {
+                    r.member_alive[k] += 1;
+                    if c.input.fire {
+                        r.member_fire[k] += 1;
+                    }
+                }
+            }
+            (r.route_fight, r.route_retreat, r.route_between) = (plan.fight_ticks, plan.retreat_ticks, plan.between_ticks);
         } else if let Some(sk) = dodge_sk {
             let tr = tracks(&h.world, entrance, tiles(400), &sk);
             for &i in &ids {
@@ -2076,6 +2123,49 @@ fn enc_run_full(content: &Arc<Content>, dungeon: &str, classes: &[u8], level: u1
                 }
             }
             dealt_prev = now_book;
+        }
+        if r.mate_status.is_empty() {
+            r.mate_status = vec![0; 64];
+            r.foe_status = vec![0; 64];
+        }
+        {
+            let c = &w.chars[ids[0]];
+            if c.alive() {
+                r.first_alive_ticks += 1;
+                if c.form != 0 {
+                    r.first_form_ticks += 1;
+                }
+                if c.mp < 35 {
+                    r.first_low_mp_ticks += 1;
+                }
+            }
+        }
+        for (k, &i) in ids.iter().enumerate().take(3) {
+            let c = &w.chars[i];
+            if !c.alive() {
+                continue;
+            }
+            let mk = c.smask();
+            for b in 0..64 {
+                if status::has(mk, b as u8) {
+                    r.mate_status[b] += 1;
+                }
+            }
+            if c.hp > mate_hp_prev[k] && mate_hp_prev[k] > 0 {
+                r.mate_healed += (c.hp - mate_hp_prev[k]) as i64;
+            }
+            mate_hp_prev[k] = c.hp;
+        }
+        for m in w.monsters.iter() {
+            if m.respawn_at != 0 || m.hp <= 0 || m.target == u32::MAX {
+                continue;
+            }
+            let mk = status::mask(&m.status);
+            for b in 0..64 {
+                if status::has(mk, b as u8) {
+                    r.foe_status[b] += 1;
+                }
+            }
         }
         if r.member_aggro.len() < ids.len() {
             r.member_aggro.resize(ids.len(), 0);
@@ -2877,11 +2967,17 @@ struct Route {
     /// Walking distance (tiles, 4-way) to a goal tile over the whole dungeon, by goal tile:
     /// the long way round that `Nav`'s 56-tile window cannot see.
     fields: BTreeMap<(i32, i32), Vec<u32>>,
+    /// Ticks spent fighting, of those falling back, and between fights (diagnostics).
+    fight_ticks: u64,
+    retreat_ticks: u64,
+    between_ticks: u64,
+    /// The last tick the party was fighting (to hold a fight through a Vanish).
+    last_fight: u32,
 }
 
 impl Route {
     fn new(entrance: V2) -> Route {
-        Route { leg: Leg::Regroup, since: 0, trail: vec![entrance], target: None, target_since: 0, skipped: Vec::new(), pull_at: None, fallback: entrance, retreat_until: 0, fields: BTreeMap::new() }
+        Route { leg: Leg::Regroup, since: 0, trail: vec![entrance], target: None, target_since: 0, skipped: Vec::new(), pull_at: None, fallback: entrance, retreat_until: 0, fields: BTreeMap::new(), fight_ticks: 0, retreat_ticks: 0, between_ticks: 0, last_fight: 0 }
     }
 
     /// Which way to walk from `from` to `to` anywhere in pocket `slot`: straight when open,
@@ -2969,7 +3065,17 @@ impl Route {
         let spread = alive.iter().map(|&i| pos(w, i).dist2(centre)).max().unwrap_or(0);
         let tr = tracks(w, centre, (spread as f64).sqrt() as Fx + tiles(12), sk);
         let lives = |w: &World, m: usize| w.monsters[m].respawn_at == 0 && w.monsters[m].hp > 0;
-        let engaged: Vec<usize> = (first..=boss).filter(|&m| lives(w, m) && alive.contains(&w.monsters[m].target)).collect();
+        let mut engaged: Vec<usize> = (first..=boss).filter(|&m| lives(w, m) && alive.contains(&w.monsters[m].target)).collect();
+        // Through a Vanish (reviewer, 2026-12-17 19:05 UTC): enemies lose an invisible member, but a player keeps
+        // fighting the ones it was fighting. Hold the fight on the wounded enemies near the
+        // party for a few seconds after the last fight tick while anyone is invisible.
+        let hidden = alive.iter().any(|&i| status::has(w.chars[i as usize].smask(), status::INVISIBLE));
+        if engaged.is_empty() && hidden && t < self.last_fight + secs(6) {
+            engaged = (first..=boss).filter(|&m| lives(w, m) && w.monsters[m].hp < w.monsters[m].max_hp(&content) && w.monsters[m].pos.dist2(centre) < sq(tiles(12))).collect();
+        }
+        if !engaged.is_empty() {
+            self.last_fight = t;
+        }
         // The sturdiest member leads.
         let leader = *alive.iter().max_by_key(|&&i| (w.chars[i as usize].max_hp(), std::cmp::Reverse(i))).unwrap();
         let others = |i: u32| -> Vec<u32> { alive.iter().copied().filter(|&o| o != i).collect() };
@@ -3020,6 +3126,10 @@ impl Route {
                 eprintln!("   focus {:?} chars {:?}", focus, alive.iter().map(|&i| { let c = &w.chars[i as usize]; (c.pos.x >> FX_SHIFT, c.pos.y >> FX_SHIFT, c.input.fire, c.form) }).collect::<Vec<_>>());
             }
             let retreat = !boss_fight && t < self.retreat_until && centre.dist2(self.fallback) > sq(tiles(2));
+            self.fight_ticks += 1;
+            if retreat {
+                self.retreat_ticks += 1;
+            }
             for &i in &alive {
                 if retreat {
                     self.walk(w, slot, i, self.fallback, focus, sk, &tr);
@@ -3038,6 +3148,7 @@ impl Route {
             return;
         }
         self.pull_at = None;
+        self.between_ticks += 1;
         // Between fights.
         let lp = pos(w, leader);
         if self.leg == Leg::Regroup {
@@ -3450,6 +3561,11 @@ fn dr12_build_mobility() {
 
 /// Live tuning knob index the build harness reads as "server `--bear-daze` on" (test only).
 const BEAR_DAZE: usize = usize::MAX;
+/// Pseudo-knobs for the server.args switches `--inspired-dmg`, `--druid-wolf-c`, `--druid-bear-c`.
+const INSPIRED_FLAG: usize = usize::MAX - 1;
+const WOLF_C_FLAG: usize = usize::MAX - 2;
+const BEAR_C_FLAG: usize = usize::MAX - 3;
+const REGEN_FLAG: usize = usize::MAX - 4;
 
 /// DR-12 / CLASS-004 second pass (REV-076): distinct builds for the classes whose damage and set
 /// builds play alike (Rogue, Witch, Knight), the Druid's builds from existing items with the live
@@ -3834,4 +3950,540 @@ fn dr12_individual() {
     }
     write_csv("dr12_individual.csv", "class,build,solo_witchmire,solo_broken_vow,solo_dead_observatory,solo_crownless_keep,solo_convergence,solo_deaths_per_run,group_damage_dealt_share_pct,group_damage_taken_share_pct,group_party_deaths_per_run", &rows);
     println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// The 73 builds of `dr12_group_utility`, in the same order (damage, class set, designed third
+/// per class, then `extra_builds`).
+fn all_builds(content: &Arc<Content>) -> Vec<Kit> {
+    let mut kits: Vec<Kit> = Vec::new();
+    for c in only_classes() {
+        let mut sharp = Kit::tiered(c, item::MAX_TIER, true);
+        sharp.equip[3] = item::ring(ATT as u8, item::RING_MAX_TIER);
+        sharp.label = "damage: T10, attack ring".into();
+        kits.push(sharp);
+        if let Some(mut set) = Kit::set(content, c, true) {
+            set.label = "class set".into();
+            kits.push(set);
+        }
+        kits.push(designed_kit(content, c));
+    }
+    kits.extend(extra_builds(content));
+    kits
+}
+
+/// DR-12 / CLASS-004 (REV-084): group support beyond damage. Each build joins Knight, Priest
+/// and Archer in the four end dungeons (5 worlds each; the three alone are the baseline). Per
+/// build, against the baseline: health the three mates regain a minute (healing of every kind;
+/// the difference is the build's healing, leech and sustain), the share of the mates' time
+/// under each buff, and the statuses on enemies that are fighting (control and debuff uptime).
+/// Writes `dr12_group_support.csv`.
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_group_support -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn dr12_group_support() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let mut kits: Vec<Option<Kit>> = vec![None];
+    kits.extend(all_builds(&content).into_iter().map(Some));
+    let mut dungeons = vec!["convergence"];
+    dungeons.extend(END_DUNGEONS);
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..dungeons.len() {
+            for salt in 0..5u64 {
+                jobs.push((ki, di, salt));
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, di, salt) = jobs[j];
+        let mut party = mates.clone();
+        if let Some(k) = &kits[ki] {
+            party.push(k.clone());
+        }
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, dungeons[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &party)
+    });
+    struct S {
+        healed: f64,
+        buff: Vec<f64>,
+        foe: Vec<f64>,
+        control: f64,
+    }
+    let buffs = [status::ARMORED, status::BERSERK, status::DAMAGING, status::ENERGIZED, status::HEALING, status::SPEEDY, status::INSPIRED, status::INVINCIBLE, status::WARDED];
+    let stat = |ki: usize| -> S {
+        let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki).map(|(_, r)| r).collect();
+        let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+        let ticks: u64 = rs.iter().map(|r| r.ticks.max(1)).sum();
+        let engaged: u64 = rs.iter().map(|r| r.engaged_ticks).sum::<u64>().max(1);
+        let sum = |f: &dyn Fn(&EncRun) -> &Vec<u64>, b: usize| rs.iter().map(|r| f(r).get(b).copied().unwrap_or(0)).sum::<u64>() as f64;
+        let buff: Vec<f64> = (0..64).map(|b| 100.0 * sum(&|r| &r.mate_status, b) / (3 * ticks) as f64).collect();
+        let foe: Vec<f64> = (0..64).map(|b| 100.0 * sum(&|r| &r.foe_status, b) / engaged as f64).collect();
+        let control = (8..status::COUNT).filter(|&b| b != status::INVISIBLE as usize && b != status::INVULNERABLE as usize && b != status::WARDED as usize).map(|b| foe[b]).sum::<f64>();
+        S { healed: rs.iter().map(|r| r.mate_healed).sum::<i64>() as f64 * 60.0 / secs as f64, buff, foe, control }
+    };
+    let base = stat(0);
+    let name = |b: usize| if b < status::COUNT { status::NAMES[b] } else { "?" };
+    println!("\nBaseline (Knight, Priest, Archer alone): mates regain {:.0} a minute; enemy statuses (per 100 enemy-seconds) {:.0}; mates' buffs: {}", base.healed, base.control, buffs.iter().map(|&b| format!("{} {:.0}%", name(b as usize), base.buff[b as usize])).collect::<Vec<_>>().join(", "));
+    println!("\n| Class | Build | Mates' healing a minute vs alone | Buffs on mates added (share of their time) | Enemy statuses per 100 enemy-seconds vs alone | Statuses added on enemies |\n|---|---|---:|---|---:|---|");
+    let mut rows = Vec::new();
+    for ki in 1..kits.len() {
+        let k = kits[ki].as_ref().unwrap();
+        let x = stat(ki);
+        let mut bd: Vec<(f64, usize)> = buffs.iter().map(|&b| (x.buff[b as usize] - base.buff[b as usize], b as usize)).filter(|d| d.0 >= 3.0).collect();
+        bd.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        let mut fd: Vec<(f64, usize)> = (8..status::COUNT).filter(|&b| b != status::INVULNERABLE as usize && b != status::INVISIBLE as usize).map(|b| (x.foe[b] - base.foe[b], b)).filter(|d| d.0 >= 3.0).collect();
+        fd.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        let fmt = |v: &[(f64, usize)]| if v.is_empty() { "-".to_string() } else { v.iter().take(3).map(|(d, b)| format!("{} +{:.0}", name(*b), d)).collect::<Vec<_>>().join(", ") };
+        println!("| {} | {} | {:+.0} | {} | {:+.0} | {} |", class(k.class).name, k.label, x.healed - base.healed, fmt(&bd), x.control - base.control, fmt(&fd));
+        rows.push(format!("{},{},{:.0},{},{:.1},{}", q(class(k.class).name), q(&k.label), x.healed - base.healed, q(&fmt(&bd)), x.control - base.control, q(&fmt(&fd))));
+    }
+    write_csv("dr12_group_support.csv", "class,build,mates_healing_per_min_vs_alone,buffs_added_pct_points,enemy_status_per_100s_vs_alone,enemy_statuses_added", &rows);
+    println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 (REV-084): enemy health grows +`PARTY_HP_PCT`% for each member past the first. How
+/// does difficulty move with party size? Four builds (one of each kind: Rogue damage, Wizard
+/// damage, Knight rallier, Bard war drummer) as 1, 2, 3 and 4 of the same build, in Crownless
+/// Keep (D13) and Convergence (D20), 10 worlds each: clears, median clear seconds, deaths a run
+/// and party damage dealt a minute per member. Writes `dr12_party_size.csv`.
+#[test]
+#[ignore]
+fn dr12_party_size() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let all = all_builds(&content);
+    let pick = |c: u8, l: &str| all.iter().find(|k| k.class == c && k.label.starts_with(l)).unwrap().clone();
+    let kits = vec![pick(ROGUE, "damage"), pick(WIZARD, "damage"), pick(KNIGHT, "rallier"), pick(BARD, "war drummer")];
+    let dungeons = ["crownless-keep", "convergence"];
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for n in 1..=4usize {
+            for di in 0..dungeons.len() {
+                for salt in 0..10u64 {
+                    jobs.push((ki, n, di, salt));
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, n, di, salt) = jobs[j];
+        let party: Vec<Kit> = (0..n).map(|_| kits[ki].clone()).collect();
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, dungeons[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &party)
+    });
+    println!("\n| Build | Dungeon | Party | Cleared /10 | Median clear s | Deaths/run | Damage dealt a minute per member | Damage taken a minute per member |\n|---|---|---:|---|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..dungeons.len() {
+            for n in 1..=4usize {
+                let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == n && j.2 == di).map(|(_, r)| r).collect();
+                let mut cs: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+                cs.sort();
+                let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+                let dealt = rs.iter().map(|r| r.member_dealt.iter().sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64 / n as f64;
+                let taken = rs.iter().map(|r| r.member_taken.iter().sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64 / n as f64;
+                let deaths = rs.iter().map(|r| r.deaths).sum::<u32>() as f64 / rs.len() as f64;
+                let label = format!("{} {}", class(kits[ki].class).name, kits[ki].label.split(':').next().unwrap());
+                println!("| {} | {} | {} | {}/{} | {} | {:.2} | {:.0} | {:.0} |", label, dungeons[di], n, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), deaths, dealt, taken);
+                rows.push(format!("{},{},{},{},{},{},{:.2},{:.0},{:.0}", q(&label), dungeons[di], n, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), deaths, dealt, taken));
+            }
+        }
+    }
+    write_csv("dr12_party_size.csv", "build,dungeon,party_size,cleared,runs,median_clear_s,deaths_per_run,damage_dealt_per_min_per_member,damage_taken_per_min_per_member", &rows);
+    println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 (REV-084): the `inspired_dmg` candidate (Inspired also raises weapon damage) as one
+/// option for Austin. Bard war drummer and Bard damage build, solo (Crownless Keep, Convergence)
+/// and with Knight, Priest and Archer (four end dungeons), 10 worlds each, at 0 (live), 10 and
+/// 20%. Party damage a minute, the Bard's own share, clears and median clear seconds.
+/// Writes `dr12_inspired.csv`.
+#[test]
+#[ignore]
+fn dr12_inspired() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let all = all_builds(&content);
+    let pick = |l: &str| all.iter().find(|k| k.class == BARD && k.label.starts_with(l)).unwrap().clone();
+    let kits = vec![pick("war drummer"), pick("damage")];
+    let levels = [0i32, 10, 20];
+    let solo_d = ["crownless-keep", "convergence"];
+    let mut group_d = vec!["convergence"];
+    group_d.extend(END_DUNGEONS);
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for li in 0..levels.len() {
+            for (solo, n) in [(true, solo_d.len()), (false, group_d.len())] {
+                for di in 0..n {
+                    for salt in 0..10u64 {
+                        jobs.push((ki, li, solo, di, salt));
+                    }
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, li, solo, di, salt) = jobs[j];
+        let mut party = if solo { Vec::new() } else { mates.clone() };
+        party.push(kits[ki].clone());
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        let d = if solo { solo_d[di] } else { group_d[di] };
+        enc_run_full(&content, d, &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[(lw_shared::tune::INSPIRED_DMG, levels[li])], &party)
+    });
+    println!("\n| Build | inspired_dmg | Solo clears /20 | Solo median s | Group clears /40 | Group median s | Party damage a minute | Bard's share | Mates' damage a minute |\n|---|---:|---|---:|---|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    for ki in 0..kits.len() {
+        for li in 0..levels.len() {
+            let get = |solo: bool| -> Vec<&EncRun> { jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == li && j.2 == solo).map(|(_, r)| r).collect() };
+            let med = |rs: &[&EncRun]| { let mut c: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect(); c.sort(); (c.len(), c.get(c.len() / 2).copied().unwrap_or(0)) };
+            let (s, g) = (get(true), get(false));
+            let (sc, sm) = med(&s);
+            let (gc, gm) = med(&g);
+            let secs: u32 = g.iter().map(|r| r.secs.max(1)).sum();
+            let party = g.iter().map(|r| r.member_dealt.iter().sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64;
+            let bard = g.iter().map(|r| r.member_dealt.get(3).copied().unwrap_or(0)).sum::<i64>() as f64 * 60.0 / secs as f64;
+            println!("| {} | {}% | {}/{} | {} | {}/{} | {} | {:.0} | {:.0}% | {:.0} |", kits[ki].label.split(':').next().unwrap(), levels[li], sc, s.len(), sm, gc, g.len(), gm, party, 100.0 * bard / party.max(1.0), party - bard);
+            rows.push(format!("{},{},{},{},{},{},{},{},{:.0},{:.1},{:.0}", q(kits[ki].label.split(':').next().unwrap()), levels[li], sc, s.len(), sm, gc, g.len(), gm, party, 100.0 * bard / party.max(1.0), party - bard));
+        }
+    }
+    write_csv("dr12_inspired.csv", "build,inspired_dmg_pct,solo_cleared,solo_runs,solo_median_s,group_cleared,group_runs,group_median_s,party_damage_per_min,bard_share_pct,mates_damage_per_min", &rows);
+    println!("{} runs, {:.0} s", jobs.len(), t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 / CLASS-002 (Austin 2026-12-17 18:12; reviewer's list): the checks before
+/// `--inspired-dmg` goes live, off (live) against on. Every Bard ability style at Goblin Warren
+/// (T3, level 7), The Broken Vow (D9, T7, level 14), Broken Hour (D16) and Convergence (D20):
+/// - the Bard's own damage a second on one dummy, 120 s (ability on);
+/// - solo dungeons at each stage (Wolf Den, Witchmire, Crownless Keep; 10 worlds);
+/// - endgame parties in the four end dungeons (10 worlds): the three alone, with a Wizard (no
+///   Bard), with a Ballad Bard, with two and with four Ballad Bards (stacking), and with a War
+///   Song Bard: party damage a minute, the Bards' and the others' part.
+/// Writes `dr12_bard_inspired.csv`.
+#[test]
+#[ignore]
+fn dr12_bard_inspired() {
+    let t0 = std::time::Instant::now();
+    let (content, small, _) = inv_content();
+    let levels = [0i32, 1];
+    let stages: [(u8, u16, &str); 4] = [(3, 7, "goblin-warren"), (7, 14, "the-broken-vow"), (item::MAX_TIER, MAX_LEVEL, "broken-hour"), (item::MAX_TIER, MAX_LEVEL, "convergence")];
+    let kit = |style: u8, si: usize, li: usize| -> Kit {
+        let (t, lv, _) = stages[si];
+        let mut k = Kit::tiered(BARD, t, true).style(style);
+        k.level = lv;
+        k.tune = vec![(INSPIRED_FLAG, levels[li])];
+        k
+    };
+    let style_name = ["Ballad (Inspired)", "Song of Vigor", "War Song", "Discord"];
+    // 1. Own damage on a dummy.
+    let mut dj = Vec::new();
+    for st in 0..4u8 {
+        for si in 0..stages.len() {
+            for li in 0..levels.len() {
+                dj.push((st, si, li));
+            }
+        }
+    }
+    let one = [(25, 0)];
+    let dres = par(dj.len(), |j| {
+        let (st, si, li) = dj[j];
+        dummy_run(&content, small, &kit(st, si, li), &one, 120, true, false).total
+    });
+    // 2. Solo dungeons.
+    let mut sj = Vec::new();
+    for st in 0..4u8 {
+        for si in 0..stages.len() {
+            for li in 0..2usize {
+                for salt in 0..10u64 {
+                    sj.push((st, si, li, salt));
+                }
+            }
+        }
+    }
+    let sres = par(sj.len(), |j| {
+        let (st, si, li, salt) = sj[j];
+        let (t, lv, d) = stages[si];
+        enc_run_full(&content, d, &[BARD], lv, t, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &[kit(st, si, li)])
+    });
+    // 3. Groups (endgame): (label, party builder).
+    let mates = |cs: &[u8]| -> Vec<Kit> { cs.iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect() };
+    let mut groups: Vec<(String, usize, Vec<Kit>)> = Vec::new();
+    groups.push(("Knight, Priest, Archer (no fourth)".into(), 0, mates(&[KNIGHT, PRIEST_CLASS, ARCHER])));
+    let mut wz = mates(&[KNIGHT, PRIEST_CLASS, ARCHER]);
+    let mut w = Kit::tiered(WIZARD, item::MAX_TIER, true);
+    w.equip[3] = item::ring(ATT as u8, item::RING_MAX_TIER);
+    wz.push(w);
+    groups.push(("Knight, Priest, Archer + Wizard damage (no Bard)".into(), 0, wz));
+    for li in 0..2 {
+        let on = if li == 1 { "on" } else { "off" };
+        let mut p = mates(&[KNIGHT, PRIEST_CLASS, ARCHER]);
+        p.push(kit(0, 2, li));
+        groups.push((format!("Knight, Priest, Archer + Ballad Bard, {on}"), li, p));
+        let mut p2 = mates(&[KNIGHT, PRIEST_CLASS]);
+        p2.push(kit(0, 2, li));
+        p2.push(kit(0, 2, li));
+        groups.push((format!("Knight, Priest + two Ballad Bards, {on}"), li, p2));
+        groups.push((format!("Four Ballad Bards, {on}"), li, (0..4).map(|_| kit(0, 2, li)).collect()));
+        let mut p3 = mates(&[KNIGHT, PRIEST_CLASS, ARCHER]);
+        p3.push(kit(2, 2, li));
+        groups.push((format!("Knight, Priest, Archer + War Song Bard, {on}"), li, p3));
+    }
+    let mut gd = vec!["convergence"];
+    gd.extend(END_DUNGEONS);
+    let mut gj = Vec::new();
+    for gi in 0..groups.len() {
+        for di in 0..gd.len() {
+            for salt in 0..10u64 {
+                gj.push((gi, di, salt));
+            }
+        }
+    }
+    let gres = par(gj.len(), |j| {
+        let (gi, di, salt) = gj[j];
+        let p = &groups[gi].2;
+        let classes: Vec<u8> = p.iter().map(|k| k.class).collect();
+        enc_run_full(&content, gd[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], p)
+    });
+    let mut rows = Vec::new();
+    println!("\n### Bard's own damage a second, one dummy, 120 s\n\n| Style | Stage | off (live) | --inspired-dmg |\n|---|---|---:|---:|");
+    for st in 0..4u8 {
+        for si in 0..stages.len() {
+            let v: Vec<f64> = (0..2).map(|li| dres[dj.iter().position(|&x| x == (st, si, li)).unwrap()]).collect();
+            println!("| {} | {} | {:.0} | {:.0} |", style_name[st as usize], stages[si].2, v[0], v[1]);
+            rows.push(format!("dummy,{},{},{:.0},{:.0},", q(style_name[st as usize]), stages[si].2, v[0], v[1]));
+        }
+    }
+    println!("\n### Bard solo, 10 worlds\n\n| Style | Stage dungeon | off: cleared, median s, deaths/run | on: cleared, median s, deaths/run |\n|---|---|---|---|");
+    for st in 0..4u8 {
+        for si in 0..stages.len() {
+            let cell = |li: usize| {
+                let rs: Vec<&EncRun> = sj.iter().zip(&sres).filter(|(j, _)| j.0 == st && j.1 == si && j.2 == li).map(|(_, r)| r).collect();
+                let mut c: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+                c.sort();
+                format!("{}/{}, {} s, {:.2}", c.len(), rs.len(), c.get(c.len() / 2).copied().unwrap_or(0), rs.iter().map(|r| r.deaths).sum::<u32>() as f64 / rs.len() as f64)
+            };
+            let (a, b) = (cell(0), cell(1));
+            println!("| {} | {} | {} | {} |", style_name[st as usize], stages[si].2, a, b);
+            rows.push(format!("solo,{},{},{},{}", q(style_name[st as usize]), stages[si].2, q(&a), q(&b)));
+        }
+    }
+    println!("\n### Endgame groups, four end dungeons, 10 worlds each\n\n| Party | Cleared /40 | Median s | Party damage a minute | Bards' part | Others' part |\n|---|---|---:|---:|---:|---:|");
+    for (gi, (label, _, p)) in groups.iter().enumerate() {
+        let rs: Vec<&EncRun> = gj.iter().zip(&gres).filter(|(j, _)| j.0 == gi).map(|(_, r)| r).collect();
+        let mut c: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+        c.sort();
+        let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+        let per = |f: &dyn Fn(usize) -> bool| rs.iter().map(|r| r.member_dealt.iter().enumerate().filter(|(k, _)| f(*k)).map(|(_, v)| *v).sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64;
+        let bard = per(&|k| p[k].class == BARD);
+        let other = per(&|k| p[k].class != BARD);
+        println!("| {} | {}/{} | {} | {:.0} | {:.0} | {:.0} |", label, c.len(), rs.len(), c.get(c.len() / 2).copied().unwrap_or(0), bard + other, bard, other);
+        rows.push(format!("group,{},{},{},{:.0},{:.0},{:.0}", q(label), c.len(), c.get(c.len() / 2).copied().unwrap_or(0), bard + other, bard, other));
+    }
+    write_csv("dr12_bard_inspired.csv", "part,a,b,c,d,e,f", &rows);
+    println!("{} s", t0.elapsed().as_secs_f64() as u32);
+}
+
+/// DR-12 (Austin 2026-12-17 18:12): why the Druid's Wolf and Bear fall off from danger 12.
+/// Solo, T10 level 20, 10 worlds each in The Broken Vow (D9, where they still clear), Dead
+/// Observatory (D12) and Crownless Keep (D13). Variants: Wolf (damage build), Bear guard with
+/// live Daze, the same two under the `druid_forms_c` candidate rows (`wolf-c`, `bear-c`), and
+/// Hawk caster as the ranged reference. Per variant: clears, deaths, damage dealt and taken a
+/// minute, the share of damage taken from point-blank bullets (under 0.2 s old: melee
+/// exposure), form uptime, time short of mana for a form, potions, and what kills it.
+/// One-dummy damage a second in and out of form shows damage scaling. Writes `dr12_druid_diag.csv`.
+#[test]
+#[ignore]
+fn dr12_druid_diag() {
+    let t0 = std::time::Instant::now();
+    let (content, small, _) = inv_content();
+    let all = all_builds(&content);
+    let pick = |l: &str| all.iter().find(|k| k.class == DRUID && k.label.starts_with(l)).unwrap().clone();
+    let wolf = pick("damage");
+    let bear = pick("bear guard");
+    let hawk = pick("hawk caster");
+    let with = |k: &Kit, tune: (usize, i32), label: &str| { let mut k = k.clone(); k.tune.retain(|t| t.0 != BEAR_DAZE); k.tune.push(tune); k.label = label.into(); k };
+    let kits = vec![
+        { let mut k = wolf.clone(); k.label = "Wolf (live)".into(); k },
+        with(&wolf, (lw_shared::tune::DRUID_FORMS_C, 1), "Wolf, druid_forms_c 1 (wolf-c)"),
+        { let mut k = bear.clone(); k.label = "Bear guard, live Daze".into(); k },
+        with(&bear, (lw_shared::tune::DRUID_FORMS_C, 1), "Bear guard, druid_forms_c 1 (bear-c)"),
+        { let mut k = hawk.clone(); k.label = "Hawk caster (reference)".into(); k },
+    ];
+    let dungeons = ["the-broken-vow", "dead-observatory", "crownless-keep"];
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..dungeons.len() {
+            for salt in 0..10u64 {
+                jobs.push((ki, di, salt));
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, di, salt) = jobs[j];
+        enc_run_full(&content, dungeons[di], &[DRUID], MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &[kits[ki].clone()])
+    });
+    let one = [(25, 0)];
+    let dps = par(kits.len() * 2, |j| dummy_run(&content, small, &kits[j / 2], &one, 60, j % 2 == 0, false).total);
+    println!("\n| Variant | Dungeon | Cleared /10 | Deaths/run | Dealt a minute | Taken a minute | Point-blank share of damage taken | Form uptime | Short of mana | Potions/run | Top killing blows |\n|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|");
+    let mut rows = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..dungeons.len() {
+            let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == di).map(|(_, r)| r).collect();
+            let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+            let cleared = rs.iter().filter(|r| r.cleared).count();
+            let deaths = rs.iter().map(|r| r.deaths).sum::<u32>() as f64 / rs.len() as f64;
+            let dealt = rs.iter().map(|r| r.member_dealt.first().copied().unwrap_or(0)).sum::<i64>() as f64 * 60.0 / secs as f64;
+            let taken = rs.iter().map(|r| r.member_taken.first().copied().unwrap_or(0)).sum::<i64>() as f64 * 60.0 / secs as f64;
+            let quick = 100.0 * rs.iter().map(|r| r.quick).sum::<i64>() as f64 / rs.iter().map(|r| r.total).sum::<i64>().max(1) as f64;
+            let alive = rs.iter().map(|r| r.first_alive_ticks).sum::<u64>().max(1) as f64;
+            let form = 100.0 * rs.iter().map(|r| r.first_form_ticks).sum::<u64>() as f64 / alive;
+            let low = 100.0 * rs.iter().map(|r| r.first_low_mp_ticks).sum::<u64>() as f64 / alive;
+            let pots = rs.iter().map(|r| r.potions).sum::<u32>() as f64 / rs.len() as f64;
+            let mut killers: BTreeMap<String, u32> = BTreeMap::new();
+            for r in &rs {
+                for (a, n) in &r.kill_attack {
+                    *killers.entry(a.clone()).or_default() += n;
+                }
+            }
+            let mut kv: Vec<(String, u32)> = killers.into_iter().collect();
+            kv.sort_by(|a, b| b.1.cmp(&a.1));
+            let top = kv.iter().take(3).map(|(a, n)| format!("{a} x{n}")).collect::<Vec<_>>().join("; ");
+            println!("| {} | {} | {}/{} | {:.2} | {:.0} | {:.0} | {:.0}% | {:.0}% | {:.0}% | {:.1} | {} |", kits[ki].label, dungeons[di], cleared, rs.len(), deaths, dealt, taken, quick, form, low, pots, if top.is_empty() { "-".into() } else { top.clone() });
+            rows.push(format!("{},{},{},{},{:.2},{:.0},{:.0},{:.1},{:.1},{:.1},{:.1},{}", q(&kits[ki].label), dungeons[di], cleared, rs.len(), deaths, dealt, taken, quick, form, low, pots, q(&top)));
+        }
+    }
+    println!("\n| Variant | One dummy DPS, ability on | Ability off (weapon only) |\n|---|---:|---:|");
+    for ki in 0..kits.len() {
+        println!("| {} | {:.0} | {:.0} |", kits[ki].label, dps[ki * 2], dps[ki * 2 + 1]);
+        rows.push(format!("{},dummy,,,,{:.0},{:.0},,,,,", q(&kits[ki].label), dps[ki * 2], dps[ki * 2 + 1]));
+    }
+    write_csv("dr12_druid_diag.csv", "variant,dungeon,cleared,runs,deaths_per_run,dealt_per_min,taken_per_min,point_blank_pct,form_uptime_pct,short_of_mana_pct,potions_per_run,top_killing_blows", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// DR-12 (REV-085): why groups of one melee build lose damage as they grow (four dagger Rogues
+/// clear Convergence 1/10 against 9/10 alone). Rogue damage (dagger), Samurai damage
+/// (Greatsword) and Wizard damage (ranged reference) as 1, 2 and 4 of the same build in
+/// Crownless Keep and Convergence, 6 worlds each: damage a member a minute, the share of the
+/// members' alive time spent firing, the share of damage taken point-blank, and the route
+/// controller's time fighting, falling back and between fights.
+#[test]
+#[ignore]
+fn dr12_melee_spacing() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let all = all_builds(&content);
+    let pick = |c: u8, l: &str| all.iter().find(|k| k.class == c && k.label.starts_with(l)).unwrap().clone();
+    // Rogue damage casts Vanish (style 0); the same build with Ambush (style 1) separates
+    // Vanish from being melee.
+    let mut ambush = pick(ROGUE, "damage").style(1);
+    ambush.label = "damage with Ambush: T10, attack ring".into();
+    let kits = vec![pick(ROGUE, "damage"), ambush, pick(SAMURAI, "damage"), pick(WIZARD, "damage")];
+    let dungeons = ["crownless-keep", "convergence"];
+    let sizes = [1usize, 2, 4];
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for &n in &sizes {
+            for di in 0..dungeons.len() {
+                for salt in 0..6u64 {
+                    jobs.push((ki, n, di, salt));
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, n, di, salt) = jobs[j];
+        let party: Vec<Kit> = (0..n).map(|_| kits[ki].clone()).collect();
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, dungeons[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[], &party)
+    });
+    println!("\n| Build | Dungeon | Party | Cleared | Median s | Dealt a member a minute | Firing (share of alive time) | Point-blank share taken | Fighting | Falling back | Between fights |\n|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    for ki in 0..kits.len() {
+        for di in 0..dungeons.len() {
+            for &n in &sizes {
+                let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == n && j.2 == di).map(|(_, r)| r).collect();
+                let mut cs: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+                cs.sort();
+                let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+                let dealt = rs.iter().map(|r| r.member_dealt.iter().sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64 / n as f64;
+                let fire = 100.0 * rs.iter().map(|r| r.member_fire.iter().sum::<u64>()).sum::<u64>() as f64 / rs.iter().map(|r| r.member_alive.iter().sum::<u64>()).sum::<u64>().max(1) as f64;
+                let quick = 100.0 * rs.iter().map(|r| r.quick).sum::<i64>() as f64 / rs.iter().map(|r| r.total).sum::<i64>().max(1) as f64;
+                let all_t = rs.iter().map(|r| r.route_fight + r.route_between).sum::<u64>().max(1) as f64;
+                let fight = 100.0 * rs.iter().map(|r| r.route_fight).sum::<u64>() as f64 / all_t;
+                let back = 100.0 * rs.iter().map(|r| r.route_retreat).sum::<u64>() as f64 / all_t;
+                let between = 100.0 * rs.iter().map(|r| r.route_between).sum::<u64>() as f64 / all_t;
+                let label = format!("{} {}", class(kits[ki].class).name, kits[ki].label.split(':').next().unwrap());
+                println!("| {} | {} | {} | {}/{} | {} | {:.0} | {:.0}% | {:.0}% | {:.0}% | {:.0}% | {:.0}% |", label, dungeons[di], n, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), dealt, fire, quick, fight, back, between);
+                rows.push(format!("{},{},{},{},{},{},{:.0},{:.1},{:.1},{:.1},{:.1},{:.1}", q(&label), dungeons[di], n, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), dealt, fire, quick, fight, back, between));
+            }
+        }
+    }
+    write_csv("dr12_melee_spacing.csv", "build,dungeon,party,cleared,runs,median_s,dealt_per_member_per_min,firing_pct,point_blank_pct,fighting_pct,falling_back_pct,between_pct", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// DR-12, Vanish regen candidate (reviewer, 2026-12-17 19:05 UTC): invisibility users with the route controller holding its fight
+/// through a Vanish, with `--regen-after-hurt` off (live) and on. Rogue damage (Vanish), Rogue
+/// shadow (Vanish), Witch decoy (Mirror Step, unseen) and Witch flyer (Flight, no
+/// invisibility: control), alone, as four of the build, and with Knight, Priest and Archer, in
+/// Crownless Keep and Convergence, 6 worlds each. Writes `dr12_vanish.csv`.
+#[test]
+#[ignore]
+fn dr12_vanish() {
+    let t0 = std::time::Instant::now();
+    let (content, _, _) = inv_content();
+    let all = all_builds(&content);
+    let pick = |c: u8, l: &str| all.iter().find(|k| k.class == c && k.label.starts_with(l)).unwrap().clone();
+    let kits = vec![pick(ROGUE, "damage"), pick(ROGUE, "shadow"), pick(WITCH, "decoy"), pick(WITCH, "flyer")];
+    let dungeons = ["crownless-keep", "convergence"];
+    let mates: Vec<Kit> = [KNIGHT, PRIEST_CLASS, ARCHER].iter().map(|&c| Kit::tiered(c, item::MAX_TIER, false)).collect();
+    // party: 0 alone, 1 four of it, 2 with the three mates
+    let mut jobs = Vec::new();
+    for ki in 0..kits.len() {
+        for on in 0..2i32 {
+            for p in 0..3usize {
+                for di in 0..dungeons.len() {
+                    for salt in 0..6u64 {
+                        jobs.push((ki, on, p, di, salt));
+                    }
+                }
+            }
+        }
+    }
+    let res = par(jobs.len(), |j| {
+        let (ki, on, p, di, salt) = jobs[j];
+        let party: Vec<Kit> = match p {
+            0 => vec![kits[ki].clone()],
+            1 => (0..4).map(|_| kits[ki].clone()).collect(),
+            _ => mates.iter().cloned().chain(std::iter::once(kits[ki].clone())).collect(),
+        };
+        let classes: Vec<u8> = party.iter().map(|k| k.class).collect();
+        enc_run_full(&content, dungeons[di], &classes, MAX_LEVEL, item::MAX_TIER, salt, Some(HUMANLIKE), None, 900, true, &[], &[(REGEN_FLAG, on)], &party)
+    });
+    let pname = ["alone", "four of it", "with Knight, Priest, Archer"];
+    println!("\n| Build | Party | Switch | Cleared /12 | Median s | Party damage a minute | Firing share | Falling back |\n|---|---|---|---|---:|---:|---:|---:|");
+    let mut rows = Vec::new();
+    for ki in 0..kits.len() {
+        for p in 0..3 {
+            for on in 0..2 {
+                let rs: Vec<&EncRun> = jobs.iter().zip(&res).filter(|(j, _)| j.0 == ki && j.1 == on && j.2 == p).map(|(_, r)| r).collect();
+                let mut cs: Vec<u32> = rs.iter().filter(|r| r.cleared).map(|r| r.secs).collect();
+                cs.sort();
+                let secs: u32 = rs.iter().map(|r| r.secs.max(1)).sum();
+                let dealt = rs.iter().map(|r| r.member_dealt.iter().sum::<i64>()).sum::<i64>() as f64 * 60.0 / secs as f64;
+                let fire = 100.0 * rs.iter().map(|r| r.member_fire.iter().sum::<u64>()).sum::<u64>() as f64 / rs.iter().map(|r| r.member_alive.iter().sum::<u64>()).sum::<u64>().max(1) as f64;
+                let all_t = rs.iter().map(|r| r.route_fight + r.route_between).sum::<u64>().max(1) as f64;
+                let back = 100.0 * rs.iter().map(|r| r.route_retreat).sum::<u64>() as f64 / all_t;
+                let sw = if on == 1 { "--regen-after-hurt" } else { "off (live)" };
+                let label = format!("{} {}", class(kits[ki].class).name, kits[ki].label.split(':').next().unwrap());
+                println!("| {} | {} | {} | {}/{} | {} | {:.0} | {:.0}% | {:.0}% |", label, pname[p], sw, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), dealt, fire, back);
+                rows.push(format!("{},{},{},{},{},{},{:.0},{:.1},{:.1}", q(&label), q(pname[p]), sw, cs.len(), rs.len(), cs.get(cs.len() / 2).copied().unwrap_or(0), dealt, fire, back));
+            }
+        }
+    }
+    write_csv("dr12_vanish.csv", "build,party,switch,cleared,runs,median_s,party_damage_per_min,firing_pct,falling_back_pct", &rows);
+    println!("{:.0} s", t0.elapsed().as_secs_f64());
 }

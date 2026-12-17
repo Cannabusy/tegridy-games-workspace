@@ -540,7 +540,7 @@ One system for every transformation: Druid forms, Hexed, later set forms. A row 
 ability), `immune` (status ids), `weapon` (`shot`, `shots`, `spread_deg`: what the attack
 fires instead; damage is still the worn weapon's roll), `inflict` (`status`, `secs`: what that
 own attack inflicts on what it hits, as an ability's on-hit; only the candidate `bear-c` uses
-it, Daze for 1 s, DR-12; and `bear-daze`, the live Bear plus Daze 1 s, which a Druid's Bear Form takes under the server switch `--bear-daze`, CLASS-001) and `hexed` (the one row Hexed uses).
+it, Daze for 1 s, DR-12; and `bear-daze`, the live Bear plus Daze 1 s, which a Druid's Bear Form takes under the server switch `--bear-daze`, CLASS-001; the server switches `--druid-wolf-c` and `--druid-bear-c` give Wolf Form and Bear Form their `-c` rows one at a time, `bear-c` winning over `bear-daze`) and `hexed` (the one row Hexed uses).
 
 A form never changes health, mana, their maximums, cooldowns or equipment, entering or
 leaving. One form at a time. An ability gives one through `Ability.form` (id, tenths of a
@@ -1811,3 +1811,8 @@ both were restored the same hit took 4,991.
 
 Not built: the Stargazer's optional treasure chamber, a counter on screen ("1 of 2"), and
 objectives of other kinds (escort, survive, collect). Not seen in a running game yet.
+
+
+### Inspired weapon damage (`--inspired-dmg`, CLASS-002, off by default)
+
+With the server switch on, an Inspired character's weapon hits 20% harder (`progression::INSPIRED_DMG_PCT`); the dev knob `inspired_dmg` sets any percent when the switch is off. Ballad (the Bard's style 0) is the only source of Inspired, and it reaches everyone within 5 tiles, the Bard included, so it raises party damage too. Inspired is one status bit, so several Bards never stack it; it multiplies with Damaging (1.25 x 1.2 = 1.5 on weapon damage). The Ballad text says shots fly farther "and, if enabled, hit harder" (REV-085). Measurements: [class-builds-dr12-2026-12-16.md](class-builds-dr12-2026-12-16.md), last section.

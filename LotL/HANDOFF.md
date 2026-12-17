@@ -6231,6 +6231,17 @@ Malgrath (stagger, 3 marks). No HP or damage raised; Convergence untouched.
   Open: Druid Wolf (druid_forms_c, waits on Bear Daze feedback), Bard own damage (inspired_dmg,
   Austin), solo Convergence > four of one build (party HP scaling) to look at.
 
+## 2026-12-17 18:12 decisions: Bard Inspired switch, Druid candidates, group support (PC-11, PC-12)
+- New server.args switches, all off by default: `--inspired-dmg` (Inspired weapons +20%,
+  `progression::INSPIRED_DMG_PCT`), `--druid-wolf-c` and `--druid-bear-c` (existing `-c` form
+  rows, one form each). They are in `EconConfig::FLAGS` (now 20) and forwarded to child worlds.
+  No protocol or save change. Tests: forms.rs `druid_wolf_and_bear_switches_pick_only_their_own_rows`,
+  progression `class_candidate_flags_parse_and_are_forwarded`.
+- New measurements (all `--features investigation`): `dr12_bard_inspired`, `dr12_druid_diag`,
+  `dr12_group_support`, `dr12_party_size`; results in the class-builds doc, last section.
+- Open: reviewer to switch on `--inspired-dmg` (and decide the Ballad text). Wolf candidate is
+  recommended; the Bear candidate's damage is an identity call. Look at melee-group spacing
+  (four Rogues fall off with party size).
 ## 2026-12-17: Renegade Keep portal source, Part 2 seen in a client, Demon Pit findings (DUNG-007)
 
 Austin 18:00 UTC "Private Beta Continuation Decisions" §3/§6 (this thread also owns §2, §4, §7).
@@ -6244,3 +6255,9 @@ Austin 18:00 UTC "Private Beta Continuation Decisions" §3/§6 (this thread also
   for the Crypt (sites print at server start); for Riftbloom the shot used a local build with
   the Overgrown key refusal removed (not committed).
 - §6 Demon Pit: investigated, no change; findings and the six experiments in world.md.
+
+- Vanish follow-up (reviewer, 19:05 UTC): the route controller holds its fight through invisibility. New
+  server switch `--regen-after-hurt` (off; `progression::REGEN_AFTER_HURT_SECS` 8, new
+  `Monster::hurt_at`; FLAGS now 21): ordinary monsters heal only 8 s after last hurt. Test
+  forms.rs `regen_after_hurt_waits_before_an_ordinary_monster_heals`; measured in `dr12_vanish`.
+  No protocol or save change (Monster is not saved). It needs a register id from the reviewer.
