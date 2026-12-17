@@ -73,3 +73,10 @@
 # Vanish) heals only after 8 s without being hurt, so invisibility no longer undoes the fight.
 # Bosses keep BOSS_CALM_SECS. Delete the line to turn it off.
 --regen-after-hurt
+#
+# REV-087 (2026-12-17): PC-02 + PC-04 after independent review (Austin 18:00 UTC: "Prepare and
+# independently review the combined reward tables before activation"). Each of the seven rebuilt
+# older dungeons gets its own forge plan (and Wolf Den an early second home of the Wild Hunt
+# armours); Abyss Gate and Halls bosses give one T8 Uncommon/Rare piece per looter, no Legendary
+# or Divine; the throne finale is unchanged. Delete the line to turn it off.
+--older-dungeon-loot
