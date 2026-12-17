@@ -25,6 +25,9 @@ BENCHES = {
     "equipment_measure",    # equipment measurement tables
     "combat_investigation", # DR-12 harness; only built with lw-kernel/investigation (--full)
 }
+# Binaries with wall-clock tests (real sleeps, tick deadlines: claims.rs handover, the client's
+# audio mixer). They run alone after the parallel pool so other binaries can't starve them.
+SERIAL = {("bin", "server"), ("bin", "lotl"), ("bin", "worldd")}
 # Rough seconds on a GitHub runner (run 50084904719), so the longest start first.
 HINT = {"equipment": 113, "kernel": 105, "families": 87, "builds": 61, "stream_b_candidates": 43,
         "encounters": 37, "dungeon_runs": 35, "econ_progression": 24, "unique_utility": 18,
@@ -72,10 +75,14 @@ def main():
         summary = [l for l in p.stdout.splitlines() if l.startswith("test result:")]
         return b, p.returncode, time.time() - s, p.stdout, summary[-1] if summary else "no result line"
 
+    alone = [b for b in todo if (b[1], b[0]) in SERIAL]
+    todo = [b for b in todo if b not in alone]
+
     t1 = time.time()
     failed = []
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for (name, kind, _, _), rc, secs, out, summary in pool.map(run, todo):
+
+    def report(results):
+        for (name, kind, _, _), rc, secs, out, summary in results:
             label = f"{kind}:{name}"
             print(f"{'ok  ' if rc == 0 else 'FAIL'} {secs:6.1f} s  {label:40} {summary}")
             if rc != 0:
@@ -83,6 +90,11 @@ def main():
                 print(f"::group::{label} output")
                 print(out[-20000:])
                 print("::endgroup::")
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        report(pool.map(run, todo))
+    report(map(run, alone))
+    todo += alone
     print(f"ran {len(todo)} binaries in {time.time() - t1:.0f} s with {jobs} at a time")
     doc = subprocess.run(["cargo", "test", "--profile", profile, "--doc", "-q"], cwd=root)
     if doc.returncode != 0:
