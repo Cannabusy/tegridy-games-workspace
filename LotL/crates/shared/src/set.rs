@@ -193,7 +193,7 @@ pub fn effect_lines(d: DefId, device: &dyn Fn(&str) -> String) -> Vec<String> {
 
 /// A set's thresholds as tooltip lines: "2: +4 SPD  +4 DEX".
 pub fn set_lines(set: u16, device: &dyn Fn(&str) -> String) -> Vec<(u8, String)> {
-    all().get(set as usize).map_or(Vec::new(), |s| s.thresholds.iter().map(|t| (t.pieces, t.lines(device).join(", "))).collect())
+    all().get(set as usize).map_or(Vec::new(), |s| s.thresholds.iter().map(|t| (t.pieces, t.lines(device).join(". "))).collect())
 }
 
 /// Which place in a `Bonus::fx` an enchantment effect has, if sets can give it.
