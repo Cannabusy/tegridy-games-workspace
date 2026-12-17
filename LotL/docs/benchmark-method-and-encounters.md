@@ -216,7 +216,7 @@ encounter run 33 s):
 LOTL_BENCH_OUT=/path LOTL_BENCH_PREV=/path/to/earlier/run LOTL_BENCH_THREADS=3 \
   cargo test --release -p lw-kernel --test class_bench class_survival_kills_s53 -- --ignored --nocapture
 LOTL_INV_OUT=/path LOTL_INV_THREADS=3 \
-  cargo test --release -p lw-kernel --test combat_investigation encounters_s53 -- --ignored --nocapture
+  cargo test --release -p lw-kernel --features investigation --test combat_investigation encounters_s53 -- --ignored --nocapture
 ```
 
 `LOTL_ENC_DUNGEON=demon-pit` runs one dungeon. The fast test

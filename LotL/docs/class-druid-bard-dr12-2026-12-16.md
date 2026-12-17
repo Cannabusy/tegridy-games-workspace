@@ -180,7 +180,7 @@ heal on Ballad (an ability-row change), measured the same way.
 From `LotL/` (4 threads; each a few minutes):
 
 ```
-LOTL_INV_OUT=/path LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_druid -- --ignored --nocapture
+LOTL_INV_OUT=/path LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_druid -- --ignored --nocapture
 ... dr12_bard, dr12_song_pairs, dr12_buff_worth
 cargo test --release -p lw-kernel --test equipment_fixes   # the re-hit guard
 ```

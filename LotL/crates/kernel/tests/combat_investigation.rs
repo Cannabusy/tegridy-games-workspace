@@ -24,7 +24,7 @@
 //! docs/combat-investigation.md has the method, the results and what they mean.
 //!
 //! Run any one of them (each prints its tables and stays under ~15 minutes on two cores):
-//! `cargo test --release -p lw-kernel --test combat_investigation <name> -- --ignored --nocapture`
+//! `cargo test --release -p lw-kernel --features investigation --test combat_investigation <name> -- --ignored --nocapture`
 
 use lw_kernel::class::*;
 use lw_kernel::config::*;
@@ -906,7 +906,7 @@ fn the_skilled_controller_dodges() {
 /// Numbers every other run relies on: each class's health, Defence and speed at the endgame
 /// build, the Architect's health and its adds', and each of its attacks' damage per bullet
 /// after a plate, a leather and a robe wearer's Defence.
-/// `cargo test --release -p lw-kernel --test combat_investigation probe -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation probe -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn probe() {
@@ -963,7 +963,7 @@ fn probe() {
 /// The Architect alone: every class, the bench's T10 mid build and the endgame build, the
 /// baseline and skilled controllers (0.2 s reaction, and instant reaction), 5 seeds
 /// (1000-1004), 600 s (the enrage is at 480 s). ~10 minutes on two threads.
-/// `cargo test --release -p lw-kernel --test combat_investigation architect_solo -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation architect_solo -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn architect_solo() {
@@ -1054,7 +1054,7 @@ fn summarize_fights(keys: &[String], res: &[Fight]) {
 /// The Architect against parties of 1, 3 and 5 (the bench's: Knight; + Priest, Archer; + Mage,
 /// Warrior; T10 mid build), in the open, with and without the dungeon's health growth for the
 /// party (`PARTY_HP_PCT`), the baseline and two human-like controllers, 5 seeds, 600 s.
-/// `cargo test --release -p lw-kernel --test combat_investigation architect_party -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation architect_party -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn architect_party() {
@@ -1230,7 +1230,7 @@ fn brain_run_kits(content: &Arc<Content>, kits: &[Kit], dungeon: &str, seed: u64
 /// brain, the bench's seeds, 900 s), instrumented: where the party dies (in the boss hall or
 /// before it), what killed them, whether the boss was ever reached, and its health at the end.
 /// Then the same for the other three end dungeons for comparison.
-/// `cargo test --release -p lw-kernel --test combat_investigation convergence_brain -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation convergence_brain -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn convergence_brain() {
@@ -1240,7 +1240,7 @@ fn convergence_brain() {
 /// The same with the skilled controller's dodge (human-like: 0.27 s reaction, a choice every
 /// 0.1 s, 10% lapses) laid over the resident brain: the brain still walks the dungeon, picks
 /// targets and casts; only a move that predicted bullets would hit is replaced.
-/// `cargo test --release -p lw-kernel --test combat_investigation convergence_brain_dodge -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation convergence_brain_dodge -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn convergence_brain_dodge() {
@@ -1308,7 +1308,7 @@ fn end_dungeons(csv: &str, dodge_sk: Option<Skill>) {
 /// for the party, as in play), the rest of the dungeon put away: four of a class in their
 /// endgame kit, placed 7 tiles from it, with the baseline and two human-like controllers,
 /// 3 seeds, 600 s.
-/// `cargo test --release -p lw-kernel --test combat_investigation architect_arena -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation architect_arena -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn architect_arena() {
@@ -1365,7 +1365,7 @@ fn arena_world(content: &Arc<Content>, party: &[Kit], dungeon: &str, seed: u64) 
 /// The arena fights that ran out of time with the boss behind its anchors: where each anchor
 /// stood, whether it is in a wall, whether a character could see it, and its health, for four
 /// Rogues (human-like, 7-tile back-off) on the arena's seeds.
-/// `cargo test --release -p lw-kernel --test combat_investigation architect_anchors -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation architect_anchors -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn architect_anchors() {
@@ -1530,7 +1530,7 @@ fn cluster_at(gap_x10: i32) -> Vec<(i32, i32)> {
 /// Banish, the Death Knight's and Paladin's weapons with Riftreaver, the Bard's bow by
 /// distance and target size, and area damage by cluster gap with dummies stacked on one spot
 /// (a bullet that pierces should strike each enemy once). About 2 minutes on two threads.
-/// `cargo test --release -p lw-kernel --test combat_investigation class_flags_damage -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation class_flags_damage -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn class_flags_damage() {
@@ -1668,7 +1668,7 @@ fn class_flags_damage() {
 /// What a Bard adds to a party: three players (Knight, Archer, Wizard, T10 mid build) and a
 /// fourth (none, a Bard in each Ballad style, or another damage dealer) against one boss-sized
 /// dummy 4 tiles off, standing, 60 s. The Bard's own damage is measured alone.
-/// `cargo test --release -p lw-kernel --test combat_investigation bard_party -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation bard_party -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn bard_party() {
@@ -1707,7 +1707,7 @@ fn bard_party() {
 /// Summoner in each style, Assassin, Death Knight, Witch and Samurai, and Rogue, Wizard and
 /// Knight for comparison. T10 max build (the class set where it does more single-target
 /// damage, as `architect_solo`), 3 seeds, 600 s. About 10 minutes on two threads.
-/// `cargo test --release -p lw-kernel --test combat_investigation class_bosses -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation class_bosses -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn class_bosses() {
@@ -1780,7 +1780,7 @@ fn class_bosses() {
 /// resident brain, T10 mid build, in each Summon style; with the wisps it keeps up and how
 /// many of them are destroyed. Then the standard Summoner with the skilled dodge laid over
 /// the brain.
-/// `cargo test --release -p lw-kernel --test combat_investigation summoner_dungeons -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation summoner_dungeons -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn summoner_dungeons() {
@@ -1850,7 +1850,7 @@ fn kit_dungeons(content: &Arc<Content>, kits: &[(Kit, Option<Skill>, bool)], csv
 /// (the Bard's bow family) on the same worlds: resident brain, T10 mid build, eight shared
 /// seeds. Shows whether the Druid's forms are what sinks its parties, and how a Bard party
 /// fares in each song.
-/// `cargo test --release -p lw-kernel --test combat_investigation druid_bard_dungeons -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation druid_bard_dungeons -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn druid_bard_dungeons() {
@@ -2162,7 +2162,7 @@ fn top(m: &BTreeMap<String, u32>, n: usize) -> String {
 /// lower danger with and without the human-like dodge (Convergence 13, its neighbour Crownless
 /// Keep's; Demon Pit 4). Writes `encounters_s53.csv` and prints the tables in
 /// docs/benchmark-method-and-encounters.md.
-/// `cargo test --release -p lw-kernel --test combat_investigation encounters_s53 -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation encounters_s53 -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn encounters_s53() {
@@ -2432,7 +2432,7 @@ fn frac(x: (usize, usize, u32)) -> String {
 /// with the melee-form candidate (`druid_forms_c`): reach, speed, Defence, single-target and
 /// five-target damage, form uptime, mana, bosses alone and dungeon parties. T10 mid build for
 /// the dummies and dungeons, the endgame build for the bosses. About 10 minutes on 3 threads.
-/// `cargo test --release -p lw-kernel --test combat_investigation dr12_druid -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_druid -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_druid() {
@@ -2529,7 +2529,7 @@ fn dr12_druid() {
 /// parties of two, four and eight (against the same party with the Bard not casting, and with
 /// an Archer in its place), buff uptime on allies, mana, bosses alone and dungeon parties.
 /// About 8 minutes on 3 threads.
-/// `cargo test --release -p lw-kernel --test combat_investigation dr12_bard -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_bard -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_bard() {
@@ -2605,7 +2605,7 @@ fn dr12_bard() {
 /// with the perfect dodge laid over it. Clears, median clear seconds and deaths, to set the
 /// clears an hour behind the danger 11-20 loot scaling (docs/dungeon-progression-dr12-2026-12-16.md).
 /// About 6 minutes on 3 threads.
-/// `cargo test --release -p lw-kernel --test combat_investigation dr12_dungeons -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_dungeons -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_dungeons() {
@@ -2729,7 +2729,7 @@ fn dr12_song_pairs() {
 /// controls (stun or a status on enemies), bosses alone with the human-like controller, four
 /// of the build through the end dungeons and the build with Knight, Priest and Archer. About
 /// 15 minutes on 4 threads. `LOTL_INV_CLASSES` limits the classes.
-/// `cargo test --release -p lw-kernel --test combat_investigation dr12_builds -- --ignored --nocapture`
+/// `cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_builds -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_builds() {
@@ -3145,7 +3145,7 @@ fn dr12_route_probe() {
 /// the three other danger 16-19 end dungeons with the brain and the route controller
 /// (human-like) as a check that the controller is not just good at Convergence. Writes
 /// `dr12_route.csv`.
-/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_route -- --ignored --nocapture --exact`
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_route -- --ignored --nocapture --exact`
 #[test]
 #[ignore]
 fn dr12_route() {
@@ -3213,7 +3213,7 @@ fn dr12_route() {
 /// Daze off, `status::BOSS_IMMUNE`). Candidate on (`druid_forms_c` 2), four Bear Druids and a
 /// Knight, Priest, Archer and Bear Druid, through the four end dungeons with the route
 /// controller (human-like), 15 worlds each, with and without the Daze. Writes `dr12_bear_daze.csv`.
-/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_bear_daze -- --ignored --nocapture`
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_bear_daze -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_bear_daze() {
@@ -3319,7 +3319,7 @@ fn designed_kit(content: &Content, c: u8) -> Kit {
 /// four end bosses alone (3 seeds, human-like), and the four end dungeons including Convergence
 /// (5 worlds each, 900 s) as four of the build and with Knight, Priest and Archer.
 /// Writes `dr12_builds_route.csv`.
-/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_builds_route -- --ignored --nocapture`
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_builds_route -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_builds_route() {
@@ -3472,7 +3472,7 @@ fn extra_builds(content: &Content) -> Vec<Kit> {
     v
 }
 
-/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_builds_more -- --ignored --nocapture`
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_builds_more -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_builds_more() {
@@ -3489,7 +3489,7 @@ fn dr12_builds_more() {
 /// baseline. Per build: clears, median clear seconds, and the damage the three **mates** take
 /// a minute (so a build that heals, shields, slows, weakens or pulls fire for others shows as a
 /// lower number, whatever its own damage). Writes `dr12_group_utility.csv`.
-/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_group_utility -- --ignored --nocapture`
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_group_utility -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_group_utility() {
@@ -3560,7 +3560,7 @@ fn dr12_group_utility() {
 /// build: the spread of the mates'-damage gap over the batches, a bootstrap 90% interval over
 /// all 80 runs, and diagnostics: enemies on each mate and on the build at once, engaged enemies,
 /// the build's own damage taken, and which enemies hit the mates more than in the baseline.
-/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_group_spread -- --ignored --nocapture`
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_group_spread -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_group_spread() {
@@ -3686,7 +3686,7 @@ fn dr12_group_spread() {
 /// REV-077: why some builds raise the mates' damage at The Last Astronomer. Per run in Dead
 /// Observatory: cleared, run seconds, boss fight seconds (first target to the end; the boss
 /// enrages at 240 s), the Astronomer's damage on the three mates, and deaths.
-/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --test combat_investigation dr12_astronomer_trace -- --ignored --nocapture`
+/// `LOTL_INV_THREADS=4 cargo test --release -p lw-kernel --features investigation --test combat_investigation dr12_astronomer_trace -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn dr12_astronomer_trace() {

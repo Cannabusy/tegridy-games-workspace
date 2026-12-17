@@ -282,7 +282,7 @@ Every measurement is an `#[ignore]` test in `crates/kernel/tests/combat_investig
 each stays under about 15 minutes on two cores:
 
 ```
-cargo test --release -p lw-kernel --test combat_investigation <name> -- --ignored --nocapture
+cargo test --release -p lw-kernel --features investigation --test combat_investigation <name> -- --ignored --nocapture
 ```
 
 | Test | What |
