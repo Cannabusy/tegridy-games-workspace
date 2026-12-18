@@ -213,6 +213,9 @@ fn main() {
             if args.iter().any(|a| a == "--uncapped-values") {
                 c.arg("--uncapped-values");
             }
+            if args.iter().any(|a| a == "--baseline-prices") {
+                c.arg("--baseline-prices");
+            }
             for a in args.iter().filter(|a| lw_kernel::progression::EconConfig::FLAGS.contains(&a.as_str())) {
                 c.arg(a);
             }
@@ -258,6 +261,17 @@ fn main() {
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
     // DR-03 candidate (off): default worths without the 2B ceiling (`town::value_cap`).
     lw_kernel::town::set_uncapped_values(args.iter().any(|a| a == "--uncapped-values"));
+    // ECON-BASE candidate (off): the day-zero baseline guide prices (`pricing::set_baseline_prices`).
+    if args.iter().any(|a| a == "--baseline-prices") {
+        let path = dir.join("economy").join("baseline-prices.tsv");
+        match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| lw_kernel::pricing::set_baseline_prices(&t)) {
+            Ok(n) => println!("  baseline prices: {n} Market codes from {path:?}"),
+            Err(e) => {
+                eprintln!("  --baseline-prices: {path:?} cannot be used: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
     let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), loot_candidate: args.iter().any(|a| a == "--loot-candidate"), eggs: egg_config(&args), guide_unbounded: args.iter().any(|a| a == "--guide-unbounded"), econ: lw_kernel::progression::EconConfig::from_args(&args), accounts_dir, primary: !child, data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);
 }
@@ -331,7 +345,7 @@ mod seat_tests {
 fn args_file_flags(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     for tok in text.lines().map(|l| l.split('#').next().unwrap_or("")).flat_map(|l| l.split_whitespace()) {
-        let ok = lw_kernel::progression::EconConfig::FLAGS.contains(&tok) || tok == "--loot-candidate" || tok == "--uncapped-values" || tok.starts_with("--egg-");
+        let ok = lw_kernel::progression::EconConfig::FLAGS.contains(&tok) || tok == "--loot-candidate" || tok == "--uncapped-values" || tok == "--baseline-prices" || tok.starts_with("--egg-");
         if ok {
             out.push(tok.to_string());
         } else {

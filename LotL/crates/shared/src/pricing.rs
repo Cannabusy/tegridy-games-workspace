@@ -53,8 +53,64 @@ pub fn guide_override(code: u64) -> Option<i64> {
 /// multipliers, as the stock worth is), else its stock worth (`town::price_in`), as before.
 /// At least 1. A guide price is a reference only: it never limits a player's price.
 pub fn initial_guide(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> i64 {
+    if let Some(v) = baseline_price(code) {
+        return v.clamp(1, town::MAX_PRICE);
+    }
     let over = guide_override(code).and_then(|g| item::item(code).map(|it| if it.slot <= item::RING { town::rarity_worth(g, &it) } else { g }));
     over.unwrap_or_else(|| town::price_in(code, dungeons)).clamp(1, town::MAX_PRICE)
+}
+
+// ---- ECON-BASE candidate: the day-zero baseline price table (`--baseline-prices`, off) ------
+//
+// One table for the whole process (the server loads it once at start, before any world runs),
+// keyed by Market code: `tools/valuation/baseline.py` writes it from the measured hours
+// (docs/economy-baseline-2026-12-18.md) as `content/economy/baseline-prices.tsv`. It replaces
+// only where the Market's guide starts and drifts back to (`initial_guide`); shop prices,
+// insurance, stock worths and every player's price are untouched, and nothing limits a price.
+
+static BASELINE: std::sync::OnceLock<(std::collections::HashMap<u64, i64>, u64)> = std::sync::OnceLock::new();
+
+/// Parses a baseline table: one `code_hex<TAB>value` a line (more columns, `#` comments and a
+/// header are ignored). Gear codes are also filed under their listing (`town::listing`).
+pub fn parse_baseline(text: &str) -> Result<std::collections::HashMap<u64, i64>, String> {
+    let mut m = std::collections::HashMap::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with("code") {
+            continue;
+        }
+        let mut f = line.split('\t');
+        let (Some(c), Some(v)) = (f.next(), f.next()) else { return Err(format!("line {}: want code<TAB>value", n + 1)) };
+        let code = u64::from_str_radix(c.trim(), 16).map_err(|e| format!("line {}: code {c:?}: {e}", n + 1))?;
+        let v: f64 = v.trim().parse().map_err(|e| format!("line {}: value {v:?}: {e}", n + 1))?;
+        if !(v >= 1.0) || v > town::MAX_PRICE as f64 {
+            return Err(format!("line {}: value {v} outside 1..{}", n + 1, town::MAX_PRICE));
+        }
+        m.insert(code, v.round() as i64);
+        m.entry(town::listing(code)).or_insert(v.round() as i64);
+    }
+    Ok(m)
+}
+
+/// Turns the baseline table on for this process (once; a second call is refused). Returns how
+/// many codes it prices.
+pub fn set_baseline_prices(text: &str) -> Result<usize, String> {
+    let m = parse_baseline(text)?;
+    let n = m.len();
+    // FNV-1a of the text, so a world can tell whether its guides were reset to this table.
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    BASELINE.set((m, hash)).map_err(|_| "the baseline table is already set".to_string())?;
+    Ok(n)
+}
+
+/// The baseline guide of a Market code, when `--baseline-prices` loaded a table that prices it.
+pub fn baseline_price(code: u64) -> Option<i64> {
+    BASELINE.get().and_then(|(m, _)| m.get(&code).copied())
+}
+
+/// The loaded table's hash, if any.
+pub fn baseline_hash() -> Option<u64> {
+    BASELINE.get().map(|(_, h)| *h)
 }
 
 /// What the Pocket Dim shop asks for one, if it sells it.

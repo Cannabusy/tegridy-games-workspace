@@ -391,7 +391,14 @@ impl World {
         // Residents find eggs too: they sell them at the Market (`Brain::trade_goods`).
         let _ = c;
         let r = roll(self.cfg.seed ^ ((monster as u64) << 8), self.tick, P_PET_FIND);
-        if let Some(rarity) = self.egg_cfg.kill_egg(tier, danger, boss, forager as u32, r) {
+        // ECON-BASE candidate (`--fewer-drops`, off): ordinary kills find `keep` percent of
+        // today's eggs, each that much likelier Legendary or Divine (bosses untouched).
+        let keep = match (self.econ_cfg.fewer_drops, boss) {
+            (true, false) if self.monsters[monster as usize].pocket == 255 => crate::progression::fewer_drops_keep(&crate::progression::FEWER_DROPS_OPEN_PCT, danger),
+            (true, false) => crate::progression::fewer_drops_keep(&crate::progression::FEWER_DROPS_DUNGEON_PCT, danger),
+            _ => 100,
+        };
+        if let Some(rarity) = self.egg_cfg.kill_egg_thinned(tier, danger, boss, forager as u32, keep, r) {
             let src = if boss { crate::world::pet_econ::Src::Boss } else { crate::world::pet_econ::Src::Kill };
             if c.kind == Kind::Visitor {
                 let at = self.monsters[monster as usize].pos;

@@ -66,6 +66,7 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
+- **Day-zero economy baseline (ECON-BASE, 2026-12-18)**: `--fewer-drops` (ordinary pieces and found eggs cut by danger and source, Legendary/Divine per kill kept) and `--baseline-prices` (individually fitted guide for every item and rarity, `content/economy/baseline-prices.tsv`) built, both off; hours, chains and a fresh-economy sim in docs/economy-baseline-2026-12-18.md. Waiting on the reviewer and Austin (open: D-BASE-1 launch gold).
 - **Playtest UI polish (UI-006, 2026-12-18)**: Austin's client UI items (UX-120..132) built and rendered; second list (UX-133..138, protocol 141) the same; waiting for his or the reviewer's UI OK before release.
 - **DR-12 (CD-06, 2026-12-16)**: Druid and Bard measured live against candidates that are off
   by default (`druid_forms_c`, `inspired_dmg`); piercing re-hit bug on big enemies fixed

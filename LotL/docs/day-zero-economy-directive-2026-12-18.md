@@ -1,7 +1,7 @@
 # Day-zero economy directives (Austin, 2026-12-18)
 
 Two messages from Austin, word for word. The second widens the first: it is the economy
-workstream's primary objective. Register rows: ECON-BASE-01..10 in
+workstream's primary objective. Register rows: ECON-BASE-01..12 in
 [requirements-register.md](requirements-register.md). Work, method and results:
 [economy-baseline-2026-12-18.md](economy-baseline-2026-12-18.md).
 
@@ -265,3 +265,29 @@ Do not wipe existing saves or remove legitimately acquired equipment.
 Do not introduce unnecessary new economic systems.
 The goal is to establish an economy that is ready for its first real players, rather than waiting for those players to expose fundamental balancing problems after launch.
 Proceed.
+
+## Austin's answer to the loot-volume card, 2026-12-18 22:17 and 22:18 UTC (word for word)
+
+Card: "Should ordinary drops get rarer, or ordinary gear get much cheaper?" (withdrawn after this
+answer; implementation in [economy-baseline-2026-12-18.md](economy-baseline-2026-12-18.md)).
+
+> both for this question "Should ordinary drops get rarer, or ordinary gear get much cheaper?"
+
+> To elaborate on my answer of both:
+> I want ordinary equipment generation reduced where necessary AND substantially cheaper, individually balanced default item valuations.
+> Correcting prices alone does not address long-term equipment oversupply. Reducing drops alone does not address the fundamentally incorrect starting valuations.
+> Balance both simultaneously.
+>
+> * Common equipment should remain reasonably accessible for normal character progression.
+> * Uncommon equipment should feel like a meaningful upgrade.
+> * Rare equipment should actually feel rewarding to obtain.
+> * Legendary and Divine equipment should retain their intended long-term scarcity.
+> * UT equipment should retain its individually established acquisition categories.
+>
+> Evaluate ordinary equipment generation from enemies, elites, dungeon bosses, guaranteed rewards and Abyss stages.
+> Do not indiscriminately reduce every loot table. Preserve rewarding gameplay and avoid unnecessarily slowing early progression.
+> Reconcile combat rewards with gathering, refining, crafting, forging and all other economic activities.
+> I want players to experience meaningful equipment progression while maintaining a sustainable economy that does not become saturated with ordinary equipment within the first few hours of launch.
+> Establish sensible individual default prices for every item and applicable rarity. Do not depend on future Market demand to correct the initial economy.
+> The objective is a complete, sustainable day-zero economic configuration, not merely a replacement price table.
+> Continue with both approaches, validate their combined effects and present the resulting configuration for review.

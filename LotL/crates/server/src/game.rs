@@ -390,6 +390,19 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if let Ok(text) = std::fs::read_to_string(&guides_path) {
         h.world.restore_guides(&text);
     }
+    // ECON-BASE `--baseline-prices` (off): the first start under a new baseline table starts
+    // the saved guides it prices again from it; later starts keep where players moved them.
+    if let Some(hash) = lw_kernel::pricing::baseline_hash() {
+        let stamp_path = cfg.data.join("baseline-prices.applied");
+        let stamp = format!("{hash:016x}");
+        if std::fs::read_to_string(&stamp_path).ok().as_deref().map(str::trim) != Some(stamp.as_str()) {
+            let n = h.world.reset_guides_to_baseline();
+            println!("  baseline prices: {n} saved guides start again from the table {stamp}");
+            if let Err(e) = std::fs::write(&stamp_path, &stamp) {
+                eprintln!("  baseline prices: cannot write {stamp_path:?}: {e}");
+            }
+        }
+    }
     let guides_saver = persist::saver(guides_path);
     // Item instance ids: serials from the clock and this world's number, so they stay unique
     // across restarts and worlds; what happens to players' copies goes to `items.log`.

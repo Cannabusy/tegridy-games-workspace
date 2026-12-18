@@ -441,6 +441,47 @@ pub struct EconConfig {
     /// for their class on `ABYSS_STAGE_PIECE`. Off, none of those rows, blueprints or pieces
     /// exist for the game. The finale (`finale`, `FINALE_*`) is never touched.
     pub older_dungeon_loot: bool,
+    /// ECON-BASE candidate (`--fewer-drops`, off; Austin's day-zero baseline 2026-12-18): an
+    /// open-world ordinary kill drops `FEWER_DROPS_OPEN_PCT` percent of today's equipment and
+    /// found eggs by danger, and an ordinary kill inside a dungeon `FEWER_DROPS_DUNGEON_PCT`,
+    /// while each surviving piece or egg is that much likelier to be Legendary or Divine, so
+    /// Legendary and Divine per kill do not change. Bosses, elites, dungeon tables, the Abyss
+    /// stages and the finale are not touched. Docs: economy-baseline-2026-12-18.md.
+    pub fewer_drops: bool,
+}
+
+/// `--fewer-drops`: the percent of today's ordinary pieces and found eggs an open-world
+/// ordinary kill still gives, by danger 1-20 (Austin 2026-12-18 22:18 UTC: cut where needed, not
+/// early progression; most at the top, where a kill already drops twice as often and the pieces
+/// are worth the most). Legendary and Divine per kill are kept (`thin_top`).
+pub const FEWER_DROPS_OPEN_PCT: [u32; 20] = [60, 60, 50, 50, 40, 40, 30, 30, 25, 25, 20, 20, 17, 17, 15, 15, 15, 15, 15, 15];
+/// `--fewer-drops`: the same for an ordinary kill inside a dungeon or the Abyss (its boss,
+/// table rows and stage pieces are untouched): full below danger 10, half from 10.
+pub const FEWER_DROPS_DUNGEON_PCT: [u32; 20] = [100, 100, 100, 100, 100, 100, 100, 100, 100, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50];
+
+/// The percent kept at `danger` (1-20) from a `FEWER_DROPS_*_PCT` table.
+pub fn fewer_drops_keep(table: &[u32; 20], danger: u8) -> u32 {
+    table[(danger.clamp(1, 20) - 1) as usize]
+}
+
+/// `row` when only `keep` percent of pieces drop (`--fewer-drops`): Legendary and Divine
+/// 100/`keep` times likelier (Common gives way first, Uncommon and Rare keep their share of the
+/// rest), so the row still sums to a million and Legendary and Divine per kill do not change.
+pub fn thin_top(row: Ppm, keep: u32) -> Ppm {
+    if keep >= 100 || keep == 0 {
+        return row;
+    }
+    let up = |p: u32, room: u64| (p as u64 * 100 / keep as u64).min(room) as u32;
+    let l = up(row[3], 1_000_000);
+    let d = up(row[4], 1_000_000 - l as u64);
+    let rest = 1_000_000 - l - d;
+    let low = row[0] as u64 + row[1] as u64 + row[2] as u64;
+    if low == 0 {
+        return [rest, 0, 0, l, d];
+    }
+    let u = (row[1] as u64 * rest as u64 / low) as u32;
+    let r = (row[2] as u64 * rest as u64 / low) as u32;
+    [rest - u - r, u, r, l, d]
 }
 
 /// PC-04 (`--older-dungeon-loot`): the rarity of the one piece a looter gets from the Abyss's
@@ -615,10 +656,10 @@ pub const INSPIRED_DMG_PCT: i32 = 20;
 pub const REGEN_AFTER_HURT_SECS: u32 = 8;
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -657,6 +698,7 @@ impl EconConfig {
             druid_bear_c: on("--druid-bear-c"),
             regen_after_hurt: on("--regen-after-hurt"),
             older_dungeon_loot: on("--older-dungeon-loot"),
+            fewer_drops: on("--fewer-drops"),
         }
     }
 
@@ -727,6 +769,9 @@ impl EconConfig {
         }
         if self.older_dungeon_loot {
             v.push("older dungeon loot rows, their forge plans and Abyss stage rewards".to_string());
+        }
+        if self.fewer_drops {
+            v.push("ordinary pieces and found eggs cut by danger (open world 60% at danger 1 to 15% from 15; dungeon trash 50% from 10), Legendary/Divine per kill kept".to_string());
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }
@@ -889,7 +934,7 @@ impl EconConfig {
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 22] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze", "--inspired-dmg", "--druid-wolf-c", "--druid-bear-c", "--regen-after-hurt", "--older-dungeon-loot"];
+    pub const FLAGS: [&'static str; 23] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze", "--inspired-dmg", "--druid-wolf-c", "--druid-bear-c", "--regen-after-hurt", "--older-dungeon-loot", "--fewer-drops"];
 }
 
 #[cfg(test)]

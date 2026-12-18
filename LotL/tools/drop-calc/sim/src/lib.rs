@@ -78,6 +78,10 @@ pub struct Sim {
     /// The PC-02/PC-04 candidate (`--older-dungeon-loot`): the older dungeons' own rows and
     /// plans, and one piece from each Abyss stage boss before the throne.
     pub older: bool,
+    /// The ECON-BASE candidate (`--fewer-drops`): `FEWER_DROPS_OPEN_PCT` (open world) or
+    /// `FEWER_DROPS_DUNGEON_PCT` percent of ordinary pieces by danger, Legendary and Divine per kill kept. Only on
+    /// a rarity table, as in `World::roll_loot`. (Eggs here follow the live formula, unthinned.)
+    pub fewer: bool,
 }
 
 /// One looter's settings.
@@ -114,7 +118,7 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None, ut_rare: false, older: false }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None, ut_rare: false, older: false, fewer: false }
     }
 
     /// Where a kill of `kind` in dungeon `d` reads its `older_loot` rows from, and the stage
@@ -247,9 +251,14 @@ impl Sim {
                 }
             }
         } else {
-            if below(g, 10_000) < loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
+            let keep = match (self.fewer, self.rarity.is_some() && rules.gear.q == loot::Q_ORDINARY) {
+                (true, true) if !in_dungeon => lw_shared::progression::fewer_drops_keep(&lw_shared::progression::FEWER_DROPS_OPEN_PCT, rules.gear_danger),
+                (true, true) => lw_shared::progression::fewer_drops_keep(&lw_shared::progression::FEWER_DROPS_DUNGEON_PCT, rules.gear_danger),
+                _ => 100,
+            };
+            if below(g, 1_000_000) < loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) * keep {
                 drops[0] = match self.rarity.filter(|_| rules.gear.q == loot::Q_ORDINARY) {
-                    Some(t) => item::drop_for_ppm(rules.gear_danger, false, Some(who.class), self.loot_theme(p), t.row(rules.gear_danger), rules.gear.e, mix(g)),
+                    Some(t) => item::drop_for_ppm(rules.gear_danger, false, Some(who.class), self.loot_theme(p), lw_shared::progression::thin_top(t.row(rules.gear_danger), keep), rules.gear.e, mix(g)),
                     None => item::drop_for_q(rules.gear_danger, false, Some(who.class), self.loot_theme(p), rules.gear, mix(g)),
                 };
             }

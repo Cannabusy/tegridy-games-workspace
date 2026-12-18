@@ -4865,7 +4865,15 @@ impl World {
                 }
             }
         } else {
-            if below(g, 10_000) < crate::loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) {
+            // ECON-BASE candidate (`--fewer-drops`, off): `keep` percent of the ordinary pieces,
+            // each 100/`keep` times likelier Legendary or Divine (`progression::thin_top`), so
+            // those per kill stay. Only where the rarity comes from a table (rarity B, live).
+            let keep = match (self.econ_cfg.fewer_drops, rarity.is_some() && rules.gear.q == crate::loot::Q_ORDINARY) {
+                (true, true) if dungeon.is_none() => crate::progression::fewer_drops_keep(&crate::progression::FEWER_DROPS_OPEN_PCT, rules.gear_danger),
+                (true, true) => crate::progression::fewer_drops_keep(&crate::progression::FEWER_DROPS_DUNGEON_PCT, rules.gear_danger),
+                _ => 100,
+            };
+            if below(g, 1_000_000) < crate::loot::chance_per_10000(gear_bp, boost, lucky, tune.get(tn::GEAR) as u32, luck) * keep {
                 // S59 candidate (`--rarity-candidate`, off by default): ordinary equipment's
                 // rarity (the ordinary profile; a dungeon or boss rule that sets its own keeps
                 // it) from an absolute table by danger instead of the chained profile.
@@ -4876,6 +4884,7 @@ impl World {
                     Some(t) => {
                         let row = t.row(rules.gear_danger);
                         let row = if open { crate::progression::redistributed(row, rules.gear_danger, false) } else { row };
+                        let row = crate::progression::thin_top(row, keep);
                         item::drop_for_ppm(rules.gear_danger, false, Some(c.class), k.loot, row, rules.gear.e, mix(g))
                     }
                     None => item::drop_for_q(rules.gear_danger, false, Some(c.class), k.loot, rules.gear, mix(g)),
@@ -7085,6 +7094,25 @@ impl World {
                 }
             }
         }
+    }
+
+    /// ECON-BASE `--baseline-prices` (off): every saved guide the baseline table prices starts
+    /// again from the table's value, once per table (the server keeps a stamp). Guides are
+    /// estimates: no listing, offer or player's price is touched. Returns how many moved.
+    pub fn reset_guides_to_baseline(&mut self) -> usize {
+        let mut n = 0;
+        for (code, g) in self.exchange.guides.iter_mut() {
+            if let Some(v) = crate::pricing::baseline_price(*code) {
+                if *g != v {
+                    *g = v;
+                    n += 1;
+                }
+            }
+        }
+        if n > 0 {
+            self.exchange.board_rev += 1;
+        }
+        n
     }
 
     /// A thing's guide price on the Market: where it has drifted to, else its default worth.

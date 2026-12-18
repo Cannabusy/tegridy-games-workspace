@@ -737,6 +737,25 @@ Austin 2026-12-17 18:00 UTC, word for word in the linked file. No public release
 | PC-13 | Rogue, Witch and Knight third builds accepted after independent review if genuinely distinct in play, not equipment swaps | Reviewer | Done: REV-084 (Rogue dagger / crossbow control / sprinter, Witch flyer, Knight breaker / rallier differ in solo results and party share); CLASS-004 stays Partial for Bard, Druid, group utility and human play |
 
 
+## ECON-BASE: day-zero economy baseline ([day-zero-economy-directive-2026-12-18.md](day-zero-economy-directive-2026-12-18.md))
+
+Austin 2026-12-18 20:56, 20:58, 22:17-22:18 UTC, word for word in the linked file. Results: [economy-baseline-2026-12-18.md](economy-baseline-2026-12-18.md). Candidates only: no activation, monetization, seasonal change, wipe, item removal, listing change, buy limit, price floor or ceiling; residents never buy.
+
+| ID | Requirement | Owner | Status |
+|---|---|---|---|
+| ECON-BASE-01 | Live session telemetry for Austin's playtest character (aggregates only, public logs) | Economy | Partial: tool + workflow built (f0c5b37, REV-097); three runs could not reach the VPS (DEPLOY-008); retry pending |
+| ECON-BASE-02 | Explain the multimillion guide prices; reconcile live guides vs candidate registry | Economy | Done: tier tables x rarity 1/2/5/20/100, SB-05 never wired; SB-05 overvalues by joint production (section 1) |
+| ECON-BASE-03 | Revalue every item and rarity on Austin's 1M = $1 scale, no 1/2/5/20/100 multipliers, individually balanced | Economy | Built, off: registry 2,716 rows + `content/economy/baseline-prices.tsv` (`--baseline-prices`); 81 rows keep today's guide for review |
+| ECON-BASE-04 | Hour targets by danger with median/mean/p90/p99 | Economy | Built, measured: realm and dungeons within the bands D1-D20 (section 4) |
+| ECON-BASE-05 | Reduce ordinary equipment generation where necessary, by source; keep Leg/Div per kill, UT categories, early progression | Economy | Built, off: `--fewer-drops` (open world 60%->15% kept by danger, dungeon trash 50% from D10; bosses, elites, Abyss stages, rewards untouched); tests `fewer_drops.rs` |
+| ECON-BASE-06 | Common accessible, Uncommon meaningful, Rare rewarding | Economy | Built, off: price factors at least 2.5x / 8x Common |
+| ECON-BASE-07 | Balance every money-making activity (combat, gathering, refining, crafting, forging) | Economy | Built: mining/fishing 75% of the fighting hour, process margins 10-25%, forge and bench never profit (section 5) |
+| ECON-BASE-08 | Production chains reconciled, no loops | Economy | Done: 0 paying loops in 6,036 conversions at baseline prices |
+| ECON-BASE-09 | Fresh-economy simulation 1 h-1 y x 10-5,000 players | Economy | Built, modeled: `tools/econ-sim/day_zero_sim.py` (section 6) |
+| ECON-BASE-10 | Preserve the player-driven economy (no limits, floors, ceilings, fake demand) | Economy | Done: guides only; shop, insurance, listings, prices untouched (test `baseline_prices.rs`) |
+| ECON-BASE-11 | Dashboard, acquisition calculator, sim tools updated | Economy | Partial: sim and valuation tools built; dashboard/calculator columns wait for Austin's direction |
+| ECON-BASE-12 | Present the combined configuration for independent review and Austin's approval | Economy + reviewer | Waiting on review; decision D-BASE-1 (launch gold) open |
+
 ## Amendment and P121 section map
 
 Every section of A and of P121 maps to at least one row.
