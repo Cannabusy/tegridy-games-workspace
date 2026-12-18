@@ -903,8 +903,8 @@ mod tests {
                 compared += oa.len();
                 if portals_due(h.world.tick) {
                     let (mut pa, mut pb) = (Vec::new(), Vec::new());
-                    a.portals_msg(v, &mut pa);
-                    b.portals_msg(v, &mut pb);
+                    a.portals_msg(v, true, &mut pa);
+                    b.portals_msg(v, true, &mut pb);
                     assert_eq!(pa, pb, "portals for visitor {k} at step {t}");
                 }
             }
