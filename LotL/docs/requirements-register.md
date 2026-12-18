@@ -765,7 +765,8 @@ Austin 2026-12-18 20:56, 20:58, 22:17-22:18 UTC, word for word in the linked fil
 | ECON-BASE-09 | Fresh-economy simulation 1 h-1 y x 10-5,000 players | Economy | Built, modeled: `tools/econ-sim/day_zero_sim.py` (section 6) |
 | ECON-BASE-10 | Preserve the player-driven economy (no limits, floors, ceilings, fake demand) | Economy | Done: guides only; shop, insurance, listings, prices untouched (test `baseline_prices.rs`) |
 | ECON-BASE-11 | Dashboard, acquisition calculator, sim tools updated | Economy | Partial: sim and valuation tools built; dashboard/calculator columns wait for Austin's direction |
-| ECON-BASE-12 | Present the combined configuration for independent review and Austin's approval | Economy + reviewer | Waiting on review; decision D-BASE-1 (launch gold) open |
+| ECON-BASE-12 | Present the combined configuration for independent review and Austin's approval | Economy + reviewer | REV-103 ready for Austin; D-BASE-1 answered (ECON-BASE-13); D-BASE-2 (low-danger dungeons) open |
+| ECON-BASE-13 | D-BASE-1 launch gold (Austin 2026-12-18 23:15 UTC, word for word in day-zero-economy-directive-2026-12-18.md): gold much harder to get than items; mainly from higher-danger content, end-game group bosses, harvesting and existing rewards; tiered items cheap until T9-T10/UT/Legendary/Divine; tune after verification; mystery boxes later | Economy | Answered: no new early gold source, faucets unchanged; low early Market prices accepted as intended scarcity; baseline shape already matches |
 
 ## Amendment and P121 section map
 

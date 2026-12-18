@@ -291,3 +291,15 @@ answer; implementation in [economy-baseline-2026-12-18.md](economy-baseline-2026
 > Establish sensible individual default prices for every item and applicable rarity. Do not depend on future Market demand to correct the initial economy.
 > The objective is a complete, sustainable day-zero economic configuration, not merely a replacement price table.
 > Continue with both approaches, validate their combined effects and present the resulting configuration for review.
+
+## Austin's answer to D-BASE-1 (launch gold), 2026-12-18 23:15 UTC (word for word)
+
+> gold would primarily come from higher tier higher danger stuff and what we already have for rewards we will fine tune/improve shortly after we verify things are good. technically all tiered items should be relatively cheap and only start getting more expensive as they reach T9-T10-UT as well as Legendary and Divine helping etc, gold sources will come from harvesting resources or end game boss fights using T6+ gear and a group at level 20 you can kill most bosses so that would already be good for gold gen. it should be a lot harder to gain gold than it would be to gain items to nudge players into buying gold in some cases to support the game. im a solo dev and i have to have some form of monitization to support myself so gold sales is my way for that, in the future we can also add mystery boxes for different packs etc that would be relatively cheap and rewarding but we arent at that stage yet.
+
+Reading (register ECON-BASE-13): no new early gold source and no change to the free faucets.
+Gold stays much harder to get than items; it comes mainly from higher-danger content, end-game
+group bosses (level 20, T6+ gear), harvesting, and the rewards that already exist, fine-tuned
+after verification. Tiered items stay cheap and get expensive only at T9-T10, Untiered,
+Legendary and Divine, which is the baseline's shape. Low Market prices in the first days
+(price level ~10-20% of guide, finding 1) are accepted as the intended scarcity of gold.
+Mystery boxes and other monetization are future work, not now.

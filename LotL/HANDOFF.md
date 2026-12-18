@@ -18,6 +18,14 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): D-BASE-1 answered (launch gold)
+
+- Austin 23:15 UTC (word for word in docs/day-zero-economy-directive-2026-12-18.md, register
+  ECON-BASE-13): no new early gold source; gold much harder to get than items, mainly from
+  higher-danger content, end-game group bosses, harvesting and existing rewards, tuned after
+  verification; tiered items cheap until T9-T10/UT/Legendary/Divine. No code change: the
+  baseline already has that shape and the faucets stay as they are. D-BASE-2 still open.
+
 ## 2026-12-18 (economy thread): REV-103 fix 3, the drop calculator matches the deployed game
 
 - Root cause of the 5/5 `exact_match` failures (REV-102 item 6, also on live builds): since

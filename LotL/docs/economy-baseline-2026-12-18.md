@@ -225,9 +225,12 @@ python3 tools/econ-sim/day_zero_sim.py --units /tmp/units.tsv --registry DIR/bas
 
 ## 8. Open items and decisions
 
-- **D-BASE-1 (Austin): launch gold.** The free faucets cannot pay baseline prices in the first
-  days (finding 1). Options: accept low early trade prices; lower low-danger targets further;
-  or more gold from play (e.g. dungeon coins below danger 5). Not changed here.
+- **D-BASE-1 (Austin): launch gold. ANSWERED 2026-12-18 23:15 UTC** (word for word in
+  day-zero-economy-directive-2026-12-18.md, register ECON-BASE-13): no new early gold source.
+  Gold must be much harder to get than items; it comes mainly from higher-danger content,
+  end-game group bosses, harvesting and the existing rewards, fine-tuned after verification.
+  Tiered items stay cheap, expensive only at T9-T10, Untiered, Legendary and Divine (the
+  baseline's shape). Low early trade prices (finding 1) are the intended gold scarcity.
 - **D-BASE-2: early dungeons** pay 0.6-0.8x the realm hour at their danger for a four (section 2).
 - **Client display (REV-102):** the item viewer (`client/src/catalogue.rs`) and the Market's
   price before anything trades (`client/src/trade.rs`) read today's tables. Plan: on activation
