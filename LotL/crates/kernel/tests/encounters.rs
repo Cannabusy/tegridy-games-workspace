@@ -8,6 +8,7 @@ use lw_kernel::fx::*;
 use lw_kernel::monster::*;
 use lw_kernel::status;
 use lw_kernel::world::{Kind, World};
+use lw_kernel::terrain;
 use std::sync::Arc;
 
 struct Fight {
@@ -442,6 +443,53 @@ fn quarantine_sector_boss_is_sealed_until_both_controls_are_restored() {
     w.strike(boss, id, 5000);
     println!("objective: 2 Containment Controls, 3 s each; Patient Zero sealed until both were restored, then a 5000 hit took {}", full - w.monsters[boss as usize].hp);
     assert!(w.monsters[boss as usize].hp < full);
+}
+
+/// DUNG-015 (Austin 2026-12-18): every dungeon with objectives keeps its boss hall shut by a
+/// gate until they are all set right, so the boss cannot reach anyone before it can be hurt;
+/// the objectives stand on the way in, never in the hall; and a dungeon without objectives
+/// opens with its gate open. The Frozen Hearths of Rimefather's Hall were in its boss room.
+#[test]
+fn boss_halls_stay_gated_until_their_objectives_are_set_right() {
+    let content = Arc::new(Content::shipped());
+    let mut w = World::new(WorldConfig::for_seats(5, 16), content.clone());
+    let at = w.terrain.realm();
+    for (kind, d) in content.dungeons.iter().enumerate().filter(|(_, d)| !d.legendary) {
+        if !w.open_instance(kind as u8, at, 600, 0) {
+            continue;
+        }
+        let slot = w.portals.last().unwrap().pocket as usize;
+        let inst = w.instances[slot];
+        let boss = inst.first + inst.count - 1;
+        let p = w.terrain.pockets[slot].clone();
+        assert_eq!(p.gates.len(), 1, "{}: one hall gate", d.name);
+        let (gx0, gy, gx1, _) = p.gates[0];
+        let shut = w.terrain.gate_shut(slot, 0);
+        assert_eq!(shut, d.objective.is_some(), "{}: gate shut exactly when it has objectives", d.name);
+        if !shut {
+            continue;
+        }
+        // Every tile across the gate's row is wall: no way round it into the hall.
+        for x in p.corner.0..p.corner.0 + p.size.0 {
+            assert!(terrain::blocked(w.terrain.tile(x, gy)), "{}: row {gy} open at {x} (gate {gx0}..{gx1})", d.name);
+        }
+        let controls: Vec<V2> = w.devices.iter().filter(|v| v.live && v.foe == boss).map(|v| v.pos).collect();
+        assert!(!controls.is_empty());
+        for c in &controls {
+            assert!((c.y >> FX_SHIFT) > gy, "{}: an objective stands in the hall at {:?}", d.name, ((c.x >> FX_SHIFT) - p.corner.0, (c.y >> FX_SHIFT) - p.corner.1));
+        }
+        assert!((w.monsters[boss as usize].home.y >> FX_SHIFT) < gy, "{}: the boss is in its hall", d.name);
+        // Objectives done (here: struck off), the gate opens on the next tick, and stays open.
+        for v in w.devices.iter_mut().filter(|v| v.foe == boss) {
+            v.live = false;
+        }
+        w.step();
+        w.step();
+        assert!(!w.terrain.gate_shut(slot, 0), "{}: gate still shut after its objectives", d.name);
+        assert!(!terrain::blocked(w.terrain.tile((gx0 + gx1) / 2, gy)), "{}: gate tile", d.name);
+        assert_eq!(w.hall_bits().get(slot / 8).map_or(0, |b| b >> (slot % 8) & 1), 0);
+        println!("{}: hall gated by {} objective(s), opened once they were set right", d.name, controls.len());
+    }
 }
 
 /// A telegraphed attack: its mark lies on the ground for the mark's life first, pointing

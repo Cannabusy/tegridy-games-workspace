@@ -378,7 +378,7 @@
         {"item": "greatsword-riftreaver", "from": "the-architect", "per_1000": 0, "homes_per_1000": 3}
       ],
       "portal": "arcane",
-      "style": "keep",
+      "style": "keep-classic",
       "name": "Convergence",
       "tier": 10,
       "danger": 20,

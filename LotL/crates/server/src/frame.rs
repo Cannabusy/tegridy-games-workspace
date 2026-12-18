@@ -72,6 +72,8 @@ pub struct TickFrame {
     realm: [u8; lw_protocol::REALM_BYTES],
     /// Living lair bosses, a bit per camp (`World::lair_alive`), sent after the realm's state.
     lairs: Vec<u8>,
+    /// The shut hall gates (`World::hall_bits`).
+    halls: Vec<u8>,
     /// Pet books to send, and the pets following characters.
     pub pets: crate::petframe::PetFrame,
     /// The realms' seeds and camps (`S_REALMS`) and the map revision they are at: sent to a
@@ -564,13 +566,13 @@ impl Tracker {
             self.map = Some(Arc::new((world.map_rev, crate::game::realms_msg(world))));
         }
         let map = self.map.clone().unwrap_or_default();
-        TickFrame { tick, side, cells: ent_cells, start, near, far, ents, vol_cells, vol_start, vols, marks, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
+        TickFrame { tick, side, cells: ent_cells, start, near, far, ents, vol_cells, vol_start, vols, marks, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), halls: world.hall_bits(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
     }
 }
 
 impl TickFrame {
     pub fn empty() -> Self {
-        Self { tick: 0, side: 1, cells: Vec::new(), start: vec![0], near: Vec::new(), far: Vec::new(), ents: Vec::new(), vol_cells: Vec::new(), vol_start: vec![0], vols: Vec::new(), marks: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
+        Self { tick: 0, side: 1, cells: Vec::new(), start: vec![0], near: Vec::new(), far: Vec::new(), ents: Vec::new(), vol_cells: Vec::new(), vol_start: vec![0], vols: Vec::new(), marks: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), halls: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
     }
 
     /// The portals within sight of a character, as one message.
@@ -582,6 +584,9 @@ impl TickFrame {
             out[1] += 1;
         }
         out.extend_from_slice(&self.realm);
+        let halls = &self.halls[..self.halls.len().min(255)];
+        out.push(halls.len() as u8);
+        out.extend_from_slice(halls);
         out.extend_from_slice(&self.lairs);
     }
 

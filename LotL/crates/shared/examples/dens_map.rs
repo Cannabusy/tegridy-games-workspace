@@ -1,5 +1,6 @@
 //! Draw every dungeon style side by side: `cargo run -p lw-shared --example dens_map -- SEED out.ppm`.
-//! Walls black, lava orange, other ground by kind, homes white, boss magenta, path blue.
+//! Walls black, lava orange, other ground by kind, homes white, boss magenta, path blue,
+//! the hall's gate red. The cave is first.
 use lw_shared::terrain::*;
 
 fn main() {
@@ -7,12 +8,12 @@ fn main() {
     let seed: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1);
     let out = args.get(2).cloned().unwrap_or_else(|| "dens.ppm".into());
     let n = lw_shared::dungeon::DEN_SIDE;
-    let styles = lw_shared::dens::STYLES as i32 - 1;
+    let styles = lw_shared::dens::STYLES as i32;
     let (w, h) = ((n + 2) * styles, n);
     let mut px = vec![[0u8; 3]; (w * h) as usize];
-    for s in 1..=styles {
+    for s in 0..styles {
         let l = lw_shared::dens::layout(s as u8, seed).unwrap();
-        let ox = (s - 1) * (n + 2);
+        let ox = s * (n + 2);
         let mut put = |x: i32, y: i32, c: [u8; 3]| px[(y * w + ox + x) as usize] = c;
         for y in 0..n {
             for x in 0..n {
@@ -37,6 +38,9 @@ fn main() {
         }
         for &(x, y) in &l.homes {
             put(x, y, [255, 255, 255]);
+        }
+        for x in l.gate.0..=l.gate.2 {
+            put(x, l.gate.1, [255, 40, 40]);
         }
         put(l.boss.0, l.boss.1, [255, 0, 255]);
     }

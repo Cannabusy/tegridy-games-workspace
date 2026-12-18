@@ -217,6 +217,26 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   5 columns, the map 248 tiles wider (7,288). The count matters: a matured 200-seat world keeps
   263 of its 270 ordinary slots open, each a portal somewhere, on main and on this change
   alike. There is no `grow` op: growing is painting.
+- **Gated boss halls** (DUNG-015, protocol 138, 2026-12-18; Austin: the Frozen Hearth sat in
+  Rimefather's tiny boss room, boss rooms must be big enough to dodge, and the boss room must be
+  walled off until its objectives are done, or the boss attacks before it can be hurt). Every
+  style is still drawn in its old 40-tile plan, laid on a 52-tile map by `dens::tf`: the hall
+  (plan rows 0-19) scaled up by 4/3 about the centre column, the way in (plan rows 20+) moved
+  6 across and 12 down unchanged. Pillars and cover keep their size, so they stand further
+  apart. Between them rows `dens::GAP` (26-31) are rock but for one doorway five tiles wide on
+  the way through, and `dens::GATE_ROW` (29) across it is the hall's gate (`Pocket::gates[0]`,
+  `gate_floor` the ground it opens onto). Smallest hall over 60 seeds (open tiles reachable
+  from the boss): cave 673, den 609, warren 558, pit 400, keep/bastion 988, fort 1023,
+  stronghold 1015 (the old cave's boss chamber was about 145, the warren hall about 300).
+  `BOSS_HALL_HALF` is 23 (`DUNGEON_ROOM_HALF` 23.5 tiles); the Abyss keeps 16.5
+  (`config::ABYSS_ROOM_HALF`, `config::room_half`). Rimefather's Hall (the only `cave`
+  dungeon) now gets `dens::cave`: three winding chambers and a great frozen chamber with ice
+  columns. `World::open_pocket` shuts the gate when the dungeon has an objective
+  (`set_hall`), places objectives and minibosses only at homes before the gate
+  (`before_gate`), and `halls_step` (every tick, after the device pass) opens it once the
+  boss is no longer sealed. Clients hear the shut halls in `S_PORTALS`. Live layouts: the
+  gate is in `Base::gates` (never edited); a live layout saved against the old 40-tile maps
+  will mostly not fit any more and falls back to the plain map (whole or nothing).
 - **Abyss layouts** (EDIT-008, protocol 133, 2026-12-17): the Abyss takes an overlay too,
   under its first stage's dungeon id (`abyss-gate`, The Abyssal Gate), live or in
   content/layouts. Its map is its whole slot (168 x 232 on a full-sized world) and `corner`

@@ -37,8 +37,12 @@ fn world_hash() -> u64 {
 /// its own loot roll), objectives and boss mechanics, and Demon Pit's map varies, which
 /// changes what residents fight and find on purpose. With those five dungeons' content and
 /// `dens.rs` put back and everything else of this change kept, the hash is still
-/// 0x4233_f993_4f4f_c617 (checked), so nothing else moved.
-const LIVE_HASH: u64 = 0xb082_eb1f_1aae_1481;
+/// 0x4233_f993_4f4f_c617 (checked), so nothing else moved. Re-pinned for protocol 138
+/// (DUNG-015, 2026-12-18): every dungeon map is bigger, its hall gated until its objectives
+/// are done and objectives kept out of the hall, which changes where and when residents fight
+/// on purpose (realm and Pocket Dim ground print the same before and after). Before:
+/// 0xb082_eb1f_1aae_1481.
+const LIVE_HASH: u64 = 0xbddf_fb25_92b9_ac34;
 
 #[test]
 fn switches_off_are_the_live_game() {

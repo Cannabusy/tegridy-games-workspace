@@ -353,6 +353,8 @@ pub struct Game {
     pub realm: [u8; lw_protocol::REALM_BYTES],
     /// Lairs whose boss is alive, a bit per camp (see `S_PORTALS`); empty until heard.
     pub lairs: Vec<u8>,
+    /// Dungeon halls whose gate stands shut, a bit per instance slot (DUNG-015, `S_PORTALS`).
+    pub halls: Vec<u8>,
     /// Bank, offers and market prices, while in a safe place (see `trade.rs`).
     pub trade: Option<TradeState>,
     /// The open player-to-player trade (`barter.rs`), if any.
@@ -446,11 +448,17 @@ impl Game {
     /// The dungeon instance whose map is carved here now: (slot, seed).
     /// An Abyss just carved (or laid again with a live layout) gets back the gates its stage
     /// bosses have opened, as the realm state says, without waiting for the next portal list.
+    /// A dungeon's hall gate stands shut while its boss is sealed (DUNG-015), as heard.
     fn reopen_gates(&mut self, slot: usize) {
         if slot < terrain::REALMS {
             let open = self.realm_state(slot)[5];
             for gate in 0..self.map.pockets[slot].gates.len() {
                 self.map.set_gate(slot, gate, open >> gate & 1 != 0);
+            }
+        } else if slot < self.map.pockets.len() && !self.map.pockets[slot].gates.is_empty() {
+            let shut = self.halls.get(slot / 8).is_some_and(|b| b >> (slot % 8) & 1 != 0);
+            if self.map.gate_shut(slot, 0) != shut {
+                self.map.set_gate(slot, 0, !shut);
             }
         }
     }
@@ -552,6 +560,7 @@ impl Game {
             portals: Vec::new(),
             realm: [0; lw_protocol::REALM_BYTES],
             lairs: Vec::new(),
+            halls: Vec::new(),
             routes: HashMap::new(),
             carved: None,
             dungeon: None,
@@ -952,7 +961,14 @@ impl Game {
                 let at = 2 + b[1] as usize * PORTAL_BYTES;
                 if let Some(r) = b.get(at..at + lw_protocol::REALM_BYTES) {
                     self.realm.copy_from_slice(r);
-                    self.lairs = b[at + lw_protocol::REALM_BYTES..].to_vec();
+                    let rest = &b[at + lw_protocol::REALM_BYTES..];
+                    let n = rest.first().map_or(0, |&n| n as usize).min(rest.len().saturating_sub(1));
+                    self.halls = rest.get(1..1 + n).unwrap_or(&[]).to_vec();
+                    self.lairs = rest.get(1 + n..).unwrap_or(&[]).to_vec();
+                    // The hall gate of the dungeon we are in, as the server has it now.
+                    if let Some((slot, _)) = self.carved {
+                        self.reopen_gates(slot as usize);
+                    }
                     // The Abyss gates its bosses' deaths have opened (or a new Abyss's shut).
                     for k in 0..terrain::REALMS {
                         let open = self.realm_state(k)[5];

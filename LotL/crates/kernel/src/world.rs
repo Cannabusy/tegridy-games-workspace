@@ -1426,6 +1426,9 @@ pub struct World {
     warded: Vec<u32>,
     /// Bosses whose dungeon objectives still stand (as of the last device pass).
     sealed: Vec<u32>,
+    /// DUNG-015: per instance slot, whether its hall's gate stands shut (its boss is sealed).
+    /// Sent to clients with the portals (`hall_bits`).
+    pub hall_shut: Vec<bool>,
     calls: Vec<(u32, crate::monster::Adds)>,
     hazards: Vec<(u32, crate::monster::Hazard)>,
     /// Telegraphed attacks whose mark is showing: (monster, phase, attack, aim, tick made).
@@ -1858,6 +1861,7 @@ impl World {
             taunts: Vec::new(),
             warded: Vec::new(),
             sealed: Vec::new(),
+            hall_shut: Vec::new(),
             calls: Vec::new(),
             hazards: Vec::new(),
             winds: Vec::new(),
@@ -3303,7 +3307,7 @@ impl World {
             // comes into the room, and never leaves it: it cannot be pulled through walls.
             // (A dungeon boss's room is its arena: bigger than a lair's.)
             let room = (def.boss && m.camp != NONE).then_some(m.home);
-            let half = if m.pocket == 255 { terrain::LAIR_HALF } else { DUNGEON_ROOM_HALF };
+            let half = crate::config::room_half(m.pocket);
             let in_room = |p: V2, slack: Fx| room.map_or(true, |c| terrain::in_room(c, half + slack, p));
             if m.target != NONE {
                 let t = &self.chars[m.target as usize];
@@ -3565,6 +3569,7 @@ impl World {
         self.mon_grid.rebuild(&self.entries);
         crate::prof::mark(8);
         self.devices_step();
+        self.halls_step();
         self.chains_step();
         crate::prof::mark(9);
 
@@ -4378,7 +4383,7 @@ impl World {
         // Hit from afar it turns on whoever hit it, unless it is a boss guarding a room and
         // the shooter is outside it (see the boss room rule in `step`).
         let guards_room = def.boss && m.camp != NONE;
-        let half = if m.pocket == 255 { terrain::LAIR_HALF } else { DUNGEON_ROOM_HALF };
+        let half = crate::config::room_half(m.pocket);
         if m.target == NONE && (!guards_room || terrain::in_room(m.home, half, self.chars[owner as usize].pos)) {
             m.target = owner;
         }
@@ -5052,11 +5057,15 @@ impl World {
         }
         let style = d.style;
         self.terrain.relay(slot, inst.seed as u64, style, &overlay)?;
-        // The Abyss's gates its stage bosses have opened stay open (the map was laid afresh).
+        // The Abyss's gates its stage bosses have opened stay open (the map was laid afresh);
+        // a sealed hall's gate stays shut.
         for gate in 0..self.terrain.pockets[slot].gates.len() {
             if slot < REALMS && self.gates_open[slot] >> gate & 1 != 0 {
                 self.terrain.set_gate(slot, gate, true);
             }
+        }
+        if self.hall_shut.get(slot) == Some(&true) {
+            self.terrain.set_gate(slot, 0, false);
         }
         let (first, count) = (inst.first as usize, inst.count as usize);
         // Anyone the new walls cover steps out to the nearest open tile (Austin 2026-12-16:
@@ -5209,7 +5218,7 @@ impl World {
         let mut minis: Vec<usize> = Vec::new();
         if pocket.elites.is_empty() && !content.dungeon(kind).elites.is_empty() {
             let mid = V2::new((pocket.entrance.x + pocket.boss.x) / 2, (pocket.entrance.y + pocket.boss.y) / 2);
-            minis = (0..boss_at.min(pocket.homes.len())).collect();
+            minis = (0..boss_at.min(pocket.homes.len())).filter(|&j| self.before_gate(i, pocket.homes[j])).collect();
             minis.sort_by_key(|&j| (pocket.homes[j].dist2(mid), j));
             minis.truncate(content.dungeon(kind).elites.len().min(3));
         }
@@ -5237,15 +5246,17 @@ impl World {
             self.helped.retain(|h| h.0 != (first + j) as u32);
             self.dealt.remove(&((first + j) as u32));
         }
-        // Its objectives: spread along the way in, each beside a home; the boss is sealed
-        // until every one is set right.
+        // Its objectives: spread along the way in, each beside a home before the hall's gate;
+        // the boss is sealed, and the gate shut, until every one is set right (DUNG-015).
         let boss = (first + boss_at) as u32;
         for d in self.devices.iter_mut().filter(|d| d.foe == boss) {
             d.live = false;
         }
+        let sealed = i >= REALMS && content.dungeon(kind).objective.is_some() && !self.terrain.pockets[i].gates.is_empty();
+        self.set_hall(i, sealed);
         if let Some((dev, n)) = content.dungeon(kind).objective {
             let pocket = &self.terrain.pockets[i];
-            let mut homes: Vec<V2> = pocket.homes[..boss_at.min(pocket.homes.len())].to_vec();
+            let mut homes: Vec<V2> = pocket.homes[..boss_at.min(pocket.homes.len())].iter().copied().filter(|&h| self.before_gate(i, h)).collect();
             homes.sort_by_key(|h| (h.dist2(pocket.entrance), h.x, h.y));
             let spots: Vec<V2> = (1..=n as usize).filter_map(|k| homes.get(k * homes.len() / (n as usize + 1))).map(|h| V2::new(h.x + ONE, h.y)).collect();
             for at in spots {
@@ -5255,6 +5266,55 @@ impl World {
             self.monsters[boss as usize].status[status::INVULNERABLE as usize] = 5;
         }
         Some(i)
+    }
+
+    /// Is `p` on the way in to ordinary instance `slot`, short of its hall's gate (DUNG-015)?
+    /// Always so in the Abyss and in a slot without a gate.
+    pub fn before_gate(&self, slot: usize, p: V2) -> bool {
+        slot < REALMS || self.terrain.pockets.get(slot).and_then(|q| q.gates.first()).is_none_or(|g| (p.y >> FX_SHIFT) > g.3)
+    }
+
+    /// Shut or open instance `slot`'s hall gate (DUNG-015). Anyone a shutting gate would cover
+    /// steps back onto the way in.
+    fn set_hall(&mut self, slot: usize, shut: bool) {
+        if slot < REALMS || self.terrain.pockets.get(slot).is_none_or(|p| p.gates.is_empty()) {
+            return;
+        }
+        if self.hall_shut.len() <= slot {
+            self.hall_shut.resize(self.terrain.pockets.len(), false);
+        }
+        self.hall_shut[slot] = shut;
+        self.terrain.set_gate(slot, 0, !shut);
+        if shut {
+            let (x0, y, x1, _) = self.terrain.pockets[slot].gates[0];
+            let under = |p: V2| (p.y >> FX_SHIFT) == y && (p.x >> FX_SHIFT) >= x0 && (p.x >> FX_SHIFT) <= x1;
+            for c in self.chars.iter_mut().filter(|c| under(c.pos)) {
+                c.pos.y += ONE;
+            }
+        }
+    }
+
+    /// Once a tick, after the device pass: a hall whose boss is no longer sealed (objectives
+    /// set right or timed out, the boss gone, the instance closed) opens its gate.
+    fn halls_step(&mut self) {
+        for slot in 0..self.hall_shut.len() {
+            if self.hall_shut[slot] {
+                let inst = self.instances[slot];
+                let boss = inst.first + inst.count - 1;
+                if !inst.open || !self.sealed.contains(&boss) {
+                    self.set_hall(slot, false);
+                }
+            }
+        }
+    }
+
+    /// The shut hall gates, a bit per instance slot (bit `k % 8` of byte `k / 8`), for clients.
+    pub fn hall_bits(&self) -> Vec<u8> {
+        let mut out = vec![0u8; self.hall_shut.len().div_ceil(8)];
+        for (k, _) in self.hall_shut.iter().enumerate().filter(|(_, &s)| s) {
+            out[k / 8] |= 1 << (k % 8);
+        }
+        out
     }
 
     /// A boss of the Abyss died at `at`. A stage boss only clears the way on; the one on

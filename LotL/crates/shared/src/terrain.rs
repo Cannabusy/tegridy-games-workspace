@@ -384,9 +384,12 @@ pub struct Pocket {
     pub path: Vec<V2>,
     /// Homes of elite guards (the Abyss's): each gets one of its stage's `elites`.
     pub elites: Vec<usize>,
-    /// Gates (map tiles x0, y0, x1, y1, inclusive): gate `g` is wall until stage `g`'s boss
-    /// falls (`Terrain::set_gate`).
+    /// Gates (map tiles x0, y0, x1, y1, inclusive): in the Abyss gate `g` is wall until stage
+    /// `g`'s boss falls; in an ordinary dungeon gate 0 is its hall's, wall while the boss is
+    /// sealed by its objectives (DUNG-015; `Terrain::set_gate`).
     pub gates: Vec<(i32, i32, i32, i32)>,
+    /// The ground an open gate shows (the Abyss's open onto `FLOOR`).
+    pub gate_floor: u8,
     /// How it was laid out (`dens::DEN`, ...): which scenery the client scatters in it.
     pub style: u8,
     /// From its dungeon's layout overlay (`layout.rs`), in map tiles: props placed by hand
@@ -402,7 +405,7 @@ pub struct Pocket {
 
 impl Pocket {
     fn empty() -> Pocket {
-        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new(), elites: Vec::new(), gates: Vec::new(), style: 0, props: Vec::new(), bare: Vec::new(), solid: Vec::new() }
+        Pocket { entrance: V2::new(0, 0), boss: V2::new(0, 0), homes: Vec::new(), corner: (0, 0), size: (POCKET, POCKET), stages: Vec::new(), path: Vec::new(), elites: Vec::new(), gates: Vec::new(), gate_floor: FLOOR, style: 0, props: Vec::new(), bare: Vec::new(), solid: Vec::new() }
     }
 
     pub fn contains_tile(&self, x: i32, y: i32) -> bool {
@@ -900,7 +903,17 @@ impl Terrain {
         let homes = p.homes.iter().map(|&h| local(h)).collect();
         let path = p.path.iter().map(|&q| local(q)).collect();
         if !abyss {
-            return Some(crate::layout::Base::den(tiles, local(p.entrance), local(p.boss), homes, path));
+            // The hall's gate as generated (open), whatever the seal says now; no edit lands on it.
+            let mut base = crate::layout::Base::den(tiles, local(p.entrance), local(p.boss), homes, path);
+            base.gates = p.gates.iter().map(|&(x0, y0, x1, y1)| (x0 - px, y0 - py, x1 - px, y1 - py)).collect();
+            for &(x0, y0, x1, y1) in &base.gates {
+                for y in y0..=y1 {
+                    for x in x0..=x1 {
+                        base.tiles[(y * w + x) as usize] = p.gate_floor;
+                    }
+                }
+            }
+            return Some(base);
         }
         // The gates as generated (shut, rock), whatever this instance has opened since.
         for &(x0, y0, x1, y1) in &p.gates {
@@ -952,49 +965,12 @@ impl Terrain {
                 size: (POCKET, POCKET),
                 stages: vec![(0, MINIONS)],
                 path: l.path.iter().map(|&p| at(p)).collect(),
+                gates: vec![(ox + l.gate.0, oy + l.gate.1, ox + l.gate.2, oy + l.gate.3)],
+                gate_floor: l.floor,
                 style,
                 ..Pocket::empty()
             };
-            return;
         }
-        let i = slot as i32;
-        let (px, py) = self.slot_corner(slot);
-        let (ox, oy) = (px + DEN_AT, py + DEN_AT);
-        let grid = &mut self.pocket_grids[slot];
-        grid.tiles.fill(WALL);
-        let mut rooms = vec![(20, 35, 4)];
-        for k in 1..=4 {
-            rooms.push((7 + (hash(seed ^ 0xD06, i, k) % 26) as i32, 35 - k * 6, 3 + (hash(seed ^ 0xD07, i, k) % 2) as i32));
-        }
-        rooms.push((20, 7, 6));
-        let mut dig = |cx: i32, cy: i32, r: i32| {
-            for y in (cy - r).max(1)..=(cy + r).min(DEN_SIDE - 2) {
-                for x in (cx - r).max(1)..=(cx + r).min(DEN_SIDE - 2) {
-                    if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + 1 {
-                        *grid.get_mut(ox + x, oy + y).expect("in the slot") = FLOOR;
-                    }
-                }
-            }
-        };
-        for w in rooms.windows(2) {
-            let ((ax, ay, _), (bx, by, _)) = (w[0], w[1]);
-            for x in ax.min(bx)..=ax.max(bx) {
-                dig(x, ay, 1);
-            }
-            for y in ay.min(by)..=ay.max(by) {
-                dig(bx, y, 1);
-            }
-        }
-        for &(cx, cy, r) in &rooms {
-            dig(cx, cy, r);
-        }
-        let at = |x: i32, y: i32| V2::new(tiles(ox + x) + ONE / 2, tiles(oy + y) + ONE / 2);
-        let homes = (0..MINIONS as i32).map(|m| {
-            let (cx, cy, _) = rooms[1 + (m % 4) as usize];
-            at(cx + (m / 4 - 1), cy + (m % 3 - 1))
-        });
-        let path = rooms.windows(2).flat_map(|w| [at(w[0].0, w[0].1), at(w[1].0, w[0].1)]).chain([at(20, 7)]).collect();
-        self.pockets[slot] = Pocket { entrance: at(20, 35), boss: at(20, 7), homes: homes.collect(), corner: (px, py), size: (POCKET, POCKET), stages: vec![(0, MINIONS)], path, ..Pocket::empty() };
     }
 
     /// The grid cell a slot starts in: the Abysses (one for each realm) cover the first rows,
@@ -1035,12 +1011,17 @@ impl Terrain {
 
     /// Open or shut gate `g` of pocket `slot`.
     pub fn set_gate(&mut self, slot: usize, g: usize, open: bool) {
-        let Some(&(x0, y0, x1, y1)) = self.pockets.get(slot).and_then(|p| p.gates.get(g)) else { return };
+        let Some((&(x0, y0, x1, y1), floor)) = self.pockets.get(slot).and_then(|p| Some((p.gates.get(g)?, p.gate_floor))) else { return };
         for y in y0..=y1 {
             for x in x0..=x1 {
-                self.set_tile(x, y, if open { FLOOR } else { WALL });
+                self.set_tile(x, y, if open { floor } else { WALL });
             }
         }
+    }
+
+    /// Is gate `g` of pocket `slot` shut now?
+    pub fn gate_shut(&self, slot: usize, g: usize) -> bool {
+        self.pockets.get(slot).and_then(|p| p.gates.get(g)).is_some_and(|&(x0, y0, ..)| self.tile(x0, y0) == WALL)
     }
 
     /// The tile someone in `space` can see at (x, y). Every place is an instance: from a realm
@@ -2007,8 +1988,12 @@ mod tests {
         // `bastion`) exist, where 6-7 fell back to the old cave before. With styles 0-4 only, the
         // old and new generators print the same (0x5018_791d_4ecc_b48f, 0xabc2_d69d_78ef_243c),
         // so nothing else moved. Before: 0xe182_3969_e407_0c19 and 0x0498_2079_9428_fd39.
-        assert_eq!(print_world(7, 200), 0x17a2_d797_384c_0df5);
-        assert_eq!(print_world(99, 320), 0x536c_47b3_46ed_1e7f);
+        // Retaken for protocol 138 (DUNG-015): dungeon maps 52 square with bigger, gated halls,
+        // and the cave a `dens` style. The realms and Pocket Dim alone (their grids, seed 7 at
+        // 200) print 0x1387_5949_6297_e058 before and after, so only the dungeon slots moved.
+        // Before: 0x17a2_d797_384c_0df5 and 0x536c_47b3_46ed_1e7f.
+        assert_eq!(print_world(7, 200), 0x8068_ab78_1cda_cbfd);
+        assert_eq!(print_world(99, 320), 0x1325_42a3_e286_4855);
         // (Protocol 132: dungeon slots grew to 64 tiles with the 40-tile generated maps in
         // their middle, in as many columns as hold the same number of slots, so the strip and
         // the map grew; the prints above were retaken then, see

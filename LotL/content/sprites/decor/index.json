@@ -1129,6 +1129,21 @@
     "bones_shadow1_4"
    ]
   },
+  "dungeon-keep-classic": {
+   "every": 28,
+   "props": [
+    "ruin_shadow1_3",
+    "ruin_shadow1_4",
+    "ruin_shadow1_5",
+    "ruin_shadow2_3",
+    "ruin_shadow2_4",
+    "ruin_shadow3_5",
+    "rock_shadow1_1",
+    "rock_shadow1_4",
+    "bones_shadow1_3",
+    "bones_shadow1_4"
+   ]
+  },
   "dungeon-pit": {
    "every": 22,
    "props": [

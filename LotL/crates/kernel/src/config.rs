@@ -287,8 +287,21 @@ pub const PARTY_REACH: i32 = 48;
 pub const PARTY_WAIT_SECS: u32 = 150;
 /// A dungeon boss fights whoever is within this of its home on either axis: its arena. Every
 /// dungeon hall fits inside it (checked in `dens`); it was 14 tiles, narrower than the
-/// stronghold and keep halls.
+/// stronghold and keep halls, then 16 until the halls grew (DUNG-015, 2026-12-18).
 pub const DUNGEON_ROOM_HALF: Fx = tiles(lw_shared::dens::BOSS_HALL_HALF) + ONE / 2;
+/// The Abyss's arenas did not grow with the dungeon halls: its bosses keep the 16-tile room.
+pub const ABYSS_ROOM_HALF: Fx = tiles(16) + ONE / 2;
+
+/// The room a boss of `pocket` guards (255: a realm lair; below `REALMS`: the Abyss).
+pub fn room_half(pocket: u8) -> Fx {
+    if pocket == 255 {
+        lw_shared::terrain::LAIR_HALF
+    } else if (pocket as usize) < lw_shared::terrain::REALMS {
+        ABYSS_ROOM_HALF
+    } else {
+        DUNGEON_ROOM_HALF
+    }
+}
 /// A boss guarding a room (lair or dungeon hall) keeps its target until the player is this far
 /// outside the room: stepping into a doorway or onto the wall line is not leaving (Austin,
 /// 2026-12-13). It still never walks out of the room itself.
