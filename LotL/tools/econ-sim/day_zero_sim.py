@@ -45,7 +45,7 @@ CONFIG = {
     "mix": {"realm": 0.55, "dungeon": 0.25, "mining": 0.10, "fishing": 0.05, "crafting": 0.05},
     "kph": {1: 600, 5: 750, 10: 900, 15: 1000, 20: 1000},
     "elites_h": 6,
-    "clears_h": 6,
+    "clears_h": 9,  # organised four: measured clear time + 5 min between runs
     # Gathering (GATH-011 finite shared nodes): full rate up to this many miners/fishers in a
     # realm, then shared; a realm holds `realm_cap` players.
     "ore_h": [481, 443, 427, 398, 359, 314, 253],

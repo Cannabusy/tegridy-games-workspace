@@ -65,23 +65,23 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 40000000000020f	360000	sword-sword-of-ages	2	base T10 45.6K x rarity 8.00 x liquidity 1.00 (4 classes)
 40000000000030f	11000000	sword-sword-of-ages	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 1.07
 40000010000000f	82000000	sword-sword-of-ages	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 1.09
-10	120000000	sword-crownbreaker	0	the drop (plain): Untiered Rare 120.0M less both forge steps
-110	120000000	sword-crownbreaker	1	Untiered Rare 120.0M less the forge step to Rare (2.69M)
+10	116000000	sword-crownbreaker	0	the drop (plain): Untiered Rare 120.0M less both forge steps
+110	117000000	sword-crownbreaker	1	Untiered Rare 120.0M less the forge step to Rare (2.69M)
 210	120000000	sword-crownbreaker	2	SB-05 time value (kept)
 310	220000000	sword-crownbreaker	3	SB-05 time value (kept)
 100000010	560000000	sword-crownbreaker	4	SB-05 time value (kept)
-100000000000010	26000000	sword-legionbreaker	0	the drop (plain): Untiered Rare 30.0M less both forge steps
-100000000000110	27000000	sword-legionbreaker	1	Untiered Rare 30.0M less the forge step to Rare (2.69M)
+100000000000010	26400000	sword-legionbreaker	0	the drop (plain): Untiered Rare 30.0M less both forge steps
+100000000000110	27300000	sword-legionbreaker	1	Untiered Rare 30.0M less the forge step to Rare (2.69M)
 100000000000210	30000000	sword-legionbreaker	2	SB-05 time value (kept)
 100000000000310	75000000	sword-legionbreaker	3	SB-05 time value (kept)
 100000100000010	410000000	sword-legionbreaker	4	SB-05 time value (kept)
-200000000000010	29000000	sword-oathkeeper	0	the drop (plain): Untiered Rare 33.0M less both forge steps
-200000000000110	30000000	sword-oathkeeper	1	Untiered Rare 33.0M less the forge step to Rare (2.69M)
+200000000000010	29400000	sword-oathkeeper	0	the drop (plain): Untiered Rare 33.0M less both forge steps
+200000000000110	30300000	sword-oathkeeper	1	Untiered Rare 33.0M less the forge step to Rare (2.69M)
 200000000000210	33000000	sword-oathkeeper	2	SB-05 time value (kept)
 200000000000310	81000000	sword-oathkeeper	3	SB-05 time value (kept)
 200000100000010	420000000	sword-oathkeeper	4	SB-05 time value (kept)
-300000000000010	80000000	sword-sacred-flame	0	the drop (plain): Untiered Rare 84.0M less both forge steps
-300000000000110	81000000	sword-sacred-flame	1	Untiered Rare 84.0M less the forge step to Rare (2.69M)
+300000000000010	80400000	sword-sacred-flame	0	the drop (plain): Untiered Rare 84.0M less both forge steps
+300000000000110	81300000	sword-sacred-flame	1	Untiered Rare 84.0M less the forge step to Rare (2.69M)
 300000000000210	84000000	sword-sacred-flame	2	SB-05 time value (kept)
 300000000000310	190000000	sword-sacred-flame	3	SB-05 time value (kept)
 300000100000010	520000000	sword-sacred-flame	4	SB-05 time value (kept)
@@ -140,13 +140,13 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 400000000000217	310000	rifle-rift-lance	2	base T10 45.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 400000000000317	9000000	rifle-rift-lance	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 0.90
 400000100000017	68000000	rifle-rift-lance	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 0.91
-18	96000000	rifle-worldsplitter	0	the drop (plain): Untiered Rare 100.0M less both forge steps
-118	97000000	rifle-worldsplitter	1	Untiered Rare 100.0M less the forge step to Rare (2.69M)
+18	96400000	rifle-worldsplitter	0	the drop (plain): Untiered Rare 100.0M less both forge steps
+118	97300000	rifle-worldsplitter	1	Untiered Rare 100.0M less the forge step to Rare (2.69M)
 218	100000000	rifle-worldsplitter	2	SB-05 time value (kept)
 318	180000000	rifle-worldsplitter	3	SB-05 time value (kept)
 100000018	470000000	rifle-worldsplitter	4	SB-05 time value (kept)
-100000000000018	240000000	rifle-final-directive	0	the drop (plain): Untiered Rare 240.0M less both forge steps
-100000000000118	240000000	rifle-final-directive	1	Untiered Rare 240.0M less the forge step to Rare (2.69M)
+100000000000018	236000000	rifle-final-directive	0	the drop (plain): Untiered Rare 240.0M less both forge steps
+100000000000118	237000000	rifle-final-directive	1	Untiered Rare 240.0M less the forge step to Rare (2.69M)
 100000000000218	240000000	rifle-final-directive	2	SB-05 time value (kept)
 100000000000318	330000000	rifle-final-directive	3	SB-05 time value (kept)
 100000100000018	610000000	rifle-final-directive	4	SB-05 time value (kept)
@@ -205,18 +205,18 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 40000000000021f	310000	bow-bow-of-the-first-hunt	2	base T10 45.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 40000000000031f	9000000	bow-bow-of-the-first-hunt	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 0.90
 40000010000001f	68000000	bow-bow-of-the-first-hunt	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 0.91
-20	260000000	bow-shattered-sky	0	the drop (plain): Untiered Rare 260.0M less both forge steps
-120	260000000	bow-shattered-sky	1	Untiered Rare 260.0M less the forge step to Rare (2.69M)
+20	256000000	bow-shattered-sky	0	the drop (plain): Untiered Rare 260.0M less both forge steps
+120	257000000	bow-shattered-sky	1	Untiered Rare 260.0M less the forge step to Rare (2.69M)
 220	260000000	bow-shattered-sky	2	SB-05 time value (kept)
 320	340000000	bow-shattered-sky	3	SB-05 time value (kept)
 100000020	630000000	bow-shattered-sky	4	SB-05 time value (kept)
-100000000000020	78000000	bow-final-verse	0	the drop (plain): Untiered Rare 82.0M less both forge steps
-100000000000120	79000000	bow-final-verse	1	Untiered Rare 82.0M less the forge step to Rare (2.69M)
+100000000000020	78400000	bow-final-verse	0	the drop (plain): Untiered Rare 82.0M less both forge steps
+100000000000120	79300000	bow-final-verse	1	Untiered Rare 82.0M less the forge step to Rare (2.69M)
 100000000000220	82000000	bow-final-verse	2	SB-05 time value (kept)
 100000000000320	170000000	bow-final-verse	3	SB-05 time value (kept)
 100000100000020	450000000	bow-final-verse	4	SB-05 time value (kept)
-200000000000020	88000000	bow-huntsman-s-oath	0	the drop (plain): Untiered Rare 92.0M less both forge steps
-200000000000120	89000000	bow-huntsman-s-oath	1	Untiered Rare 92.0M less the forge step to Rare (2.69M)
+200000000000020	88400000	bow-huntsman-s-oath	0	the drop (plain): Untiered Rare 92.0M less both forge steps
+200000000000120	89300000	bow-huntsman-s-oath	1	Untiered Rare 92.0M less the forge step to Rare (2.69M)
 200000000000220	92000000	bow-huntsman-s-oath	2	SB-05 time value (kept)
 200000000000320	180000000	bow-huntsman-s-oath	3	SB-05 time value (kept)
 200000100000020	460000000	bow-huntsman-s-oath	4	SB-05 time value (kept)
@@ -265,13 +265,13 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 200000000000227	110000	relic-heart-of-dawn	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000327	2300000	relic-heart-of-dawn	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 0.93
 200000100000027	14000000	relic-heart-of-dawn	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 0.91
-28	350000000	relic-heart-of-the-incursion	0	the drop (plain): Untiered Rare 350.0M less both forge steps
-128	350000000	relic-heart-of-the-incursion	1	Untiered Rare 350.0M less the forge step to Rare (2.69M)
+28	346000000	relic-heart-of-the-incursion	0	the drop (plain): Untiered Rare 350.0M less both forge steps
+128	347000000	relic-heart-of-the-incursion	1	Untiered Rare 350.0M less the forge step to Rare (2.69M)
 228	350000000	relic-heart-of-the-incursion	2	SB-05 time value (kept)
 328	440000000	relic-heart-of-the-incursion	3	SB-05 time value (kept)
 100000028	700000000	relic-heart-of-the-incursion	4	SB-05 time value (kept)
-100000000000028	63000000	relic-seal-of-redemption	0	the drop (plain): Untiered Rare 67.0M less both forge steps
-100000000000128	64000000	relic-seal-of-redemption	1	Untiered Rare 67.0M less the forge step to Rare (2.69M)
+100000000000028	63400000	relic-seal-of-redemption	0	the drop (plain): Untiered Rare 67.0M less both forge steps
+100000000000128	64300000	relic-seal-of-redemption	1	Untiered Rare 67.0M less the forge step to Rare (2.69M)
 100000000000228	67000000	relic-seal-of-redemption	2	SB-05 time value (kept)
 100000000000328	150000000	relic-seal-of-redemption	3	SB-05 time value (kept)
 100000100000028	420000000	relic-seal-of-redemption	4	SB-05 time value (kept)
@@ -320,13 +320,13 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 20000000000022f	110000	shield-shield-of-aegis	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 20000000000032f	2500000	shield-shield-of-aegis	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 20000010000002f	15000000	shield-shield-of-aegis	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-30	110000000	shield-disc-of-ra	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-130	110000000	shield-disc-of-ra	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+30	106000000	shield-disc-of-ra	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+130	107000000	shield-disc-of-ra	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 230	110000000	shield-disc-of-ra	2	SB-05 time value (kept)
 330	200000000	shield-disc-of-ra	3	SB-05 time value (kept)
 100000030	460000000	shield-disc-of-ra	4	SB-05 time value (kept)
-100000000000030	22000000	shield-unbroken-wall	0	the drop (plain): Untiered Rare 26.0M less both forge steps
-100000000000130	23000000	shield-unbroken-wall	1	Untiered Rare 26.0M less the forge step to Rare (2.69M)
+100000000000030	22400000	shield-unbroken-wall	0	the drop (plain): Untiered Rare 26.0M less both forge steps
+100000000000130	23300000	shield-unbroken-wall	1	Untiered Rare 26.0M less the forge step to Rare (2.69M)
 100000000000230	26000000	shield-unbroken-wall	2	SB-05 time value (kept)
 100000000000330	65000000	shield-unbroken-wall	3	SB-05 time value (kept)
 100000100000030	340000000	shield-unbroken-wall	4	SB-05 time value (kept)
@@ -375,13 +375,13 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 200000000000237	110000	grenade-plasma-charge	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000337	2400000	grenade-plasma-charge	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 0.97
 200000100000037	14000000	grenade-plasma-charge	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 0.91
-38	700000000	grenade-singularity	0	the drop (plain): Untiered Rare 700.0M less both forge steps
-138	700000000	grenade-singularity	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
+38	696000000	grenade-singularity	0	the drop (plain): Untiered Rare 700.0M less both forge steps
+138	697000000	grenade-singularity	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
 238	700000000	grenade-singularity	2	SB-05 time value (kept)
 338	780000000	grenade-singularity	3	SB-05 time value (kept)
 100000038	1000000000	grenade-singularity	4	SB-05 time value (kept)
-100000000000038	220000000	grenade-project-overkill	0	the drop (plain): Untiered Rare 220.0M less both forge steps
-100000000000138	220000000	grenade-project-overkill	1	Untiered Rare 220.0M less the forge step to Rare (2.69M)
+100000000000038	216000000	grenade-project-overkill	0	the drop (plain): Untiered Rare 220.0M less both forge steps
+100000000000138	217000000	grenade-project-overkill	1	Untiered Rare 220.0M less the forge step to Rare (2.69M)
 100000000000238	220000000	grenade-project-overkill	2	SB-05 time value (kept)
 100000000000338	310000000	grenade-project-overkill	3	SB-05 time value (kept)
 100000100000038	580000000	grenade-project-overkill	4	SB-05 time value (kept)
@@ -430,13 +430,13 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 20000000000023f	110000	quiver-quiver-of-the-comet	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 20000000000033f	2500000	quiver-quiver-of-the-comet	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 20000010000003f	15000000	quiver-quiver-of-the-comet	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-40	110000000	quiver-quiver-of-falling-stars	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-140	110000000	quiver-quiver-of-falling-stars	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+40	106000000	quiver-quiver-of-falling-stars	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+140	107000000	quiver-quiver-of-falling-stars	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 240	110000000	quiver-quiver-of-falling-stars	2	SB-05 time value (kept)
 340	200000000	quiver-quiver-of-falling-stars	3	SB-05 time value (kept)
 100000040	460000000	quiver-quiver-of-falling-stars	4	SB-05 time value (kept)
-100000000000040	84000000	quiver-endless-quiver	0	the drop (plain): Untiered Rare 88.0M less both forge steps
-100000000000140	85000000	quiver-endless-quiver	1	Untiered Rare 88.0M less the forge step to Rare (2.69M)
+100000000000040	84400000	quiver-endless-quiver	0	the drop (plain): Untiered Rare 88.0M less both forge steps
+100000000000140	85300000	quiver-endless-quiver	1	Untiered Rare 88.0M less the forge step to Rare (2.69M)
 100000000000240	88000000	quiver-endless-quiver	2	SB-05 time value (kept)
 100000000000340	180000000	quiver-endless-quiver	3	SB-05 time value (kept)
 100000100000040	440000000	quiver-endless-quiver	4	SB-05 time value (kept)
@@ -495,58 +495,58 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 400000000000247	420000	robe-robe-of-eternity	2	base T10 45.6K x rarity 8.00 x liquidity 1.15 (7 classes)
 400000000000347	12000000	robe-robe-of-eternity	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 1.21
 400000100000047	95000000	robe-robe-of-eternity	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 1.27
-48	210000000	robe-mantle-of-the-first-mage	0	the drop (plain): Untiered Rare 210.0M less both forge steps
-148	210000000	robe-mantle-of-the-first-mage	1	Untiered Rare 210.0M less the forge step to Rare (2.69M)
+48	206000000	robe-mantle-of-the-first-mage	0	the drop (plain): Untiered Rare 210.0M less both forge steps
+148	207000000	robe-mantle-of-the-first-mage	1	Untiered Rare 210.0M less the forge step to Rare (2.69M)
 248	210000000	robe-mantle-of-the-first-mage	2	SB-05 time value (kept)
 348	320000000	robe-mantle-of-the-first-mage	3	SB-05 time value (kept)
 100000048	710000000	robe-mantle-of-the-first-mage	4	SB-05 time value (kept)
-100000000000048	140000000	robe-robes-of-the-observatory	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-100000000000148	140000000	robe-robes-of-the-observatory	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+100000000000048	136000000	robe-robes-of-the-observatory	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+100000000000148	137000000	robe-robes-of-the-observatory	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 100000000000248	140000000	robe-robes-of-the-observatory	2	SB-05 time value (kept)
 100000000000348	260000000	robe-robes-of-the-observatory	3	SB-05 time value (kept)
 100000100000048	640000000	robe-robes-of-the-observatory	4	SB-05 time value (kept)
-200000000000048	93000000	robe-saint-s-vestments	0	the drop (plain): Untiered Rare 97.0M less both forge steps
-200000000000148	94000000	robe-saint-s-vestments	1	Untiered Rare 97.0M less the forge step to Rare (2.69M)
+200000000000048	93400000	robe-saint-s-vestments	0	the drop (plain): Untiered Rare 97.0M less both forge steps
+200000000000148	94300000	robe-saint-s-vestments	1	Untiered Rare 97.0M less the forge step to Rare (2.69M)
 200000000000248	97000000	robe-saint-s-vestments	2	SB-05 time value (kept)
 200000000000348	220000000	robe-saint-s-vestments	3	SB-05 time value (kept)
 200000100000048	600000000	robe-saint-s-vestments	4	SB-05 time value (kept)
-300000000000048	94000000	robe-shroud-of-mourning	0	the drop (plain): Untiered Rare 98.0M less both forge steps
-300000000000148	95000000	robe-shroud-of-mourning	1	Untiered Rare 98.0M less the forge step to Rare (2.69M)
+300000000000048	94400000	robe-shroud-of-mourning	0	the drop (plain): Untiered Rare 98.0M less both forge steps
+300000000000148	95300000	robe-shroud-of-mourning	1	Untiered Rare 98.0M less the forge step to Rare (2.69M)
 300000000000248	98000000	robe-shroud-of-mourning	2	SB-05 time value (kept)
 300000000000348	220000000	robe-shroud-of-mourning	3	SB-05 time value (kept)
 300000100000048	600000000	robe-shroud-of-mourning	4	SB-05 time value (kept)
-400000000000048	540000000	robe-chronomancer-s-mantle	0	the drop (plain): Untiered Rare 540.0M less both forge steps
-400000000000148	540000000	robe-chronomancer-s-mantle	1	Untiered Rare 540.0M less the forge step to Rare (2.69M)
+400000000000048	536000000	robe-chronomancer-s-mantle	0	the drop (plain): Untiered Rare 540.0M less both forge steps
+400000000000148	537000000	robe-chronomancer-s-mantle	1	Untiered Rare 540.0M less the forge step to Rare (2.69M)
 400000000000248	540000000	robe-chronomancer-s-mantle	2	SB-05 time value (kept)
 400000000000348	660000000	robe-chronomancer-s-mantle	3	SB-05 time value (kept)
 400000100000048	1000000000	robe-chronomancer-s-mantle	4	SB-05 time value (kept)
-500000000000048	140000000	robe-stormcaller-s-mantle	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-500000000000148	140000000	robe-stormcaller-s-mantle	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+500000000000048	136000000	robe-stormcaller-s-mantle	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+500000000000148	137000000	robe-stormcaller-s-mantle	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 500000000000248	140000000	robe-stormcaller-s-mantle	2	SB-05 time value (kept)
 500000000000348	260000000	robe-stormcaller-s-mantle	3	SB-05 time value (kept)
 500000100000048	640000000	robe-stormcaller-s-mantle	4	SB-05 time value (kept)
-600000000000048	110000000	robe-wandering-maestro-s-coat	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-600000000000148	110000000	robe-wandering-maestro-s-coat	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+600000000000048	106000000	robe-wandering-maestro-s-coat	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+600000000000148	107000000	robe-wandering-maestro-s-coat	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 600000000000248	110000000	robe-wandering-maestro-s-coat	2	SB-05 time value (kept)
 600000000000348	230000000	robe-wandering-maestro-s-coat	3	SB-05 time value (kept)
 600000100000048	620000000	robe-wandering-maestro-s-coat	4	SB-05 time value (kept)
-700000000000048	940000000	robe-pactbound-robes	0	the drop (plain): Untiered Rare 940.0M less both forge steps
-700000000000148	940000000	robe-pactbound-robes	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
+700000000000048	936000000	robe-pactbound-robes	0	the drop (plain): Untiered Rare 940.0M less both forge steps
+700000000000148	937000000	robe-pactbound-robes	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
 700000000000248	940000000	robe-pactbound-robes	2	SB-05 time value (kept)
 700000000000348	1100000000	robe-pactbound-robes	3	SB-05 time value (kept)
 700000100000048	1500000000	robe-pactbound-robes	4	SB-05 time value (kept)
-800000000000048	710000000	robe-riftwalker-vestment	0	the drop (plain): Untiered Rare 710.0M less both forge steps
-800000000000148	710000000	robe-riftwalker-vestment	1	Untiered Rare 710.0M less the forge step to Rare (2.69M)
+800000000000048	706000000	robe-riftwalker-vestment	0	the drop (plain): Untiered Rare 710.0M less both forge steps
+800000000000148	707000000	robe-riftwalker-vestment	1	Untiered Rare 710.0M less the forge step to Rare (2.69M)
 800000000000248	710000000	robe-riftwalker-vestment	2	SB-05 time value (kept)
 800000000000348	830000000	robe-riftwalker-vestment	3	SB-05 time value (kept)
 800000100000048	1300000000	robe-riftwalker-vestment	4	SB-05 time value (kept)
-900000000000048	13000000	robe-bloodbound-vestment	0	the drop (plain): Untiered Rare 17.0M less both forge steps
-900000000000148	14000000	robe-bloodbound-vestment	1	Untiered Rare 17.0M less the forge step to Rare (2.69M)
+900000000000048	13400000	robe-bloodbound-vestment	0	the drop (plain): Untiered Rare 17.0M less both forge steps
+900000000000148	14300000	robe-bloodbound-vestment	1	Untiered Rare 17.0M less the forge step to Rare (2.69M)
 900000000000248	17000000	robe-bloodbound-vestment	2	SB-05 time value (kept)
 900000000000348	44000000	robe-bloodbound-vestment	3	SB-05 time value (kept)
 900000100000048	430000000	robe-bloodbound-vestment	4	SB-05 time value (kept)
 a00000000000048	3300000	robe-prospector-vestment	0	the drop (plain): Untiered Rare 6.9M less both forge steps
-a00000000000148	4200000	robe-prospector-vestment	1	Untiered Rare 6.9M less the forge step to Rare (2.69M)
+a00000000000148	4210000	robe-prospector-vestment	1	Untiered Rare 6.9M less the forge step to Rare (2.69M)
 a00000000000248	6900000	robe-prospector-vestment	2	SB-05 time value (kept)
 a00000000000348	17000000	robe-prospector-vestment	3	SB-05 time value (kept)
 a00000100000048	170000000	robe-prospector-vestment	4	SB-05 time value (kept)
@@ -555,13 +555,13 @@ b00000000000148	850000	robe-survivor-vestment	1	Untiered Rare 1.7M less the forg
 b00000000000248	1700000	robe-survivor-vestment	2	SB-05 time value (kept)
 b00000000000348	4400000	robe-survivor-vestment	3	SB-05 time value (kept)
 b00000100000048	44000000	robe-survivor-vestment	4	SB-05 time value (kept)
-c00000000000048	1800000	robe-nullguard-vestment	0	the drop (plain): Untiered Rare 4.6M less both forge steps
+c00000000000048	1840000	robe-nullguard-vestment	0	the drop (plain): Untiered Rare 4.6M less both forge steps
 c00000000000148	2300000	robe-nullguard-vestment	1	Untiered Rare 4.6M less the forge step to Rare (2.69M)
 c00000000000248	4600000	robe-nullguard-vestment	2	SB-05 time value (kept)
 c00000000000348	12000000	robe-nullguard-vestment	3	SB-05 time value (kept)
 c00000100000048	120000000	robe-nullguard-vestment	4	SB-05 time value (kept)
-d00000000000048	36000000	robe-astral-conductor-vestment	0	the drop (plain): Untiered Rare 40.0M less both forge steps
-d00000000000148	37000000	robe-astral-conductor-vestment	1	Untiered Rare 40.0M less the forge step to Rare (2.69M)
+d00000000000048	36400000	robe-astral-conductor-vestment	0	the drop (plain): Untiered Rare 40.0M less both forge steps
+d00000000000148	37300000	robe-astral-conductor-vestment	1	Untiered Rare 40.0M less the forge step to Rare (2.69M)
 d00000000000248	40000000	robe-astral-conductor-vestment	2	SB-05 time value (kept)
 d00000000000348	100000000	robe-astral-conductor-vestment	3	SB-05 time value (kept)
 d00000100000048	480000000	robe-astral-conductor-vestment	4	SB-05 time value (kept)
@@ -570,28 +570,28 @@ e00000000000148	850000	robe-iron-vanguard-vestment	1	Untiered Rare 1.7M less the
 e00000000000248	1700000	robe-iron-vanguard-vestment	2	SB-05 time value (kept)
 e00000000000348	4400000	robe-iron-vanguard-vestment	3	SB-05 time value (kept)
 e00000100000048	44000000	robe-iron-vanguard-vestment	4	SB-05 time value (kept)
-f00000000000048	36000000	robe-wild-hunt-vestment	0	the drop (plain): Untiered Rare 40.0M less both forge steps
-f00000000000148	37000000	robe-wild-hunt-vestment	1	Untiered Rare 40.0M less the forge step to Rare (2.69M)
+f00000000000048	36400000	robe-wild-hunt-vestment	0	the drop (plain): Untiered Rare 40.0M less both forge steps
+f00000000000148	37300000	robe-wild-hunt-vestment	1	Untiered Rare 40.0M less the forge step to Rare (2.69M)
 f00000000000248	40000000	robe-wild-hunt-vestment	2	SB-05 time value (kept)
 f00000000000348	100000000	robe-wild-hunt-vestment	3	SB-05 time value (kept)
 f00000100000048	490000000	robe-wild-hunt-vestment	4	SB-05 time value (kept)
-1000000000000048	170000000	robe-soulbound-vestment	0	the drop (plain): Untiered Rare 170.0M less both forge steps
-1000000000000148	170000000	robe-soulbound-vestment	1	Untiered Rare 170.0M less the forge step to Rare (2.69M)
+1000000000000048	166000000	robe-soulbound-vestment	0	the drop (plain): Untiered Rare 170.0M less both forge steps
+1000000000000148	167000000	robe-soulbound-vestment	1	Untiered Rare 170.0M less the forge step to Rare (2.69M)
 1000000000000248	170000000	robe-soulbound-vestment	2	SB-05 time value (kept)
 1000000000000348	290000000	robe-soulbound-vestment	3	SB-05 time value (kept)
 1000000100000048	680000000	robe-soulbound-vestment	4	SB-05 time value (kept)
-1100000000000048	10000000	robe-revenant-vestment	0	the drop (plain): Untiered Rare 14.0M less both forge steps
-1100000000000148	11000000	robe-revenant-vestment	1	Untiered Rare 14.0M less the forge step to Rare (2.69M)
+1100000000000048	10400000	robe-revenant-vestment	0	the drop (plain): Untiered Rare 14.0M less both forge steps
+1100000000000148	11300000	robe-revenant-vestment	1	Untiered Rare 14.0M less the forge step to Rare (2.69M)
 1100000000000248	14000000	robe-revenant-vestment	2	SB-05 time value (kept)
 1100000000000348	35000000	robe-revenant-vestment	3	SB-05 time value (kept)
 1100000100000048	350000000	robe-revenant-vestment	4	SB-05 time value (kept)
-1200000000000048	13000000	robe-mechanist-vestment	0	the drop (plain): Untiered Rare 17.0M less both forge steps
-1200000000000148	14000000	robe-mechanist-vestment	1	Untiered Rare 17.0M less the forge step to Rare (2.69M)
+1200000000000048	13400000	robe-mechanist-vestment	0	the drop (plain): Untiered Rare 17.0M less both forge steps
+1200000000000148	14300000	robe-mechanist-vestment	1	Untiered Rare 17.0M less the forge step to Rare (2.69M)
 1200000000000248	17000000	robe-mechanist-vestment	2	SB-05 time value (kept)
 1200000000000348	44000000	robe-mechanist-vestment	3	SB-05 time value (kept)
 1200000100000048	430000000	robe-mechanist-vestment	4	SB-05 time value (kept)
 1300000000000048	6400000	robe-alchemist-vestment	0	the drop (plain): Untiered Rare 10.0M less both forge steps
-1300000000000148	7300000	robe-alchemist-vestment	1	Untiered Rare 10.0M less the forge step to Rare (2.69M)
+1300000000000148	7310000	robe-alchemist-vestment	1	Untiered Rare 10.0M less the forge step to Rare (2.69M)
 1300000000000248	10000000	robe-alchemist-vestment	2	SB-05 time value (kept)
 1300000000000348	25000000	robe-alchemist-vestment	3	SB-05 time value (kept)
 1300000100000048	250000000	robe-alchemist-vestment	4	SB-05 time value (kept)
@@ -655,48 +655,48 @@ f00000100000048	490000000	robe-wild-hunt-vestment	4	SB-05 time value (kept)
 40000000000024f	390000	plate-plate-of-the-ages	2	base T10 45.6K x rarity 8.00 x liquidity 1.06 (5 classes)
 40000000000034f	11000000	plate-plate-of-the-ages	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 1.10
 40000010000004f	85000000	plate-plate-of-the-ages	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 1.14
-50	57000000	plate-riftforged-plate	0	the drop (plain): Untiered Rare 61.0M less both forge steps
-150	58000000	plate-riftforged-plate	1	Untiered Rare 61.0M less the forge step to Rare (2.69M)
+50	57400000	plate-riftforged-plate	0	the drop (plain): Untiered Rare 61.0M less both forge steps
+150	58300000	plate-riftforged-plate	1	Untiered Rare 61.0M less the forge step to Rare (2.69M)
 250	61000000	plate-riftforged-plate	2	SB-05 time value (kept)
 350	160000000	plate-riftforged-plate	3	SB-05 time value (kept)
 100000050	510000000	plate-riftforged-plate	4	SB-05 time value (kept)
-100000000000050	28000000	plate-legionnaire-plate	0	the drop (plain): Untiered Rare 32.0M less both forge steps
-100000000000150	29000000	plate-legionnaire-plate	1	Untiered Rare 32.0M less the forge step to Rare (2.69M)
+100000000000050	28400000	plate-legionnaire-plate	0	the drop (plain): Untiered Rare 32.0M less both forge steps
+100000000000150	29300000	plate-legionnaire-plate	1	Untiered Rare 32.0M less the forge step to Rare (2.69M)
 100000000000250	32000000	plate-legionnaire-plate	2	SB-05 time value (kept)
 100000000000350	78000000	plate-legionnaire-plate	3	SB-05 time value (kept)
 100000100000050	430000000	plate-legionnaire-plate	4	SB-05 time value (kept)
-200000000000050	28000000	plate-exile-s-armor	0	the drop (plain): Untiered Rare 32.0M less both forge steps
-200000000000150	29000000	plate-exile-s-armor	1	Untiered Rare 32.0M less the forge step to Rare (2.69M)
+200000000000050	28400000	plate-exile-s-armor	0	the drop (plain): Untiered Rare 32.0M less both forge steps
+200000000000150	29300000	plate-exile-s-armor	1	Untiered Rare 32.0M less the forge step to Rare (2.69M)
 200000000000250	32000000	plate-exile-s-armor	2	SB-05 time value (kept)
 200000000000350	78000000	plate-exile-s-armor	3	SB-05 time value (kept)
 200000100000050	430000000	plate-exile-s-armor	4	SB-05 time value (kept)
-300000000000050	76000000	plate-eternal-plate	0	the drop (plain): Untiered Rare 80.0M less both forge steps
-300000000000150	77000000	plate-eternal-plate	1	Untiered Rare 80.0M less the forge step to Rare (2.69M)
+300000000000050	76400000	plate-eternal-plate	0	the drop (plain): Untiered Rare 80.0M less both forge steps
+300000000000150	77300000	plate-eternal-plate	1	Untiered Rare 80.0M less the forge step to Rare (2.69M)
 300000000000250	80000000	plate-eternal-plate	2	SB-05 time value (kept)
 300000000000350	190000000	plate-eternal-plate	3	SB-05 time value (kept)
 300000100000050	550000000	plate-eternal-plate	4	SB-05 time value (kept)
-400000000000050	85000000	plate-ashen-plate	0	the drop (plain): Untiered Rare 89.0M less both forge steps
-400000000000150	86000000	plate-ashen-plate	1	Untiered Rare 89.0M less the forge step to Rare (2.69M)
+400000000000050	85400000	plate-ashen-plate	0	the drop (plain): Untiered Rare 89.0M less both forge steps
+400000000000150	86300000	plate-ashen-plate	1	Untiered Rare 89.0M less the forge step to Rare (2.69M)
 400000000000250	89000000	plate-ashen-plate	2	SB-05 time value (kept)
 400000000000350	200000000	plate-ashen-plate	3	SB-05 time value (kept)
 400000100000050	550000000	plate-ashen-plate	4	SB-05 time value (kept)
-500000000000050	370000000	plate-usurper-s-plate	0	the drop (plain): Untiered Rare 370.0M less both forge steps
-500000000000150	370000000	plate-usurper-s-plate	1	Untiered Rare 370.0M less the forge step to Rare (2.69M)
+500000000000050	366000000	plate-usurper-s-plate	0	the drop (plain): Untiered Rare 370.0M less both forge steps
+500000000000150	367000000	plate-usurper-s-plate	1	Untiered Rare 370.0M less the forge step to Rare (2.69M)
 500000000000250	370000000	plate-usurper-s-plate	2	SB-05 time value (kept)
 500000000000350	480000000	plate-usurper-s-plate	3	SB-05 time value (kept)
 500000100000050	840000000	plate-usurper-s-plate	4	SB-05 time value (kept)
-600000000000050	660000000	plate-riftwalker-plate	0	the drop (plain): Untiered Rare 660.0M less both forge steps
-600000000000150	660000000	plate-riftwalker-plate	1	Untiered Rare 660.0M less the forge step to Rare (2.69M)
+600000000000050	656000000	plate-riftwalker-plate	0	the drop (plain): Untiered Rare 660.0M less both forge steps
+600000000000150	657000000	plate-riftwalker-plate	1	Untiered Rare 660.0M less the forge step to Rare (2.69M)
 600000000000250	660000000	plate-riftwalker-plate	2	SB-05 time value (kept)
 600000000000350	760000000	plate-riftwalker-plate	3	SB-05 time value (kept)
 600000100000050	1200000000	plate-riftwalker-plate	4	SB-05 time value (kept)
-700000000000050	12000000	plate-bloodbound-plate	0	the drop (plain): Untiered Rare 16.0M less both forge steps
-700000000000150	13000000	plate-bloodbound-plate	1	Untiered Rare 16.0M less the forge step to Rare (2.69M)
+700000000000050	12400000	plate-bloodbound-plate	0	the drop (plain): Untiered Rare 16.0M less both forge steps
+700000000000150	13300000	plate-bloodbound-plate	1	Untiered Rare 16.0M less the forge step to Rare (2.69M)
 700000000000250	16000000	plate-bloodbound-plate	2	SB-05 time value (kept)
 700000000000350	40000000	plate-bloodbound-plate	3	SB-05 time value (kept)
 700000100000050	390000000	plate-bloodbound-plate	4	SB-05 time value (kept)
 800000000000050	2700000	plate-prospector-plate	0	the drop (plain): Untiered Rare 6.3M less both forge steps
-800000000000150	3600000	plate-prospector-plate	1	Untiered Rare 6.3M less the forge step to Rare (2.69M)
+800000000000150	3610000	plate-prospector-plate	1	Untiered Rare 6.3M less the forge step to Rare (2.69M)
 800000000000250	6300000	plate-prospector-plate	2	SB-05 time value (kept)
 800000000000350	16000000	plate-prospector-plate	3	SB-05 time value (kept)
 800000100000050	160000000	plate-prospector-plate	4	SB-05 time value (kept)
@@ -705,13 +705,13 @@ f00000100000048	490000000	robe-wild-hunt-vestment	4	SB-05 time value (kept)
 900000000000250	1600000	plate-survivor-plate	2	SB-05 time value (kept)
 900000000000350	4000000	plate-survivor-plate	3	SB-05 time value (kept)
 900000100000050	40000000	plate-survivor-plate	4	SB-05 time value (kept)
-a00000000000050	1700000	plate-nullguard-plate	0	the drop (plain): Untiered Rare 4.2M less both forge steps
+a00000000000050	1680000	plate-nullguard-plate	0	the drop (plain): Untiered Rare 4.2M less both forge steps
 a00000000000150	2100000	plate-nullguard-plate	1	Untiered Rare 4.2M less the forge step to Rare (2.69M)
 a00000000000250	4200000	plate-nullguard-plate	2	SB-05 time value (kept)
 a00000000000350	11000000	plate-nullguard-plate	3	SB-05 time value (kept)
 a00000100000050	110000000	plate-nullguard-plate	4	SB-05 time value (kept)
-b00000000000050	33000000	plate-astral-conductor-plate	0	the drop (plain): Untiered Rare 37.0M less both forge steps
-b00000000000150	34000000	plate-astral-conductor-plate	1	Untiered Rare 37.0M less the forge step to Rare (2.69M)
+b00000000000050	33400000	plate-astral-conductor-plate	0	the drop (plain): Untiered Rare 37.0M less both forge steps
+b00000000000150	34300000	plate-astral-conductor-plate	1	Untiered Rare 37.0M less the forge step to Rare (2.69M)
 b00000000000250	37000000	plate-astral-conductor-plate	2	SB-05 time value (kept)
 b00000000000350	93000000	plate-astral-conductor-plate	3	SB-05 time value (kept)
 b00000100000050	440000000	plate-astral-conductor-plate	4	SB-05 time value (kept)
@@ -720,28 +720,28 @@ c00000000000150	800000	plate-iron-vanguard-plate	1	Untiered Rare 1.6M less the f
 c00000000000250	1600000	plate-iron-vanguard-plate	2	SB-05 time value (kept)
 c00000000000350	4000000	plate-iron-vanguard-plate	3	SB-05 time value (kept)
 c00000100000050	40000000	plate-iron-vanguard-plate	4	SB-05 time value (kept)
-d00000000000050	33000000	plate-wild-hunt-plate	0	the drop (plain): Untiered Rare 37.0M less both forge steps
-d00000000000150	34000000	plate-wild-hunt-plate	1	Untiered Rare 37.0M less the forge step to Rare (2.69M)
+d00000000000050	33400000	plate-wild-hunt-plate	0	the drop (plain): Untiered Rare 37.0M less both forge steps
+d00000000000150	34300000	plate-wild-hunt-plate	1	Untiered Rare 37.0M less the forge step to Rare (2.69M)
 d00000000000250	37000000	plate-wild-hunt-plate	2	SB-05 time value (kept)
 d00000000000350	93000000	plate-wild-hunt-plate	3	SB-05 time value (kept)
 d00000100000050	450000000	plate-wild-hunt-plate	4	SB-05 time value (kept)
-e00000000000050	160000000	plate-soulbound-plate	0	the drop (plain): Untiered Rare 160.0M less both forge steps
-e00000000000150	160000000	plate-soulbound-plate	1	Untiered Rare 160.0M less the forge step to Rare (2.69M)
+e00000000000050	156000000	plate-soulbound-plate	0	the drop (plain): Untiered Rare 160.0M less both forge steps
+e00000000000150	157000000	plate-soulbound-plate	1	Untiered Rare 160.0M less the forge step to Rare (2.69M)
 e00000000000250	160000000	plate-soulbound-plate	2	SB-05 time value (kept)
 e00000000000350	260000000	plate-soulbound-plate	3	SB-05 time value (kept)
 e00000100000050	620000000	plate-soulbound-plate	4	SB-05 time value (kept)
 f00000000000050	9400000	plate-revenant-plate	0	the drop (plain): Untiered Rare 13.0M less both forge steps
-f00000000000150	10000000	plate-revenant-plate	1	Untiered Rare 13.0M less the forge step to Rare (2.69M)
+f00000000000150	10300000	plate-revenant-plate	1	Untiered Rare 13.0M less the forge step to Rare (2.69M)
 f00000000000250	13000000	plate-revenant-plate	2	SB-05 time value (kept)
 f00000000000350	32000000	plate-revenant-plate	3	SB-05 time value (kept)
 f00000100000050	320000000	plate-revenant-plate	4	SB-05 time value (kept)
-1000000000000050	12000000	plate-mechanist-plate	0	the drop (plain): Untiered Rare 16.0M less both forge steps
-1000000000000150	13000000	plate-mechanist-plate	1	Untiered Rare 16.0M less the forge step to Rare (2.69M)
+1000000000000050	12400000	plate-mechanist-plate	0	the drop (plain): Untiered Rare 16.0M less both forge steps
+1000000000000150	13300000	plate-mechanist-plate	1	Untiered Rare 16.0M less the forge step to Rare (2.69M)
 1000000000000250	16000000	plate-mechanist-plate	2	SB-05 time value (kept)
 1000000000000350	40000000	plate-mechanist-plate	3	SB-05 time value (kept)
 1000000100000050	390000000	plate-mechanist-plate	4	SB-05 time value (kept)
 1100000000000050	5900000	plate-alchemist-plate	0	the drop (plain): Untiered Rare 9.5M less both forge steps
-1100000000000150	6800000	plate-alchemist-plate	1	Untiered Rare 9.5M less the forge step to Rare (2.69M)
+1100000000000150	6810000	plate-alchemist-plate	1	Untiered Rare 9.5M less the forge step to Rare (2.69M)
 1100000000000250	9500000	plate-alchemist-plate	2	SB-05 time value (kept)
 1100000000000350	23000000	plate-alchemist-plate	3	SB-05 time value (kept)
 1100000100000050	230000000	plate-alchemist-plate	4	SB-05 time value (kept)
@@ -801,7 +801,7 @@ f00000100000050	320000000	plate-revenant-plate	4	SB-05 time value (kept)
 400000000000357	12000000	leather-phase-suit	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 1.24
 400000100000057	99000000	leather-phase-suit	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 1.32
 58	8400000	leather-wanderer-s-shroud	0	the drop (plain): Untiered Rare 12.0M less both forge steps
-158	9300000	leather-wanderer-s-shroud	1	Untiered Rare 12.0M less the forge step to Rare (2.69M)
+158	9310000	leather-wanderer-s-shroud	1	Untiered Rare 12.0M less the forge step to Rare (2.69M)
 258	12000000	leather-wanderer-s-shroud	2	SB-05 time value (kept)
 358	30000000	leather-wanderer-s-shroud	3	SB-05 time value (kept)
 100000058	300000000	leather-wanderer-s-shroud	4	SB-05 time value (kept)
@@ -811,52 +811,52 @@ f00000100000050	320000000	plate-revenant-plate	4	SB-05 time value (kept)
 100000000000358	1500000000	leather-shadowstitched-vest	3	SB-05 time value (kept)
 100000100000058	1900000000	leather-shadowstitched-vest	4	SB-05 time value (kept)
 200000000000058	3400000	leather-containment-suit	0	the drop (plain): Untiered Rare 7.0M less both forge steps
-200000000000158	4300000	leather-containment-suit	1	Untiered Rare 7.0M less the forge step to Rare (2.69M)
+200000000000158	4310000	leather-containment-suit	1	Untiered Rare 7.0M less the forge step to Rare (2.69M)
 200000000000258	7000000	leather-containment-suit	2	SB-05 time value (kept)
 200000000000358	18000000	leather-containment-suit	3	SB-05 time value (kept)
 200000100000058	180000000	leather-containment-suit	4	SB-05 time value (kept)
-300000000000058	41000000	leather-coven-mother-s-robe	0	the drop (plain): Untiered Rare 45.0M less both forge steps
-300000000000158	42000000	leather-coven-mother-s-robe	1	Untiered Rare 45.0M less the forge step to Rare (2.69M)
+300000000000058	41400000	leather-coven-mother-s-robe	0	the drop (plain): Untiered Rare 45.0M less both forge steps
+300000000000158	42300000	leather-coven-mother-s-robe	1	Untiered Rare 45.0M less the forge step to Rare (2.69M)
 300000000000258	45000000	leather-coven-mother-s-robe	2	SB-05 time value (kept)
 300000000000358	110000000	leather-coven-mother-s-robe	3	SB-05 time value (kept)
 300000100000058	510000000	leather-coven-mother-s-robe	4	SB-05 time value (kept)
-400000000000058	32000000	leather-nightwalker-garb	0	the drop (plain): Untiered Rare 36.0M less both forge steps
-400000000000158	33000000	leather-nightwalker-garb	1	Untiered Rare 36.0M less the forge step to Rare (2.69M)
+400000000000058	32400000	leather-nightwalker-garb	0	the drop (plain): Untiered Rare 36.0M less both forge steps
+400000000000158	33300000	leather-nightwalker-garb	1	Untiered Rare 36.0M less the forge step to Rare (2.69M)
 400000000000258	36000000	leather-nightwalker-garb	2	SB-05 time value (kept)
 400000000000358	88000000	leather-nightwalker-garb	3	SB-05 time value (kept)
 400000100000058	490000000	leather-nightwalker-garb	4	SB-05 time value (kept)
-500000000000058	130000000	leather-primordial-hide	0	the drop (plain): Untiered Rare 130.0M less both forge steps
-500000000000158	130000000	leather-primordial-hide	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
+500000000000058	126000000	leather-primordial-hide	0	the drop (plain): Untiered Rare 130.0M less both forge steps
+500000000000158	127000000	leather-primordial-hide	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
 500000000000258	130000000	leather-primordial-hide	2	SB-05 time value (kept)
 500000000000358	260000000	leather-primordial-hide	3	SB-05 time value (kept)
 500000100000058	650000000	leather-primordial-hide	4	SB-05 time value (kept)
-600000000000058	130000000	leather-stalker-s-hide	0	the drop (plain): Untiered Rare 130.0M less both forge steps
-600000000000158	130000000	leather-stalker-s-hide	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
+600000000000058	126000000	leather-stalker-s-hide	0	the drop (plain): Untiered Rare 130.0M less both forge steps
+600000000000158	127000000	leather-stalker-s-hide	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
 600000000000258	130000000	leather-stalker-s-hide	2	SB-05 time value (kept)
 600000000000358	260000000	leather-stalker-s-hide	3	SB-05 time value (kept)
 600000100000058	650000000	leather-stalker-s-hide	4	SB-05 time value (kept)
-700000000000058	250000000	leather-dustwalker-coat	0	the drop (plain): Untiered Rare 250.0M less both forge steps
-700000000000158	250000000	leather-dustwalker-coat	1	Untiered Rare 250.0M less the forge step to Rare (2.69M)
+700000000000058	246000000	leather-dustwalker-coat	0	the drop (plain): Untiered Rare 250.0M less both forge steps
+700000000000158	247000000	leather-dustwalker-coat	1	Untiered Rare 250.0M less the forge step to Rare (2.69M)
 700000000000258	250000000	leather-dustwalker-coat	2	SB-05 time value (kept)
 700000000000358	370000000	leather-dustwalker-coat	3	SB-05 time value (kept)
 700000100000058	770000000	leather-dustwalker-coat	4	SB-05 time value (kept)
-800000000000058	330000000	leather-black-division-carrier	0	the drop (plain): Untiered Rare 330.0M less both forge steps
-800000000000158	330000000	leather-black-division-carrier	1	Untiered Rare 330.0M less the forge step to Rare (2.69M)
+800000000000058	326000000	leather-black-division-carrier	0	the drop (plain): Untiered Rare 330.0M less both forge steps
+800000000000158	327000000	leather-black-division-carrier	1	Untiered Rare 330.0M less the forge step to Rare (2.69M)
 800000000000258	330000000	leather-black-division-carrier	2	SB-05 time value (kept)
 800000000000358	460000000	leather-black-division-carrier	3	SB-05 time value (kept)
 800000100000058	860000000	leather-black-division-carrier	4	SB-05 time value (kept)
-900000000000058	740000000	leather-riftwalker-garb	0	the drop (plain): Untiered Rare 740.0M less both forge steps
-900000000000158	740000000	leather-riftwalker-garb	1	Untiered Rare 740.0M less the forge step to Rare (2.69M)
+900000000000058	736000000	leather-riftwalker-garb	0	the drop (plain): Untiered Rare 740.0M less both forge steps
+900000000000158	737000000	leather-riftwalker-garb	1	Untiered Rare 740.0M less the forge step to Rare (2.69M)
 900000000000258	740000000	leather-riftwalker-garb	2	SB-05 time value (kept)
 900000000000358	860000000	leather-riftwalker-garb	3	SB-05 time value (kept)
 900000100000058	1300000000	leather-riftwalker-garb	4	SB-05 time value (kept)
-a00000000000058	14000000	leather-bloodbound-garb	0	the drop (plain): Untiered Rare 18.0M less both forge steps
-a00000000000158	15000000	leather-bloodbound-garb	1	Untiered Rare 18.0M less the forge step to Rare (2.69M)
+a00000000000058	14400000	leather-bloodbound-garb	0	the drop (plain): Untiered Rare 18.0M less both forge steps
+a00000000000158	15300000	leather-bloodbound-garb	1	Untiered Rare 18.0M less the forge step to Rare (2.69M)
 a00000000000258	18000000	leather-bloodbound-garb	2	SB-05 time value (kept)
 a00000000000358	45000000	leather-bloodbound-garb	3	SB-05 time value (kept)
 a00000100000058	440000000	leather-bloodbound-garb	4	SB-05 time value (kept)
 b00000000000058	3500000	leather-prospector-garb	0	the drop (plain): Untiered Rare 7.1M less both forge steps
-b00000000000158	4400000	leather-prospector-garb	1	Untiered Rare 7.1M less the forge step to Rare (2.69M)
+b00000000000158	4410000	leather-prospector-garb	1	Untiered Rare 7.1M less the forge step to Rare (2.69M)
 b00000000000258	7100000	leather-prospector-garb	2	SB-05 time value (kept)
 b00000000000358	18000000	leather-prospector-garb	3	SB-05 time value (kept)
 b00000100000058	180000000	leather-prospector-garb	4	SB-05 time value (kept)
@@ -865,13 +865,13 @@ c00000000000158	900000	leather-survivor-garb	1	Untiered Rare 1.8M less the forge
 c00000000000258	1800000	leather-survivor-garb	2	SB-05 time value (kept)
 c00000000000358	4500000	leather-survivor-garb	3	SB-05 time value (kept)
 c00000100000058	45000000	leather-survivor-garb	4	SB-05 time value (kept)
-d00000000000058	1900000	leather-nullguard-garb	0	the drop (plain): Untiered Rare 4.8M less both forge steps
+d00000000000058	1920000	leather-nullguard-garb	0	the drop (plain): Untiered Rare 4.8M less both forge steps
 d00000000000158	2400000	leather-nullguard-garb	1	Untiered Rare 4.8M less the forge step to Rare (2.69M)
 d00000000000258	4800000	leather-nullguard-garb	2	SB-05 time value (kept)
 d00000000000358	12000000	leather-nullguard-garb	3	SB-05 time value (kept)
 d00000100000058	120000000	leather-nullguard-garb	4	SB-05 time value (kept)
-e00000000000058	38000000	leather-astral-conductor-garb	0	the drop (plain): Untiered Rare 42.0M less both forge steps
-e00000000000158	39000000	leather-astral-conductor-garb	1	Untiered Rare 42.0M less the forge step to Rare (2.69M)
+e00000000000058	38400000	leather-astral-conductor-garb	0	the drop (plain): Untiered Rare 42.0M less both forge steps
+e00000000000158	39300000	leather-astral-conductor-garb	1	Untiered Rare 42.0M less the forge step to Rare (2.69M)
 e00000000000258	42000000	leather-astral-conductor-garb	2	SB-05 time value (kept)
 e00000000000358	100000000	leather-astral-conductor-garb	3	SB-05 time value (kept)
 e00000100000058	500000000	leather-astral-conductor-garb	4	SB-05 time value (kept)
@@ -880,28 +880,28 @@ f00000000000158	900000	leather-iron-vanguard-garb	1	Untiered Rare 1.8M less the 
 f00000000000258	1800000	leather-iron-vanguard-garb	2	SB-05 time value (kept)
 f00000000000358	4500000	leather-iron-vanguard-garb	3	SB-05 time value (kept)
 f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
-1000000000000058	38000000	leather-wild-hunt-garb	0	the drop (plain): Untiered Rare 42.0M less both forge steps
-1000000000000158	39000000	leather-wild-hunt-garb	1	Untiered Rare 42.0M less the forge step to Rare (2.69M)
+1000000000000058	38400000	leather-wild-hunt-garb	0	the drop (plain): Untiered Rare 42.0M less both forge steps
+1000000000000158	39300000	leather-wild-hunt-garb	1	Untiered Rare 42.0M less the forge step to Rare (2.69M)
 1000000000000258	42000000	leather-wild-hunt-garb	2	SB-05 time value (kept)
 1000000000000358	100000000	leather-wild-hunt-garb	3	SB-05 time value (kept)
 1000000100000058	510000000	leather-wild-hunt-garb	4	SB-05 time value (kept)
-1100000000000058	180000000	leather-soulbound-garb	0	the drop (plain): Untiered Rare 180.0M less both forge steps
-1100000000000158	180000000	leather-soulbound-garb	1	Untiered Rare 180.0M less the forge step to Rare (2.69M)
+1100000000000058	176000000	leather-soulbound-garb	0	the drop (plain): Untiered Rare 180.0M less both forge steps
+1100000000000158	177000000	leather-soulbound-garb	1	Untiered Rare 180.0M less the forge step to Rare (2.69M)
 1100000000000258	180000000	leather-soulbound-garb	2	SB-05 time value (kept)
 1100000000000358	300000000	leather-soulbound-garb	3	SB-05 time value (kept)
 1100000100000058	700000000	leather-soulbound-garb	4	SB-05 time value (kept)
-1200000000000058	10000000	leather-revenant-garb	0	the drop (plain): Untiered Rare 14.0M less both forge steps
-1200000000000158	11000000	leather-revenant-garb	1	Untiered Rare 14.0M less the forge step to Rare (2.69M)
+1200000000000058	10400000	leather-revenant-garb	0	the drop (plain): Untiered Rare 14.0M less both forge steps
+1200000000000158	11300000	leather-revenant-garb	1	Untiered Rare 14.0M less the forge step to Rare (2.69M)
 1200000000000258	14000000	leather-revenant-garb	2	SB-05 time value (kept)
 1200000000000358	36000000	leather-revenant-garb	3	SB-05 time value (kept)
 1200000100000058	360000000	leather-revenant-garb	4	SB-05 time value (kept)
-1300000000000058	14000000	leather-mechanist-garb	0	the drop (plain): Untiered Rare 18.0M less both forge steps
-1300000000000158	15000000	leather-mechanist-garb	1	Untiered Rare 18.0M less the forge step to Rare (2.69M)
+1300000000000058	14400000	leather-mechanist-garb	0	the drop (plain): Untiered Rare 18.0M less both forge steps
+1300000000000158	15300000	leather-mechanist-garb	1	Untiered Rare 18.0M less the forge step to Rare (2.69M)
 1300000000000258	18000000	leather-mechanist-garb	2	SB-05 time value (kept)
 1300000000000358	45000000	leather-mechanist-garb	3	SB-05 time value (kept)
 1300000100000058	440000000	leather-mechanist-garb	4	SB-05 time value (kept)
 1400000000000058	7400000	leather-alchemist-garb	0	the drop (plain): Untiered Rare 11.0M less both forge steps
-1400000000000158	8300000	leather-alchemist-garb	1	Untiered Rare 11.0M less the forge step to Rare (2.69M)
+1400000000000158	8310000	leather-alchemist-garb	1	Untiered Rare 11.0M less the forge step to Rare (2.69M)
 1400000000000258	11000000	leather-alchemist-garb	2	SB-05 time value (kept)
 1400000000000358	26000000	leather-alchemist-garb	3	SB-05 time value (kept)
 1400000100000058	260000000	leather-alchemist-garb	4	SB-05 time value (kept)
@@ -1145,22 +1145,22 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 200000000000278	27000	ring-mythril-ring-of-wis	2	base T5 2.6K x rarity 8.00 x liquidity 1.30 (20 classes)
 200000000000378	310000	ring-mythril-ring-of-wis	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 200000100000078	1300000	ring-mythril-ring-of-wis	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
-79	30000	key-0	0	35% of one clear's expected value (260K); the shop sells it for 30K, a ceiling
+79	30000	key-0	0	35% of one clear's expected value (262K); the shop sells it for 30K, a ceiling
 7a	19000	key-1	0	35% of one clear's expected value (53K)
 7b	11000	key-2	0	35% of one clear's expected value (33K)
-7c	4400	key-3	0	35% of one clear's expected value (13K)
+7c	3200	key-3	0	35% of one clear's expected value (9K)
 7d	3700	key-4	0	35% of one clear's expected value (10K)
-7e	750000	key-5	0	no measured clear (legendary/event dungeon): live guide kept (review)
-7f	750000	key-6	0	no measured clear (legendary/event dungeon): live guide kept (review)
-80	750000	key-7	0	no measured clear (legendary/event dungeon): live guide kept (review)
-81	280000	key-8	0	35% of one clear's expected value (812K)
-82	80000	key-9	0	35% of one clear's expected value (230K)
-83	12000	key-10	0	35% of one clear's expected value (33K)
-84	680000	key-11	0	35% of one clear's expected value (1950K)
+7e	82000	key-5	0	35% of a clear of riftbloom-hollow (nearest measured danger to D10)
+7f	82000	key-6	0	35% of a clear of riftbloom-hollow (nearest measured danger to D10)
+80	82000	key-7	0	35% of a clear of riftbloom-hollow (nearest measured danger to D10)
+81	260000	key-8	0	35% of one clear's expected value (735K)
+82	82000	key-9	0	35% of one clear's expected value (236K)
+83	11000	key-10	0	35% of one clear's expected value (32K)
+84	680000	key-11	0	35% of one clear's expected value (1943K)
 85	750000	key-12	0	35% of one clear's expected value (14639K); the shop sells it for 750K, a ceiling
-86	36000	key-13	0	35% of one clear's expected value (103K)
-87	750000	key-14	0	35% of one clear's expected value (2594K); the shop sells it for 750K, a ceiling
-88	270000	key-15	0	no measured clear (legendary/event dungeon): live guide kept (review)
+86	42000	key-13	0	35% of one clear's expected value (119K)
+87	750000	key-14	0	35% of one clear's expected value (2584K); the shop sells it for 750K, a ceiling
+88	12000	key-15	0	35% of a clear of crimson-monastery (nearest measured danger to D8)
 8e	170	pistol-flintlock-pistol	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 18e	570	pistol-flintlock-pistol	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
 28e	2000	pistol-flintlock-pistol	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
@@ -1216,13 +1216,13 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 400000000000294	290000	pistol-rift-revolver	2	base T10 45.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 400000000000394	8700000	pistol-rift-revolver	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 0.87
 400000100000094	65000000	pistol-rift-revolver	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 0.86
-95	750000000	pistol-paradox	0	the drop (plain): Untiered Rare 750.0M less both forge steps
-195	750000000	pistol-paradox	1	Untiered Rare 750.0M less the forge step to Rare (2.69M)
+95	746000000	pistol-paradox	0	the drop (plain): Untiered Rare 750.0M less both forge steps
+195	747000000	pistol-paradox	1	Untiered Rare 750.0M less the forge step to Rare (2.69M)
 295	750000000	pistol-paradox	2	SB-05 time value (kept)
 395	800000000	pistol-paradox	3	SB-05 time value (kept)
 100000095	1100000000	pistol-paradox	4	SB-05 time value (kept)
-100000000000095	310000000	pistol-frontier-justice	0	the drop (plain): Untiered Rare 310.0M less both forge steps
-100000000000195	310000000	pistol-frontier-justice	1	Untiered Rare 310.0M less the forge step to Rare (2.69M)
+100000000000095	306000000	pistol-frontier-justice	0	the drop (plain): Untiered Rare 310.0M less both forge steps
+100000000000195	307000000	pistol-frontier-justice	1	Untiered Rare 310.0M less the forge step to Rare (2.69M)
 100000000000295	310000000	pistol-frontier-justice	2	SB-05 time value (kept)
 100000000000395	390000000	pistol-frontier-justice	3	SB-05 time value (kept)
 100000100000095	660000000	pistol-frontier-justice	4	SB-05 time value (kept)
@@ -1271,13 +1271,13 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 20000000000029c	110000	speedloader-gambler-s-fortune	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 20000000000039c	2500000	speedloader-gambler-s-fortune	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 20000010000009c	15000000	speedloader-gambler-s-fortune	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-9d	360000000	speedloader-hand-of-fate	0	the drop (plain): Untiered Rare 360.0M less both forge steps
-19d	360000000	speedloader-hand-of-fate	1	Untiered Rare 360.0M less the forge step to Rare (2.69M)
+9d	356000000	speedloader-hand-of-fate	0	the drop (plain): Untiered Rare 360.0M less both forge steps
+19d	357000000	speedloader-hand-of-fate	1	Untiered Rare 360.0M less the forge step to Rare (2.69M)
 29d	360000000	speedloader-hand-of-fate	2	SB-05 time value (kept)
 39d	440000000	speedloader-hand-of-fate	3	SB-05 time value (kept)
 10000009d	710000000	speedloader-hand-of-fate	4	SB-05 time value (kept)
-10000000000009d	310000000	speedloader-badge-of-the-marshal	0	the drop (plain): Untiered Rare 310.0M less both forge steps
-10000000000019d	310000000	speedloader-badge-of-the-marshal	1	Untiered Rare 310.0M less the forge step to Rare (2.69M)
+10000000000009d	306000000	speedloader-badge-of-the-marshal	0	the drop (plain): Untiered Rare 310.0M less both forge steps
+10000000000019d	307000000	speedloader-badge-of-the-marshal	1	Untiered Rare 310.0M less the forge step to Rare (2.69M)
 10000000000029d	310000000	speedloader-badge-of-the-marshal	2	SB-05 time value (kept)
 10000000000039d	390000000	speedloader-badge-of-the-marshal	3	SB-05 time value (kept)
 10000010000009d	660000000	speedloader-badge-of-the-marshal	4	SB-05 time value (kept)
@@ -1341,8 +1341,8 @@ a5	4100000000	greatsword-riftreaver	0	the drop (plain): Untiered Rare 4100.0M le
 2a5	4100000000	greatsword-riftreaver	2	SB-05 time value (kept)
 3a5	4200000000	greatsword-riftreaver	3	SB-05 time value (kept)
 1000000a5	4500000000	greatsword-riftreaver	4	SB-05 time value (kept)
-1000000000000a5	350000000	greatsword-kingsbane	0	the drop (plain): Untiered Rare 350.0M less both forge steps
-1000000000001a5	350000000	greatsword-kingsbane	1	Untiered Rare 350.0M less the forge step to Rare (2.69M)
+1000000000000a5	346000000	greatsword-kingsbane	0	the drop (plain): Untiered Rare 350.0M less both forge steps
+1000000000001a5	347000000	greatsword-kingsbane	1	Untiered Rare 350.0M less the forge step to Rare (2.69M)
 1000000000002a5	350000000	greatsword-kingsbane	2	SB-05 time value (kept)
 1000000000003a5	450000000	greatsword-kingsbane	3	SB-05 time value (kept)
 1000001000000a5	790000000	greatsword-kingsbane	4	SB-05 time value (kept)
@@ -1396,18 +1396,18 @@ ac	2200	skull-curse-of-the-lich-king	0	base T6 2.6K x rarity 1.00 x liquidity 0.
 2000000000002ac	120000	skull-eternal-compass	2	base T8 17.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 2000000000003ac	2400000	skull-eternal-compass	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 0.97
 2000001000000ac	15000000	skull-eternal-compass	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-ad	120000000	skull-budas-blessing	0	the drop (plain): Untiered Rare 120.0M less both forge steps
-1ad	120000000	skull-budas-blessing	1	Untiered Rare 120.0M less the forge step to Rare (2.69M)
+ad	116000000	skull-budas-blessing	0	the drop (plain): Untiered Rare 120.0M less both forge steps
+1ad	117000000	skull-budas-blessing	1	Untiered Rare 120.0M less the forge step to Rare (2.69M)
 2ad	120000000	skull-budas-blessing	2	SB-05 time value (kept)
 3ad	210000000	skull-budas-blessing	3	SB-05 time value (kept)
 1000000ad	490000000	skull-budas-blessing	4	SB-05 time value (kept)
-1000000000000ad	67000000	skull-skull-of-the-nameless	0	the drop (plain): Untiered Rare 71.0M less both forge steps
-1000000000001ad	68000000	skull-skull-of-the-nameless	1	Untiered Rare 71.0M less the forge step to Rare (2.69M)
+1000000000000ad	67400000	skull-skull-of-the-nameless	0	the drop (plain): Untiered Rare 71.0M less both forge steps
+1000000000001ad	68300000	skull-skull-of-the-nameless	1	Untiered Rare 71.0M less the forge step to Rare (2.69M)
 1000000000002ad	71000000	skull-skull-of-the-nameless	2	SB-05 time value (kept)
 1000000000003ad	160000000	skull-skull-of-the-nameless	3	SB-05 time value (kept)
 1000001000000ad	440000000	skull-skull-of-the-nameless	4	SB-05 time value (kept)
-2000000000000ad	290000000	skull-heart-of-the-fallen	0	the drop (plain): Untiered Rare 290.0M less both forge steps
-2000000000001ad	290000000	skull-heart-of-the-fallen	1	Untiered Rare 290.0M less the forge step to Rare (2.69M)
+2000000000000ad	286000000	skull-heart-of-the-fallen	0	the drop (plain): Untiered Rare 290.0M less both forge steps
+2000000000001ad	287000000	skull-heart-of-the-fallen	1	Untiered Rare 290.0M less the forge step to Rare (2.69M)
 2000000000002ad	290000000	skull-heart-of-the-fallen	2	SB-05 time value (kept)
 2000000000003ad	380000000	skull-heart-of-the-fallen	3	SB-05 time value (kept)
 2000001000000ad	660000000	skull-heart-of-the-fallen	4	SB-05 time value (kept)
@@ -1542,23 +1542,23 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000217	1800000000	staff-staff-of-the-shattered-veil	2	SB-05 time value (kept)
 2000000000000317	2000000000	staff-staff-of-the-shattered-veil	3	SB-05 time value (kept)
 2000000100000017	2400000000	staff-staff-of-the-shattered-veil	4	SB-05 time value (kept)
-2100000000000017	140000000	staff-dead-star	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-2100000000000117	140000000	staff-dead-star	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+2100000000000017	136000000	staff-dead-star	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+2100000000000117	137000000	staff-dead-star	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 2100000000000217	140000000	staff-dead-star	2	SB-05 time value (kept)
 2100000000000317	260000000	staff-dead-star	3	SB-05 time value (kept)
 2100000100000017	640000000	staff-dead-star	4	SB-05 time value (kept)
-2200000000000017	94000000	staff-shepherd-s-crook	0	the drop (plain): Untiered Rare 98.0M less both forge steps
-2200000000000117	95000000	staff-shepherd-s-crook	1	Untiered Rare 98.0M less the forge step to Rare (2.69M)
+2200000000000017	94400000	staff-shepherd-s-crook	0	the drop (plain): Untiered Rare 98.0M less both forge steps
+2200000000000117	95300000	staff-shepherd-s-crook	1	Untiered Rare 98.0M less the forge step to Rare (2.69M)
 2200000000000217	98000000	staff-shepherd-s-crook	2	SB-05 time value (kept)
 2200000000000317	220000000	staff-shepherd-s-crook	3	SB-05 time value (kept)
 2200000100000017	600000000	staff-shepherd-s-crook	4	SB-05 time value (kept)
-2300000000000017	96000000	staff-yesterday	0	the drop (plain): Untiered Rare 100.0M less both forge steps
-2300000000000117	97000000	staff-yesterday	1	Untiered Rare 100.0M less the forge step to Rare (2.69M)
+2300000000000017	96400000	staff-yesterday	0	the drop (plain): Untiered Rare 100.0M less both forge steps
+2300000000000117	97300000	staff-yesterday	1	Untiered Rare 100.0M less the forge step to Rare (2.69M)
 2300000000000217	100000000	staff-yesterday	2	SB-05 time value (kept)
 2300000000000317	220000000	staff-yesterday	3	SB-05 time value (kept)
 2300000100000017	610000000	staff-yesterday	4	SB-05 time value (kept)
-2400000000000017	210000000	staff-event-horizon	0	the drop (plain): Untiered Rare 210.0M less both forge steps
-2400000000000117	210000000	staff-event-horizon	1	Untiered Rare 210.0M less the forge step to Rare (2.69M)
+2400000000000017	206000000	staff-event-horizon	0	the drop (plain): Untiered Rare 210.0M less both forge steps
+2400000000000117	207000000	staff-event-horizon	1	Untiered Rare 210.0M less the forge step to Rare (2.69M)
 2400000000000217	210000000	staff-event-horizon	2	SB-05 time value (kept)
 2400000000000317	320000000	staff-event-horizon	3	SB-05 time value (kept)
 2400000100000017	710000000	staff-event-horizon	4	SB-05 time value (kept)
@@ -1607,13 +1607,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000021e	110000	spellbook-grimoire-of-the-void	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000031e	2300000	spellbook-grimoire-of-the-void	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 0.93
 220000010000001e	14000000	spellbook-grimoire-of-the-void	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 0.91
-200000000000001f	35000000	spellbook-the-living-tome	0	the drop (plain): Untiered Rare 39.0M less both forge steps
-200000000000011f	36000000	spellbook-the-living-tome	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
+200000000000001f	35400000	spellbook-the-living-tome	0	the drop (plain): Untiered Rare 39.0M less both forge steps
+200000000000011f	36300000	spellbook-the-living-tome	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
 200000000000021f	39000000	spellbook-the-living-tome	2	SB-05 time value (kept)
 200000000000031f	96000000	spellbook-the-living-tome	3	SB-05 time value (kept)
 200000010000001f	370000000	spellbook-the-living-tome	4	SB-05 time value (kept)
-210000000000001f	92000000	spellbook-celestial-collapse	0	the drop (plain): Untiered Rare 96.0M less both forge steps
-210000000000011f	93000000	spellbook-celestial-collapse	1	Untiered Rare 96.0M less the forge step to Rare (2.69M)
+210000000000001f	92400000	spellbook-celestial-collapse	0	the drop (plain): Untiered Rare 96.0M less both forge steps
+210000000000011f	93300000	spellbook-celestial-collapse	1	Untiered Rare 96.0M less the forge step to Rare (2.69M)
 210000000000021f	96000000	spellbook-celestial-collapse	2	SB-05 time value (kept)
 210000000000031f	180000000	spellbook-celestial-collapse	3	SB-05 time value (kept)
 210000010000001f	450000000	spellbook-celestial-collapse	4	SB-05 time value (kept)
@@ -1672,18 +1672,18 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2400000000000226	340000	katana-last-breath	2	base T10 45.6K x rarity 8.00 x liquidity 0.93 (3 classes)
 2400000000000326	10000000	katana-last-breath	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 1.00
 2400000100000026	75000000	katana-last-breath	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 1.00
-2000000000000027	1000000000	katana-thousand-cuts	0	the drop (plain): Untiered Rare 1000.0M less both forge steps
-2000000000000127	1000000000	katana-thousand-cuts	1	Untiered Rare 1000.0M less the forge step to Rare (2.69M)
+2000000000000027	996000000	katana-thousand-cuts	0	the drop (plain): Untiered Rare 1000.0M less both forge steps
+2000000000000127	997000000	katana-thousand-cuts	1	Untiered Rare 1000.0M less the forge step to Rare (2.69M)
 2000000000000227	1000000000	katana-thousand-cuts	2	SB-05 time value (kept)
 2000000000000327	1100000000	katana-thousand-cuts	3	SB-05 time value (kept)
 2000000100000027	1500000000	katana-thousand-cuts	4	SB-05 time value (kept)
-2100000000000027	24000000	katana-moonless-blade	0	the drop (plain): Untiered Rare 28.0M less both forge steps
-2100000000000127	25000000	katana-moonless-blade	1	Untiered Rare 28.0M less the forge step to Rare (2.69M)
+2100000000000027	24400000	katana-moonless-blade	0	the drop (plain): Untiered Rare 28.0M less both forge steps
+2100000000000127	25300000	katana-moonless-blade	1	Untiered Rare 28.0M less the forge step to Rare (2.69M)
 2100000000000227	28000000	katana-moonless-blade	2	SB-05 time value (kept)
 2100000000000327	69000000	katana-moonless-blade	3	SB-05 time value (kept)
 2100000100000027	380000000	katana-moonless-blade	4	SB-05 time value (kept)
-2200000000000027	24000000	katana-dishonor	0	the drop (plain): Untiered Rare 28.0M less both forge steps
-2200000000000127	25000000	katana-dishonor	1	Untiered Rare 28.0M less the forge step to Rare (2.69M)
+2200000000000027	24400000	katana-dishonor	0	the drop (plain): Untiered Rare 28.0M less both forge steps
+2200000000000127	25300000	katana-dishonor	1	Untiered Rare 28.0M less the forge step to Rare (2.69M)
 2200000000000227	28000000	katana-dishonor	2	SB-05 time value (kept)
 2200000000000327	69000000	katana-dishonor	3	SB-05 time value (kept)
 2200000100000027	380000000	katana-dishonor	4	SB-05 time value (kept)
@@ -1732,13 +1732,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000022e	110000	shuriken-ruin-star	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000032e	2400000	shuriken-ruin-star	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 0.97
 220000010000002e	14000000	shuriken-ruin-star	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 0.91
-200000000000002f	110000000	shuriken-star-of-the-rift	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-200000000000012f	110000000	shuriken-star-of-the-rift	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+200000000000002f	106000000	shuriken-star-of-the-rift	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+200000000000012f	107000000	shuriken-star-of-the-rift	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 200000000000022f	110000000	shuriken-star-of-the-rift	2	SB-05 time value (kept)
 200000000000032f	200000000	shuriken-star-of-the-rift	3	SB-05 time value (kept)
 200000010000002f	460000000	shuriken-star-of-the-rift	4	SB-05 time value (kept)
-210000000000002f	20000000	shuriken-falling-star	0	the drop (plain): Untiered Rare 24.0M less both forge steps
-210000000000012f	21000000	shuriken-falling-star	1	Untiered Rare 24.0M less the forge step to Rare (2.69M)
+210000000000002f	20400000	shuriken-falling-star	0	the drop (plain): Untiered Rare 24.0M less both forge steps
+210000000000012f	21300000	shuriken-falling-star	1	Untiered Rare 24.0M less the forge step to Rare (2.69M)
 210000000000022f	24000000	shuriken-falling-star	2	SB-05 time value (kept)
 210000000000032f	59000000	shuriken-falling-star	3	SB-05 time value (kept)
 210000010000002f	330000000	shuriken-falling-star	4	SB-05 time value (kept)
@@ -1807,13 +1807,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2100000000000237	1400000000	dagger-silence	2	SB-05 time value (kept)
 2100000000000337	1500000000	dagger-silence	3	SB-05 time value (kept)
 2100000100000037	1800000000	dagger-silence	4	SB-05 time value (kept)
-2200000000000037	2400000	dagger-patient-zero	0	the drop (plain): Untiered Rare 5.9M less both forge steps
-2200000000000137	3200000	dagger-patient-zero	1	Untiered Rare 5.9M less the forge step to Rare (2.69M)
+2200000000000037	2360000	dagger-patient-zero	0	the drop (plain): Untiered Rare 5.9M less both forge steps
+2200000000000137	3210000	dagger-patient-zero	1	Untiered Rare 5.9M less the forge step to Rare (2.69M)
 2200000000000237	5900000	dagger-patient-zero	2	SB-05 time value (kept)
 2200000000000337	15000000	dagger-patient-zero	3	SB-05 time value (kept)
 2200000100000037	150000000	dagger-patient-zero	4	SB-05 time value (kept)
-2300000000000037	34000000	dagger-witching-hour	0	the drop (plain): Untiered Rare 38.0M less both forge steps
-2300000000000137	35000000	dagger-witching-hour	1	Untiered Rare 38.0M less the forge step to Rare (2.69M)
+2300000000000037	34400000	dagger-witching-hour	0	the drop (plain): Untiered Rare 38.0M less both forge steps
+2300000000000137	35300000	dagger-witching-hour	1	Untiered Rare 38.0M less the forge step to Rare (2.69M)
 2300000000000237	38000000	dagger-witching-hour	2	SB-05 time value (kept)
 2300000000000337	96000000	dagger-witching-hour	3	SB-05 time value (kept)
 2300000100000037	430000000	dagger-witching-hour	4	SB-05 time value (kept)
@@ -1862,13 +1862,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000023e	110000	lute-lyre-of-the-tides	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000033e	2300000	lute-lyre-of-the-tides	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 0.93
 220000010000003e	14000000	lute-lyre-of-the-tides	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 0.91
-200000000000003f	280000000	lute-lyre-of-legends	0	the drop (plain): Untiered Rare 280.0M less both forge steps
-200000000000013f	280000000	lute-lyre-of-legends	1	Untiered Rare 280.0M less the forge step to Rare (2.69M)
+200000000000003f	276000000	lute-lyre-of-legends	0	the drop (plain): Untiered Rare 280.0M less both forge steps
+200000000000013f	277000000	lute-lyre-of-legends	1	Untiered Rare 280.0M less the forge step to Rare (2.69M)
 200000000000023f	280000000	lute-lyre-of-legends	2	SB-05 time value (kept)
 200000000000033f	360000000	lute-lyre-of-legends	3	SB-05 time value (kept)
 200000010000003f	630000000	lute-lyre-of-legends	4	SB-05 time value (kept)
-210000000000003f	74000000	lute-instrument-of-echoes	0	the drop (plain): Untiered Rare 78.0M less both forge steps
-210000000000013f	75000000	lute-instrument-of-echoes	1	Untiered Rare 78.0M less the forge step to Rare (2.69M)
+210000000000003f	74400000	lute-instrument-of-echoes	0	the drop (plain): Untiered Rare 78.0M less both forge steps
+210000000000013f	75300000	lute-instrument-of-echoes	1	Untiered Rare 78.0M less the forge step to Rare (2.69M)
 210000000000023f	78000000	lute-instrument-of-echoes	2	SB-05 time value (kept)
 210000000000033f	160000000	lute-instrument-of-echoes	3	SB-05 time value (kept)
 210000010000003f	430000000	lute-instrument-of-echoes	4	SB-05 time value (kept)
@@ -1932,13 +1932,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000247	2000000000	wand-wand-of-the-last-word	2	SB-05 time value (kept)
 2000000000000347	2100000000	wand-wand-of-the-last-word	3	SB-05 time value (kept)
 2000000100000047	2500000000	wand-wand-of-the-last-word	4	SB-05 time value (kept)
-2100000000000047	93000000	wand-benediction	0	the drop (plain): Untiered Rare 97.0M less both forge steps
-2100000000000147	94000000	wand-benediction	1	Untiered Rare 97.0M less the forge step to Rare (2.69M)
+2100000000000047	93400000	wand-benediction	0	the drop (plain): Untiered Rare 97.0M less both forge steps
+2100000000000147	94300000	wand-benediction	1	Untiered Rare 97.0M less the forge step to Rare (2.69M)
 2100000000000247	97000000	wand-benediction	2	SB-05 time value (kept)
 2100000000000347	220000000	wand-benediction	3	SB-05 time value (kept)
 2100000100000047	600000000	wand-benediction	4	SB-05 time value (kept)
-2200000000000047	140000000	wand-thunderstrike	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-2200000000000147	140000000	wand-thunderstrike	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+2200000000000047	136000000	wand-thunderstrike	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+2200000000000147	137000000	wand-thunderstrike	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 2200000000000247	140000000	wand-thunderstrike	2	SB-05 time value (kept)
 2200000000000347	260000000	wand-thunderstrike	3	SB-05 time value (kept)
 2200000100000047	640000000	wand-thunderstrike	4	SB-05 time value (kept)
@@ -1947,8 +1947,8 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2300000000000247	1400000000	wand-covenant	2	SB-05 time value (kept)
 2300000000000347	1500000000	wand-covenant	3	SB-05 time value (kept)
 2300000100000047	1800000000	wand-covenant	4	SB-05 time value (kept)
-2400000000000047	130000000	wand-ancient-root	0	the drop (plain): Untiered Rare 130.0M less both forge steps
-2400000000000147	130000000	wand-ancient-root	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
+2400000000000047	126000000	wand-ancient-root	0	the drop (plain): Untiered Rare 130.0M less both forge steps
+2400000000000147	127000000	wand-ancient-root	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
 2400000000000247	130000000	wand-ancient-root	2	SB-05 time value (kept)
 2400000000000347	250000000	wand-ancient-root	3	SB-05 time value (kept)
 2400000100000047	630000000	wand-ancient-root	4	SB-05 time value (kept)
@@ -1997,13 +1997,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000024e	110000	cloak-cloak-of-the-void	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000034e	2400000	cloak-cloak-of-the-void	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 0.97
 220000010000004e	14000000	cloak-cloak-of-the-void	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 0.91
-200000000000004f	700000000	cloak-mantle-of-nobody	0	the drop (plain): Untiered Rare 700.0M less both forge steps
-200000000000014f	700000000	cloak-mantle-of-nobody	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
+200000000000004f	696000000	cloak-mantle-of-nobody	0	the drop (plain): Untiered Rare 700.0M less both forge steps
+200000000000014f	697000000	cloak-mantle-of-nobody	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
 200000000000024f	700000000	cloak-mantle-of-nobody	2	SB-05 time value (kept)
 200000000000034f	780000000	cloak-mantle-of-nobody	3	SB-05 time value (kept)
 200000010000004f	1000000000	cloak-mantle-of-nobody	4	SB-05 time value (kept)
-210000000000004f	960000000	cloak-veil-of-nothing	0	the drop (plain): Untiered Rare 960.0M less both forge steps
-210000000000014f	960000000	cloak-veil-of-nothing	1	Untiered Rare 960.0M less the forge step to Rare (2.69M)
+210000000000004f	956000000	cloak-veil-of-nothing	0	the drop (plain): Untiered Rare 960.0M less both forge steps
+210000000000014f	957000000	cloak-veil-of-nothing	1	Untiered Rare 960.0M less the forge step to Rare (2.69M)
 210000000000024f	960000000	cloak-veil-of-nothing	2	SB-05 time value (kept)
 210000000000034f	1000000000	cloak-veil-of-nothing	3	SB-05 time value (kept)
 210000010000004f	1300000000	cloak-veil-of-nothing	4	SB-05 time value (kept)
@@ -2052,13 +2052,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2200000000000256	110000	tome-tome-of-the-dawn	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2200000000000356	2500000	tome-tome-of-the-dawn	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 2200000100000056	15000000	tome-tome-of-the-dawn	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-2000000000000057	700000000	tome-book-of-unwritten-names	0	the drop (plain): Untiered Rare 700.0M less both forge steps
-2000000000000157	700000000	tome-book-of-unwritten-names	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
+2000000000000057	696000000	tome-book-of-unwritten-names	0	the drop (plain): Untiered Rare 700.0M less both forge steps
+2000000000000157	697000000	tome-book-of-unwritten-names	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
 2000000000000257	700000000	tome-book-of-unwritten-names	2	SB-05 time value (kept)
 2000000000000357	780000000	tome-book-of-unwritten-names	3	SB-05 time value (kept)
 2000000100000057	1000000000	tome-book-of-unwritten-names	4	SB-05 time value (kept)
-2100000000000057	63000000	tome-testament-of-grace	0	the drop (plain): Untiered Rare 67.0M less both forge steps
-2100000000000157	64000000	tome-testament-of-grace	1	Untiered Rare 67.0M less the forge step to Rare (2.69M)
+2100000000000057	63400000	tome-testament-of-grace	0	the drop (plain): Untiered Rare 67.0M less both forge steps
+2100000000000157	64300000	tome-testament-of-grace	1	Untiered Rare 67.0M less the forge step to Rare (2.69M)
 2100000000000257	67000000	tome-testament-of-grace	2	SB-05 time value (kept)
 2100000000000357	150000000	tome-testament-of-grace	3	SB-05 time value (kept)
 2100000100000057	420000000	tome-testament-of-grace	4	SB-05 time value (kept)
@@ -2107,13 +2107,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000025e	110000	helm-helm-of-the-conqueror	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000035e	2500000	helm-helm-of-the-conqueror	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 220000010000005e	15000000	helm-helm-of-the-conqueror	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-200000000000005f	40000000	helm-crown-of-the-unbowed	0	the drop (plain): Untiered Rare 44.0M less both forge steps
-200000000000015f	41000000	helm-crown-of-the-unbowed	1	Untiered Rare 44.0M less the forge step to Rare (2.69M)
+200000000000005f	40400000	helm-crown-of-the-unbowed	0	the drop (plain): Untiered Rare 44.0M less both forge steps
+200000000000015f	41300000	helm-crown-of-the-unbowed	1	Untiered Rare 44.0M less the forge step to Rare (2.69M)
 200000000000025f	44000000	helm-crown-of-the-unbowed	2	SB-05 time value (kept)
 200000000000035f	110000000	helm-crown-of-the-unbowed	3	SB-05 time value (kept)
 200000010000005f	380000000	helm-crown-of-the-unbowed	4	SB-05 time value (kept)
-210000000000005f	20000000	helm-warlord-s-helm	0	the drop (plain): Untiered Rare 24.0M less both forge steps
-210000000000015f	21000000	helm-warlord-s-helm	1	Untiered Rare 24.0M less the forge step to Rare (2.69M)
+210000000000005f	20400000	helm-warlord-s-helm	0	the drop (plain): Untiered Rare 24.0M less both forge steps
+210000000000015f	21300000	helm-warlord-s-helm	1	Untiered Rare 24.0M less the forge step to Rare (2.69M)
 210000000000025f	24000000	helm-warlord-s-helm	2	SB-05 time value (kept)
 210000000000035f	59000000	helm-warlord-s-helm	3	SB-05 time value (kept)
 210000010000005f	330000000	helm-warlord-s-helm	4	SB-05 time value (kept)
@@ -2162,18 +2162,18 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2200000000000266	110000	poison-baneblood	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2200000000000366	2500000	poison-baneblood	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 2200000100000066	15000000	poison-baneblood	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-2000000000000067	610000000	poison-widow-s-tear	0	the drop (plain): Untiered Rare 610.0M less both forge steps
-2000000000000167	610000000	poison-widow-s-tear	1	Untiered Rare 610.0M less the forge step to Rare (2.69M)
+2000000000000067	606000000	poison-widow-s-tear	0	the drop (plain): Untiered Rare 610.0M less both forge steps
+2000000000000167	607000000	poison-widow-s-tear	1	Untiered Rare 610.0M less the forge step to Rare (2.69M)
 2000000000000267	610000000	poison-widow-s-tear	2	SB-05 time value (kept)
 2000000000000367	700000000	poison-widow-s-tear	3	SB-05 time value (kept)
 2000000100000067	960000000	poison-widow-s-tear	4	SB-05 time value (kept)
-2100000000000067	1900000	poison-final-infection	0	the drop (plain): Untiered Rare 4.7M less both forge steps
-2100000000000167	2400000	poison-final-infection	1	Untiered Rare 4.7M less the forge step to Rare (2.69M)
+2100000000000067	1880000	poison-final-infection	0	the drop (plain): Untiered Rare 4.7M less both forge steps
+2100000000000167	2350000	poison-final-infection	1	Untiered Rare 4.7M less the forge step to Rare (2.69M)
 2100000000000267	4700000	poison-final-infection	2	SB-05 time value (kept)
 2100000000000367	12000000	poison-final-infection	3	SB-05 time value (kept)
 2100000100000067	120000000	poison-final-infection	4	SB-05 time value (kept)
 2200000000000067	6000000	poison-vial-of-black-rot	0	the drop (plain): Untiered Rare 9.6M less both forge steps
-2200000000000167	6900000	poison-vial-of-black-rot	1	Untiered Rare 9.6M less the forge step to Rare (2.69M)
+2200000000000167	6910000	poison-vial-of-black-rot	1	Untiered Rare 9.6M less the forge step to Rare (2.69M)
 2200000000000267	9600000	poison-vial-of-black-rot	2	SB-05 time value (kept)
 2200000000000367	24000000	poison-vial-of-black-rot	3	SB-05 time value (kept)
 2200000100000067	240000000	poison-vial-of-black-rot	4	SB-05 time value (kept)
@@ -2222,13 +2222,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000026e	110000	orb-orb-of-conflict	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000036e	2500000	orb-orb-of-conflict	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 220000010000006e	15000000	orb-orb-of-conflict	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-200000000000006f	700000000	orb-eye-of-nowhere	0	the drop (plain): Untiered Rare 700.0M less both forge steps
-200000000000016f	700000000	orb-eye-of-nowhere	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
+200000000000006f	696000000	orb-eye-of-nowhere	0	the drop (plain): Untiered Rare 700.0M less both forge steps
+200000000000016f	697000000	orb-eye-of-nowhere	1	Untiered Rare 700.0M less the forge step to Rare (2.69M)
 200000000000026f	700000000	orb-eye-of-nowhere	2	SB-05 time value (kept)
 200000000000036f	780000000	orb-eye-of-nowhere	3	SB-05 time value (kept)
 200000010000006f	1000000000	orb-eye-of-nowhere	4	SB-05 time value (kept)
-210000000000006f	380000000	orb-the-final-second	0	the drop (plain): Untiered Rare 380.0M less both forge steps
-210000000000016f	380000000	orb-the-final-second	1	Untiered Rare 380.0M less the forge step to Rare (2.69M)
+210000000000006f	376000000	orb-the-final-second	0	the drop (plain): Untiered Rare 380.0M less both forge steps
+210000000000016f	377000000	orb-the-final-second	1	Untiered Rare 380.0M less the forge step to Rare (2.69M)
 210000000000026f	380000000	orb-the-final-second	2	SB-05 time value (kept)
 210000000000036f	460000000	orb-the-final-second	3	SB-05 time value (kept)
 210000010000006f	730000000	orb-the-final-second	4	SB-05 time value (kept)
@@ -2282,13 +2282,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2200000000000276	110000	prism-prism-of-apparitions	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2200000000000376	2500000	prism-prism-of-apparitions	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 2200000100000076	15000000	prism-prism-of-apparitions	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-2000000000000077	35000000	prism-the-liar-s-facet	0	the drop (plain): Untiered Rare 39.0M less both forge steps
-2000000000000177	36000000	prism-the-liar-s-facet	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
+2000000000000077	35400000	prism-the-liar-s-facet	0	the drop (plain): Untiered Rare 39.0M less both forge steps
+2000000000000177	36300000	prism-the-liar-s-facet	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
 2000000000000277	39000000	prism-the-liar-s-facet	2	SB-05 time value (kept)
 2000000000000377	96000000	prism-the-liar-s-facet	3	SB-05 time value (kept)
 2000000100000077	370000000	prism-the-liar-s-facet	4	SB-05 time value (kept)
-2100000000000077	26000000	prism-false-idol	0	the drop (plain): Untiered Rare 30.0M less both forge steps
-2100000000000177	27000000	prism-false-idol	1	Untiered Rare 30.0M less the forge step to Rare (2.69M)
+2100000000000077	26400000	prism-false-idol	0	the drop (plain): Untiered Rare 30.0M less both forge steps
+2100000000000177	27300000	prism-false-idol	1	Untiered Rare 30.0M less the forge step to Rare (2.69M)
 2100000000000277	30000000	prism-false-idol	2	SB-05 time value (kept)
 2100000000000377	77000000	prism-false-idol	3	SB-05 time value (kept)
 2100000100000077	340000000	prism-false-idol	4	SB-05 time value (kept)
@@ -2337,13 +2337,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000027e	110000	scepter-scepter-of-storms	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000037e	2500000	scepter-scepter-of-storms	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 220000010000007e	15000000	scepter-scepter-of-storms	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-200000000000007f	110000000	scepter-skybreaker	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-200000000000017f	110000000	scepter-skybreaker	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+200000000000007f	106000000	scepter-skybreaker	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+200000000000017f	107000000	scepter-skybreaker	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 200000000000027f	110000000	scepter-skybreaker	2	SB-05 time value (kept)
 200000000000037f	200000000	scepter-skybreaker	3	SB-05 time value (kept)
 200000010000007f	460000000	scepter-skybreaker	4	SB-05 time value (kept)
-210000000000007f	92000000	scepter-eye-of-the-tempest	0	the drop (plain): Untiered Rare 96.0M less both forge steps
-210000000000017f	93000000	scepter-eye-of-the-tempest	1	Untiered Rare 96.0M less the forge step to Rare (2.69M)
+210000000000007f	92400000	scepter-eye-of-the-tempest	0	the drop (plain): Untiered Rare 96.0M less both forge steps
+210000000000017f	93300000	scepter-eye-of-the-tempest	1	Untiered Rare 96.0M less the forge step to Rare (2.69M)
 210000000000027f	96000000	scepter-eye-of-the-tempest	2	SB-05 time value (kept)
 210000000000037f	180000000	scepter-eye-of-the-tempest	3	SB-05 time value (kept)
 210000010000007f	450000000	scepter-eye-of-the-tempest	4	SB-05 time value (kept)
@@ -2392,13 +2392,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2200000000000286	110000	mace-mace-of-the-depths	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2200000000000386	2500000	mace-mace-of-the-depths	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 2200000100000086	15000000	mace-mace-of-the-depths	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-2000000000000087	500000000	mace-the-shepherd-s-bell	0	the drop (plain): Untiered Rare 500.0M less both forge steps
-2000000000000187	500000000	mace-the-shepherd-s-bell	1	Untiered Rare 500.0M less the forge step to Rare (2.69M)
+2000000000000087	496000000	mace-the-shepherd-s-bell	0	the drop (plain): Untiered Rare 500.0M less both forge steps
+2000000000000187	497000000	mace-the-shepherd-s-bell	1	Untiered Rare 500.0M less the forge step to Rare (2.69M)
 2000000000000287	500000000	mace-the-shepherd-s-bell	2	SB-05 time value (kept)
 2000000000000387	590000000	mace-the-shepherd-s-bell	3	SB-05 time value (kept)
 2000000100000087	880000000	mace-the-shepherd-s-bell	4	SB-05 time value (kept)
-2100000000000087	660000000	mace-mace-of-the-gatekeeper	0	the drop (plain): Untiered Rare 660.0M less both forge steps
-2100000000000187	660000000	mace-mace-of-the-gatekeeper	1	Untiered Rare 660.0M less the forge step to Rare (2.69M)
+2100000000000087	656000000	mace-mace-of-the-gatekeeper	0	the drop (plain): Untiered Rare 660.0M less both forge steps
+2100000000000187	657000000	mace-mace-of-the-gatekeeper	1	Untiered Rare 660.0M less the forge step to Rare (2.69M)
 2100000000000287	660000000	mace-mace-of-the-gatekeeper	2	SB-05 time value (kept)
 2100000000000387	740000000	mace-mace-of-the-gatekeeper	3	SB-05 time value (kept)
 2100000100000087	1000000000	mace-mace-of-the-gatekeeper	4	SB-05 time value (kept)
@@ -2447,13 +2447,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2200000000000296	110000	sheath-sheath-of-the-last-cut	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2200000000000396	2500000	sheath-sheath-of-the-last-cut	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 2200000100000096	15000000	sheath-sheath-of-the-last-cut	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-2000000000000097	43000000	sheath-sheath-of-the-empty-hand	0	the drop (plain): Untiered Rare 47.0M less both forge steps
-2000000000000197	44000000	sheath-sheath-of-the-empty-hand	1	Untiered Rare 47.0M less the forge step to Rare (2.69M)
+2000000000000097	43400000	sheath-sheath-of-the-empty-hand	0	the drop (plain): Untiered Rare 47.0M less both forge steps
+2000000000000197	44300000	sheath-sheath-of-the-empty-hand	1	Untiered Rare 47.0M less the forge step to Rare (2.69M)
 2000000000000297	47000000	sheath-sheath-of-the-empty-hand	2	SB-05 time value (kept)
 2000000000000397	120000000	sheath-sheath-of-the-empty-hand	3	SB-05 time value (kept)
 2000000100000097	380000000	sheath-sheath-of-the-empty-hand	4	SB-05 time value (kept)
-2100000000000097	20000000	sheath-empty-sheath	0	the drop (plain): Untiered Rare 24.0M less both forge steps
-2100000000000197	21000000	sheath-empty-sheath	1	Untiered Rare 24.0M less the forge step to Rare (2.69M)
+2100000000000097	20400000	sheath-empty-sheath	0	the drop (plain): Untiered Rare 24.0M less both forge steps
+2100000000000197	21300000	sheath-empty-sheath	1	Untiered Rare 24.0M less the forge step to Rare (2.69M)
 2100000000000297	24000000	sheath-empty-sheath	2	SB-05 time value (kept)
 2100000000000397	59000000	sheath-empty-sheath	3	SB-05 time value (kept)
 2100000100000097	330000000	sheath-empty-sheath	4	SB-05 time value (kept)
@@ -2502,13 +2502,13 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000029e	110000	charm-charm-of-the-old-forest	2	base T8 17.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 220000000000039e	2500000	charm-charm-of-the-old-forest	3	T8 Legendary median 2.5M (Austin's scale) x SB-05 spread 1.00
 220000010000009e	15000000	charm-charm-of-the-old-forest	4	T8 Divine median 15M (Austin's scale) x SB-05 spread 1.00
-200000000000009f	110000000	charm-heart-of-the-elder-oak	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-200000000000019f	110000000	charm-heart-of-the-elder-oak	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+200000000000009f	106000000	charm-heart-of-the-elder-oak	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+200000000000019f	107000000	charm-heart-of-the-elder-oak	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 200000000000029f	110000000	charm-heart-of-the-elder-oak	2	SB-05 time value (kept)
 200000000000039f	190000000	charm-heart-of-the-elder-oak	3	SB-05 time value (kept)
 200000010000009f	460000000	charm-heart-of-the-elder-oak	4	SB-05 time value (kept)
-210000000000009f	84000000	charm-heart-of-the-wild	0	the drop (plain): Untiered Rare 88.0M less both forge steps
-210000000000019f	85000000	charm-heart-of-the-wild	1	Untiered Rare 88.0M less the forge step to Rare (2.69M)
+210000000000009f	84400000	charm-heart-of-the-wild	0	the drop (plain): Untiered Rare 88.0M less both forge steps
+210000000000019f	85300000	charm-heart-of-the-wild	1	Untiered Rare 88.0M less the forge step to Rare (2.69M)
 210000000000029f	88000000	charm-heart-of-the-wild	2	SB-05 time value (kept)
 210000000000039f	180000000	charm-heart-of-the-wild	3	SB-05 time value (kept)
 210000010000009f	440000000	charm-heart-of-the-wild	4	SB-05 time value (kept)
@@ -2737,53 +2737,53 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 20000000000002c0	1600000000	ring-the-missing-finger	2	SB-05 time value (kept)
 20000000000003c0	1700000000	ring-the-missing-finger	3	SB-05 time value (kept)
 20000001000000c0	2100000000	ring-the-missing-finger	4	SB-05 time value (kept)
-21000000000000c0	160000000	ring-orbit-of-eternity	0	the drop (plain): Untiered Rare 160.0M less both forge steps
-21000000000001c0	160000000	ring-orbit-of-eternity	1	Untiered Rare 160.0M less the forge step to Rare (2.69M)
+21000000000000c0	156000000	ring-orbit-of-eternity	0	the drop (plain): Untiered Rare 160.0M less both forge steps
+21000000000001c0	157000000	ring-orbit-of-eternity	1	Untiered Rare 160.0M less the forge step to Rare (2.69M)
 21000000000002c0	160000000	ring-orbit-of-eternity	2	SB-05 time value (kept)
 21000000000003c0	300000000	ring-orbit-of-eternity	3	SB-05 time value (kept)
 21000001000000c0	730000000	ring-orbit-of-eternity	4	SB-05 time value (kept)
-22000000000000c0	110000000	ring-halo-of-mercy	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-22000000000001c0	110000000	ring-halo-of-mercy	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+22000000000000c0	106000000	ring-halo-of-mercy	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+22000000000001c0	107000000	ring-halo-of-mercy	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 22000000000002c0	110000000	ring-halo-of-mercy	2	SB-05 time value (kept)
 22000000000003c0	250000000	ring-halo-of-mercy	3	SB-05 time value (kept)
 22000001000000c0	680000000	ring-halo-of-mercy	4	SB-05 time value (kept)
-23000000000000c0	35000000	ring-signet-of-conquest	0	the drop (plain): Untiered Rare 39.0M less both forge steps
-23000000000001c0	36000000	ring-signet-of-conquest	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
+23000000000000c0	35400000	ring-signet-of-conquest	0	the drop (plain): Untiered Rare 39.0M less both forge steps
+23000000000001c0	36300000	ring-signet-of-conquest	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
 23000000000002c0	39000000	ring-signet-of-conquest	2	SB-05 time value (kept)
 23000000000003c0	96000000	ring-signet-of-conquest	3	SB-05 time value (kept)
 23000001000000c0	530000000	ring-signet-of-conquest	4	SB-05 time value (kept)
 24000000000000c0	4100000	ring-carrier-s-seal	0	the drop (plain): Untiered Rare 7.7M less both forge steps
-24000000000001c0	5000000	ring-carrier-s-seal	1	Untiered Rare 7.7M less the forge step to Rare (2.69M)
+24000000000001c0	5010000	ring-carrier-s-seal	1	Untiered Rare 7.7M less the forge step to Rare (2.69M)
 24000000000002c0	7700000	ring-carrier-s-seal	2	SB-05 time value (kept)
 24000000000003c0	20000000	ring-carrier-s-seal	3	SB-05 time value (kept)
 24000001000000c0	200000000	ring-carrier-s-seal	4	SB-05 time value (kept)
-25000000000000c0	110000000	ring-soulkeeper-s-band	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-25000000000001c0	110000000	ring-soulkeeper-s-band	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+25000000000000c0	106000000	ring-soulkeeper-s-band	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+25000000000001c0	107000000	ring-soulkeeper-s-band	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 25000000000002c0	110000000	ring-soulkeeper-s-band	2	SB-05 time value (kept)
 25000000000003c0	250000000	ring-soulkeeper-s-band	3	SB-05 time value (kept)
 25000001000000c0	680000000	ring-soulkeeper-s-band	4	SB-05 time value (kept)
-26000000000000c0	340000000	ring-tomorrow	0	the drop (plain): Untiered Rare 340.0M less both forge steps
-26000000000001c0	340000000	ring-tomorrow	1	Untiered Rare 340.0M less the forge step to Rare (2.69M)
+26000000000000c0	336000000	ring-tomorrow	0	the drop (plain): Untiered Rare 340.0M less both forge steps
+26000000000001c0	337000000	ring-tomorrow	1	Untiered Rare 340.0M less the forge step to Rare (2.69M)
 26000000000002c0	340000000	ring-tomorrow	2	SB-05 time value (kept)
 26000000000003c0	470000000	ring-tomorrow	3	SB-05 time value (kept)
 26000001000000c0	910000000	ring-tomorrow	4	SB-05 time value (kept)
-27000000000000c0	54000000	ring-binding-circle	0	the drop (plain): Untiered Rare 58.0M less both forge steps
-27000000000001c0	55000000	ring-binding-circle	1	Untiered Rare 58.0M less the forge step to Rare (2.69M)
+27000000000000c0	54400000	ring-binding-circle	0	the drop (plain): Untiered Rare 58.0M less both forge steps
+27000000000001c0	55300000	ring-binding-circle	1	Untiered Rare 58.0M less the forge step to Rare (2.69M)
 27000000000002c0	58000000	ring-binding-circle	2	SB-05 time value (kept)
 27000000000003c0	140000000	ring-binding-circle	3	SB-05 time value (kept)
 27000001000000c0	580000000	ring-binding-circle	4	SB-05 time value (kept)
-28000000000000c0	160000000	ring-charged-halo	0	the drop (plain): Untiered Rare 160.0M less both forge steps
-28000000000001c0	160000000	ring-charged-halo	1	Untiered Rare 160.0M less the forge step to Rare (2.69M)
+28000000000000c0	156000000	ring-charged-halo	0	the drop (plain): Untiered Rare 160.0M less both forge steps
+28000000000001c0	157000000	ring-charged-halo	1	Untiered Rare 160.0M less the forge step to Rare (2.69M)
 28000000000002c0	160000000	ring-charged-halo	2	SB-05 time value (kept)
 28000000000003c0	300000000	ring-charged-halo	3	SB-05 time value (kept)
 28000001000000c0	730000000	ring-charged-halo	4	SB-05 time value (kept)
-29000000000000c0	35000000	ring-eclipse-band	0	the drop (plain): Untiered Rare 39.0M less both forge steps
-29000000000001c0	36000000	ring-eclipse-band	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
+29000000000000c0	35400000	ring-eclipse-band	0	the drop (plain): Untiered Rare 39.0M less both forge steps
+29000000000001c0	36300000	ring-eclipse-band	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
 29000000000002c0	39000000	ring-eclipse-band	2	SB-05 time value (kept)
 29000000000003c0	96000000	ring-eclipse-band	3	SB-05 time value (kept)
 29000001000000c0	530000000	ring-eclipse-band	4	SB-05 time value (kept)
-2a000000000000c0	130000000	ring-ring-of-harmony	0	the drop (plain): Untiered Rare 130.0M less both forge steps
-2a000000000001c0	130000000	ring-ring-of-harmony	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
+2a000000000000c0	126000000	ring-ring-of-harmony	0	the drop (plain): Untiered Rare 130.0M less both forge steps
+2a000000000001c0	127000000	ring-ring-of-harmony	1	Untiered Rare 130.0M less the forge step to Rare (2.69M)
 2a000000000002c0	130000000	ring-ring-of-harmony	2	SB-05 time value (kept)
 2a000000000003c0	260000000	ring-ring-of-harmony	3	SB-05 time value (kept)
 2a000001000000c0	700000000	ring-ring-of-harmony	4	SB-05 time value (kept)
@@ -2792,93 +2792,93 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2b000000000002c0	1100000000	ring-otherworld-seal	2	SB-05 time value (kept)
 2b000000000003c0	1200000000	ring-otherworld-seal	3	SB-05 time value (kept)
 2b000001000000c0	1700000000	ring-otherworld-seal	4	SB-05 time value (kept)
-2c000000000000c0	35000000	ring-broken-crest	0	the drop (plain): Untiered Rare 39.0M less both forge steps
-2c000000000001c0	36000000	ring-broken-crest	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
+2c000000000000c0	35400000	ring-broken-crest	0	the drop (plain): Untiered Rare 39.0M less both forge steps
+2c000000000001c0	36300000	ring-broken-crest	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
 2c000000000002c0	39000000	ring-broken-crest	2	SB-05 time value (kept)
 2c000000000003c0	96000000	ring-broken-crest	3	SB-05 time value (kept)
 2c000001000000c0	530000000	ring-broken-crest	4	SB-05 time value (kept)
-2d000000000000c0	140000000	ring-circle-of-life	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-2d000000000001c0	140000000	ring-circle-of-life	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+2d000000000000c0	136000000	ring-circle-of-life	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+2d000000000001c0	137000000	ring-circle-of-life	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 2d000000000002c0	140000000	ring-circle-of-life	2	SB-05 time value (kept)
 2d000000000003c0	290000000	ring-circle-of-life	3	SB-05 time value (kept)
 2d000001000000c0	720000000	ring-circle-of-life	4	SB-05 time value (kept)
-2e000000000000c0	140000000	ring-hunter-s-mark	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-2e000000000001c0	140000000	ring-hunter-s-mark	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+2e000000000000c0	136000000	ring-hunter-s-mark	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+2e000000000001c0	137000000	ring-hunter-s-mark	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 2e000000000002c0	140000000	ring-hunter-s-mark	2	SB-05 time value (kept)
 2e000000000003c0	290000000	ring-hunter-s-mark	3	SB-05 time value (kept)
 2e000001000000c0	720000000	ring-hunter-s-mark	4	SB-05 time value (kept)
-2f000000000000c0	39000000	ring-guardian-s-signet	0	the drop (plain): Untiered Rare 43.0M less both forge steps
-2f000000000001c0	40000000	ring-guardian-s-signet	1	Untiered Rare 43.0M less the forge step to Rare (2.69M)
+2f000000000000c0	39400000	ring-guardian-s-signet	0	the drop (plain): Untiered Rare 43.0M less both forge steps
+2f000000000001c0	40300000	ring-guardian-s-signet	1	Untiered Rare 43.0M less the forge step to Rare (2.69M)
 2f000000000002c0	43000000	ring-guardian-s-signet	2	SB-05 time value (kept)
 2f000000000003c0	110000000	ring-guardian-s-signet	3	SB-05 time value (kept)
 2f000001000000c0	550000000	ring-guardian-s-signet	4	SB-05 time value (kept)
-30000000000000c0	110000000	ring-ring-of-faith	0	the drop (plain): Untiered Rare 110.0M less both forge steps
-30000000000001c0	110000000	ring-ring-of-faith	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
+30000000000000c0	106000000	ring-ring-of-faith	0	the drop (plain): Untiered Rare 110.0M less both forge steps
+30000000000001c0	107000000	ring-ring-of-faith	1	Untiered Rare 110.0M less the forge step to Rare (2.69M)
 30000000000002c0	110000000	ring-ring-of-faith	2	SB-05 time value (kept)
 30000000000003c0	250000000	ring-ring-of-faith	3	SB-05 time value (kept)
 30000001000000c0	680000000	ring-ring-of-faith	4	SB-05 time value (kept)
-31000000000000c0	460000000	ring-crownless-signet	0	the drop (plain): Untiered Rare 460.0M less both forge steps
-31000000000001c0	460000000	ring-crownless-signet	1	Untiered Rare 460.0M less the forge step to Rare (2.69M)
+31000000000000c0	456000000	ring-crownless-signet	0	the drop (plain): Untiered Rare 460.0M less both forge steps
+31000000000001c0	457000000	ring-crownless-signet	1	Untiered Rare 460.0M less the forge step to Rare (2.69M)
 31000000000002c0	460000000	ring-crownless-signet	2	SB-05 time value (kept)
 31000000000003c0	580000000	ring-crownless-signet	3	SB-05 time value (kept)
 31000001000000c0	1000000000	ring-crownless-signet	4	SB-05 time value (kept)
-32000000000000c0	510000000	ring-outlaw-s-end	0	the drop (plain): Untiered Rare 510.0M less both forge steps
-32000000000001c0	510000000	ring-outlaw-s-end	1	Untiered Rare 510.0M less the forge step to Rare (2.69M)
+32000000000000c0	506000000	ring-outlaw-s-end	0	the drop (plain): Untiered Rare 510.0M less both forge steps
+32000000000001c0	507000000	ring-outlaw-s-end	1	Untiered Rare 510.0M less the forge step to Rare (2.69M)
 32000000000002c0	510000000	ring-outlaw-s-end	2	SB-05 time value (kept)
 32000000000003c0	640000000	ring-outlaw-s-end	3	SB-05 time value (kept)
 32000001000000c0	1100000000	ring-outlaw-s-end	4	SB-05 time value (kept)
-33000000000000c0	230000000	ring-command-insignia	0	the drop (plain): Untiered Rare 230.0M less both forge steps
-33000000000001c0	230000000	ring-command-insignia	1	Untiered Rare 230.0M less the forge step to Rare (2.69M)
+33000000000000c0	226000000	ring-command-insignia	0	the drop (plain): Untiered Rare 230.0M less both forge steps
+33000000000001c0	227000000	ring-command-insignia	1	Untiered Rare 230.0M less the forge step to Rare (2.69M)
 33000000000002c0	230000000	ring-command-insignia	2	SB-05 time value (kept)
 33000000000003c0	360000000	ring-command-insignia	3	SB-05 time value (kept)
 33000001000000c0	810000000	ring-command-insignia	4	SB-05 time value (kept)
 20000000000000c1	6200000	ring-heart-of-the-mountain	0	the drop (plain): Untiered Rare 9.8M less both forge steps
-20000000000001c1	7100000	ring-heart-of-the-mountain	1	Untiered Rare 9.8M less the forge step to Rare (2.69M)
+20000000000001c1	7110000	ring-heart-of-the-mountain	1	Untiered Rare 9.8M less the forge step to Rare (2.69M)
 20000000000002c1	9800000	ring-heart-of-the-mountain	2	SB-05 time value (kept)
 20000000000003c1	25000000	ring-heart-of-the-mountain	3	SB-05 time value (kept)
 20000001000000c1	250000000	ring-heart-of-the-mountain	4	SB-05 time value (kept)
-21000000000000c1	35000000	ring-band-of-the-berserker	0	the drop (plain): Untiered Rare 39.0M less both forge steps
-21000000000001c1	36000000	ring-band-of-the-berserker	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
+21000000000000c1	35400000	ring-band-of-the-berserker	0	the drop (plain): Untiered Rare 39.0M less both forge steps
+21000000000001c1	36300000	ring-band-of-the-berserker	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
 21000000000002c1	39000000	ring-band-of-the-berserker	2	SB-05 time value (kept)
 21000000000003c1	98000000	ring-band-of-the-berserker	3	SB-05 time value (kept)
 21000001000000c1	530000000	ring-band-of-the-berserker	4	SB-05 time value (kept)
-22000000000000c1	87000000	ring-glass-halo	0	the drop (plain): Untiered Rare 91.0M less both forge steps
-22000000000001c1	88000000	ring-glass-halo	1	Untiered Rare 91.0M less the forge step to Rare (2.69M)
+22000000000000c1	87400000	ring-glass-halo	0	the drop (plain): Untiered Rare 91.0M less both forge steps
+22000000000001c1	88300000	ring-glass-halo	1	Untiered Rare 91.0M less the forge step to Rare (2.69M)
 22000000000002c1	91000000	ring-glass-halo	2	SB-05 time value (kept)
 22000000000003c1	220000000	ring-glass-halo	3	SB-05 time value (kept)
 22000001000000c1	660000000	ring-glass-halo	4	SB-05 time value (kept)
-23000000000000c1	86000000	ring-endless-circuit	0	the drop (plain): Untiered Rare 90.0M less both forge steps
-23000000000001c1	87000000	ring-endless-circuit	1	Untiered Rare 90.0M less the forge step to Rare (2.69M)
+23000000000000c1	86400000	ring-endless-circuit	0	the drop (plain): Untiered Rare 90.0M less both forge steps
+23000000000001c1	87300000	ring-endless-circuit	1	Untiered Rare 90.0M less the forge step to Rare (2.69M)
 23000000000002c1	90000000	ring-endless-circuit	2	SB-05 time value (kept)
 23000000000003c1	220000000	ring-endless-circuit	3	SB-05 time value (kept)
 23000001000000c1	660000000	ring-endless-circuit	4	SB-05 time value (kept)
 24000000000000c1	4200000	ring-ring-of-the-wanderer	0	the drop (plain): Untiered Rare 7.8M less both forge steps
-24000000000001c1	5100000	ring-ring-of-the-wanderer	1	Untiered Rare 7.8M less the forge step to Rare (2.69M)
+24000000000001c1	5110000	ring-ring-of-the-wanderer	1	Untiered Rare 7.8M less the forge step to Rare (2.69M)
 24000000000002c1	7800000	ring-ring-of-the-wanderer	2	SB-05 time value (kept)
 24000000000003c1	20000000	ring-ring-of-the-wanderer	3	SB-05 time value (kept)
 24000001000000c1	200000000	ring-ring-of-the-wanderer	4	SB-05 time value (kept)
-25000000000000c1	27000000	ring-bloodstone	0	the drop (plain): Untiered Rare 31.0M less both forge steps
-25000000000001c1	28000000	ring-bloodstone	1	Untiered Rare 31.0M less the forge step to Rare (2.69M)
+25000000000000c1	27400000	ring-bloodstone	0	the drop (plain): Untiered Rare 31.0M less both forge steps
+25000000000001c1	28300000	ring-bloodstone	1	Untiered Rare 31.0M less the forge step to Rare (2.69M)
 25000000000002c1	31000000	ring-bloodstone	2	SB-05 time value (kept)
 25000000000003c1	78000000	ring-bloodstone	3	SB-05 time value (kept)
 25000001000000c1	520000000	ring-bloodstone	4	SB-05 time value (kept)
-26000000000000c1	87000000	ring-soulstone	0	the drop (plain): Untiered Rare 91.0M less both forge steps
-26000000000001c1	88000000	ring-soulstone	1	Untiered Rare 91.0M less the forge step to Rare (2.69M)
+26000000000000c1	87400000	ring-soulstone	0	the drop (plain): Untiered Rare 91.0M less both forge steps
+26000000000001c1	88300000	ring-soulstone	1	Untiered Rare 91.0M less the forge step to Rare (2.69M)
 26000000000002c1	91000000	ring-soulstone	2	SB-05 time value (kept)
 26000000000003c1	220000000	ring-soulstone	3	SB-05 time value (kept)
 26000001000000c1	660000000	ring-soulstone	4	SB-05 time value (kept)
-27000000000000c1	1300000	ring-last-breath	0	the drop (plain): Untiered Rare 3.2M less both forge steps
+27000000000000c1	1280000	ring-last-breath	0	the drop (plain): Untiered Rare 3.2M less both forge steps
 27000000000001c1	1600000	ring-last-breath	1	Untiered Rare 3.2M less the forge step to Rare (2.69M)
 27000000000002c1	3200000	ring-last-breath	2	SB-05 time value (kept)
 27000000000003c1	8100000	ring-last-breath	3	SB-05 time value (kept)
 27000001000000c1	81000000	ring-last-breath	4	SB-05 time value (kept)
-28000000000000c1	12000000	ring-broken-compass	0	the drop (plain): Untiered Rare 16.0M less both forge steps
-28000000000001c1	13000000	ring-broken-compass	1	Untiered Rare 16.0M less the forge step to Rare (2.69M)
+28000000000000c1	12400000	ring-broken-compass	0	the drop (plain): Untiered Rare 16.0M less both forge steps
+28000000000001c1	13300000	ring-broken-compass	1	Untiered Rare 16.0M less the forge step to Rare (2.69M)
 28000000000002c1	16000000	ring-broken-compass	2	SB-05 time value (kept)
 28000000000003c1	39000000	ring-broken-compass	3	SB-05 time value (kept)
 28000001000000c1	390000000	ring-broken-compass	4	SB-05 time value (kept)
-29000000000000c1	140000000	ring-crown-of-thorns	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-29000000000001c1	140000000	ring-crown-of-thorns	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+29000000000000c1	136000000	ring-crown-of-thorns	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+29000000000001c1	137000000	ring-crown-of-thorns	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 29000000000002c1	140000000	ring-crown-of-thorns	2	SB-05 time value (kept)
 29000000000003c1	270000000	ring-crown-of-thorns	3	SB-05 time value (kept)
 29000001000000c1	720000000	ring-crown-of-thorns	4	SB-05 time value (kept)
@@ -2887,48 +2887,48 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2a000000000002c1	1600000000	ring-riftwalker	2	SB-05 time value (kept)
 2a000000000003c1	1700000000	ring-riftwalker	3	SB-05 time value (kept)
 2a000001000000c1	2200000000	ring-riftwalker	4	SB-05 time value (kept)
-2b000000000000c1	35000000	ring-ring-of-the-colossus	0	the drop (plain): Untiered Rare 39.0M less both forge steps
-2b000000000001c1	36000000	ring-ring-of-the-colossus	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
+2b000000000000c1	35400000	ring-ring-of-the-colossus	0	the drop (plain): Untiered Rare 39.0M less both forge steps
+2b000000000001c1	36300000	ring-ring-of-the-colossus	1	Untiered Rare 39.0M less the forge step to Rare (2.69M)
 2b000000000002c1	39000000	ring-ring-of-the-colossus	2	SB-05 time value (kept)
 2b000000000003c1	98000000	ring-ring-of-the-colossus	3	SB-05 time value (kept)
 2b000001000000c1	530000000	ring-ring-of-the-colossus	4	SB-05 time value (kept)
-2c000000000000c1	660000000	ring-ring-of-the-familiar	0	the drop (plain): Untiered Rare 660.0M less both forge steps
-2c000000000001c1	660000000	ring-ring-of-the-familiar	1	Untiered Rare 660.0M less the forge step to Rare (2.69M)
+2c000000000000c1	656000000	ring-ring-of-the-familiar	0	the drop (plain): Untiered Rare 660.0M less both forge steps
+2c000000000001c1	657000000	ring-ring-of-the-familiar	1	Untiered Rare 660.0M less the forge step to Rare (2.69M)
 2c000000000002c1	660000000	ring-ring-of-the-familiar	2	SB-05 time value (kept)
 2c000000000003c1	790000000	ring-ring-of-the-familiar	3	SB-05 time value (kept)
 2c000001000000c1	1200000000	ring-ring-of-the-familiar	4	SB-05 time value (kept)
-2d000000000000c1	140000000	ring-twin-soul	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-2d000000000001c1	140000000	ring-twin-soul	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+2d000000000000c1	136000000	ring-twin-soul	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+2d000000000001c1	137000000	ring-twin-soul	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 2d000000000002c1	140000000	ring-twin-soul	2	SB-05 time value (kept)
 2d000000000003c1	270000000	ring-twin-soul	3	SB-05 time value (kept)
 2d000001000000c1	720000000	ring-twin-soul	4	SB-05 time value (kept)
-2e000000000000c1	69000000	ring-ring-of-the-hunt	0	the drop (plain): Untiered Rare 73.0M less both forge steps
-2e000000000001c1	70000000	ring-ring-of-the-hunt	1	Untiered Rare 73.0M less the forge step to Rare (2.69M)
+2e000000000000c1	69400000	ring-ring-of-the-hunt	0	the drop (plain): Untiered Rare 73.0M less both forge steps
+2e000000000001c1	70300000	ring-ring-of-the-hunt	1	Untiered Rare 73.0M less the forge step to Rare (2.69M)
 2e000000000002c1	73000000	ring-ring-of-the-hunt	2	SB-05 time value (kept)
 2e000000000003c1	180000000	ring-ring-of-the-hunt	3	SB-05 time value (kept)
 2e000001000000c1	620000000	ring-ring-of-the-hunt	4	SB-05 time value (kept)
-2f000000000000c1	940000000	ring-nullstone	0	the drop (plain): Untiered Rare 940.0M less both forge steps
-2f000000000001c1	940000000	ring-nullstone	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
+2f000000000000c1	936000000	ring-nullstone	0	the drop (plain): Untiered Rare 940.0M less both forge steps
+2f000000000001c1	937000000	ring-nullstone	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
 2f000000000002c1	940000000	ring-nullstone	2	SB-05 time value (kept)
 2f000000000003c1	1100000000	ring-nullstone	3	SB-05 time value (kept)
 2f000001000000c1	1600000000	ring-nullstone	4	SB-05 time value (kept)
-30000000000000c1	940000000	ring-black-sun	0	the drop (plain): Untiered Rare 940.0M less both forge steps
-30000000000001c1	940000000	ring-black-sun	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
+30000000000000c1	936000000	ring-black-sun	0	the drop (plain): Untiered Rare 940.0M less both forge steps
+30000000000001c1	937000000	ring-black-sun	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
 30000000000002c1	940000000	ring-black-sun	2	SB-05 time value (kept)
 30000000000003c1	1100000000	ring-black-sun	3	SB-05 time value (kept)
 30000001000000c1	1600000000	ring-black-sun	4	SB-05 time value (kept)
-31000000000000c1	940000000	ring-echo-chamber	0	the drop (plain): Untiered Rare 940.0M less both forge steps
-31000000000001c1	940000000	ring-echo-chamber	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
+31000000000000c1	936000000	ring-echo-chamber	0	the drop (plain): Untiered Rare 940.0M less both forge steps
+31000000000001c1	937000000	ring-echo-chamber	1	Untiered Rare 940.0M less the forge step to Rare (2.69M)
 31000000000002c1	940000000	ring-echo-chamber	2	SB-05 time value (kept)
 31000000000003c1	1100000000	ring-echo-chamber	3	SB-05 time value (kept)
 31000001000000c1	1600000000	ring-echo-chamber	4	SB-05 time value (kept)
-32000000000000c1	140000000	ring-unbroken-promise	0	the drop (plain): Untiered Rare 140.0M less both forge steps
-32000000000001c1	140000000	ring-unbroken-promise	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
+32000000000000c1	136000000	ring-unbroken-promise	0	the drop (plain): Untiered Rare 140.0M less both forge steps
+32000000000001c1	137000000	ring-unbroken-promise	1	Untiered Rare 140.0M less the forge step to Rare (2.69M)
 32000000000002c1	140000000	ring-unbroken-promise	2	SB-05 time value (kept)
 32000000000003c1	270000000	ring-unbroken-promise	3	SB-05 time value (kept)
 32000001000000c1	720000000	ring-unbroken-promise	4	SB-05 time value (kept)
-33000000000000c1	200000000	ring-ring-of-equilibrium	0	the drop (plain): Untiered Rare 200.0M less both forge steps
-33000000000001c1	200000000	ring-ring-of-equilibrium	1	Untiered Rare 200.0M less the forge step to Rare (2.69M)
+33000000000000c1	196000000	ring-ring-of-equilibrium	0	the drop (plain): Untiered Rare 200.0M less both forge steps
+33000000000001c1	197000000	ring-ring-of-equilibrium	1	Untiered Rare 200.0M less the forge step to Rare (2.69M)
 33000000000002c1	200000000	ring-ring-of-equilibrium	2	SB-05 time value (kept)
 33000000000003c1	320000000	ring-ring-of-equilibrium	3	SB-05 time value (kept)
 33000001000000c1	770000000	ring-ring-of-equilibrium	4	SB-05 time value (kept)
@@ -2980,87 +2980,91 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 400000000000002c	920690	Steel Rod	0	tool: inputs 800600 + 15%
 400000000000002d	1941200	Mystic Rod	0	tool: inputs 1688000 + 15%
 400000000000002e	3906262	Rift Rod	0	tool: inputs 3396750 + 15%
-4000000000000030	20000	Potion of Recall	0	no route: live guide kept (review)
-4000000000000040	270000	key-16	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000041	270000	key-17	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000042	367500	key-18	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000043	367500	key-19	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000044	367500	key-20	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000045	367500	key-21	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000046	367500	key-22	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000047	750000	key-23	0	35% of one clear's expected value (3278K); the shop sells it for 750K, a ceiling
-4000000000000048	70000	key-24	0	35% of one clear's expected value (201K)
-4000000000000049	91000	key-25	0	35% of one clear's expected value (259K)
-400000000000004a	750000	key-26	0	35% of one clear's expected value (14706K); the shop sells it for 750K, a ceiling
-400000000000004b	330000	key-27	0	35% of one clear's expected value (945K)
-400000000000004c	170000	key-28	0	35% of one clear's expected value (490K)
+4000000000000030	10000	Potion of Recall	0	abundance value (CONFIG fixed)
+4000000000000040	12000	key-16	0	35% of a clear of crimson-monastery (nearest measured danger to D8)
+4000000000000041	12000	key-17	0	35% of a clear of crimson-monastery (nearest measured danger to D8)
+4000000000000042	260000	key-18	0	35% of a clear of overgrown-crypt (nearest measured danger to D9)
+4000000000000043	260000	key-19	0	35% of a clear of overgrown-crypt (nearest measured danger to D9)
+4000000000000044	260000	key-20	0	35% of a clear of overgrown-crypt (nearest measured danger to D9)
+4000000000000045	260000	key-21	0	35% of a clear of overgrown-crypt (nearest measured danger to D9)
+4000000000000046	260000	key-22	0	35% of a clear of overgrown-crypt (nearest measured danger to D9)
+4000000000000047	750000	key-23	0	35% of one clear's expected value (3289K); the shop sells it for 750K, a ceiling
+4000000000000048	81000	key-24	0	35% of one clear's expected value (231K)
+4000000000000049	97000	key-25	0	35% of one clear's expected value (277K)
+400000000000004a	750000	key-26	0	35% of one clear's expected value (14697K); the shop sells it for 750K, a ceiling
+400000000000004b	360000	key-27	0	35% of one clear's expected value (1019K)
+400000000000004c	190000	key-28	0	35% of one clear's expected value (552K)
 400000000000004d	23000	key-29	0	35% of one clear's expected value (65K)
 400000000000004e	37000	key-30	0	35% of one clear's expected value (107K)
-400000000000004f	79000	key-31	0	35% of one clear's expected value (226K)
-4000000000000050	24000	key-32	0	35% of one clear's expected value (68K)
-4000000000000051	20000	key-33	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000052	20000	key-34	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000053	20000	key-35	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000054	20000	key-36	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000055	20000	key-37	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000056	20000	key-38	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000057	20000	key-39	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000058	20000	key-40	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000059	20000	key-41	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000005a	20000	key-42	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000005b	20000	key-43	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000005c	20000	key-44	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000005d	20000	key-45	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000005e	20000	key-46	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000005f	20000	key-47	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000060	20000	key-48	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000061	20000	key-49	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000062	20000	key-50	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000063	20000	key-51	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000064	20000	key-52	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000065	20000	key-53	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000066	20000	key-54	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000067	20000	key-55	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000068	20000	key-56	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000069	20000	key-57	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000006a	20000	key-58	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000006b	20000	key-59	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000006c	20000	key-60	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000006d	20000	key-61	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000006e	20000	key-62	0	no measured clear (legendary/event dungeon): live guide kept (review)
-400000000000006f	20000	key-63	0	no measured clear (legendary/event dungeon): live guide kept (review)
-4000000000000080	1062950	Plan: Patient Zero	0	50% of (the Untiered it makes 2.4M - other inputs 0.27M)
+400000000000004f	73000	key-31	0	35% of one clear's expected value (210K)
+4000000000000050	12000	key-32	0	35% of one clear's expected value (34K)
+4000000000000051	20000	key-33	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000052	20000	key-34	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000053	20000	key-35	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000054	20000	key-36	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000055	20000	key-37	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000056	20000	key-38	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000057	20000	key-39	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000058	20000	key-40	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000059	20000	key-41	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000005a	20000	key-42	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000005b	20000	key-43	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000005c	20000	key-44	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000005d	20000	key-45	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000005e	20000	key-46	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000005f	20000	key-47	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000060	20000	key-48	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000061	20000	key-49	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000062	20000	key-50	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000063	20000	key-51	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000064	20000	key-52	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000065	20000	key-53	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000066	20000	key-54	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000067	20000	key-55	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000068	20000	key-56	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000069	20000	key-57	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000006a	20000	key-58	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000006b	20000	key-59	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000006c	20000	key-60	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000006d	20000	key-61	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000006e	20000	key-62	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+400000000000006f	20000	key-63	0	no dungeon uses this key id yet (reserved, never drops): live guide kept
+4000000000000080	1042950	Plan: Patient Zero	0	50% of (the Untiered it makes 2.4M - other inputs 0.27M)
 4000000000000081	1562850	Plan: Containment Suit	0	50% of (the Untiered it makes 3.4M - other inputs 0.27M)
 4000000000000082	1974218	Plan: Carrier's Seal	0	50% of (the Untiered it makes 4.1M - other inputs 0.15M)
-4000000000000083	68282025	Plan: Dead Star	0	50% of (the Untiered it makes 140.0M - other inputs 3.44M)
-4000000000000084	68282025	Plan: Robes of the Observatory	0	50% of (the Untiered it makes 140.0M - other inputs 3.44M)
-4000000000000085	78981900	Plan: Orbit of Eternity	0	50% of (the Untiered it makes 160.0M - other inputs 2.04M)
+4000000000000083	66282025	Plan: Dead Star	0	50% of (the Untiered it makes 136.0M - other inputs 3.44M)
+4000000000000084	66282025	Plan: Robes of the Observatory	0	50% of (the Untiered it makes 136.0M - other inputs 3.44M)
+4000000000000085	76981900	Plan: Orbit of Eternity	0	50% of (the Untiered it makes 156.0M - other inputs 2.04M)
 4000000000000086	796582350	Plan: Riftwalker	0	50% of (the Untiered it makes 1600.0M - other inputs 6.84M)
-4000000000000087	102714700	Plan: Event Horizon	0	50% of (the Untiered it makes 210.0M - other inputs 4.57M)
-4000000000000088	40976600	Plan: Heart of the Wild	0	50% of (the Untiered it makes 84.0M - other inputs 2.05M)
-4000000000000089	173005362	Plan: Kingsbane	0	50% of (the Untiered it makes 350.0M - other inputs 3.99M)
-400000000000008a	17328650	Plan: Ring of the Colossus	0	50% of (the Untiered it makes 35.0M - other inputs 0.34M)
-400000000000008b	19828450	Plan: Crown of the Unbowed	0	50% of (the Untiered it makes 40.0M - other inputs 0.34M)
-400000000000008e	10828450	Plan: Unbroken Wall	0	50% of (the Untiered it makes 22.0M - other inputs 0.34M)
-400000000000008f	47828000	Plan: Yesterday	0	50% of (the Untiered it makes 96.0M - other inputs 0.34M)
-4000000000000090	14328200	Plan: Oathkeeper	0	50% of (the Untiered it makes 29.0M - other inputs 0.34M)
-4000000000000091	54828450	Plan: Heart of the Elder Oak	0	50% of (the Untiered it makes 110.0M - other inputs 0.34M)
-4000000000000092	129828400	Plan: Shattered Sky	0	50% of (the Untiered it makes 260.0M - other inputs 0.34M)
-4000000000000093	16828200	Plan: Witching Hour	0	50% of (the Untiered it makes 34.0M - other inputs 0.34M)
-4000000000000094	153007362	Plan: Frontier Justice	0	50% of (the Untiered it makes 310.0M - other inputs 3.99M)
-4000000000000095	118006862	Plan: Final Directive	0	50% of (the Untiered it makes 240.0M - other inputs 3.99M)
-4000000000000096	188007362	Plan: The Final Second	0	50% of (the Untiered it makes 380.0M - other inputs 3.99M)
+4000000000000087	100714700	Plan: Event Horizon	0	50% of (the Untiered it makes 206.0M - other inputs 4.57M)
+4000000000000088	41176600	Plan: Heart of the Wild	0	50% of (the Untiered it makes 84.4M - other inputs 2.05M)
+4000000000000089	171005362	Plan: Kingsbane	0	50% of (the Untiered it makes 346.0M - other inputs 3.99M)
+400000000000008a	17528650	Plan: Ring of the Colossus	0	50% of (the Untiered it makes 35.4M - other inputs 0.34M)
+400000000000008b	20028450	Plan: Crown of the Unbowed	0	50% of (the Untiered it makes 40.4M - other inputs 0.34M)
+400000000000008e	11028450	Plan: Unbroken Wall	0	50% of (the Untiered it makes 22.4M - other inputs 0.34M)
+400000000000008f	48028000	Plan: Yesterday	0	50% of (the Untiered it makes 96.4M - other inputs 0.34M)
+4000000000000090	14528200	Plan: Oathkeeper	0	50% of (the Untiered it makes 29.4M - other inputs 0.34M)
+4000000000000091	52828450	Plan: Heart of the Elder Oak	0	50% of (the Untiered it makes 106.0M - other inputs 0.34M)
+4000000000000092	127828400	Plan: Shattered Sky	0	50% of (the Untiered it makes 256.0M - other inputs 0.34M)
+4000000000000093	17028200	Plan: Witching Hour	0	50% of (the Untiered it makes 34.4M - other inputs 0.34M)
+4000000000000094	151007362	Plan: Frontier Justice	0	50% of (the Untiered it makes 306.0M - other inputs 3.99M)
+4000000000000095	116006862	Plan: Final Directive	0	50% of (the Untiered it makes 236.0M - other inputs 3.99M)
+4000000000000096	186007362	Plan: The Final Second	0	50% of (the Untiered it makes 376.0M - other inputs 3.99M)
 4000000000000097	698004362	Plan: Covenant	0	50% of (the Untiered it makes 1400.0M - other inputs 3.99M)
 4000000000000098	698005362	Plan: Silence	0	50% of (the Untiered it makes 1400.0M - other inputs 3.99M)
-4000000000000099	348007362	Plan: Book of Unwritten Names	0	50% of (the Untiered it makes 700.0M - other inputs 3.99M)
-400000000000009a	5863255	Plan: Broken Compass	0	50% of (the Untiered it makes 12.0M - other inputs 0.27M)
-400000000000009b	17329000	Plan: The Liar's Facet	0	50% of (the Untiered it makes 35.0M - other inputs 0.34M)
-400000000000009c	12828200	Plan: Legionbreaker	0	50% of (the Untiered it makes 26.0M - other inputs 0.34M)
-400000000000009d	11828300	Plan: Dishonor	0	50% of (the Untiered it makes 24.0M - other inputs 0.34M)
-400000000000009e	18934535	Plan: Wild Hunt Garb	0	50% of (the Untiered it makes 38.0M - other inputs 0.13M)
+4000000000000099	346007362	Plan: Book of Unwritten Names	0	50% of (the Untiered it makes 696.0M - other inputs 3.99M)
+400000000000009a	6063255	Plan: Broken Compass	0	50% of (the Untiered it makes 12.4M - other inputs 0.27M)
+400000000000009b	17529000	Plan: The Liar's Facet	0	50% of (the Untiered it makes 35.4M - other inputs 0.34M)
+400000000000009c	13028200	Plan: Legionbreaker	0	50% of (the Untiered it makes 26.4M - other inputs 0.34M)
+400000000000009d	12028300	Plan: Dishonor	0	50% of (the Untiered it makes 24.4M - other inputs 0.34M)
+400000000000009e	19134535	Plan: Wild Hunt Garb	0	50% of (the Untiered it makes 38.4M - other inputs 0.13M)
 400000000000009f	2024218	Plan: Ring of the Wanderer	0	50% of (the Untiered it makes 4.2M - other inputs 0.15M)
-40000000000000a0	870812	Plan: Nullguard Garb	0	50% of (the Untiered it makes 1.9M - other inputs 0.16M)
+40000000000000a0	880812	Plan: Nullguard Garb	0	50% of (the Untiered it makes 1.9M - other inputs 0.16M)
 40000000000000a1	182900	Plan: Iron Vanguard Plate	0	50% of (the Untiered it makes 0.6M - other inputs 0.27M)
-40000000000000a2	4862100	Plan: Revenant Vestment	0	50% of (the Untiered it makes 10.0M - other inputs 0.28M)
-40000000000000a3	46324500	Plan: Benediction	0	50% of (the Untiered it makes 93.0M - other inputs 0.35M)
-40000000000000a4	53980050	Plan: Star of the Rift	0	50% of (the Untiered it makes 110.0M - other inputs 2.04M)
+40000000000000a2	5062100	Plan: Revenant Vestment	0	50% of (the Untiered it makes 10.4M - other inputs 0.28M)
+40000000000000a3	46524500	Plan: Benediction	0	50% of (the Untiered it makes 93.4M - other inputs 0.35M)
+40000000000000a4	51980050	Plan: Star of the Rift	0	50% of (the Untiered it makes 106.0M - other inputs 2.04M)
+8c	400	Health Potion	0	abundance value (CONFIG fixed)
+8d	400	Mana Potion	0	abundance value (CONFIG fixed)
+cf	2000	Tincture of Fury	0	abundance value (CONFIG fixed)
+d0	2000	Tincture of Warding	0	abundance value (CONFIG fixed)

@@ -284,7 +284,12 @@ fn day_zero_catalogue() {
     let dungeons = &content.dungeons;
     let mut out = String::from("key\trarity\tcategory\ttier\tslot\tclasses\tdef\tname\tlive_each\tcode\n");
     let mut seen = std::collections::BTreeSet::new();
-    for code in lw_kernel::town::catalogue() {
+    // The Market's catalogue, then every other tradeable item it leaves out (potions,
+    // tinctures, catalysts, pet items: they list as themselves).
+    let mut codes = lw_kernel::town::catalogue();
+    let more: Vec<u64> = item::other_items().into_iter().filter(|&c| lw_kernel::town::tradeable(c) && !codes.contains(&c)).collect();
+    codes.extend(more);
+    for code in codes {
         let stack = code & lw_kernel::town::STACKABLE != 0;
         if stack || lw_kernel::town::egg_of(code).is_some() {
             let (key, cat, rarity) = match lw_kernel::town::egg_of(code) {

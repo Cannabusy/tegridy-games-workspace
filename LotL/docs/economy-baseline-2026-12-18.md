@@ -22,15 +22,22 @@ whole farming hour produced only it, so an hour's sum is still far over the targ
 Under the baseline the same 12 items are worth **231K** (Common Warbow T6 2.2K, Rare Duster T4
 12K, Rare Thermite Grenade T6 17K, Rare Exo Rig T8 170K, Rare Platinum Ring of VIT T4 13K, ...;
 `decision-package/day-zero-2026-12-18/baseline_registry.csv`). His session telemetry
-(`tools/session-report.sh`, workflow "LotL session report") could not reach the VPS from GitHub
-in three tries (DEPLOY-008); it is pending.
+(`tools/session-report.sh`, run 50402290059, aggregates in
+`decision-package/day-zero-2026-12-18/austin_session_2026-12-18.txt`): 27 pieces dropped into
+his bags in about 20 minutes on world :7778 (two per minute of ordinary equipment, the
+oversupply this baseline cuts). His characters are testers, so `economy.tsv` leaves them out by
+design. `mint_restored` 401M (:7778) and `burn_restored` 201M (:7777) are not new gold: they
+count gold carried and banked by characters entering a world (`World::restore`, and coins in
+restored bags) and leaving it, so a character moving between worlds is minted in one and burned
+in the other. Across worlds they cancel; this one exceeds the other because staff accounts
+carried admin-granted gold.
 
 ## 2. Ordinary equipment generation by source (measured, live flags)
 
 | Source | Ordinary pieces today | Under `--fewer-drops` |
 |---|---|---|
 | Open-world ordinary kill | 5-11% a kill (`GEAR_PCT` by ring): ~30/h at D1, ~110/h at D20 | `FEWER_DROPS_OPEN_PCT` keeps 60% (D1-2), 50, 40, 30, 25, 20, 17, 15% (D15-20): ~18/h at D1, ~17/h at D20 |
-| Ordinary kill in a dungeon or the Abyss | same rows | `FEWER_DROPS_DUNGEON_PCT`: 100% below D10, 50% from D10 |
+| Ordinary kill in a dungeon or the Abyss | same rows | `FEWER_DROPS_DUNGEON_PCT`: all 100% (no cut: dungeons need it to pay ~1.25x the realm, REV-102) |
 | Elites (lair and region bosses) | 1.5 pieces each (~9/h at 6 an hour) | unchanged |
 | Dungeon bosses, dungeon table rows | 1-2 pieces a clear + rows | unchanged |
 | Abyss stage bosses (REV-087) | one T8 Uncommon/Rare a stage per looter | unchanged |
@@ -42,8 +49,18 @@ Every cut piece or egg is replaced by nothing, and each surviving one is 100/kee
 Legendary or Divine (`progression::thin_top`, `pet::EggConfig::kill_egg_thinned`), so
 **Legendary and Divine per kill are exactly unchanged** (tested from the rows). Uncommon and Rare
 keep their share of what drops. Measured with the flag: realm pieces per 20,000 kills fall from
-1,000-2,145 to 300-650; dungeon clears pay about the same as the realm hour at their danger
-(Austin's D2 decision asked ~1.25x for an organised four; solo controller here).
+1,000-2,145 to 300-650. For an organised four, danger 10-20 dungeons pay 0.78-1.91x the realm
+hour (median about 1.2x, Austin's D2 asked ~1.25x); danger 1-9 dungeons mostly 0.6-0.8x
+(Wolf Den, Goblin Warren, Orc Stronghold, Renegade Keep, Demon Pit, Witchmire, Overgrown Crypt;
+Forgotten Hamlet 1.19x, Quarantine Sector 1.29x). Raising those needs their boss or table rows,
+a loot decision (open item D-BASE-2).
+
+**Bug found (REV-102):** eight retired-family designs (rifles and pistols nobody wears:
+`rifle-awp`, `rifle-hk417`, `rifle-scar-l`, `rifle-famas`, `rifle-karabiner-98k`, `pistol-ap-9`,
+`pistol-desert-eagle-mark-xix`, `pistol-flare-gun`) still drop from elites, dungeon bosses and
+the Abyss (themed boss rolls), though `item::all_gear` says nothing drops them. The Market does
+not list them, so the baseline values them at 0; at today's guides they inflated the D7 and
+D9-D12 realm hour 1.4-2.6x. Fix belongs to the loot owner (not changed here).
 
 ## 3. Prices (registry, `tools/valuation/baseline.py`)
 
@@ -67,14 +84,21 @@ How each line is set (the registry's `route` column says it for every row):
   T9-T10 6-10M; T6-T8 Divine 6-15M, T9-T10 40-75M; T0-T5 far lower, outgrown in hours), each
   piece keeping SB-05's spread. Drop rates unchanged.
 - **Untiered**: SB-05's per-item acquisition-category value (Austin's SB-01 categories) on the
-  dropped (plain) piece; Uncommon and Rare add the forge steps. Set pieces as SB-05.
+  dropped (plain) piece; Uncommon and Rare add the forge steps. Set pieces as SB-05. Forging a
+  plain Untiered up to Rare costs only essence and ingots (a few million), so a plain piece is
+  worth 40-99% of its Rare (median 96%; 15 pieces with no forge route equal their Rare). If
+  Austin wants plain Untiered clearly cheaper, the Untiered forge steps must cost more: a forge
+  decision, not a price.
+- The game has one catalyst item (Divine Catalyst; "intermediate catalysts" are the same item at
+  danger 10-15) and no pet items besides eggs; both are in the registry.
 - **Ores**: 75% of the target hour at the metal's danger / ore an hour (GATH-011 rates). Bars,
   tools, food, potions: inputs + 10% (smelt), 15% (tools), 25% (cooking), 20% (brewing).
   **Fish**: solved so each rod's hour pays 75% of the target at its metal's danger.
 - **Keys**: 35% of one clear's expected value, never above the shop's price (a ceiling the shop
-  already sets). **Plans**: half of (the Untiered it makes - other inputs).
+  already sets); event and Abyss dungeons by the measured dungeon of the nearest danger; key ids
+  no dungeon uses yet (33-63) keep today's guide. **Plans**: half of (the Untiered it makes - other inputs).
 - **Abundant drops**: herb 40, essence 120, HP/MP potion 400, tinctures 2,000, recall 10,000,
-  Fortune 25,000, stat elixir 40,000, found eggs C/U/R 2,500/8,000/30,000, Legendary/Divine
+  recall (Potion of Recall) 10,000, Fortune 25,000, stat elixir 40,000, found eggs C/U/R 2,500/8,000/30,000, Legendary/Divine
   eggs SB-05.
 
 ## 4. Hours by activity (measured drops x baseline prices; 800 resampled hours)
@@ -82,52 +106,54 @@ How each line is set (the registry's `route` column says it for every row):
 "Typical" leaves out Legendary, Divine, Untiered, set pieces, catalysts and plans; the last
 column adds them (their sample is small, so that mean is noisy for dungeons).
 
-| activity | D | target | live median | baseline median / mean / p90 / p99 (typical) | baseline mean incl. jackpots |
-|---|---|---|---|---|---|
-| realm | 1 | 40K | 438K | 72K / 76K / 108K / 139K | 76K |
-| realm | 2 | 53K | 553K | 88K / 91K / 124K / 164K | 91K |
-| realm | 3 | 69K | 1.06M | 100K / 103K / 142K / 186K | 103K |
-| realm | 4 | 91K | 2.79M | 123K / 131K / 169K / 331K | 132K |
-| realm | 5 | 120K | 2.78M | 134K / 143K / 186K / 340K | 144K |
-| realm | 6 | 180K | 9.06M | 276K / 292K / 391K / 767K | 293K |
-| realm | 7 | 222K | 25.56M | 334K / 590K / 1.47M / 2.82M | 1.33M |
-| realm | 8 | 275K | 27.50M | 349K / 418K / 673K / 1.51M | 423K |
-| realm | 9 | 340K | 67.91M | 379K / 763K / 783K / 7.42M | 850K |
-| realm | 10 | 420K | 176.81M | 553K / 1.09M / 3.92M / 7.41M | 2.69M |
-| realm | 11 | 600K | 311.69M | 715K / 1.02M / 988K / 7.82M | 1.15M |
-| realm | 12 | 728K | 326.40M | 741K / 1.41M / 1.22M / 7.97M | 3.47M |
-| realm | 13 | 883K | 349.87M | 793K / 809K / 1.04M / 1.32M | 833K |
-| realm | 14 | 1.07M | 689.73M | 1.26M / 1.30M / 1.78M / 2.26M | 1.35M |
-| realm | 15 | 1.30M | 675.25M | 1.21M / 1.25M / 1.75M / 2.13M | 5.49M |
-| realm | 16 | 1.70M | 804.18M | 1.49M / 1.53M / 2.09M / 2.66M | 6.02M |
-| realm | 17 | 1.98M | 1.59B | 2.22M / 2.24M / 3.03M / 3.88M | 6.12M |
-| realm | 18 | 2.31M | 1.58B | 2.21M / 2.23M / 2.95M / 3.62M | 10.44M |
-| realm | 19 | 2.70M | 1.71B | 2.44M / 2.46M / 3.26M / 3.96M | 6.63M |
-| realm | 20 | 3.00M | 3.10B | 2.87M / 2.95M / 3.90M / 5.11M | 10.63M |
-| dungeon:blacksite | 15 | 1.30M | 736.88M | 1.18M / 1.20M / 1.67M / 2.25M | 1.20M |
-| dungeon:broken-hour | 16 | 1.70M | 564.16M | 920K / 946K / 1.42M / 1.89M | 1.49M |
-| dungeon:bunker-17 | 7 | 222K | 34.64M | 207K / 321K / 989K / 1.46M | 1.40M |
-| dungeon:convergence | 20 | 3.00M | 2.24B | 2.02M / 2.05M / 2.84M / 3.65M | 88.89M |
-| dungeon:crimson-monastery | 8 | 275K | 34.68M | 205K / 362K / 511K / 3.72M | 362K |
-| dungeon:crownless-keep | 13 | 883K | 323.09M | 639K / 675K / 944K / 1.28M | 16.05M |
-| dungeon:dead-observatory | 12 | 728K | 234.21M | 447K / 456K / 643K / 746K | 9.60M |
-| dungeon:deadmans-crossing | 14 | 1.07M | 810.27M | 1.34M / 1.36M / 1.85M / 2.39M | 17.86M |
-| dungeon:demon-pit | 5 | 120K | 1.74M | 60K / 65K / 99K / 138K | 65K |
-| dungeon:forgotten-hamlet | 1 | 40K | 435K | 55K / 56K / 85K / 110K | 561K |
-| dungeon:goblin-warren | 3 | 69K | 613K | 39K / 44K / 76K / 116K | 385K |
-| dungeon:hollow-prison | 17 | 1.98M | 1.43B | 1.76M / 1.81M / 2.49M / 3.27M | 98.12M |
-| dungeon:orc-stronghold | 3 | 69K | 594K | 39K / 45K / 68K / 101K | 202K |
-| dungeon:overgrown-crypt | 9 | 340K | 51.69M | 175K / 508K / 1.37M / 3.75M | 5.47M |
-| dungeon:primordial-grove | 11 | 600K | 317.54M | 607K / 627K / 853K / 995K | 627K |
-| dungeon:quarantine-sector | 4 | 91K | 3.41M | 112K / 121K / 182K / 271K | 197K |
-| dungeon:reflection | 18 | 2.31M | 1.10B | 1.38M / 1.46M / 2.08M / 2.80M | 6.84M |
-| dungeon:renegade-keep | 4 | 91K | 1.81M | 49K / 71K / 96K / 460K | 72K |
-| dungeon:riftbloom-hollow | 10 | 420K | 84.83M | 213K / 219K / 299K / 356K | 985K |
-| dungeon:uncreation | 19 | 2.70M | 1.05B | 1.26M / 1.30M / 1.90M / 2.52M | 3.01M |
-| dungeon:witchmire | 6 | 180K | 9.99M | 121K / 128K / 181K / 251K | 609K |
-| dungeon:wolf-den | 2 | 53K | 271K | 32K / 38K / 61K / 100K | 1.32M |
+| activity | D | target | today's prices, median | baseline median / mean / p90 / p99 (typical) | baseline mean incl. jackpots | vs realm |
+|---|---|---|---|---|---|---|
+| realm | 1 | 40K | 438K | 72K / 76K / 108K / 139K | 76K |  |
+| realm | 2 | 53K | 553K | 88K / 90K / 124K / 164K | 90K |  |
+| realm | 3 | 69K | 1.06M | 99K / 103K / 141K / 183K | 103K |  |
+| realm | 4 | 91K | 2.79M | 122K / 126K / 165K / 206K | 127K |  |
+| realm | 5 | 120K | 2.78M | 133K / 137K / 181K / 223K | 137K |  |
+| realm | 6 | 180K | 9.06M | 267K / 269K / 360K / 454K | 270K |  |
+| realm | 7 | 222K | 25.56M | 303K / 311K / 416K / 537K | 1.05M |  |
+| realm | 8 | 275K | 27.50M | 333K / 337K / 437K / 524K | 342K |  |
+| realm | 9 | 340K | 67.91M | 363K / 367K / 468K / 593K | 455K |  |
+| realm | 10 | 420K | 176.81M | 526K / 533K / 668K / 830K | 2.13M |  |
+| realm | 11 | 600K | 311.69M | 703K / 722K / 941K / 1.15M | 849K |  |
+| realm | 12 | 728K | 326.40M | 727K / 732K / 945K / 1.17M | 2.79M |  |
+| realm | 13 | 883K | 349.87M | 793K / 809K / 1.04M / 1.32M | 833K |  |
+| realm | 14 | 1.07M | 689.73M | 1.26M / 1.30M / 1.78M / 2.26M | 1.35M |  |
+| realm | 15 | 1.30M | 675.25M | 1.21M / 1.25M / 1.75M / 2.13M | 5.49M |  |
+| realm | 16 | 1.70M | 804.18M | 1.49M / 1.53M / 2.09M / 2.66M | 6.02M |  |
+| realm | 17 | 1.98M | 1.59B | 2.22M / 2.24M / 3.03M / 3.88M | 6.12M |  |
+| realm | 18 | 2.31M | 1.58B | 2.21M / 2.23M / 2.95M / 3.62M | 10.44M |  |
+| realm | 19 | 2.70M | 1.71B | 2.44M / 2.46M / 3.26M / 3.96M | 6.63M |  |
+| realm | 20 | 3.00M | 3.10B | 2.87M / 2.95M / 3.90M / 5.11M | 10.63M |  |
+| dungeon:blacksite | 15 | 1.30M | 1.29B | 2.03M / 2.06M / 2.65M / 3.34M | 2.06M | 1.68x |
+| dungeon:broken-hour | 16 | 1.70M | 974.87M | 1.57M / 1.63M / 2.30M / 2.85M | 2.66M | 1.05x |
+| dungeon:bunker-17 | 7 | 222K | 52.29M | 294K / 300K / 389K / 468K | 1.89M | 0.97x |
+| dungeon:convergence | 20 | 3.00M | 3.90B | 3.46M / 3.49M / 4.59M / 5.64M | 155.63M | 1.21x |
+| dungeon:crimson-monastery | 8 | 275K | 53.03M | 298K / 306K / 393K / 472K | 306K | 0.90x |
+| dungeon:crownless-keep | 13 | 883K | 584.52M | 1.11M / 1.13M / 1.46M / 1.76M | 15.02M | 1.40x |
+| dungeon:dead-observatory | 12 | 728K | 424.16M | 811K / 806K / 995K / 1.24M | 21.09M | 1.11x |
+| dungeon:deadmans-crossing | 14 | 1.07M | 1.44B | 2.42M / 2.42M / 3.00M / 3.60M | 32.06M | 1.91x |
+| dungeon:demon-pit | 5 | 120K | 2.45M | 81K / 87K / 127K / 164K | 87K | 0.61x |
+| dungeon:forgotten-hamlet | 1 | 40K | 688K | 85K / 88K / 127K / 162K | 877K | 1.19x |
+| dungeon:goblin-warren | 3 | 69K | 918K | 66K / 69K / 105K / 134K | 545K | 0.66x |
+| dungeon:hollow-prison | 17 | 1.98M | 2.62B | 3.14M / 3.15M / 4.13M / 4.88M | 146.02M | 1.42x |
+| dungeon:orc-stronghold | 3 | 69K | 1.02M | 70K / 74K / 106K / 133K | 254K | 0.70x |
+| dungeon:overgrown-crypt | 9 | 340K | 83.77M | 282K / 290K / 385K / 470K | 8.26M | 0.78x |
+| dungeon:primordial-grove | 11 | 600K | 563.35M | 1.05M / 1.05M / 1.33M / 1.56M | 1.05M | 1.49x |
+| dungeon:quarantine-sector | 4 | 91K | 5.00M | 157K / 160K / 211K / 245K | 272K | 1.29x |
+| dungeon:reflection | 18 | 2.31M | 2.04B | 2.69M / 2.73M / 3.70M / 4.41M | 9.87M | 1.22x |
+| dungeon:renegade-keep | 4 | 91K | 2.74M | 77K / 81K / 109K / 162K | 83K | 0.63x |
+| dungeon:riftbloom-hollow | 10 | 420K | 171.87M | 408K / 414K / 529K / 633K | 1.73M | 0.78x |
+| dungeon:uncreation | 19 | 2.70M | 1.99B | 2.51M / 2.60M / 3.61M / 4.16M | 5.00M | 1.03x |
+| dungeon:witchmire | 6 | 180K | 14.82M | 185K / 190K / 249K / 315K | 1.06M | 0.69x |
+| dungeon:wolf-den | 2 | 53K | 519K | 58K / 61K / 91K / 125K | 2.80M | 0.66x |
+| abyss (one run/kill) | 20 | - | 227.46M | 438K / 440K / 584K / 717K | 774K |  |
+| event (one run/kill) | 6 | - | 969K | 12K / 19K / 39K / 70K | 19K |  |
 
-"Live median" is today's prices on the same drops. Mining and fishing pay 75% of the fighting
+"Today's prices" is today's guide on the same drops. Dungeons: clears an hour of a measured mixed four (clear time incl. failed runs + 5 min between runs, `measured/dung007_clears.csv`), 9 where unmeasured. Mining and fishing pay 75% of the fighting
 hour at their danger by construction; refining and crafting add their margins (section 5). The
 Abyss is a bonus visit (~3.5 min a run, opens when a realm closes); event bosses are danger 6.
 
@@ -196,9 +222,14 @@ python3 tools/econ-sim/day_zero_sim.py --units /tmp/units.tsv --registry DIR/bas
 - **D-BASE-1 (Austin): launch gold.** The free faucets cannot pay baseline prices in the first
   days (finding 1). Options: accept low early trade prices; lower low-danger targets further;
   or more gold from play (e.g. dungeon coins below danger 5). Not changed here.
-- Austin's session telemetry: retry the session report when the runners reach the VPS.
-- 81 rows have no route and keep today's guide (marked "review" in the registry): legendary and
-  event dungeon keys, a few resident goods.
+- **D-BASE-2: early dungeons** pay 0.6-0.8x the realm hour at their danger for a four (section 2).
+- **Client display (REV-102):** the item viewer (`client/src/catalogue.rs`) and the Market's
+  price before anything trades (`client/src/trade.rs`) read today's tables. Plan: on activation
+  the table becomes the default for both server and client (no flag, no protocol bump), shipped
+  in content; until then the flag is server-only.
+- **`--baseline-prices` resets saved guides once per table** (the stamp file). Turning the flag
+  off does not undo that: guides then drift back to today's defaults at 1/50 a drift step.
+- Every registry row has a route; 31 reserved key ids keep today's guide (no dungeon uses them).
 - Untiered Common/Uncommon prices are derived (Rare less forge steps); SB-05 never priced them.
 - Bench overcharge bug: `OP_CRAFT` accepts a T9/T10 ability request, charges that recipe and
   gives the T8 ability (`bench_overtier` rows); reported, not fixed here.

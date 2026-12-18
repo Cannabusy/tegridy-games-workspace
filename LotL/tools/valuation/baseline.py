@@ -57,7 +57,11 @@ CONFIG = {
     "kph": {1: 600, 5: 750, 10: 900, 15: 1000, 20: 1000},
     "elites_h": 6,
     # Dungeon farming: clears an hour including finding the way in.
-    "clears_h": 6,
+    # Dungeon clears an hour for an organised four (Austin's D2 ruling compares dungeons with
+    # the realm for that party): measured clear time of a mixed four (tools/valuation/measured/
+    # dung007_clears.csv, failed runs counted) plus `between_runs_s`; `clears_h` where unmeasured.
+    "clears_h": 9,
+    "between_runs_s": 300,
     # A gathering hour is worth this share of a fighting hour at the danger it is done at.
     "mining_share": 0.75,
     # Ore an hour for an advanced miner (GATH-011 thread, measure_gathering, live candidate).
@@ -74,7 +78,7 @@ CONFIG = {
         "material-2": 120,       # Essence: every bench, forge and tool recipe burns it
         "Health Potion": 400, "Mana Potion": 400,   # 40% of the shop's 1,000
         "Tincture of Fury": 2_000, "Tincture of Warding": 2_000,   # 40% of the shop's 5,000
-        "Recall Potion": 10_000,
+        "Potion of Recall": 10_000,
         "Elixir of Fortune": 25_000,
         "stat_elixir": 40_000,   # Elixir of HP/MP/ATT/DEF/SPD/DEX/VIT/WIS (+1 for good)
         "egg": [2_500, 8_000, 30_000],   # found Common/Uncommon/Rare eggs (Pet Sitter sells 30K/100K/400K)
@@ -110,9 +114,11 @@ JACKPOT_CATS = {"untiered", "set"}
 try:
     import os
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "content", "world.json")) as _f:
-        DUNGEON_IDS = [d.get("id") for d in json.load(_f).get("dungeons", [])]
+        _ds = json.load(_f).get("dungeons", [])
+        DUNGEON_IDS = [d.get("id") for d in _ds]
+        DUNGEON_DANGER = {d.get("id"): max(d.get("danger", 0) or 0, d.get("tier", 0) or 0) for d in _ds}
 except OSError:
-    DUNGEON_IDS = []
+    DUNGEON_IDS, DUNGEON_DANGER = [], {}
 
 
 def interp(points, d):
@@ -235,7 +241,7 @@ class Baseline:
             self.set(ore, 0, v, f"mining hour at D{d}: {c['mining_share']:.0%} of {T(d)/1e3:.0f}K / {c['ore_h'][ore]} an hour")
         self.set("material-1", 0, self.get("Iron Ore"), "= Iron Ore")
         f = c["fixed"]
-        for k in ("material-0", "material-2", "Health Potion", "Mana Potion", "Tincture of Fury", "Tincture of Warding", "Recall Potion", "Elixir of Fortune", "Bank Expansion", "Gold Pouch"):
+        for k in ("material-0", "material-2", "Health Potion", "Mana Potion", "Tincture of Fury", "Tincture of Warding", "Potion of Recall", "Elixir of Fortune", "Bank Expansion", "Gold Pouch"):
             self.set(k, 0, f[k], "abundance value (CONFIG fixed)")
         self.set("material-3", 0, f["Health Potion"], "= Health Potion")
         for r in self.cat:
@@ -333,8 +339,8 @@ class Baseline:
                 continue
             u = max(rare - step.get((k, 2), 0), rare * 0.5)
             c = max(u - step.get((k, 1), 0), rare * 0.4)
-            self.set(k, 1, float(f"{u:.2g}"), f"Untiered Rare {rare/1e6:.1f}M less the forge step to Rare ({step.get((k, 2), 0)/1e6:.2f}M)")
-            self.set(k, 0, float(f"{c:.2g}"), f"the drop (plain): Untiered Rare {rare/1e6:.1f}M less both forge steps")
+            self.set(k, 1, float(f"{u:.3g}"), f"Untiered Rare {rare/1e6:.1f}M less the forge step to Rare ({step.get((k, 2), 0)/1e6:.2f}M)")
+            self.set(k, 0, float(f"{c:.3g}"), f"the drop (plain): Untiered Rare {rare/1e6:.1f}M less both forge steps")
 
     # ---- 2. ordinary gear ----------------------------------------------------------------
     def liquidity(self, classes):
@@ -458,8 +464,18 @@ class Baseline:
                 if shop is not None and shop < v:
                     v, why = shop, why + f"; the shop sells it for {shop/1e3:.0f}K, a ceiling"
                 self.set(r["key"], 0, v, why)
+            elif d in DUNGEON_DANGER and dungeons:
+                # Not cleared in the harness (an event or Abyss dungeon): the measured dungeon of
+                # the nearest danger stands in for it.
+                dd = DUNGEON_DANGER[d]
+                near = min(dungeons, key=lambda x: (abs(DUNGEON_DANGER.get(x, 0) - dd), x))
+                v = float(f"{self.c['key_share'] * dungeons[near]:.2g}")
+                why = f"{self.c['key_share']:.0%} of a clear of {near} (nearest measured danger to D{dd})"
+                if shop is not None and shop < v:
+                    v, why = shop, why + f"; the shop sells it for {shop/1e3:.0f}K, a ceiling"
+                self.set(r["key"], 0, v, why)
             else:
-                self.set(r["key"], 0, r["live_each"], "no measured clear (legendary/event dungeon): live guide kept (review)")
+                self.set(r["key"], 0, r["live_each"], "no dungeon uses this key id yet (reserved, never drops): live guide kept")
         for row in self.chains:
             if row["op"] != "blueprint":
                 continue
@@ -487,7 +503,9 @@ class Baseline:
                 continue
             v = live_each if live else self.get(k, rr)
             if v is None:
-                v = live_each
+                # A design the Market does not list (a retired family's weapon that still drops,
+                # REV-102): nobody can sell it, so it pays nothing under the baseline.
+                v = live_each if live or cat != "gear" else 0
             if is_jackpot(cat, rr, k):
                 jack += v * q
             elif cat in ("gear", "egg"):
@@ -532,6 +550,27 @@ class Baseline:
             typ.append(a)
             tot.append(a + b)
         return sorted(typ), sorted(tot)
+
+
+def measured_clears(c):
+    """Clears an hour of a mixed four by dungeon, from the measured clear times."""
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "measured", "dung007_clears.csv")
+    runs = collections.defaultdict(list)
+    try:
+        with open(path) as f:
+            for r in csv.DictReader(f):
+                if r["party"] == "mixed four":
+                    runs[r["dungeon"]].append((int(r["cleared"]), float(r["seconds"])))
+    except OSError:
+        return {}
+    out = {}
+    for d, v in runs.items():
+        ok = sorted(s for cl, s in v if cl)
+        if ok:
+            # Failed runs cost their time too: time per success = median time / clear rate.
+            out[d] = 3600 / (ok[len(ok) // 2] / (len(ok) / len(v)) + c["between_runs_s"])
+    return out
 
 
 def stats(xs):
@@ -599,8 +638,9 @@ def main():
         for live in (True, False):
             typ, tot = bl.hours(units, n_units, per, live, rng, c["hours"], thin=1 if live else c["volume_div"])
             res.append({"activity": "realm", "danger": d, "prices": "live" if live else "baseline", "target": interp(c["target"], d), **{f"typ_{k}": v for k, v in stats(typ).items()}, **{f"all_{k}": v for k, v in stats(tot).items()}})
+    clears = measured_clears(c)
     for (act, d) in sorted(k for k in units if k[0].startswith("dungeon:")):
-        per = [((act, d), c["clears_h"])]
+        per = [((act, d), clears.get(act.split(":", 1)[1], c["clears_h"]))]
         for live in (True, False):
             typ, tot = bl.hours(units, n_units, per, live, rng, c["hours"] // 3, thin=1 if live else c["volume_div"])
             res.append({"activity": act, "danger": d, "prices": "live" if live else "baseline", "target": interp(c["target"], d), **{f"typ_{k}": v for k, v in stats(typ).items()}, **{f"all_{k}": v for k, v in stats(tot).items()}})

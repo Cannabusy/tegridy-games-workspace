@@ -18,6 +18,21 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): REV-102 fixes to the day-zero configuration
+
+- Dungeon trash is no longer cut (`FEWER_DROPS_DUNGEON_PCT` all 100); dungeon hours use a
+  measured mixed four (dung007_clears.csv + 5 min between runs): D10-20 0.78-1.91x the realm,
+  D1-9 mostly 0.6-0.8x (D-BASE-2, a loot decision).
+- Realm D7/D9-D12 inflation: eight retired rifle/pistol designs still drop from themed boss
+  rolls and were priced at today's guides; the Market cannot list them, baseline prices them 0.
+  The drop itself is a loot bug for the loot owner.
+- Catalogue now also lists tradeable items outside `town::catalogue` (potions, tinctures);
+  Potion of Recall 10K; event/Abyss keys priced from the nearest measured dungeon; reserved key
+  ids 33-63 keep today's guide. Untiered plain pieces 40-99% of Rare (forge steps are cheap).
+- Austin's session aggregates read; mint/burn_restored explained (doc section 1).
+- Not done here: client display of the table (plan: table becomes the default at activation),
+  bench overcharge fix, drop-calc material-code fix (exact_match fails on main too).
+
 ## 2026-12-18 (economy thread): day-zero configuration built for review (ECON-BASE-03..12)
 
 Austin answered the loot-volume card "both" (22:17-22:18 UTC, word for word appended to

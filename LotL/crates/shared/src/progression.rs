@@ -456,8 +456,9 @@ pub struct EconConfig {
 /// are worth the most). Legendary and Divine per kill are kept (`thin_top`).
 pub const FEWER_DROPS_OPEN_PCT: [u32; 20] = [60, 60, 50, 50, 40, 40, 30, 30, 25, 25, 20, 20, 17, 17, 15, 15, 15, 15, 15, 15];
 /// `--fewer-drops`: the same for an ordinary kill inside a dungeon or the Abyss (its boss,
-/// table rows and stage pieces are untouched): full below danger 10, half from 10.
-pub const FEWER_DROPS_DUNGEON_PCT: [u32; 20] = [100, 100, 100, 100, 100, 100, 100, 100, 100, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50];
+/// table rows and stage pieces are untouched). All 100 (no cut): measured with an organised
+/// four, dungeons need all their trash loot to pay Austin's ~1.25x of the realm hour (REV-102).
+pub const FEWER_DROPS_DUNGEON_PCT: [u32; 20] = [100; 20];
 
 /// The percent kept at `danger` (1-20) from a `FEWER_DROPS_*_PCT` table.
 pub fn fewer_drops_keep(table: &[u32; 20], danger: u8) -> u32 {
@@ -771,7 +772,7 @@ impl EconConfig {
             v.push("older dungeon loot rows, their forge plans and Abyss stage rewards".to_string());
         }
         if self.fewer_drops {
-            v.push("ordinary pieces and found eggs cut by danger (open world 60% at danger 1 to 15% from 15; dungeon trash 50% from 10), Legendary/Divine per kill kept".to_string());
+            v.push("ordinary pieces and found eggs cut by danger in the open world (60% kept at danger 1 to 15% from 15), Legendary/Divine per kill kept".to_string());
         }
         if v.is_empty() { "live".to_string() } else { v.join(", ") }
     }

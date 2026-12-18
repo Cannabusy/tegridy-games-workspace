@@ -18,6 +18,9 @@ fn flag_parses_and_is_off_by_default() {
     for t in [&FEWER_DROPS_OPEN_PCT, &FEWER_DROPS_DUNGEON_PCT] {
         assert!(t.windows(2).all(|w| w[1] <= w[0]) && t.iter().all(|&k| (1..=100).contains(&k)));
     }
+    assert_eq!(FEWER_DROPS_DUNGEON_PCT, [100; 20], "dungeon trash keeps its loot (REV-102)");
+    {
+    }
     assert_eq!((fewer_drops_keep(&FEWER_DROPS_OPEN_PCT, 0), fewer_drops_keep(&FEWER_DROPS_OPEN_PCT, 30)), (60, 15));
 }
 

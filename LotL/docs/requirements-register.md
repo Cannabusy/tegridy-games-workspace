@@ -751,11 +751,11 @@ Austin 2026-12-18 20:56, 20:58, 22:17-22:18 UTC, word for word in the linked fil
 
 | ID | Requirement | Owner | Status |
 |---|---|---|---|
-| ECON-BASE-01 | Live session telemetry for Austin's playtest character (aggregates only, public logs) | Economy | Partial: tool + workflow built (f0c5b37, REV-097); three runs could not reach the VPS (DEPLOY-008); retry pending |
+| ECON-BASE-01 | Live session telemetry for Austin's playtest character (aggregates only, public logs) | Economy | Done: run 50402290059 (27 pieces in ~20 min on :7778; testers kept out of economy.tsv by design; mint/burn_restored = gold moving between worlds) |
 | ECON-BASE-02 | Explain the multimillion guide prices; reconcile live guides vs candidate registry | Economy | Done: tier tables x rarity 1/2/5/20/100, SB-05 never wired; SB-05 overvalues by joint production (section 1) |
-| ECON-BASE-03 | Revalue every item and rarity on Austin's 1M = $1 scale, no 1/2/5/20/100 multipliers, individually balanced | Economy | Built, off: registry 2,716 rows + `content/economy/baseline-prices.tsv` (`--baseline-prices`); 81 rows keep today's guide for review |
-| ECON-BASE-04 | Hour targets by danger with median/mean/p90/p99 | Economy | Built, measured: realm and dungeons within the bands D1-D20 (section 4) |
-| ECON-BASE-05 | Reduce ordinary equipment generation where necessary, by source; keep Leg/Div per kill, UT categories, early progression | Economy | Built, off: `--fewer-drops` (open world 60%->15% kept by danger, dungeon trash 50% from D10; bosses, elites, Abyss stages, rewards untouched); tests `fewer_drops.rs` |
+| ECON-BASE-03 | Revalue every item and rarity on Austin's 1M = $1 scale, no 1/2/5/20/100 multipliers, individually balanced | Economy | Built, off, returned REV-102 then fixed: registry incl. potions, recall, every key; `content/economy/baseline-prices.tsv` (`--baseline-prices`); client display waits for activation (table becomes the default in both) |
+| ECON-BASE-04 | Hour targets by danger with median/mean/p90/p99 | Economy | Built, measured: realm within the bands D1-D20 (mean = median after retired designs priced 0); dungeons for a four 0.78-1.91x realm at D10-20, 0.6-0.8x at D1-9 (D-BASE-2) |
+| ECON-BASE-05 | Reduce ordinary equipment generation where necessary, by source; keep Leg/Div per kill, UT categories, early progression | Economy | Built, off: `--fewer-drops` (open world 60%->15% kept by danger; dungeon trash, bosses, elites, Abyss stages, rewards untouched); tests `fewer_drops.rs`. Bug found: retired rifle/pistol designs still drop from themed boss rolls |
 | ECON-BASE-06 | Common accessible, Uncommon meaningful, Rare rewarding | Economy | Built, off: price factors at least 2.5x / 8x Common |
 | ECON-BASE-07 | Balance every money-making activity (combat, gathering, refining, crafting, forging) | Economy | Built: mining/fishing 75% of the fighting hour, process margins 10-25%, forge and bench never profit (section 5) |
 | ECON-BASE-08 | Production chains reconciled, no loops | Economy | Done: 0 paying loops in 6,036 conversions at baseline prices |
