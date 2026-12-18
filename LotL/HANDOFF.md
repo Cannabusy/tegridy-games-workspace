@@ -18,6 +18,16 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): stat elixirs on every dungeon boss (ECON-BASE-15)
+
+- content/world.json: each of 30 dungeons (ordinary and event; not the Abyss) gets two stat
+  elixir rows on its boss (stats rotated), 100/120/140/160/180 per 1000 per looter at danger
+  1-5/6-9/10-14/15-19/20. Table and hours in docs/economy-baseline-2026-12-18.md section 8.
+- Measured with the units harness: low dungeons 0.74-1.09x the realm hour (were 0.59-0.69x).
+  Tests: drop-calc exact_match_dungeons (4), loot_sources, retired_never_drop, baseline_prices.
+- Stat elixir supply in low dungeons is new (about 0.7 an hour for a looter); per-class caps
+  still bound stats.
+
 ## 2026-12-18 (economy thread): day-zero prices switched on as the default (ECON-BASE-03)
 
 - Austin approved switching the new prices and fewer drops on, 23:18 UTC ("OK.", reviewer

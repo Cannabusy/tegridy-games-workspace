@@ -231,6 +231,41 @@ python3 tools/econ-sim/day_zero_sim.py --units /tmp/units.tsv --registry DIR/bas
   end-game group bosses, harvesting and the existing rewards, fine-tuned after verification.
   Tiered items stay cheap, expensive only at T9-T10, Untiered, Legendary and Divine (the
   baseline's shape). Low early trade prices (finding 1) are the intended gold scarcity.
+- **Stat elixirs on every dungeon boss (ECON-BASE-15, Austin's card "Yes, per boss, more at
+  higher danger", 23:18 UTC, via the reviewer):** each of the 30 ordinary and event dungeons'
+  bosses has two stat-elixir rows of its own (two of the eight stats, rotated so neighbours
+  differ), rolled per looter: 100 in 1000 at danger 1-5, 120 at 6-9, 140 at 10-14, 160 at 15-19,
+  180 at 20 (half each). The Abyss is untouched, as are Legendary, Divine and Untiered.
+  Measured (mixed four, `--fewer-drops`, 150 clears each): low dungeons rise from 0.59-0.69x
+  the realm hour to 0.74-1.09x; D10-20 move 1-5%.
+
+| dungeon | danger | elixirs (boss) | per 1000 each looter | typical hour before | after | realm hour | ratio before | after |
+|---|---|---|---|---|---|---|---|---|
+| forgotten-hamlet | 1 | attack, dexterity | 100 | 79K | 108K | 71K | 1.11 | 1.52 |
+| wolf-den | 2 | health, defense | 100 | 58K | 85K | 84K | 0.69 | 1.01 |
+| goblin-warren | 3 | magic, speed | 100 | 67K | 97K | 100K | 0.67 | 0.97 |
+| orc-stronghold | 3 | attack, dexterity | 100 | 68K | 109K | 100K | 0.68 | 1.09 |
+| quarantine-sector | 4 | wisdom, attack | 100 | 159K | 189K | 125K | 1.27 | 1.51 |
+| renegade-keep | 4 | defense, vitality | 100 | 77K | 107K | 125K | 0.62 | 0.86 |
+| demon-pit | 5 | speed, wisdom | 100 | 80K | 100K | 135K | 0.59 | 0.74 |
+| witchmire | 6 | defense, vitality | 120 | 184K | 227K | 264K | 0.70 | 0.86 |
+| bunker-17 | 7 | speed, wisdom | 120 | 307K | 346K | 305K | 1.01 | 1.13 |
+| crimson-monastery | 8 | dexterity, health | 120 | 302K | 344K | 332K | 0.91 | 1.04 |
+| overgrown-crypt | 9 | dexterity, health | 120 | 284K | 317K | 358K | 0.79 | 0.89 |
+| riftbloom-hollow | 10 | vitality, magic | 140 | 409K | 464K | 522K | 0.78 | 0.89 |
+| primordial-grove | 11 | attack, dexterity | 140 | 1050K | 1090K | 704K | 1.49 | 1.55 |
+| dead-observatory | 12 | health, defense | 140 | 804K | 844K | 714K | 1.13 | 1.18 |
+| crownless-keep | 13 | defense, vitality | 140 | 1130K | 1170K | 796K | 1.42 | 1.47 |
+| deadmans-crossing | 14 | speed, wisdom | 140 | 2380K | 2450K | 1260K | 1.89 | 1.94 |
+| blacksite | 15 | dexterity, health | 160 | 2050K | 2090K | 1240K | 1.65 | 1.69 |
+| broken-hour | 16 | vitality, magic | 160 | 1570K | 1620K | 1490K | 1.05 | 1.09 |
+| hollow-prison | 17 | wisdom, attack | 160 | 3110K | 3160K | 2220K | 1.40 | 1.42 |
+| reflection | 18 | health, defense | 160 | 2590K | 2650K | 2210K | 1.17 | 1.20 |
+| uncreation | 19 | magic, speed | 160 | 2570K | 2590K | 2420K | 1.06 | 1.07 |
+| convergence | 20 | magic, speed | 180 | 3540K | 3590K | 2960K | 1.20 | 1.21 |
+
+Not measured in the harness (event dungeons, danger 8-9): titans-breach (speed, wisdom, 120), dread-court (dexterity, health, 120), prime-foundry (vitality, magic, 120), rimefathers-hall (wisdom, attack, 120), the-broken-vow (health, defense, 120), the-everspring (magic, speed, 120), the-last-noon (attack, dexterity, 120), the-hollow-fields (defense, vitality, 120).
+
 - **D-BASE-2: early dungeons** pay 0.6-0.8x the realm hour at their danger for a four (section 2).
   **ANSWERED 2026-12-18 23:16 UTC** (word for word in day-zero-economy-directive-2026-12-18.md,
   register ECON-BASE-14): no loot change; their value is meant to come from per-boss stat potions,
