@@ -103,3 +103,54 @@ curl -s http://127.0.0.1:<port>/status
 
 Never compile or run anything else on the same cores during a measurement
 (server-performance notes, 2026-12-17).
+
+## PERF-002: hitches when things appear (2026-12-18, Austin's playtest notes)
+
+Austin, 2026-12-18 20:56 UTC: brief lag spikes when many entities appear at once (bots
+teleporting into the Pocket Dim or a dungeon, many enemies coming on screen), new in the last
+2-3 days, and a short freeze the first time the incubator opens, sometimes again on returning
+to the hideout. "No lag should ever happen in this game."
+
+**Entities appearing: the root cause.** Monster and character art is built per skin, clip
+and size: the PNG is read, decoded, cut, tinted, resized and outlined, 8-15 ms a set here.
+Side threads build a skin as soon as it enters the snapshot, and a dungeon's roster as its
+portal comes near. Anything drawn before its builder got to it was still built on the draw
+thread, all in that frame. Drawing also waited on the lock of a set a builder was making at
+that moment. Entering a dungeon froze one frame for 408-550 ms (2 of the runs). A crowd of
+summoned bots arriving gave 61-268 ms frames. Rosters had grown in the last days: DUNG-007
+minibosses and boss adds were not in the roster built ahead.
+
+**Changes** (crates/draw/src/atlas.rs, crates/client/src/assets.rs):
+- With builders on the side (`Atlas::set_defer`, on in the game client), drawing never builds
+  a set and never waits on one (`frames_drawn`: `try_lock`). A set not built yet is left out
+  for the few frames its builder takes, and the skin is listed once (`take_missed`). The
+  client sends it to the builders again at the end of the frame. As a safety net, a set still
+  missing after `WAIT_FRAMES` (120, about 2 s) is built on the spot, one a frame. The editor
+  and tools keep the old behaviour, built on the spot and never missing. `LOTL_DEFER=0` turns
+  this off for measuring.
+- `Art::want_dungeon` also builds ahead the minibosses (loot-row enemies) and every add that
+  the roster calls in.
+- Test `deferred_drawing_asks_instead_of_building` (lw-draw sprite_budget) covers this.
+
+Trade-off: a monster whose art is not ready shows a few frames late instead of freezing the
+game. This happens only when build-ahead missed it, which the measurements below force.
+
+**Measured** (1920x1080, 2 cores, the same binary with `LOTL_DEFER` 0 and 1):
+
+| Run | Before (worst frame, frames over 33 / 50 ms) | After |
+|---|---|---|
+| Realm route, build-ahead off (`LOTL_PRELOAD=0`), 3000 frames | 38-57 ms, 2-4 / 0-1 | 23-26 ms, 0 / 0 |
+| 100 bots summoned beside the player | 61-268 ms, 9-49 / 2-4 | 33-41 ms, 0-7 / 0 |
+| Dungeon entry (earlier runs, before the change) | 408-550 ms in one frame | not reproduced since; the path is gone |
+
+**Incubator freeze.** A pet's art (four 512x512 sheets, 256 outlined frames) was read on the
+draw thread the first time anything drew it, about 20 ms per kind here. The window shows
+every pet you own, so the first open paid for all of them. Pets in the hideout paid for
+theirs when first seen. Now `PetArt::want` reads each kind on a "pet art" side thread as soon
+as a pet of that kind is known (`pets::warm`: your pet book, and pets near you). The idle
+sheet is read once instead of twice. If the window opens before the read finishes, it waits
+only for what is left. A newly hatched kind is read when the hatch arrives.
+
+**Left open.** The realm island is rebuilt on a side thread when a realm reopens, and on
+2-core machines it competes with drawing (a few 35-40 ms frames). Thousands of entities on
+one screen have not been measured; the summon test had about 100 bots in the area.

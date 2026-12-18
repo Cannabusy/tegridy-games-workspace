@@ -18,6 +18,22 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (freeze thread, round 2): no hitches when things appear (PERF-002)
+
+- Austin 20:56 UTC playtest: spikes when many entities appear (bots arriving, dungeon entry,
+  enemy groups), new in the last 2-3 days; a freeze the first time the incubator opens.
+- Cause: art not yet built by the side builders was built on the draw thread, in the frame
+  (one 408-550 ms frame on dungeon entry; 61-268 ms when 100 bots arrive); drawing also waited
+  on a set a builder held. DUNG-007 minibosses and boss adds were missing from rosters built ahead.
+- Fix: `Atlas::set_defer` (client on): `frames_drawn` never builds or waits, lists the skin
+  (`take_missed`, re-sent to builders in `Art::end_frame`), builds on the spot only after
+  `WAIT_FRAMES` (120). `want_dungeon` adds loot-row minibosses and phase adds. `LOTL_DEFER=0` off.
+- Incubator: pet art (~20 ms a kind) read on a "pet art" side thread as soon as a pet is known
+  (`PetArt::want`, `pets::warm`); idle sheet read once.
+- After: 100 bots 33-41 ms worst, 0 over 50; realm with preload off 23-26 ms worst.
+  Test `deferred_drawing_asks_instead_of_building`. No protocol, save or server change.
+  Details: docs/performance-low-end-2026-12-18.md (PERF-002).
+
 ## 2026-12-18 (gameplay thread): hideout reward chest (MON-007, protocol 142)
 
 Austin 14:34 UTC: rewards from the battle pass, missions, the daily calendar and so on should

@@ -554,6 +554,10 @@ impl Art {
             }
             if spawned.is_ok() {
                 self.ahead = Some(tx);
+                // With builders on the side, drawing no longer builds a whole roster in one
+                // frame (PERF-002): it leaves what is not built yet for a moment and asks.
+                // (`LOTL_DEFER=0` turns this off, to measure without it.)
+                self.atlas.set_defer(std::env::var("LOTL_DEFER").map_or(true, |v| v.trim() != "0"));
             }
             self.asked_level = self.atlas.level();
             let classes = lw_shared::class::PLAYABLE.iter().map(|&c| self.content.class_skins[c as usize] as usize);
@@ -609,7 +613,20 @@ impl Art {
     /// A dungeon's monsters will be met soon (its portal is near, or it was just entered):
     /// build its roster on the side, the boss and the elites included.
     pub fn want_dungeon(&self, d: &lw_shared::dungeon::DungeonDef) {
-        for kind in [d.minion, d.boss].into_iter().chain(d.minions.iter().copied()).chain(d.elites.iter().copied()) {
+        // The cast, the boss, the elites, the minibosses its loot rows name (DUNG-007), and
+        // whatever any of them calls in as adds (PERF-002: those were built on the spot).
+        let mut kinds: Vec<u16> = [d.minion, d.boss].into_iter().chain(d.minions.iter().copied()).chain(d.elites.iter().copied()).chain(d.loot.iter().map(|l| l.from)).collect();
+        let mut i = 0;
+        while i < kinds.len() && kinds.len() < 64 {
+            let adds: Vec<u16> = self.content.monster(kinds[i]).phases.iter().filter_map(|p| p.adds.as_ref().map(|a| a.kind)).collect();
+            for a in adds {
+                if !kinds.contains(&a) {
+                    kinds.push(a);
+                }
+            }
+            i += 1;
+        }
+        for kind in kinds {
             self.want(self.content.monster(kind).skin as usize);
         }
     }
@@ -619,6 +636,13 @@ impl Art {
     /// asked for again, on the side, the next time it is wanted (and drawn on the spot if it
     /// is drawn before then).
     pub fn end_frame(&self) {
+        // Skins drawing left unbuilt this frame: to the builders, even if asked for before
+        // (a skin asked at another size, or by a content change, is built again).
+        if let Some(tx) = &self.ahead {
+            for skin in self.atlas.take_missed() {
+                let _ = tx.send(skin);
+            }
+        }
         self.atlas.next_frame();
         let gone = self.atlas.trim(lw_draw::atlas::IDLE_FRAMES);
         if !gone.is_empty() {

@@ -16,9 +16,12 @@
 //! skin carries the frame it was last drawn or built in, and `trim`, called between frames,
 //! lets go of the skins drawn longest ago once the budget is passed. Class skins and pinned
 //! skins (the loading screen's first batch) are never let go, nor a skin drawn this frame. A
-//! skin let go is built again, on the side or on the spot, the next time it is wanted: never
-//! invisible. The drawing path holds an `Arc` of what it draws, so letting go of a cell never
-//! pulls sprites from under a draw.
+//! skin let go is built again the next time it is wanted. With builders on the side
+//! (`set_defer`, the game client) drawing never builds or waits: a skin not built yet is left
+//! out for the few frames its builder takes (at most `WAIT_FRAMES`, then built on the spot),
+//! because building it in the frame froze the game (PERF-002). Without them (the editor, tests)
+//! it is built on the spot and never missing. The drawing path holds an `Arc` of what it draws,
+//! so letting go of a cell never pulls sprites from under a draw.
 
 use crate::gfx::{scale_nearest, scale_rgba, Canvas, Look, Sprite};
 use crate::png;
@@ -98,7 +101,24 @@ pub struct Atlas {
     seen: Vec<AtomicU32>,
     /// Skins never let go: the classes, and whatever the client pins (its first batch).
     pinned: Vec<AtomicBool>,
+    /// PERF-002. Set by a client with threads that build skins on the side: drawing then
+    /// builds nothing on the spot, never waits for a set a builder is making, and leaves what
+    /// is not built undrawn for a moment while it asks for it (`take_missed`). Entering a
+    /// dungeon used to build its roster in one frame (0.4-0.55 s); one big sheet alone is
+    /// 50-120 ms on a slow machine.
+    defer: AtomicBool,
+    spot: AtomicU32,
+    /// Skins drawing found unbuilt and left, with the frame each was first left in.
+    waiting: Mutex<HashMap<usize, u32>>,
+    missed: Mutex<Vec<usize>>,
 }
+
+/// With builders on the side, how many overdue sprite sets drawing may build in a frame.
+pub const SPOT_BUILDS: u32 = 1;
+/// A skin left undrawn this many frames (about two seconds) is built on the spot after all,
+/// `SPOT_BUILDS` a frame: a safety net, since the builders are asked again for every skin
+/// left (`take_missed`) and normally finish in a fraction of that.
+pub const WAIT_FRAMES: u32 = 120;
 
 /// The tile sizes sprites are built at. Drawing at any other zoom resizes the nearest larger
 /// one as it is drawn, so zooming costs nothing: nothing is rebuilt.
@@ -156,6 +176,10 @@ impl Atlas {
             now: AtomicU32::new(1),
             seen: Vec::new(),
             pinned: Vec::new(),
+            defer: AtomicBool::new(false),
+            spot: AtomicU32::new(SPOT_BUILDS),
+            waiting: Mutex::default(),
+            missed: Mutex::default(),
         };
         atlas.set_content(content);
         atlas
@@ -300,9 +324,67 @@ impl Atlas {
         slot.clone().flatten()
     }
 
+    /// The sprites for drawing in the world (`draw_clip_sized` at the world's own size): like
+    /// `frames`, but with builders on the side (`set_defer`) it never waits for a set being
+    /// built there and builds nothing on the spot; a set it leaves is drawn a few frames
+    /// later, once built (or on the spot after `WAIT_FRAMES`, `SPOT_BUILDS` a frame).
+    fn frames_drawn(&self, skin: usize, layer: usize, clip: usize, level: usize) -> Option<Frames> {
+        if !self.defer.load(Ordering::Relaxed) || level != self.level() {
+            return self.frames(skin, layer, clip, level);
+        }
+        let cell = &self.table.get(skin)?.get(layer)?.get(clip)?[level];
+        let now = self.now.load(Ordering::Relaxed);
+        if let Some(t) = self.seen.get(skin) {
+            t.store(now, Ordering::Relaxed);
+        }
+        let mut slot = match cell.try_lock() {
+            Ok(s) => s,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+            // A builder is making it this moment: draw it next frame.
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+        };
+        if slot.is_none() {
+            let overdue = {
+                let mut waiting = self.waiting.lock().unwrap_or_else(|e| e.into_inner());
+                match waiting.get(&skin) {
+                    Some(&first) => now.wrapping_sub(first) >= WAIT_FRAMES,
+                    None => {
+                        waiting.insert(skin, now);
+                        self.missed.lock().unwrap_or_else(|e| e.into_inner()).push(skin);
+                        false
+                    }
+                }
+            };
+            if !overdue || self.spot.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1)).is_err() {
+                return None;
+            }
+            *slot = Some(self.build(skin, layer, clip, level));
+        }
+        slot.clone().flatten()
+    }
+
+    /// With threads building skins on the side, drawing defers what is not built yet
+    /// (`frames_drawn`) instead of building all of it on the spot.
+    pub fn set_defer(&self, on: bool) {
+        self.defer.store(on, Ordering::Relaxed);
+    }
+
+    /// Skins drawing found unbuilt since the last call (each once until it is built): ask
+    /// the builders for them.
+    pub fn take_missed(&self) -> Vec<usize> {
+        std::mem::take(&mut *self.missed.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
     /// A new frame begins: skins drawn from now on are stamped with it.
     pub fn next_frame(&self) {
         self.now.fetch_add(1, Ordering::Relaxed);
+        self.spot.store(SPOT_BUILDS, Ordering::Relaxed);
+        // Skins left waiting that are built now (or long overdue) are let off the list.
+        let now = self.now.load(Ordering::Relaxed);
+        let mut waiting = self.waiting.lock().unwrap_or_else(|e| e.into_inner());
+        if !waiting.is_empty() {
+            waiting.retain(|&skin, first| now.wrapping_sub(*first) < WAIT_FRAMES * 2 && !self.is_built(skin));
+        }
     }
 
     /// Never let this skin go (the client's first batch: the classes and the town's keepers).
@@ -544,7 +626,7 @@ impl Atlas {
         let zoom = tile_px as f32 / LEVELS[level] as f32;
         let mut top = 0;
         for layer in 0..k.layers.len() {
-            let Some(f) = self.frames(skin, layer, clip, level) else { continue };
+            let Some(f) = self.frames_drawn(skin, layer, clip, level) else { continue };
             if let Some(sprite) = f.get(at) {
                 c.blit_scaled(sprite, x, y, zoom, look);
                 top = top.max((sprite.ay as f32 * zoom) as i32);
@@ -585,7 +667,7 @@ impl Atlas {
         let Some(clip) = k.clip(rig, IDLE) else { return 0 };
         // The frame facing the viewer, first frame.
         let at = rig.row(16384) * rig.clips[clip].frames as usize;
-        self.frames(skin, 0, clip, level).and_then(|f| f.get(at).map(|s| ((s.ay - 1) as f32 * zoom * 0.5) as i32)).unwrap_or(0)
+        self.frames_drawn(skin, 0, clip, level).and_then(|f| f.get(at).map(|s| ((s.ay - 1) as f32 * zoom * 0.5) as i32)).unwrap_or(0)
     }
 
     /// Where to put a skin's anchor, relative to the character's position, so the body is
@@ -602,7 +684,7 @@ impl Atlas {
         let Some(rig) = self.content.rigs.get(k.rig as usize) else { return (0, mid) };
         let Some(clip) = k.clip(rig, IDLE) else { return (0, mid) };
         let at = rig.row(turn) * rig.clips[clip].frames as usize;
-        let dx = self.frames(skin, 0, clip, level).and_then(|f| f.get(at).map(|s| s.mass_x() * zoom)).unwrap_or(0.0);
+        let dx = self.frames_drawn(skin, 0, clip, level).and_then(|f| f.get(at).map(|s| s.mass_x() * zoom)).unwrap_or(0.0);
         (-dx.round() as i32, mid)
     }
 
