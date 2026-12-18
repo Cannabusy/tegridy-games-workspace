@@ -730,7 +730,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
     // Your pets: thirty places, six by five.
     let (gx, gy, cell, cols) = (x + crate::ui::PAD, y + 46, 48, 6);
-    c.text(small, gx, gy, &format!("Your pets  {}/{}", st.book.pets.len(), pet::MAX_PETS), MUTE);
+    crate::ui::section_head(c, small, gx, gy, cols * (cell + 4) - 4, "Your pets", &format!("{}/{}", st.book.pets.len(), pet::MAX_PETS));
     for i in 0..pet::MAX_PETS {
         let (cx, cy) = (gx + (i as i32 % cols) * (cell + 4), gy + 20 + (i as i32 / cols) * (cell + 4));
         let p = st.book.pets.get(i);
@@ -756,8 +756,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     // The chosen pet.
     // Beside the pets and the incubator, as tall as both.
     let (dx, dy, dw, dh) = (gx + cols * (cell + 4) + 8, y + 46, w - (cols * (cell + 4) + 8) - 28, 20 + 5 * (cell + 4) - 4);
-    c.fill(dx, dy, dw, dh, PANEL_2);
-    c.outline(dx, dy, dw, dh, LINE);
+    crate::skin::slot(c, dx, dy, dw, dh, false);
     if let Some(&p) = st.book.pets.get(st.selected) {
         let rc = pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES];
         c.text(body, dx + 10, dy + 8, p.name(), rc);
@@ -798,16 +797,21 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         }
     } else {
         // Empty state: centred, short.
-        let (a, b) = ("No pets yet", "");
-        c.text(body, dx + (dw - body.width(a)) / 2, dy + dh / 2 - 22, a, SOFT);
-        c.text(small, dx + (dw - small.width(b)) / 2, dy + dh / 2 + 4, b, MUTE);
+        // Empty state (UI-007): a faded egg over the words, so the pane reads as "a pet goes
+        // here" rather than an empty box.
+        let a = "No pets yet";
+        let (cx, cy) = (dx + dw / 2, dy + dh / 2 - 24);
+        if let Some(s) = art.pets.egg(egg_look(Egg::of(0, pet::FAMILY_ANY)), 0) {
+            blit_centred(c, s, cx, cy, 4.0, &Look { alpha: 70, ..Look::PLAIN });
+        }
+        c.text(body, dx + (dw - body.width(a)) / 2, cy + 34, a, MUTE);
+        let _ = small;
     }
 
     // The incubator and your eggs.
     let iy = y + 46 + 20 + 5 * (cell + 4) + 10;
-    c.text(small, gx, iy, "Incubator", MUTE);
-    c.fill(gx, iy + 20, 110, 96, PANEL_2);
-    c.outline(gx, iy + 20, 110, 96, LINE);
+    crate::ui::section_head(c, small, gx, iy, 110, "Incubator", "");
+    crate::skin::slot(c, gx, iy + 20, 110, 96, false);
     match st.book.incubating {
         Some(e) => {
             let left = st.hatch_left(now);
@@ -847,7 +851,12 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         Some(e) => format!("{} egg: {}", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES], pet::FAMILY_HATCHES[e.family() as usize].to_lowercase()),
         None => format!("Eggs  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
     };
-    c.text(small, ex, iy, &egg_title, shown.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
+    match shown {
+        Some(e) => {
+            c.text(small, ex, iy, &egg_title, pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]);
+        }
+        None => crate::ui::section_head(c, small, ex, iy, x + w - crate::ui::PAD - ex, "Eggs", &format!("{}/{}", st.book.eggs.len(), pet::MAX_EGGS)),
+    }
     // The picked egg's two actions, on the title's line, right-aligned over the basket.
     if let Some(sel) = st.egg_sel {
         let (bw, bh, right) = (84, 20, ex + 10 * (ew + 4) - 4);
@@ -879,7 +888,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
     // The Pet Sitter's eggs for sale.
     let sy = iy + 20 + 3 * (eh + 3) + 10;
-    c.text(small, gx, sy, "Buy an egg", MUTE);
+    crate::ui::section_head(c, small, gx, sy, w - 2 * crate::ui::PAD, "Buy an egg", "");
     let bw = (w - 2 * crate::ui::PAD - 4 * 8) / 5;
     // Only what this world's Pet Sitter sells (REV-011: rarer eggs are found, never bought).
     for r in (0..pet::RARITIES).filter(|&r| g.workshop.eggs.sells(r as u8)) {

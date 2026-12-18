@@ -628,8 +628,13 @@ impl Windows {
                 // claimed (tick + "Claimed"), claimable (gold edge + Claim), locked (faded + why).
                 let claimable = !taken && reached && (!premium || j.premium);
                 let locked = !taken && !claimable;
-                c.fill(cx, ry, colw, rh, if taken { 0x14261A } else if claimable { 0x2A2410 } else { PANEL_2 });
-                c.outline(cx, ry, colw, rh, if claimable { GOLD } else { LINE });
+                // Locked rows sink (a recessed well), reachable ones stand up (UI-007).
+                if locked {
+                    crate::skin::slot(c, cx, ry, colw, rh, false);
+                } else {
+                    c.fill(cx, ry, colw, rh, if taken { 0x14261A } else { 0x2A2410 });
+                    c.outline(cx, ry, colw, rh, if claimable { GOLD } else { LINE });
+                }
                 let cells = reward_cells(&jn::Reward { points: 0, ..r });
                 // The state's own area at the row's right, wide enough for its widest word
                 // ("Claimed" with its tick) plus padding, so nothing runs past the row (Austin
@@ -650,8 +655,13 @@ impl Windows {
                         out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                     }
                 } else {
-                    let why = if premium && !j.premium && reached { "Premium" } else { "Locked" };
-                    c.text(small, bx + (sw - small.width(why)) / 2, ry + (rh - small.line) / 2, why, MUTE);
+                    // A padlock instead of "Locked" on every row; the reason on hover.
+                    let why = if premium && !j.premium && reached { "Needs the premium pass".to_string() } else { format!("Reach tier {t}") };
+                    let (lx, ly) = (bx + (sw - 9) / 2, ry + (rh - 11) / 2);
+                    crate::ui::lock_icon(c, lx, ly, MUTE);
+                    if crate::ui::inside(ev, bx, ry, sw, rh) {
+                        tip = Some(why);
+                    }
                 }
             }
         }

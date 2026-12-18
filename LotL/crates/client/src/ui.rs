@@ -39,7 +39,7 @@ pub const PAD: i32 = 14;
 pub const SP_L: i32 = 24;
 pub const SP_XL: i32 = 48;
 /// The window panel's fill colour (contrast was measured against it).
-pub const WINDOW_FILL: u32 = 0x181E26;
+pub const WINDOW_FILL: u32 = 0x1A212A;
 /// Reward and highlight gold (prestige, pass tiers). Never used as a ring round windows.
 pub const REWARD: u32 = 0xFFD36A;
 /// Premium pass marks.
@@ -353,10 +353,34 @@ pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h:
     close_button(c, ev, x + w - 34, y + 9)
 }
 
+/// A section heading inside a window (UI-007 type role): the label in `SOFT`, an optional
+/// count in `MUTE`, then a 1 px rule to `x + w`, so a group reads as one region.
+pub fn section_head(c: &mut Canvas, font: &Font, x: i32, y: i32, w: i32, label: &str, note: &str) {
+    c.text(font, x, y, label, SOFT);
+    let mut after = x + font.width(label) + 8;
+    if !note.is_empty() {
+        c.text(font, after, y, note, MUTE);
+        after += font.width(note) + 8;
+    }
+    if after < x + w - 8 {
+        c.fill(after, y + font.line / 2, x + w - after, 1, LINE);
+    }
+}
+
+/// A small padlock (9 x 11): marks a locked row or cell by shape, so the state never rests on
+/// colour or a repeated word (UI-007 SYS-6).
+pub fn lock_icon(c: &mut Canvas, x: i32, y: i32, col: u32) {
+    c.fill(x + 2, y, 5, 1, col);
+    c.fill(x + 1, y + 1, 1, 4, col);
+    c.fill(x + 7, y + 1, 1, 4, col);
+    c.fill(x, y + 5, 9, 6, col);
+    c.fill(x + 4, y + 7, 1, 2, 0x0A0F14);
+}
+
 /// A soft shadow under a raised surface (UI-007 surface hierarchy): it lifts a window or a
 /// tooltip off the world without an outline or glow. Four see-through steps down and right.
 pub fn drop_shadow(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
-    for (i, a) in [110u32, 70, 40, 18].into_iter().enumerate() {
+    for (i, a) in [160u32, 110, 70, 40, 18].into_iter().enumerate() {
         let i = i as i32;
         c.shade(x + 4 + i, y + h + i, w - 4, 1, 0x000000, a);
         c.shade(x + w + i, y + 4 + i, 1, h - 4 + i, 0x000000, a);
@@ -2828,7 +2852,8 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 if i == 3 {
                     c.fill(x + 16, by - 10, w - 32, 1, LINE);
                 }
-                if button(c, small, ev, x + 16, by, w - 32, ACTION_H, label, true) {
+                // Resume is the likely choice: the primary look (UI-007).
+                if button_as(c, small, ev, x + 16, by, w - 32, ACTION_H, label, true, i == 0) {
                     match i {
                         0 => *page = Page::Closed,
                         1 => *page = Page::Settings,

@@ -572,31 +572,37 @@ fn hint(c: &mut Canvas, font: &lw_draw::gfx::Font, x: i32, y: i32, w: i32, text:
 /// An item's icon, name and enchantments, the enchantments in a framed well that reaches
 /// down to `bottom` (UX-131: the description takes the window's spare room), with `note`
 /// (what the job does) as its last line; returns the y below the well.
-fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, bottom: i32, g: Gear, note: &str) -> i32 {
+#[allow(clippy::too_many_arguments)]
+fn show_item(c: &mut Canvas, art: &Art, game: &Game, x: i32, y: i32, w: i32, bottom: i32, g: Gear, note: &str) -> i32 {
     let Some(it) = item::item(g) else { return y };
-    c.fill(x + crate::ui::PAD, y, 46, 46, 0x060B11);
-    c.outline(x + crate::ui::PAD, y, 46, 46, if it.mods.rarity > 0 { it.rarity_color() } else { LINE });
+    crate::skin::slot(c, x + crate::ui::PAD, y, 46, 46, false);
+    if it.mods.rarity > 0 {
+        c.outline(x + crate::ui::PAD + 1, y + 1, 44, 44, it.rarity_color());
+    }
     if let Some(s) = art.icon(g) {
         c.blit_scaled(s, x + 37, y + 23, 38.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
     }
     c.text(&art.body, x + 70, y, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
     c.text(&art.small, x + 70, y + 24, &it.describe(), SOFT);
-    // The enchantments, wrapped and kept inside the window: a scroll bar when they need more
-    // room than there is above the buttons.
-    let mut lines: Vec<(String, u32)> = it.enchant_lines().into_iter().enumerate().map(|(i, l)| (l, if i == 0 { it.rarity_color() } else { 0xB8E0FF })).collect();
-    // With none, the well says so (UX-012).
-    if lines.is_empty() {
-        lines.push(("No enchantments yet".to_string(), MUTE));
+    // The item's full card in the well (UI-007 SYS-5, the reviewer's REV-098: a big well held
+    // one line): the same lines its tooltip shows, then what this job does to it.
+    let mut lines: Vec<(String, u32)> = match crate::ui::item_tip(game, g) {
+        Some(t) => t.lines.into_iter().map(|(l, col)| if l == crate::ui::TIP_RULE { (String::new(), col) } else { (l, col) }).collect(),
+        None => it.enchant_lines().into_iter().map(|l| (l, 0xB8E0FF)).collect(),
+    };
+    while lines.first().is_some_and(|l| l.0.is_empty()) {
+        lines.remove(0);
     }
     if !note.is_empty() {
         lines.push((String::new(), MUTE));
-        lines.push((note.to_string(), MUTE));
+        lines.push((note.to_string(), SOFT));
     }
     let ly = y + 52;
-    let h = (bottom - ly).max(40);
-    c.fill(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, h, 0x0A1219);
-    c.outline(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, h, LINE);
-    crate::textbox::draw(c, &art.small, 0x0A11, x + 22, ly + 6, w - 44, h - 12, 17, &lines);
+    // Sized to what it holds (no tall empty box), at most down to `bottom`, scrolling past it.
+    let want = lines.len() as i32 * 17 + 14;
+    let h = want.min(bottom - ly).max(40);
+    crate::skin::slot(c, x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, h, false);
+    crate::textbox::draw(c, &art.small, 0x0A11, x + 22, ly + 7, w - 44, h - 12, 17, &lines);
     ly + h
 }
 
@@ -640,17 +646,17 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
                 }
                 let top = requires(c, art, ev, cx, fy, cw, &needs);
                 let note = format!("{} > {}: +1 enchantment slot, and one enchantment grows a grade.", item::RARITY_NAMES[it.mods.rarity as usize], item::RARITY_NAMES[to as usize]);
-                show_item(c, art, x, y + 34, w, top - 10, worn, &note);
+                show_item(c, art, g, x, y + 34, w, top - 10, worn, &note);
                 footer_action(c, art, ev, x, fy, w, &format!("Raise to {}", item::RARITY_NAMES[to as usize]), &needs, None, "").then_some((ws::OP_FORGE, slot, 0))
             }
             Err(why) => {
-                show_item(c, art, x, y + 34, w, fy - 18, worn, why);
+                show_item(c, art, g, x, y + 34, w, fy - 18, worn, why);
                 None
             }
         }
     } else {
         if it.mods.rarity == 0 {
-            show_item(c, art, x, y + 34, w, fy - 18, worn, "Common items have no enchantment slots");
+            show_item(c, art, g, x, y + 34, w, fy - 18, worn, "Common items have no enchantment slots");
             return None;
         }
         let fee = ws::enchant_gold(it.tier);
@@ -667,7 +673,7 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
             c.text(small, hx + (gw - small.width(label)) / 2, top, label, MUTE);
             crate::ui::need_grid(c, art, ev, hx, top + 18, gw, needs, true);
         }
-        show_item(c, art, x, y + 34, w, top - 10, worn, "Same rarity, new enchantments.");
+        show_item(c, art, g, x, y + 34, w, top - 10, worn, "Same rarity, new enchantments.");
         use crate::ui::{ACTION_H, ACTION_W};
         let mut out = None;
         if button(c, small, ev, x + w - crate::ui::PAD - 2 * ACTION_W - 8, fy, ACTION_W, ACTION_H, "Reroll: gold", all_met(&pay_gold)) {
@@ -704,7 +710,7 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let mut needs = mat_needs(g, have, cost, ingots);
     needs.push(Need::flag("Pack space", room));
     let top = requires(c, art, ev, x + crate::ui::PAD, fy, w - 2 * crate::ui::PAD, &needs);
-    show_item(c, art, x, y + 70, w, top - 10, made, "");
+    show_item(c, art, g, x, y + 70, w, top - 10, made, "");
     footer_action(c, art, ev, x, fy, w, "Craft", &needs, None, "").then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
 }
 

@@ -796,10 +796,14 @@ impl Trade {
             }
             let sy = gy + r as i32 * pitch;
             if !filtered && row * COLS >= size {
-                c.fill(gx, sy, COLS as i32 * pitch - 6, s, 0x0A1016);
-                c.outline(gx, sy, COLS as i32 * pitch - 6, s, LINE);
-                let lt = "Locked";
-                c.text(&art.small, gx + (COLS as i32 * pitch - 6 - art.small.width(lt)) / 2, sy + s / 2 - 8, lt, MUTE);
+                // The next row of slots, each sunk, faded and padlocked: "more room here, once
+                // bought" without a bar of text (UI-007).
+                for col in 0..COLS {
+                    let sx = gx + col as i32 * pitch;
+                    crate::skin::slot(c, sx, sy, s, s, false);
+                    c.shade(sx + 2, sy + 2, s - 4, s - 4, 0x000000, 90);
+                    crate::ui::lock_icon(c, sx + (s - 9) / 2, sy + (s - 11) / 2, crate::ui::DIM);
+                }
                 continue;
             }
             for col in 0..COLS {

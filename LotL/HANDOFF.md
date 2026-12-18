@@ -18,6 +18,15 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (UI thread): UI-007 batch 2 (item cards, padlocks, headings, depth)
+
+- Reviewer REV-098 asked for stronger depth at 1x and a Forge well that fits its content.
+  Station item panes (Forge, Enchanting, Workbench) now show the item's tooltip lines and the
+  job's note in a well sized to them. Padlocks (`ui::lock_icon`) replace repeated "Locked"
+  words (Battle Pass) and the bank's text bar. `ui::section_head` for Pets sections; Pets
+  wells recessed with a faded-egg empty state. Esc menu Resume is primary. Frame art redone
+  for more contrast. Client only.
+
 ## 2026-12-18 (UI thread): UI-007 art direction, batch 1 (surfaces, primary action, Market cards)
 
 - Austin's art-direction directive (21:05 UTC) is in docs/ui/ART-DIRECTION-2026-12-18.md and

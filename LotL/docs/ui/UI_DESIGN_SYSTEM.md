@@ -83,13 +83,16 @@ never size alone.
 | Button | small (body on front screens) | SOFT; FROST on hover and on primary | verbs, Title case first word |
 | Tooltip | small | rarity name, SOFT body, `TIP_RULE` sections | |
 
-**Colour roles.** Backgrounds `BG`; window `WINDOW_FILL` 0x181E26 (= panel face); recessed
-0x0A0F14 (slot face); raised control 0x222B35; borders `LINE`, outlines 0x05070A; separators
+**Colour roles.** Backgrounds `BG`; window `WINDOW_FILL` 0x1A212A (= panel face); recessed
+0x070B0F (slot face); raised control 0x222B35; borders `LINE`, outlines 0x05070A; separators
 `LINE` 1 px; text primary `FROST`, secondary `SOFT`, tertiary `MUTE`, disabled `DIM`;
 primary action 0x1D4C66 face; destructive `MISSING` outline when armed; positive `MET`/`HAZE`;
 negative `MISSING`; warning `EMBER`; currency `RESIN`; rarity `item::RARITY_COLORS` (always
 with the rarity word); health 0xC8382E, mana 0x2E6FC8, XP `HAZE`; statuses by their icon art.
 Station colours only for a station's minimap mark. No other per-window colours.
+
+Helpers: `ui::section_head` (section heading with a rule), `ui::lock_icon` (padlock for a
+locked row or cell, reason on hover), `ui::drop_shadow`.
 
 ## Spacing and sizes
 
