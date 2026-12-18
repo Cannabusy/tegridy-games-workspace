@@ -18,6 +18,22 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): REV-103 fix 3, the drop calculator matches the deployed game
+
+- Root cause of the 5/5 `exact_match` failures (REV-102 item 6, also on live builds): since
+  UX-139 (family eggs) found and event-boss eggs carry a family in their variant bits
+  (`item::egg_item_of`); the calculator still made bare eggs. It now draws the family exactly as
+  `World::roll_loot` and `pets_on_kill` do.
+- The calculator also lagged the deployed flags: it now mirrors rarity B's boss table, boss
+  redistribution, Formula D eggs, kill ore, no kill pouches under dungeon coins and Untiered
+  homes, and found eggs thinned under `--fewer-drops`. `Sim::with_args` sets them from the same
+  `EconConfig::from_args` the server uses; the page's "As deployed" box (default on) applies
+  `deploy/server.args` as built, and a "fewer ordinary drops" box adds the candidate.
+- Tests (tools/drop-calc/sim): 12/12 pass, including new `exact_match_realm_deployed` and
+  `exact_match_dungeons_deployed` (deployed flags, with and without `--fewer-drops`, kill for
+  kill against a real World). Page built and opened headless: runs with and without the box,
+  no console errors. The page itself is not committed (build.py).
+
 ## 2026-12-18 (economy thread): REV-103 fix 2, the workbench charges what it makes
 
 - Live bug (REV-102): asked for a T9 or T10 ability, the workbench charged the T9/T10 recipe

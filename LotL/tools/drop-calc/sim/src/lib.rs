@@ -80,8 +80,19 @@ pub struct Sim {
     pub older: bool,
     /// The ECON-BASE candidate (`--fewer-drops`): `FEWER_DROPS_OPEN_PCT` (open world) or
     /// `FEWER_DROPS_DUNGEON_PCT` percent of ordinary pieces by danger, Legendary and Divine per kill kept. Only on
-    /// a rarity table, as in `World::roll_loot`. (Eggs here follow the live formula, unthinned.)
+    /// a rarity table, as in `World::roll_loot`; found eggs thinned as `World::pets_on_kill`.
     pub fewer: bool,
+    /// The egg rules (`World::egg_cfg`; the server sets them from `--egg-formula-*`).
+    pub eggs: lw_shared::pet::EggConfig,
+    /// SB-02 (`--boss-redistribution`, deployed): with rarity B, an ordinary dungeon's boss at
+    /// danger 10-20 draws more Legendary and Divine.
+    pub boss_redistribution: bool,
+    /// S62 (`--kill-ore-candidate`, deployed): Iron Ore from kills at this percent.
+    pub kill_ore: Option<u32>,
+    /// ECON-010 (`--dungeon-coins`, deployed): no gold pouches from kills (clears pay coins).
+    pub dungeon_coins: bool,
+    /// SB-01 (`--ut-homes`, deployed): Untiered home rows at Austin's categories.
+    pub ut_homes: bool,
 }
 
 /// One looter's settings.
@@ -118,7 +129,33 @@ impl Sim {
         };
         let content = Content::parse(&files).unwrap_or_else(|e| panic!("content pack: {e}"));
         let places = places(&content);
-        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None, ut_rare: false, older: false, fewer: false }
+        Sim { content, places, tune: Tune::default(), cfg: &loot::LIVE, elites: true, rarity: None, finale: false, ut_blank: None, ut_rare: false, older: false, fewer: false, eggs: lw_shared::pet::EGG_LIVE, boss_redistribution: false, kill_ore: None, dungeon_coins: false, ut_homes: false }
+    }
+
+    /// The calculator as a server runs with these flags (`deploy/server.args` for the deployed
+    /// game): every loot flag the calculator mirrors.
+    pub fn with_args(args: &[String]) -> Sim {
+        let e = lw_shared::progression::EconConfig::from_args(args);
+        let on = |f: &str| args.iter().any(|a| a == f);
+        let mut s = Sim::new();
+        s.rarity = e.rarity;
+        s.boss_redistribution = e.boss_redistribution;
+        s.kill_ore = e.kill_ore_pct;
+        s.dungeon_coins = e.dungeon_coins;
+        s.ut_homes = e.ut_homes;
+        s.ut_rare = e.ut_rare;
+        s.older = e.older_dungeon_loot;
+        s.fewer = e.fewer_drops;
+        s.finale = e.finale;
+        if e.ut_exclusive {
+            s.ut_blank = Some(lw_kernel::sources::exclusive_candidates(&s.content));
+        }
+        if on("--egg-formula-d") {
+            s.eggs.formula = lw_shared::pet::EggFormula::D;
+        } else if on("--egg-formula-c") {
+            s.eggs.formula = lw_shared::pet::EggFormula::C;
+        }
+        s
     }
 
     /// Where a kill of `kind` in dungeon `d` reads its `older_loot` rows from, and the stage
@@ -187,14 +224,22 @@ impl Sim {
         let (herb, ore, essence) = (tn::pct(herb as i64, mats_pct as i32) as u32, tn::pct(ore as i64, mats_pct as i32) as u32, tn::pct(essence as i64, mats_pct as i32) as u32);
         let mut mats = [0u32; 3];
         for (item, pct, rr) in [(HERB, herb, r), (ORE, ore, mix(r)), (ESSENCE, essence, mix(mix(r)))] {
-            if below(rr, 100) < pct {
+            let hit = match self.kill_ore.filter(|_| item == ORE) {
+                Some(keep) => below(rr, 10_000) < pct * keep,
+                None => below(rr, 100) < pct,
+            };
+            if hit {
                 mats[item] += 1;
             }
         }
         if p.boss || p.final_boss {
             let extra_m = boss_materials(tier, p.event, p.final_boss, mix(r ^ 0xB055));
             for m in 0..3 {
-                mats[m] += (tn::pct(extra_m[m] as i64, mats_pct as i32) * boss_mats_pct / 100).clamp(0, item::STACK_MAX as i64 * 4) as u32;
+                let mut n = (tn::pct(extra_m[m] as i64, mats_pct as i32) * boss_mats_pct / 100).clamp(0, item::STACK_MAX as i64 * 4) as u32;
+                if let Some(keep) = self.kill_ore.filter(|_| m == ORE) {
+                    n = n * keep / 100;
+                }
+                mats[m] += n;
             }
         }
         extra.mats = mats;
@@ -204,7 +249,7 @@ impl Sim {
         let boost = if in_dungeon { tune.get(tn::DUNGEON_LOOT).max(1) as u32 } else { 100 };
         let luck = tune.boost(tn::B_LOOT) as u32;
         let mut drops: [Gear; 6] = [0; 6];
-        if tune.on(tn::POUCH) && below(mix(g ^ 0x9017), (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as u32) == 0 {
+        if tune.on(tn::POUCH) && !self.dungeon_coins && below(mix(g ^ 0x9017), (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as u32) == 0 {
             drops[4] = item::GOLD_POUCH as Gear;
         }
         let elixir_odds = item::ELIXIR_ODDS / if p.boss { 10 } else { 1 } * 100 / boost;
@@ -221,9 +266,22 @@ impl Sim {
                 drops[4] = self.general_untiered(who.class, mix(g ^ 0x07A4));
             }
         } else if p.boss {
-            drops[0] = item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, mix(g));
+            // `--rarity-b` (deployed) sets the boss table with the kill table
+            // (`EconConfig::boss_rarity`); `--boss-redistribution` (deployed) leans an ordinary
+            // dungeon's danger 10-20 boss towards Legendary and Divine (`World::roll_loot`).
+            let boss_tab = self.rarity.filter(|t| std::ptr::eq(*t, &lw_shared::progression::RARITY_B) && rules.gear.q == loot::Q_BOSS).map(|_| &lw_shared::progression::RARITY_B_BOSS);
+            let redistribute = self.boss_redistribution && p.event == 0 && p.dungeon.is_some_and(|d| !self.content.dungeon(d).legendary);
+            let boss_piece = |r: u64| match boss_tab {
+                Some(t) => {
+                    let row = t.row(rules.gear_danger);
+                    let row = if redistribute { lw_shared::progression::redistributed(row, rules.gear_danger, true) } else { row };
+                    item::drop_for_ppm(rules.gear_danger, true, Some(who.class), self.loot_theme(p), row, rules.gear.e, r)
+                }
+                None => item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, r),
+            };
+            drops[0] = boss_piece(mix(g));
             if below(mix(g ^ 2), 100) < (50 * lucky / 100).min(100) {
-                drops[1] = item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, mix(g ^ 3));
+                drops[1] = boss_piece(mix(g ^ 3));
             }
             drops[2] = item::potion_drop(tier, mix(g ^ 4));
             if below(mix(g ^ 0xF07E), if p.event > 0 { item::FORTUNE_EVENT_ODDS } else { item::FORTUNE_BOSS_ODDS }) == 0 {
@@ -231,7 +289,7 @@ impl Sim {
             }
             if p.event > 0 {
                 if drops[1] == 0 {
-                    drops[1] = item::drop_for_q(rules.gear_danger, true, Some(who.class), self.loot_theme(p), rules.gear, mix(g ^ 3));
+                    drops[1] = boss_piece(mix(g ^ 3));
                 }
                 if p.event == 2 {
                     drops[0] = item::forge_rarity(drops[0], mix(g ^ 7));
@@ -242,12 +300,17 @@ impl Sim {
                 }
                 let egg = below(mix(g ^ 9), 100);
                 if egg < if p.event == 2 { 60 } else { 35 } {
-                    let rarity = match below(mix(g ^ 10), 100) {
-                        0..=4 => 3,
-                        5..=29 => 2,
-                        _ => 1,
+                    let rarity = if self.eggs.formula == lw_shared::pet::EggFormula::D {
+                        lw_shared::pet::d_found_rarity(danger.max(tier), true, mix(g ^ 10))
+                    } else {
+                        match below(mix(g ^ 10), 100) {
+                            0..=4 => 3,
+                            5..=29 => 2,
+                            _ => 1,
+                        }
                     };
-                    drops[5] = item::egg_item(rarity);
+                    // Each egg carries a family (UX-139), drawn as `World::roll_loot` does.
+                    drops[5] = item::egg_item_of(rarity, below(mix(g ^ 11), lw_shared::pet::EGG_FAMILIES as u32) as u8);
                 }
             }
         } else {
@@ -271,7 +334,11 @@ impl Sim {
             let table = &self.content.dungeon(d).loot;
             for (n, l) in table.iter().enumerate().filter(|(_, l)| l.from == p.kind) {
                 let scale = if l.pool.is_none() && self.ut_rare { lw_shared::progression::EconConfig { ut_rare: true, ..lw_shared::progression::EconConfig::LIVE }.table_scale(l.def) } else { 1000 };
-                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), scale as u32) < loot::table_per_1000(l.per_1000, lucky, luck) {
+                let per = match l.homes_per_1000 {
+                    Some(h) if self.ut_homes => h,
+                    _ => l.per_1000,
+                };
+                if below(mix(g ^ 0x7AB1E ^ (n as u64 + 1) << 20), scale as u32) < loot::table_per_1000(per, lucky, luck) {
                     own.push(dungeon_row_item(&self.content, self.cfg, d, l, mix(g ^ 0x7AB2E ^ (n as u64 + 1) << 20)));
                 }
             }
@@ -308,8 +375,13 @@ impl Sim {
 
         // The killer's pet finds an egg now and then (`World::pets_on_kill`; its own roll).
         let pr = roll(key, tick, P_PET_FIND);
-        if below(pr, 10_000) < pet::egg_chance(tier, p.boss) * (100 + who.forager) / 100 {
-            out.push(item::egg_item(pet::found_rarity(tier, p.boss, mix(pr))));
+        let keep = match (self.fewer, p.boss) {
+            (true, false) if !in_dungeon => lw_shared::progression::fewer_drops_keep(&lw_shared::progression::FEWER_DROPS_OPEN_PCT, danger.max(tier)),
+            (true, false) => lw_shared::progression::fewer_drops_keep(&lw_shared::progression::FEWER_DROPS_DUNGEON_PCT, danger.max(tier)),
+            _ => 100,
+        };
+        if let Some(rarity) = self.eggs.kill_egg_thinned(tier, danger.max(tier), p.boss, who.forager, keep, pr) {
+            out.push(item::egg_item_of(rarity, below(mix(pr ^ 0xFA3), lw_shared::pet::EGG_FAMILIES as u32) as u8));
         }
 
         // Out in the realm some monsters leave a portal to their dungeon, and a lair's elite far
@@ -574,12 +646,16 @@ impl Sim {
         let mats_pct = tune.get(tn::MATS) as i64 * tune.boost(tn::B_MATS) as i64 / 100;
         let (h, o, e) = DROPS[tier as usize - 1];
         for (n, v) in [("herb", h), ("ore", o), ("essence", e)] {
-            add(&format!("material: {n} (1)"), tn::pct(v as i64, mats_pct as i32).clamp(0, 100) as f64 / 100.0, "per kill", "never scaled by character mode");
+            let p = tn::pct(v as i64, mats_pct as i32).clamp(0, 100) as f64 / 100.0;
+            match self.kill_ore.filter(|_| n == "ore") {
+                Some(keep) => add(&format!("material: {n} (1)"), p * keep as f64 / 100.0, "per kill", &format!("never scaled by character mode; kill ore at {keep}% (--kill-ore-candidate)")),
+                None => add(&format!("material: {n} (1)"), p, "per kill", "never scaled by character mode"),
+            }
         }
         if p.boss || p.final_boss {
             add("boss materials (extra stacks)", 1.0, "per kill", "config::boss_materials; sizes are random, see run's materials a kill");
         }
-        let pouch = if tune.on(tn::POUCH) { 1.0 / (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as f64 } else { 0.0 };
+        let pouch = if tune.on(tn::POUCH) && !self.dungeon_coins { 1.0 / (item::GOLD_POUCH_ODDS as u64 * 100 / tune.get(tn::POUCH) as u64).clamp(1, u32::MAX as u64) as f64 } else { 0.0 };
         add("gold pouch", pouch, "per kill", "opens for 1,000 to 100,000 coins; mode: Gold");
         let elixir_odds = item::ELIXIR_ODDS / if p.boss { 10 } else { 1 } * 100 / boost;
         let ex = if tune.on(tn::ELIXIRS) && tier >= item::ELIXIR_TIER { 1.0 / (elixir_odds as u64 * 100 / tune.get(tn::ELIXIRS) as u64).clamp(1, u32::MAX as u64) as f64 } else { 0.0 };
@@ -616,7 +692,11 @@ impl Sim {
         if let Some(d) = p.dungeon {
             let dd = self.content.dungeon(d);
             for l in dd.loot.iter().filter(|l| l.from == p.kind) {
-                let c = loot::table_per_1000(l.per_1000, lucky, luck).min(1000);
+                let per = match l.homes_per_1000 {
+                    Some(h) if self.ut_homes => h,
+                    _ => l.per_1000,
+                };
+                let c = loot::table_per_1000(per, lucky, luck).min(1000);
                 let (name, finish) = match l.pool {
                     Some(pool) => (format!("pool {}", self.content.pools[pool as usize].id), finish_note(if l.finish == loot::Finish::Auto { self.content.pools[pool as usize].finish } else { l.finish })),
                     None => (item::item(item::def_gear(l.def)).map_or("?".into(), |it| it.name()), finish_note(self.cfg.row_finish(dd, l, None, l.def))),
@@ -976,10 +1056,45 @@ mod wasm {
         with(|s| s.cfg = loot::CONFIGS[(i as usize).min(loot::CONFIGS.len() - 1)]);
     }
 
-    /// The S59 rarity candidate (`--rarity-candidate`): 0 off (live), 1 on.
+    /// Ordinary equipment rarity by danger: 0 the old tables, 1 the S59 candidate
+    /// (`--rarity-candidate`), 2 rarity B (`--rarity-b`, deployed).
     #[no_mangle]
-    pub extern "C" fn set_rarity(on: u32) {
-        with(|s| s.rarity = (on != 0).then_some(&lw_shared::progression::RARITY_P121A));
+    pub extern "C" fn set_rarity(which: u32) {
+        with(|s| {
+            s.rarity = match which {
+                1 => Some(&lw_shared::progression::RARITY_P121A),
+                2 => Some(&lw_shared::progression::RARITY_B),
+                _ => None,
+            }
+        });
+    }
+
+    /// Every loot flag at once (`Sim::with_args`): 1 as `deploy/server.args` runs the game, 0
+    /// all off; `fewer` adds the ECON-BASE `--fewer-drops` candidate. The other setters still
+    /// change single flags afterwards.
+    #[no_mangle]
+    pub extern "C" fn set_deployed(on: u32, fewer: u32) {
+        let mut args: Vec<String> = if on != 0 { include_str!("../../../../deploy/server.args").split_whitespace().filter(|a| a.starts_with("--")).map(String::from).collect() } else { Vec::new() };
+        if fewer != 0 {
+            args.push("--fewer-drops".into());
+        }
+        let n = Sim::with_args(&args);
+        with(|s| {
+            (s.rarity, s.boss_redistribution, s.kill_ore, s.dungeon_coins, s.ut_homes, s.ut_rare, s.older, s.fewer, s.finale, s.eggs) = (n.rarity, n.boss_redistribution, n.kill_ore, n.dungeon_coins, n.ut_homes, n.ut_rare, n.older, n.fewer, n.finale, n.eggs);
+            s.ut_blank = n.ut_blank;
+        });
+    }
+
+    /// The ECON-BASE candidate (`--fewer-drops`): 0 off (live), 1 on.
+    #[no_mangle]
+    pub extern "C" fn set_fewer(on: u32) {
+        with(|s| s.fewer = on != 0);
+    }
+
+    /// Found and event eggs by Formula D (`--egg-formula-d`, deployed): 0 the old formula, 1 D.
+    #[no_mangle]
+    pub extern "C" fn set_egg_d(on: u32) {
+        with(|s| s.eggs.formula = if on != 0 { lw_shared::pet::EggFormula::D } else { lw_shared::pet::EggFormula::Live });
     }
 
     /// The REV-012 Abyss finale row (`--abyss-finale`): 0 off (live), 1 on.
@@ -1165,6 +1280,30 @@ mod tests {
         exact_match_realm_in(&loot::LIVE, Some(&lw_shared::progression::RARITY_P121A));
     }
 
+    /// The deployed server's flags (`deploy/server.args`), plus `extra`.
+    fn deployed_args(extra: &[&str]) -> Vec<String> {
+        include_str!("../../../../deploy/server.args").split_whitespace().filter(|a| a.starts_with("--")).map(String::from).chain(extra.iter().map(|a| a.to_string())).collect()
+    }
+
+    /// The world's side of `Sim::with_args`: its economy flags and egg rules.
+    fn deployed_world(w: &mut lw_kernel::world::World, sim: &Sim, args: &[String]) {
+        w.econ_cfg = lw_shared::progression::EconConfig::from_args(args);
+        w.egg_cfg = sim.eggs;
+    }
+
+    /// Exact, kill for kill, as deployed (`deploy/server.args`: rarity B with its boss table,
+    /// boss redistribution, Formula D eggs with their families, kill ore, no pouches, ...) and
+    /// with the ECON-BASE `--fewer-drops` candidate on top (REV-103).
+    #[test]
+    fn exact_match_realm_deployed() {
+        for extra in [&[][..], &["--fewer-drops"][..]] {
+            let args = deployed_args(extra);
+            let mut sim = Sim::with_args(&args);
+            sim.elites = false;
+            exact_match_realm_sim(&loot::LIVE, sim, |w, s| deployed_world(w, s, &args), if extra.is_empty() { "deployed" } else { "deployed + fewer drops" });
+        }
+    }
+
     fn exact_match_realm_in(cfg: &'static loot::LootConfig, rarity: Option<&'static lw_shared::progression::RarityTable>) {
         let sim = {
             let mut s = Sim::new();
@@ -1173,9 +1312,13 @@ mod tests {
             s.rarity = rarity;
             s
         };
+        exact_match_realm_sim(cfg, sim, |w, _| w.econ_cfg.rarity = rarity, if rarity.is_some() { "rarity table" } else { "" });
+    }
+
+    fn exact_match_realm_sim(cfg: &'static loot::LootConfig, sim: Sim, setup: impl Fn(&mut lw_kernel::world::World, &Sim), what: &str) {
         let (mut w, id) = world();
         w.loot = cfg;
-        w.econ_cfg.rarity = rarity;
+        setup(&mut w, &sim);
         let at = lw_kernel::fx::V2::new(w.terrain.realm().x - lw_kernel::fx::tiles(8), w.terrain.realm().y);
         let (mut kills, mut items, mut portals) = (0, 0, 0);
         for (pi, p) in sim.places.iter().enumerate().filter(|(_, p)| p.realm) {
@@ -1197,7 +1340,7 @@ mod tests {
                 }
             }
         }
-        println!("{}{}: {kills} realm kills matched exactly, {items} items, {portals} portals", cfg.id, if rarity.is_some() { " + rarity candidate" } else { "" });
+        println!("{} {what}: {kills} realm kills matched exactly, {items} items, {portals} portals", cfg.id);
         assert!(kills > 1000 && items > 0);
     }
 
@@ -1269,8 +1412,24 @@ mod tests {
         exact_match_dungeons_with(cfg, false, false);
     }
 
+    /// Exact, kill for kill, in every ordinary dungeon as deployed, and with `--fewer-drops`.
+    #[test]
+    fn exact_match_dungeons_deployed() {
+        for extra in [&[][..], &["--fewer-drops"][..]] {
+            let args = deployed_args(extra);
+            exact_match_dungeons_sim(&loot::LIVE, Sim::with_args(&args), |w, s| deployed_world(w, s, &args));
+        }
+    }
+
     fn exact_match_dungeons_with(cfg: &'static loot::LootConfig, ut_rare: bool, older: bool) {
         let sim = Sim { cfg, ut_rare, older, ..Sim::new() };
+        exact_match_dungeons_sim(cfg, sim, |w, _| {
+            w.econ_cfg.ut_rare = ut_rare;
+            w.econ_cfg.older_dungeon_loot = older;
+        });
+    }
+
+    fn exact_match_dungeons_sim(cfg: &'static loot::LootConfig, sim: Sim, setup: impl Fn(&mut lw_kernel::world::World, &Sim)) {
         let mut n = 0;
         for (d, dd) in sim.content.dungeons.iter().enumerate() {
             if dd.legendary {
@@ -1278,8 +1437,7 @@ mod tests {
             }
             let (mut w, id) = world();
             w.loot = cfg;
-            w.econ_cfg.ut_rare = ut_rare;
-            w.econ_cfg.older_dungeon_loot = older;
+            setup(&mut w, &sim);
             w.chars[id as usize].luck = u32::MAX / 2;
             let at = lw_kernel::fx::V2::new(w.terrain.realm().x, w.terrain.realm().y);
             if !w.open_instance(d as u8, at, 600, 0) {

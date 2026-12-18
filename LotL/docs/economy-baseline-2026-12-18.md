@@ -237,6 +237,8 @@ python3 tools/econ-sim/day_zero_sim.py --units /tmp/units.tsv --registry DIR/bas
   off does not undo that: guides then drift back to today's defaults at 1/50 a drift step.
 - Every registry row has a route; 31 reserved key ids keep today's guide (no dungeon uses them).
 - Untiered Common/Uncommon prices are derived (Rare less forge steps); SB-05 never priced them.
+- Drop calculator (fixed, REV-103 fix 3): exact checks failed on egg family bits; it now
+  matches the deployed flags and `--fewer-drops` kill for kill (tools/drop-calc/README.md).
 - Bench overcharge bug (fixed, REV-103 fix 2): `OP_CRAFT` accepted a T9/T10 ability request,
   charged that recipe and gave the T8 ability. It now charges the tier of what it makes
   (`stations.rs`; test `bench_charges_the_tier_it_makes` in econ_progression.rs fails without
