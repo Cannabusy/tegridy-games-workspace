@@ -36,10 +36,13 @@ pub struct Shop {
     slot: u8,
     bench_slot: u8,
     bench_tier: u8,
-    /// The pack slot picked to scrap at the forge, and whether Scrap was pressed once (the
-    /// second press confirms: scrapping destroys the item).
-    scrap: Option<u8>,
+    /// The pack slots picked to scrap at the forge, one bit each (several at once, Austin
+    /// 2026-12-18), and whether Scrap was pressed once (the second press confirms: scrapping
+    /// destroys the items).
+    scrap: u32,
     scrap_armed: bool,
+    /// Scrap requests still to send, one a frame (`ws::OP_SCRAP_MANY`, eight slots each).
+    scrap_queue: Vec<(u8, u8, u8)>,
     /// The window shows the station's own upgrade instead of its jobs (the title bar's
     /// Upgrade toggle, REV-011).
     upgrade_view: bool,
@@ -62,7 +65,7 @@ pub struct Shop {
 
 impl Default for Shop {
     fn default() -> Self {
-        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: None, scrap_armed: false, upgrade_view: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false, econ: lw_shared::progression::EconConfig::LIVE, eggs: lw_shared::pet::EGG_LIVE }
+        Shop { state: ws::Workshop::default(), secs: 0, got_at: 0.0, have: false, open: None, working: [-99.0; STATIONS], made: None, slot: 0, bench_slot: 0, bench_tier: 0, scrap: 0, scrap_armed: false, scrap_queue: Vec::new(), upgrade_view: false, tool_tier: 0, cooking: false, plan_page: 0, plan_wait: 0, want_record: false, econ: lw_shared::progression::EconConfig::LIVE, eggs: lw_shared::pet::EGG_LIVE }
     }
 }
 
@@ -325,6 +328,10 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
             _ => brew_job(c, art, g, ev, x, top, w, tier, have),
         };
     }
+    // A multi-slot scrap goes out over the next frames, eight slots a request.
+    if req.is_none() && !g.workshop.scrap_queue.is_empty() {
+        req = Some(g.workshop.scrap_queue.remove(0));
+    }
     if let Some((op, _, _)) = req.filter(|r| r.0 != ws::OP_UPGRADE) {
         g.workshop.working[st as usize] = now;
         if op == ws::OP_CRAFT && g.workshop.bench_slot != TOOLS_TAB {
@@ -422,26 +429,29 @@ fn slot_tabs(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, pic
     out
 }
 
-/// The forge's Scrap tab: pick a piece of gear in the pack, see what it gives back, scrap it.
+/// The forge's Scrap tab: pick pieces of gear in the pack (click each; several at once), see
+/// what they give back together, scrap them.
 fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     let (s, cols) = (40, 10);
     let gap = (w - 2 * crate::ui::PAD - cols * s) / (cols - 1);
     let content = g.content.clone();
     let scrap_back = |code: Gear| g.workshop.econ.scrap_back(code, &content.blueprints);
-    if g.workshop.scrap.is_some_and(|k| scrap_back(g.pack[k as usize]).is_none()) {
-        g.workshop.scrap = None;
+    // What can't be scrapped (it moved, or was scrapped) drops out of the pick.
+    let mut sel = g.workshop.scrap;
+    for k in 0..item::PACK_SLOTS {
+        if sel & 1 << k != 0 && scrap_back(g.pack[k]).is_none() {
+            sel &= !(1 << k);
+        }
     }
-    if g.workshop.scrap.is_none() {
-        g.workshop.scrap_armed = false;
-    }
+    let scrappable: u32 = (0..item::PACK_SLOTS).filter(|&k| scrap_back(g.pack[k]).is_some()).fold(0, |m, k| m | 1 << k);
     for k in 0..item::PACK_SLOTS {
         let (bx, by) = (x + crate::ui::PAD + (k as i32 % cols) * (s + gap), y + (k as i32 / cols) * (s + 6));
         let code = g.pack[k];
-        let gear = scrap_back(code).is_some();
-        let picked = g.workshop.scrap == Some(k as u8);
+        let gear = scrappable & 1 << k != 0;
+        let picked = sel & 1 << k != 0;
         let hot = gear && inside(ev, bx, by, s, s);
-        c.fill(bx, by, s, s, 0x060B11);
+        c.fill(bx, by, s, s, if picked { 0x10202E } else { 0x060B11 });
         let it = item::item(code);
         let rim = match it {
             _ if picked => ACCENT,
@@ -457,30 +467,67 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         if gear {
             c.label(small, bx + 3, by + s - 17, &it.map_or("T0".to_string(), |i| i.tier_label()), SOFT);
         }
+        if picked {
+            c.fill(bx + s - 9, by + 3, 6, 6, ACCENT);
+        }
         if hot && ev.click {
-            g.workshop.scrap = Some(k as u8);
+            sel ^= 1 << k;
             g.workshop.scrap_armed = false;
         }
     }
+    if sel == 0 {
+        g.workshop.scrap_armed = false;
+    }
+    g.workshop.scrap = sel;
     let ty = y + 2 * (s + 6) + 8;
-    let Some(k) = g.workshop.scrap else {
-        hint(c, small, x + crate::ui::PAD, ty + 4, w - 2 * crate::ui::PAD, "Pick gear from your pack.", MUTE);
+    // Select all / clear, on the line under the pack.
+    let (aw, ah) = (96, 22);
+    let all = sel == scrappable;
+    if scrappable != 0 && button(c, small, ev, x + w - crate::ui::PAD - aw, ty - 2, aw, ah, if all { "Clear" } else { "Select all" }, true) {
+        g.workshop.scrap = if all { 0 } else { scrappable };
+        g.workshop.scrap_armed = false;
         return None;
+    }
+    if sel == 0 {
+        hint(c, small, x + crate::ui::PAD, ty + 4, w - 2 * crate::ui::PAD - aw - 12, "Pick gear from your pack.", MUTE);
+        return None;
+    }
+    // What the pick gives back, all together.
+    let (mut back, mut metals): (ws::Cost, Vec<(u8, u32)>) = ([0; 3], Vec::new());
+    let mut n = 0;
+    let mut one = None;
+    for k in (0..item::PACK_SLOTS).filter(|&k| sel & 1 << k != 0) {
+        let Some((b, bars)) = scrap_back(g.pack[k]) else { continue };
+        n += 1;
+        one = item::item(g.pack[k]);
+        for m in 0..3 {
+            back[m] += b[m];
+        }
+        for (metal, q) in bars.into_iter().flatten() {
+            match metals.iter_mut().find(|e| e.0 == metal) {
+                Some(e) => e.1 += q,
+                None => metals.push((metal, q)),
+            }
+        }
+    }
+    let title = match (n, one) {
+        (1, Some(it)) => (it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST }),
+        _ => (format!("{n} items"), FROST),
     };
-    let code = g.pack[k as usize];
-    let (back, bars) = scrap_back(code)?;
-    let it = item::item(code)?;
-    c.text(&art.body, x + crate::ui::PAD, ty, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
-    // Scrapping destroys the item: the first press arms, the second confirms.
+    c.text(&art.body, x + crate::ui::PAD, ty, &crate::ui::clip_text(&art.body, &title.0, w - 2 * crate::ui::PAD - aw - 12), title.1);
+    let mats = (back != [0, 0, 0] || metals.is_empty()).then(|| cost_text(back));
+    let bars = metals.iter().map(|&(m, q)| format!("{q} {}", item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize]));
+    let gives = mats.into_iter().chain(bars).collect::<Vec<_>>().join(", ");
+    // Scrapping destroys the items: the first press arms, the second confirms.
     let armed = g.workshop.scrap_armed;
-
     c.text(small, x + crate::ui::PAD, ty + 30, "You get", MUTE);
-    c.text(small, x + 100, ty + 30, &crate::ui::clip_text(small, &scrap_text(back, bars), w - 114), SOFT);
+    c.text(small, x + 100, ty + 30, &crate::ui::clip_text(small, &gives, w - 114), SOFT);
     // The action in the footer, like every station job; the warning beside it.
     use crate::ui::{ACTION_H, ACTION_W};
-    let (bx, note) = (x + w - crate::ui::PAD - ACTION_W, if armed { "Press again to destroy it" } else { "The item is destroyed" });
+    let (bx, note) = (x + w - crate::ui::PAD - ACTION_W, if armed { "Press again to destroy them" } else if n > 1 { "The items are destroyed" } else { "The item is destroyed" });
     c.text(small, bx - 12 - small.width(note), fy + (ACTION_H - small.line) / 2, note, if armed { crate::ui::MISSING } else { MUTE });
-    let hit = button(c, small, ev, bx, fy, ACTION_W, ACTION_H, if armed { "Confirm scrap" } else { "Scrap" }, true);
+    let label = if armed { "Confirm scrap".to_string() } else if n > 1 { format!("Scrap {n}") } else { "Scrap".to_string() };
+    let hit = button(c, small, ev, bx, fy, ACTION_W, ACTION_H, &label, g.workshop.scrap_queue.is_empty());
     if armed {
         c.outline(bx, fy, ACTION_W, ACTION_H, crate::ui::MISSING);
     }
@@ -488,11 +535,16 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         g.workshop.scrap_armed = true;
         return None;
     }
-    if hit {
-        g.workshop.scrap = None;
-        g.workshop.scrap_armed = false;
+    if !hit {
+        return None;
     }
-    hit.then_some((ws::OP_SCRAP, k, 0))
+    g.workshop.scrap = 0;
+    g.workshop.scrap_armed = false;
+    // Eight pack slots a request; the first goes now, the rest over the next frames.
+    let mut reqs: Vec<(u8, u8, u8)> = (0..item::PACK_SLOTS.div_ceil(8)).map(|grp| (ws::OP_SCRAP_MANY, grp as u8, (sel >> (grp * 8)) as u8)).filter(|r| r.2 != 0).collect();
+    let first = reqs.remove(0);
+    g.workshop.scrap_queue = reqs;
+    Some(first)
 }
 
 /// A note wrapped to `w` (up to three lines), so it never runs past the window's edge.
@@ -639,13 +691,6 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let top = requires(c, art, ev, x + crate::ui::PAD, fy, w - 2 * crate::ui::PAD, &needs);
     show_item(c, art, x, y + 70, w, top - 10, made, "");
     footer_action(c, art, ev, x, fy, w, "Craft", &needs, None, "").then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
-}
-
-/// What scrapping gives back, in words: materials and any bars.
-pub fn scrap_text(back: ws::Cost, bars: [Option<(u8, u32)>; 2]) -> String {
-    let mats = (back != [0, 0, 0] || bars.iter().all(|b| b.is_none())).then(|| cost_text(back));
-    let metal = bars.into_iter().flatten().map(|(m, n)| format!("{n} {}", item::RESOURCE_NAMES[(item::RES_INGOT + m) as usize]));
-    mats.into_iter().chain(metal).collect::<Vec<_>>().join(", ")
 }
 
 fn has_ingots(g: &Game, ingots: Option<(u8, u32)>) -> bool {
@@ -883,10 +928,11 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
 /// station and open its window (`forge:look` and so on: only walk there, to see it).
 pub fn visit(g: &mut Game, which: &str) -> Option<u16> {
     let (which, look) = which.split_once(':').map_or((which, false), |(w, _)| (w, true));
-    // `scrap@K`: the Scrap tab with pack slot K picked, to show what it gives back.
-    let (which, pick) = which.split_once('@').map_or((which, None), |(w, k)| (w, k.parse::<u8>().ok()));
-    if let Some(k) = pick {
-        g.workshop.scrap = Some(k);
+    // `scrap@K` (or `scrap@K,L,...`): the Scrap tab with those pack slots picked, to show what
+    // they give back.
+    let (which, pick) = which.split_once('@').map_or((which, None), |(w, k)| (w, Some(k)));
+    if let Some(ks) = pick {
+        g.workshop.scrap = ks.split(',').filter_map(|k| k.trim().parse::<usize>().ok()).fold(0, |m, k| m | 1 << (k % item::PACK_SLOTS));
     }
     if which == "scrap" {
         g.workshop.slot = SCRAP_TAB;

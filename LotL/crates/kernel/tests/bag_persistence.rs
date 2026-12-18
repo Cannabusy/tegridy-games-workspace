@@ -88,6 +88,7 @@ fn a_restart_brings_the_bag_back_once_with_its_coins_and_ids() {
     b.chars[id2 as usize].pack = [0; item::PACK_SLOTS];
     assert_eq!(b.bags[0].waiting, 0);
     assert!(b.bags[0].expires >= b.tick + secs(RESTORED_MIN_SECS));
+    assert_eq!(b.bags_returned, vec![(id2, 1)], "the owner is told where the bag came from");
     b.step();
     assert_eq!(b.bags[0].tags[0].id, id_in_bag, "the copy keeps its id across the restart");
     b.command(id2, Command::MoveItem { from: AT_BAG, to: AT_PACK });

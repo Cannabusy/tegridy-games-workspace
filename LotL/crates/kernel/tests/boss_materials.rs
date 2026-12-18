@@ -8,19 +8,22 @@ use lw_kernel::world::{Kind, Volley, World, NONE};
 
 #[test]
 fn boss_materials_grow_with_tier_and_sometimes_hit_a_big_stack() {
+    // Since GATH-010 (2026-12-18) no ring drops ore, so bosses leave none, and the big stack is
+    // herbs or essence (essence in half stacks).
     let n = 20_000u64;
     let total = |tier: u8, event: u8, fin: bool| -> ([u64; 3], u64, u32) {
         let mut sum = [0u64; 3];
         let (mut jackpots, mut biggest) = (0u64, 0u32);
+        let (h, o, e) = DROPS[tier as usize - 1];
+        // The most the ordinary share can be: base x 1.5.
+        let cap = [h, o, e].map(|p| (p * (tier as u32 + 2) + 7) / 15 * 150 / 100);
         for r in 0..n {
             let m = boss_materials(tier, event, fin, lw_kernel::rng::mix(r * 7919 + 1));
             for k in 0..3 {
                 sum[k] += m[k] as u64;
             }
-            let ore = m[1];
-            biggest = biggest.max(ore);
-            // The ordinary share never reaches a jackpot's size on its own.
-            if m.iter().any(|&x| x >= 10 + 4 * tier as u32 / 2) {
+            biggest = biggest.max(m[2]);
+            if (0..3).any(|k| m[k] > cap[k]) {
                 jackpots += 1;
             }
         }
@@ -28,16 +31,17 @@ fn boss_materials_grow_with_tier_and_sometimes_hit_a_big_stack() {
     };
     let (low, low_jack, _) = total(1, 0, false);
     let (high, high_jack, high_big) = total(10, 0, false);
-    assert!(high[1] > low[1] * 4, "ring 10 bosses leave far more ore: {} vs {}", high[1], low[1]);
-    assert!(low[0] > 0 && low[1] > 0, "even ring 1 bosses leave a little");
+    assert_eq!((low[1], high[1]), (0, 0), "no ore from bosses (GATH-010)");
+    assert!(high[2] > low[2] * 4 && high[2] > 0, "ring 10 bosses leave far more essence: {} vs {}", high[2], low[2]);
+    assert!(low[0] > 0, "even ring 1 bosses leave a little");
     assert_eq!(low_jack, 0, "no big stacks below ring {JACKPOT_TIER}");
-    // About one in twenty (allow 3.5% to 7%).
-    assert!(high_jack * 1000 / n > 35 && high_jack * 1000 / n < 70, "ring 10 jackpots {high_jack} in {n}");
-    assert!(high_big >= 50, "a ring 10 jackpot of ore is 50 or more: {high_big}");
+    // About one in twenty, less the jackpots too small to tell from an ordinary roll.
+    assert!(high_jack * 1000 / n > 25 && high_jack * 1000 / n < 70, "ring 10 jackpots {high_jack} in {n}");
+    assert!(high_big >= 25, "a ring 10 jackpot of essence is a half stack of 25 or more: {high_big}");
     let (_, event_jack, _) = total(10, 1, false);
     assert!(event_jack > high_jack * 3 / 2, "event bosses hit it about twice as often");
     let (_, _, fin_big) = total(10, 0, true);
-    assert!(fin_big >= 100, "the Abyss's last boss doubles it: {fin_big}");
+    assert!(fin_big >= 50, "the Abyss's last boss doubles it: {fin_big}");
     for t in 1..=MAX_TIER {
         let m = boss_materials(t, 2, true, 12345);
         assert!(m.iter().all(|&x| x < item::STACK_MAX), "never more than a stack at once");

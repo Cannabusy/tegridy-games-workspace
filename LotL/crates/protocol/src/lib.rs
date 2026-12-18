@@ -48,7 +48,12 @@ pub use trade::*;
 /// Protocol 137 (PC-02, PC-04; `--older-dungeon-loot`, off): seven forge plans appended
 /// (`item::PLANS` 35, blueprint rows 28-34, marked `"candidate"`), dungeon rows `"older_loot"`,
 /// and craft bit 7 (`S_WORKSHOP`), which tells the client to list the candidate's blueprints.
-pub const PROTOCOL: u8 = 138;
+/// Protocol 138 (CLASS-008, CRAFT-010, PET-008): a monster's mark carries its Hex in the top
+/// byte (`status::mark_hex`); the Mage's orb detonates Hex (shared class rules); workshop op
+/// `OP_SCRAP_MANY` (11) and pet op `PET_TAKE_EGG` (7).
+/// Protocol 139 (UX-124): the roster carries each character's four worn items (`CharEntry::gear`)
+/// in a trailing block, so character select shows their gear.
+pub const PROTOCOL: u8 = 139;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

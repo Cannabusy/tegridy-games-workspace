@@ -29,6 +29,7 @@ pub const PET_ACTIVE: u8 = 3;
 pub const PET_UPGRADE: u8 = 4;
 pub const PET_REROLL: u8 = 5;
 pub const PET_RELEASE: u8 = 6;
+pub const PET_TAKE_EGG: u8 = 7;
 
 /// The skin the Pet Sitter wears.
 const SITTER_SKIN: &str = "renegade-caster";
@@ -285,6 +286,8 @@ pub struct Pets {
     note: Option<(String, u32, f64)>,
     /// The last egg to hatch, what came out, and when: the opening plays in the incubator.
     hatched: Option<(Egg, pet::Pet, f64)>,
+    /// The egg picked in the basket: Incubate or Take out acts on it.
+    egg_sel: Option<usize>,
 }
 
 impl Pets {
@@ -707,6 +710,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     }
     let (small, body) = (&art.small, &art.body);
     let (at_sitter, gold, level) = (g.at_sitter(), g.me.gold as i64, g.me.level as u16);
+    let pack_room = g.pack.iter().any(|&p| p == 0);
     let st = &mut g.pets;
     // As tall as its content: pets, incubator and eggs, the egg shop, a line for notes.
     let (x, y, w, h) = crate::ui::window_at(view_w, c.h as i32, 680, 566);
@@ -821,27 +825,46 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
             }
         },
     }
-    // Your eggs: ten by three beside the incubator. Click one to put it in.
+    // Your eggs: ten by three beside the incubator. Click one to pick it, then put it in the
+    // incubator or take it out to your pack (Austin 2026-12-18).
     let ex = gx + 124;
     let (ew, eh) = (48, 30);
     let egg_at = |i: usize| (ex + (i as i32 % 10) * (ew + 4), iy + 20 + (i as i32 / 10) * (eh + 3));
+    if st.egg_sel.is_some_and(|i| i >= st.book.eggs.len()) {
+        st.egg_sel = None;
+    }
     let hovered = st.book.eggs.iter().enumerate().find(|(i, _)| inside(ev, egg_at(*i).0, egg_at(*i).1, ew, eh)).map(|(_, e)| *e);
-    let egg_title = match hovered {
+    let shown = hovered.or_else(|| st.egg_sel.and_then(|i| st.book.eggs.get(i).copied()));
+    let egg_title = match shown {
         Some(e) => format!("{} egg", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES]),
         None => format!("Eggs  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
     };
-    c.text(small, ex, iy, &egg_title, hovered.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
+    c.text(small, ex, iy, &egg_title, shown.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
+    // The picked egg's two actions, on the title's line, right-aligned over the basket.
+    if let Some(sel) = st.egg_sel {
+        let (bw, bh, right) = (84, 20, ex + 10 * (ew + 4) - 4);
+        let why_in = if !at_sitter { Some(AT_INCUBATOR) } else if st.book.incubating.is_some() { Some("The incubator is in use") } else { None };
+        if crate::ui::button_why(c, small, ev, right - 2 * bw - 6, iy - 3, bw, bh, "Incubate", why_in) {
+            act = Some((PET_INCUBATE, sel as u8));
+            st.egg_sel = None;
+        }
+        let why_out = if !at_sitter { Some(AT_INCUBATOR) } else if !pack_room { Some("Your pack is full") } else { None };
+        if crate::ui::button_why(c, small, ev, right - bw, iy - 3, bw, bh, "Take out", why_out) {
+            act = Some((PET_TAKE_EGG, sel as u8));
+            st.egg_sel = None;
+        }
+    }
     for i in 0..pet::MAX_EGGS {
         let (cx, cy) = egg_at(i);
         let e = st.book.eggs.get(i).copied();
-        let can = e.is_some() && at_sitter && st.book.incubating.is_none();
-        let hot = can && inside(ev, cx, cy, ew, eh);
-        c.fill(cx, cy, ew, eh, PANEL_2);
-        c.outline(cx, cy, ew, eh, if hot { ACCENT } else { e.map_or(LINE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]) });
+        let picked = e.is_some() && st.egg_sel == Some(i);
+        let hot = e.is_some() && inside(ev, cx, cy, ew, eh);
+        c.fill(cx, cy, ew, eh, if picked { 0x10202E } else { PANEL_2 });
+        c.outline(cx, cy, ew, eh, if hot || picked { ACCENT } else { e.map_or(LINE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]) });
         if let Some(e) = e {
             egg_centred(c, art, e, cx + ew / 2, cy + eh / 2, 1.6);
             if hot && ev.click {
-                act = Some((PET_INCUBATE, i as u8));
+                st.egg_sel = if picked { None } else { Some(i) };
             }
         }
     }

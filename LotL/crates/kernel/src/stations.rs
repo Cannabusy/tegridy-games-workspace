@@ -84,6 +84,52 @@ impl World {
         }
     }
 
+    /// Scrap the gear in pack slot `slot` of character `id` at the forge (`ws::OP_SCRAP`, and
+    /// each slot of `ws::OP_SCRAP_MANY`). Whether it was scrapped: only if all it gives back fits.
+    fn scrap_one(&mut self, id: u32, slot: usize) -> bool {
+        let i = id as usize;
+        let c = self.chars[i];
+        let Some(&g) = c.pack.get(slot) else { return false };
+        // S59/S61 candidates (off by default): bars for the forge's share
+        // (`--upgrade-candidate`), a small share of the item's own recipe
+        // (`--scrap-candidate`); `EconConfig::scrap_back`, which the client shows too.
+        let content = self.content.clone();
+        let Some((back, [bars, bars2])) = self.econ_cfg.scrap_back(g, &content.blueprints) else { return false };
+        // Only if all of it fits, once the item's slot is free.
+        let mut after = c;
+        after.pack[slot] = 0;
+        if (0..3).any(|k| back[k] > 0 && after.stock_room(k) < back[k]) {
+            return false;
+        }
+        if let Some((metal, n)) = bars {
+            if item::id_room(&after.pack, item::base(item::ingot(metal, 1))) < n {
+                return false;
+            }
+            if let Some((m2, n2)) = bars2 {
+                let mut tmp = after.pack;
+                item::stack_id_into(&mut tmp, item::base(item::ingot(metal, 1)), n);
+                if item::id_room(&tmp, item::base(item::ingot(m2, 1))) < n2 {
+                    return false;
+                }
+            }
+        } else if let Some((m2, n2)) = bars2 {
+            if item::id_room(&after.pack, item::base(item::ingot(m2, 1))) < n2 {
+                return false;
+            }
+        }
+        let ch = &mut self.chars[i];
+        ch.pack[slot] = 0;
+        ch.inv_rev += 1;
+        for (metal, n) in [bars, bars2].into_iter().flatten() {
+            item::stack_id_into(&mut ch.pack, item::base(item::ingot(metal, 1)), n);
+        }
+        for (k, &n) in back.iter().enumerate() {
+            let given = ch.give_stock(k, n);
+            self.ledger.minted[k] += given as u64;
+        }
+        true
+    }
+
     pub(super) fn workshop_command(&mut self, id: u32, op: u8, a: u8, b: u8) {
         let i = id as usize;
         let tick = self.tick;
@@ -94,7 +140,7 @@ impl World {
         let w = self.workshop(id);
         let station = match op {
             ws::OP_UPGRADE => a,
-            ws::OP_FORGE | ws::OP_SCRAP | ws::OP_SMELT | ws::OP_BLUEPRINT => FORGE,
+            ws::OP_FORGE | ws::OP_SCRAP | ws::OP_SCRAP_MANY | ws::OP_SMELT | ws::OP_BLUEPRINT => FORGE,
             ws::OP_ENCHANT => ENCHANT,
             ws::OP_CRAFT | ws::OP_TOOL => BENCH,
             ws::OP_BREW | ws::OP_COOK => ALCHEMY,
@@ -143,44 +189,15 @@ impl World {
                 ch.recompute();
             }
             ws::OP_SCRAP => {
-                let slot = a as usize;
-                let Some(&g) = c.pack.get(slot) else { return };
-                // S59/S61 candidates (off by default): bars for the forge's share
-                // (`--upgrade-candidate`), a small share of the item's own recipe
-                // (`--scrap-candidate`); `EconConfig::scrap_back`, which the client shows too.
-                let content = self.content.clone();
-                let Some((back, [bars, bars2])) = self.econ_cfg.scrap_back(g, &content.blueprints) else { return };
-                // Only if all of it fits, once the item's slot is free.
-                let mut after = c;
-                after.pack[slot] = 0;
-                if (0..3).any(|k| back[k] > 0 && after.stock_room(k) < back[k]) {
-                    return;
-                }
-                if let Some((metal, n)) = bars {
-                    if item::id_room(&after.pack, item::base(item::ingot(metal, 1))) < n {
-                        return;
+                self.scrap_one(id, a as usize);
+            }
+            // Several at once (Austin 2026-12-18): `a` picks eight pack slots (`a` x 8 on), `b`
+            // is which of them. The client sends up to three of these for a 20-slot pack.
+            ws::OP_SCRAP_MANY => {
+                for k in 0..8usize {
+                    if b & 1 << k != 0 {
+                        self.scrap_one(id, a as usize * 8 + k);
                     }
-                    if let Some((m2, n2)) = bars2 {
-                        let mut tmp = after.pack;
-                        item::stack_id_into(&mut tmp, item::base(item::ingot(metal, 1)), n);
-                        if item::id_room(&tmp, item::base(item::ingot(m2, 1))) < n2 {
-                            return;
-                        }
-                    }
-                } else if let Some((m2, n2)) = bars2 {
-                    if item::id_room(&after.pack, item::base(item::ingot(m2, 1))) < n2 {
-                        return;
-                    }
-                }
-                let ch = &mut self.chars[i];
-                ch.pack[slot] = 0;
-                ch.inv_rev += 1;
-                for (metal, n) in [bars, bars2].into_iter().flatten() {
-                    item::stack_id_into(&mut ch.pack, item::base(item::ingot(metal, 1)), n);
-                }
-                for (k, &n) in back.iter().enumerate() {
-                    let given = ch.give_stock(k, n);
-                    self.ledger.minted[k] += given as u64;
                 }
             }
             ws::OP_ENCHANT => {

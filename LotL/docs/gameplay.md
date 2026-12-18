@@ -49,7 +49,7 @@ Character screen order: `PLAYABLE`.
   | 13 | Warrior | Sword (shared with Knight) | Helm: War Cry, Damaging to all nearby + Speedy self | Plate | Warrior | none |
   | 14 | Assassin | Dagger (shared with Rogue, Witch) | Poison: burst at the cursor, Poisoned 6 s (25% of the hit a second, past Defence) | Leather | Assassin | none |
   | 15 | Necromancer | Staff (shared with Wizard, Mage) | Skull (shared with Death Knight): Drain, ring at the cursor; each enemy struck (up to 4) heals all near you | Robe | Necromancer | none |
-  | 16 | Mage | Staff | Orb: Banish, ring at the cursor, Stasis 3 s | Robe | Mystic | none (Time Locked, Temporal Slow, Banished exist for special orbs) |
+  | 16 | Mage | Staff | Orb: Detonate. The staff builds Hex (0-100) on enemies; the orb's ring at the cursor detonates it, more damage the more Hex, Curse at 50, Petrify at 100 (CLASS-008, 2026-12-18; `class::HEX_*`) | Robe | Mystic | none |
   | 17 | Witch | Dagger | Prism: Mirror Step, blink 7 tiles + Invisible 2 s, a decoy left behind | Leather | Trickster | none |
   | 18 | Sorcerer | Wand | Scepter: Lightning, two bolts that jump to 3 more enemies at 75% each | Robe | Sorcerer | none |
   | 19 | Summoner | Wand | Mace: Summon, a wisp that follows and fights, three at most | Robe | Summoner | one minion kind so far; other maces should summon others (phase 6 items) |
