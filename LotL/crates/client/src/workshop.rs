@@ -583,10 +583,14 @@ fn show_item(c: &mut Canvas, art: &Art, game: &Game, x: i32, y: i32, w: i32, bot
         c.blit_scaled(s, x + 37, y + 23, 38.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
     }
     c.text(&art.body, x + 70, y, &it.name(), if it.mods.rarity > 0 { it.rarity_color() } else { FROST });
-    c.text(&art.small, x + 70, y + 24, &it.describe(), SOFT);
+    let tip = crate::ui::item_tip(game, g);
+    // The sub line names the rarity in words ("Rare Rifle, Tier 0"), so rarity never rests on
+    // the name's colour alone (REV-100).
+    let sub = tip.as_ref().map(|t| t.sub.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{}  {}", item::RARITY_NAMES[it.mods.rarity as usize], it.describe()));
+    c.text(&art.small, x + 70, y + 24, &sub, SOFT);
     // The item's full card in the well (UI-007 SYS-5, the reviewer's REV-098: a big well held
     // one line): the same lines its tooltip shows, then what this job does to it.
-    let mut lines: Vec<(String, u32)> = match crate::ui::item_tip(game, g) {
+    let mut lines: Vec<(String, u32)> = match tip {
         Some(t) => t.lines.into_iter().map(|(l, col)| if l == crate::ui::TIP_RULE { (String::new(), col) } else { (l, col) }).collect(),
         None => it.enchant_lines().into_iter().map(|l| (l, 0xB8E0FF)).collect(),
     };

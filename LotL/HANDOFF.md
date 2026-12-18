@@ -18,6 +18,13 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (UI thread): UI-007 batch 3 (window fade-in, Reduce motion, rarity word)
+
+- Windows fade in over 160 ms when they open (content only; clicks work at once). New
+  Settings > Accessibility > Reduce motion (lotl.cfg `reduce_motion`) turns it off. Forge and
+  Enchant card sub line names the rarity again (REV-100). Resolution spot check at 1280x720,
+  1920x1080, 3840x2160 (previews/ui-art-direction-3/). Client only.
+
 ## 2026-12-18 (UI thread): UI-007 batch 2 (item cards, padlocks, headings, depth)
 
 - Reviewer REV-098 asked for stronger depth at 1x and a Forge well that fits its content.

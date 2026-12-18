@@ -1092,6 +1092,7 @@ fn main() {
                 turn = 0.0;
             }
             render::REDUCE_FX.store(settings.reduce_fx, std::sync::atomic::Ordering::Relaxed);
+            ui::REDUCE_MOTION.store(settings.reduce_motion, std::sync::atomic::Ordering::Relaxed);
             let camera = (turn.rem_euclid(1.0) * 65536.0) as u32 as u16;
             let tile = art.tile_px as f32;
             // The offset camera puts you low on the screen, so more of what lies ahead (up the
@@ -1433,6 +1434,7 @@ fn main() {
                 None => {}
             }
             // The item being carried, over every window.
+            ui::motion_flush(&mut canvas);
             ui::draw_tips(&mut canvas, &art, &ev, &[barter.tip.as_ref(), stations.tip.as_ref(), hud.item_tip.as_ref()]);
             ui::draw_why(&mut canvas, &art);
             if let (true, Some(keys)) = (args.headless, &args.tip) {

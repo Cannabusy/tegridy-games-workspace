@@ -344,6 +344,7 @@ pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h:
     // rounded corners, and no square shadow or accent strip round it (Austin 2026-12-16: they
     // made the rounded windows look like a prototype).
     let _ = accent;
+    window_motion(title, x, y, w, h);
     drop_shadow(c, x, y, w, h);
     c.fill(x + 8, y + 3, w - 16, h - 6, WINDOW_FILL);
     c.fill(x + 3, y + 8, w - 6, h - 16, WINDOW_FILL);
@@ -375,6 +376,65 @@ pub fn lock_icon(c: &mut Canvas, x: i32, y: i32, col: u32) {
     c.fill(x + 7, y + 1, 1, 4, col);
     c.fill(x, y + 5, 9, 6, col);
     c.fill(x + 4, y + 7, 1, 2, 0x0A0F14);
+}
+
+// ---- Motion (UI-007 SYS-8) ------------------------------------------------------------------
+
+/// Settings > Accessibility > Reduce motion: windows appear at once.
+pub static REDUCE_MOTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How long a window takes to settle in when it opens, in seconds (directive: 120-220 ms).
+const WINDOW_IN: f32 = 0.16;
+
+thread_local! {
+    /// Windows drawn: title, the frame it was last drawn, when it opened.
+    static WINDOWS_SEEN: std::cell::RefCell<Vec<(String, u64, std::time::Instant)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// This frame's count, and the windows still settling in (rect, how far in, 0..1).
+    static MOTION_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static SETTLING: std::cell::RefCell<Vec<(i32, i32, i32, i32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Notes a window drawn this frame; a window not drawn last frame has just opened, and its
+/// content fades up from the bare window over `WINDOW_IN` (input is never held back).
+fn window_motion(title: &str, x: i32, y: i32, w: i32, h: i32) {
+    let frame = MOTION_FRAME.with(|f| f.get());
+    let now = std::time::Instant::now();
+    let opened = WINDOWS_SEEN.with(|s| {
+        let mut s = s.borrow_mut();
+        s.retain(|e| e.1 + 2 >= frame);
+        match s.iter_mut().find(|e| e.0 == title) {
+            Some(e) => {
+                if e.1 + 1 < frame {
+                    e.2 = now;
+                }
+                e.1 = frame;
+                e.2
+            }
+            None => {
+                s.push((title.to_string(), frame, now));
+                now
+            }
+        }
+    });
+    if REDUCE_MOTION.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let t = now.duration_since(opened).as_secs_f32() / WINDOW_IN;
+    if t < 1.0 {
+        SETTLING.with(|s| s.borrow_mut().push((x, y, w, h, t)));
+    }
+}
+
+/// Once a frame, after every window and before tooltips: covers the content of windows that
+/// are still settling in with their own fill, fading out (ease-out), and starts the next frame.
+pub fn motion_flush(c: &mut Canvas) {
+    for (x, y, w, h, t) in SETTLING.with(|s| std::mem::take(&mut *s.borrow_mut())) {
+        let a = ((1.0 - t).powi(2) * 230.0) as u32;
+        if a > 0 {
+            c.shade(x + 6, y + TITLE_H, w - 12, h - TITLE_H - 6, WINDOW_FILL, a);
+        }
+    }
+    MOTION_FRAME.with(|f| f.set(f.get() + 1));
 }
 
 /// A soft shadow under a raised surface (UI-007 surface hierarchy): it lifts a window or a
@@ -2654,6 +2714,8 @@ pub struct Settings {
     /// Accessibility: no view sway (Drunk) and no swapped enemy looks (Hallucinating). The
     /// effects still apply and still show their chip; nothing that changes the rules is hidden.
     pub reduce_fx: bool,
+    /// Accessibility: windows appear at once instead of fading in (UI-007).
+    pub reduce_motion: bool,
     /// The rebindable keys.
     pub keys: Keys,
     /// Volumes, in percent: master, music, effects, interface, voice (Settings > Sound).
@@ -2666,7 +2728,7 @@ impl Default for Settings {
     /// Austin's own settings (2026-12-12) are every new player's defaults. Cursor 5 is the
     /// "Red dot" in `cursors.json`.
     fn default() -> Settings {
-        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: false, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, reduce_fx: false, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: false, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, reduce_fx: false, reduce_motion: false, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -2699,6 +2761,7 @@ impl Settings {
                 "chat_filter" => s.chat_filter = v == "1" || v == "true",
                 "chat_bubbles" => s.chat_bubbles = v == "1" || v == "true",
                 "reduce_fx" => s.reduce_fx = v == "1" || v == "true",
+                "reduce_motion" => s.reduce_motion = v == "1" || v == "true",
                 "quick_keys" | "pack_keys" => {
                     let keys: Vec<u8> = v.split(',').map(|k| k.trim().parse().unwrap_or(0)).collect();
                     let into: &mut [u8] = if k == "quick_keys" { &mut s.keys.quick } else { &mut s.keys.pack };
@@ -2736,8 +2799,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_set=1\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nreduce_fx={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, self.reduce_fx as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_set=1\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nreduce_fx={}\nreduce_motion={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, self.reduce_fx as u8, self.reduce_motion as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -3135,6 +3198,11 @@ fn settings_window(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &
                     s.reduce_fx = !s.reduce_fx;
                 }
             }
+            if let Some(ry) = l.row(c, small, ev, "Reduce motion", "Windows appear at once.") {
+                if switch(c, small, ev, l.col, ry, s.reduce_motion) {
+                    s.reduce_motion = !s.reduce_motion;
+                }
+            }
             if let Some(ry) = l.row(c, small, ev, "Cursor size", "Makes the pointer easier to follow.") {
                 let v = stepper(c, small, ev, l.col, ry, &format!("{}%", s.cursor_size));
                 s.cursor_size = (s.cursor_size as i32 + v * 25).clamp(50, 250) as u32;
@@ -3152,7 +3220,7 @@ fn settings_window(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &
             2 => (s.zoom, s.offset_cam, s.turn_speed) = (d.zoom, d.offset_cam, d.turn_speed),
             3 => (s.keys, s.binding) = (d.keys, None),
             4 => s.sound = d.sound,
-            _ => (s.reduce_fx, s.cursor_size) = (d.reduce_fx, d.cursor_size),
+            _ => (s.reduce_fx, s.reduce_motion, s.cursor_size) = (d.reduce_fx, d.reduce_motion, d.cursor_size),
         }
     }
     let note = hint;
@@ -3305,6 +3373,26 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// UI-007: a window that was not drawn last frame fades in once; one drawn every frame
+    /// does not; Reduce motion turns the fade off. The fade covers only the content.
+    #[test]
+    fn windows_fade_in_once_and_reduce_motion_skips_it() {
+        let settling = || SETTLING.with(|s| s.borrow().len());
+        let mut c = Canvas::new(64, 64);
+        window_motion("Fade test", 0, 0, 60, 60);
+        assert_eq!(settling(), 1, "a newly opened window settles in");
+        motion_flush(&mut c);
+        std::thread::sleep(std::time::Duration::from_secs_f32(WINDOW_IN + 0.02));
+        window_motion("Fade test", 0, 0, 60, 60);
+        assert_eq!(settling(), 0, "an open window drawn again is not faded");
+        motion_flush(&mut c);
+        REDUCE_MOTION.store(true, std::sync::atomic::Ordering::Relaxed);
+        window_motion("Another window", 0, 0, 60, 60);
+        REDUCE_MOTION.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(settling(), 0, "reduce motion: no fade");
+        motion_flush(&mut c);
+    }
 
     /// STAB-011: aim assist is off by default for mouse and keyboard, a saved choice is kept,
     /// and files from before the fix (which always wrote the old "on" default) load as off.

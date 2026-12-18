@@ -91,6 +91,10 @@ negative `MISSING`; warning `EMBER`; currency `RESIN`; rarity `item::RARITY_COLO
 with the rarity word); health 0xC8382E, mana 0x2E6FC8, XP `HAZE`; statuses by their icon art.
 Station colours only for a station's minimap mark. No other per-window colours.
 
+Motion: a window's content fades up from the bare window over 160 ms when it opens
+(`ui::window_motion` in `ui::window`, drawn by `ui::motion_flush` before tooltips); input is
+never held back. Settings > Accessibility > Reduce motion (`reduce_motion`) turns it off.
+
 Helpers: `ui::section_head` (section heading with a rule), `ui::lock_icon` (padlock for a
 locked row or cell, reason on hover), `ui::drop_shadow`.
 
