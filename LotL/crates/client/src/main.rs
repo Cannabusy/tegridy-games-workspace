@@ -1321,6 +1321,7 @@ fn main() {
                     tp_after = None;
                 }
             }
+            pets::warm(&art, g);
             if pets::prompt(&mut canvas, &art, g, &ev, view_w) && page == ui::Page::Closed {
                 g.pets.open = true;
             }
