@@ -239,11 +239,14 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
 }
 
 /// The key an item's picture has in `sprites/items/index.json`: "<Kind>/<tier>" (its kind
-/// name: "Iron Sword" -> "Sword/1", "Riot Shield/2"), "Ring/<tier>", "Key/<grade>" (a plainer
+/// name: "Iron Sword" -> "Sword/1", "Riot Shield/2"), "Ring/<stat>" ("Ring/HP"), "Key/<grade>" (a plainer
 /// key for an easier dungeon), "scroll" or "pouch". Keys not in the index fall back to the
 /// painted icon, so new items show something until they get art.
 pub fn icon_key(it: &Item, content: &Content) -> String {
     match it.slot {
+        // Tiered rings: one picture per stat, shared by every tier (UX-130,
+        // tools/import_ring_icons.py). Untiered rings keep their family's "Ring/<tier>".
+        item::RING if !it.untiered() => format!("Ring/{}", lw_shared::class::STAT_NAMES[it.kind as usize % lw_shared::class::STAT_COUNT]),
         item::RING => format!("Ring/{}", it.tier),
         // Untiered: "<Kind>/UT/<n>" if it has art of its own, else its family's "<Kind>/UT".
         _ if it.untiered() => format!("{}/UT", it.kind_name()),

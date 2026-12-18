@@ -10,8 +10,9 @@ use lw_draw::gfx::{Canvas, Look};
 use lw_shared::dummy::{self, Meter, ARMED, COUNTING, DONE, MANNEQUIN, SPOTS};
 use lw_shared::fx::ONE;
 
-/// The dummies' art pixels to a tile.
-pub const DUMMY_PX: f32 = 12.0;
+/// The dummies' art pixels to a tile. 16 (was 12): drawn 25% smaller (Austin 2026-12-18,
+/// UX-128). Their hit radius (`dummy::RADIUS`, a shared rule) is unchanged.
+pub const DUMMY_PX: f32 = 16.0;
 /// How long a hit's rocking plays, in seconds.
 const ROCK_SECS: f64 = 0.3;
 /// Which mannequin sheet each spot uses (the targets ignore it).

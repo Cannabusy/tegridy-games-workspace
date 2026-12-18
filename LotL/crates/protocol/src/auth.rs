@@ -320,6 +320,10 @@ pub struct CharEntry {
     pub gold: u32,
     /// Its mode: bit 0 softcore, bit 1 converted from permadeath.
     pub mode: u8,
+    /// Protocol 138 (UX-124): everything it wears, as worn (weapon, ability, armour, ring,
+    /// rarity and enchantments kept), for the gear row and tooltips on its card. Sent in a
+    /// block after the Graveyard, so a roster without it still reads (all zero).
+    pub gear: [u64; 4],
 }
 
 /// A character of the account that died for good (a permadeath at the highest level): one
@@ -392,6 +396,13 @@ impl Roster {
             out.extend_from_slice(&f.when.to_le_bytes());
             put_str(out, &f.place);
         }
+        // Protocol 138: each character's worn gear, in roster order.
+        out.push(self.chars.len().min(255) as u8);
+        for c in self.chars.iter().take(255) {
+            for g in c.gear {
+                out.extend_from_slice(&g.to_le_bytes());
+            }
+        }
     }
 
     pub fn decode(b: &[u8]) -> Option<Roster> {
@@ -408,7 +419,7 @@ impl Roster {
         for _ in 0..n {
             let f = b.get(at..at + 15)?;
             at += 15;
-            r.chars.push(CharEntry { class: f[0], level: f[1], weapon: u64::from_le_bytes(f[2..10].try_into().ok()?), gold: u32::from_le_bytes([f[10], f[11], f[12], f[13]]), mode: f[14], name: get_str(b, &mut at)? });
+            r.chars.push(CharEntry { class: f[0], level: f[1], weapon: u64::from_le_bytes(f[2..10].try_into().ok()?), gold: u32::from_le_bytes([f[10], f[11], f[12], f[13]]), mode: f[14], name: get_str(b, &mut at)?, ..CharEntry::default() });
         }
         let n = b.get(at).copied().unwrap_or(0) as usize;
         at += 1;
@@ -424,6 +435,16 @@ impl Roster {
                 when: i64::from_le_bytes(f[9..17].try_into().ok()?),
                 place: get_str(b, &mut at)?,
             });
+        }
+        // Protocol 138: worn gear per character, when the block is there.
+        let n = b.get(at).copied().unwrap_or(0) as usize;
+        at += 1;
+        for k in 0..n.min(r.chars.len()) {
+            let Some(f) = b.get(at..at + 32) else { break };
+            at += 32;
+            for (s, g) in r.chars[k].gear.iter_mut().enumerate() {
+                *g = u64::from_le_bytes(f[s * 8..s * 8 + 8].try_into().ok()?);
+            }
         }
         Some(r)
     }
@@ -475,7 +496,7 @@ mod tests {
             account: "Austin".into(),
             here: 1,
             worlds: vec![WorldEntry { group: "Main".into(), name: "World 1".into(), address: ":7777".into(), note: "".into() }, WorldEntry { group: "Main".into(), name: "World 2".into(), address: "10.0.0.2:7778".into(), note: "quiet".into() }],
-            chars: vec![CharEntry { name: "Austin".into(), class: 2, level: 14, weapon: 18, gold: 4000, mode: 3 }],
+            chars: vec![CharEntry { name: "Austin".into(), class: 2, level: 14, weapon: 18, gold: 4000, mode: 3, gear: [18, 7, 0, 99] }],
             slots: SLOTS as u8,
             fallen: vec![FallenEntry { class: 1, level: 20, prestige: 3, elixirs: 12, kills: 4321, when: 1_797_000_000, place: "Realm 1".into() }],
         };

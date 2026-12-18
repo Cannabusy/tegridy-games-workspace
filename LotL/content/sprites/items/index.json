@@ -771,6 +771,14 @@
   "def/leather-alchemist-garb": 763,
   "def/spellbook-celestial-collapse": 764,
   "def/pistol-paradox": 765,
-  "def/pistol-frontier-justice": 766
+  "def/pistol-frontier-justice": 766,
+  "Ring/HP": 767,
+  "Ring/MP": 768,
+  "Ring/ATT": 769,
+  "Ring/DEF": 770,
+  "Ring/SPD": 771,
+  "Ring/DEX": 772,
+  "Ring/VIT": 773,
+  "Ring/WIS": 774
  }
 }

@@ -228,9 +228,10 @@ fn footer_action(c: &mut Canvas, art: &Art, ev: &Events, x: i32, fy: i32, w: i32
     crate::ui::button_why(c, small, ev, x + w - crate::ui::PAD - ACTION_W, fy, ACTION_W, ACTION_H, label, why)
 }
 
-/// "Requires" and the requirement grid across the content width. Returns the height.
-fn requires(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, needs: &[Need]) -> i32 {
-    c.text(&art.small, x, y, "Requires", MUTE);
+/// "Requires" and the requirement grid, centred and sitting just above the footer rule at
+/// `fy` (UX-131, Austin 2026-12-18: requirements compact and centred at the bottom, the
+/// description taking the room above). Returns the block's top.
+fn requires(c: &mut Canvas, art: &Art, ev: &Events, x: i32, fy: i32, w: i32, needs: &[Need]) -> i32 {
     // Headless `--fixture needsN` (e.g. needs6, needs10): pad the list to N entries (display only) to check how a long
     // requirement list wraps and stays inside the window. No recipe has that many yet.
     let padded;
@@ -249,7 +250,11 @@ fn requires(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, need
         }
         _ => needs,
     };
-    18 + crate::ui::need_grid(c, art, ev, x, y + 18, w, needs)
+    let top = fy - 18 - crate::ui::need_grid_h(&art.small, needs, w) - 18;
+    let t = "Requires";
+    c.text(&art.small, x + (w - art.small.width(t)) / 2, top, t, MUTE);
+    crate::ui::need_grid(c, art, ev, x, top + 18, w, needs, true);
+    top
 }
 
 thread_local! {
@@ -351,15 +356,20 @@ fn upgrade_view(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, top: i
     }
     let to = tier + 1;
     c.text(&art.body, x + crate::ui::PAD, top + 4, &format!("Tier {tier}  >  Tier {to}"), FROST);
-    // What it gives and how long it takes, as label/value rows.
-    for (i, (label, value)) in [("Unlocks", upgrade_gain(st, to).to_string()), ("Time", clock(ws::upgrade_secs(to) as f32))].into_iter().enumerate() {
-        let ry = top + 34 + i as i32 * 20;
-        c.text(small, x + crate::ui::PAD, ry, label, MUTE);
-        c.text(small, x + 100, ry, &crate::ui::clip_text(small, &value, w - 114), SOFT);
-    }
     let (cost, bars) = g.workshop.econ.station(st, to);
     let needs = mat_needs(g, carried(g), cost, bars);
-    requires(c, art, ev, x + crate::ui::PAD, top + 86, w - 2 * crate::ui::PAD, &needs);
+    let rtop = requires(c, art, ev, x + crate::ui::PAD, fy, w - 2 * crate::ui::PAD, &needs);
+    // What it gives and how long it takes, as label/value rows in the same well the item
+    // views use, reaching down to the requirements (UX-131).
+    let (wx, wy, ww) = (x + crate::ui::PAD, top + 34, w - 2 * crate::ui::PAD);
+    let wh = (rtop - 10 - wy).max(56);
+    c.fill(wx, wy, ww, wh, 0x0A1219);
+    c.outline(wx, wy, ww, wh, LINE);
+    for (i, (label, value)) in [("Unlocks", upgrade_gain(st, to).to_string()), ("Time", clock(ws::upgrade_secs(to) as f32))].into_iter().enumerate() {
+        let ry = wy + 10 + i as i32 * 22;
+        c.text(small, wx + 8, ry, label, MUTE);
+        c.text(small, wx + 86, ry, &crate::ui::clip_text(small, &value, ww - 96), SOFT);
+    }
     let other = g.workshop.state.upgrading.filter(|&u| u != st).map(|u| format!("Busy: {} upgrading", ws::NAMES[u as usize]));
     footer_action(c, art, ev, x, fy, w, &format!("Upgrade to tier {to}"), &needs, other.as_deref(), "")
 }
@@ -492,8 +502,10 @@ fn hint(c: &mut Canvas, font: &lw_draw::gfx::Font, x: i32, y: i32, w: i32, text:
     }
 }
 
-/// An item's icon, name and enchantments; returns the y below them.
-fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, h: i32, g: Gear) -> i32 {
+/// An item's icon, name and enchantments, the enchantments in a framed well that reaches
+/// down to `bottom` (UX-131: the description takes the window's spare room), with `note`
+/// (what the job does) as its last line; returns the y below the well.
+fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, bottom: i32, g: Gear, note: &str) -> i32 {
     let Some(it) = item::item(g) else { return y };
     c.fill(x + crate::ui::PAD, y, 46, 46, 0x060B11);
     c.outline(x + crate::ui::PAD, y, 46, 46, if it.mods.rarity > 0 { it.rarity_color() } else { LINE });
@@ -504,17 +516,20 @@ fn show_item(c: &mut Canvas, art: &Art, x: i32, y: i32, w: i32, h: i32, g: Gear)
     c.text(&art.small, x + 70, y + 24, &it.describe(), SOFT);
     // The enchantments, wrapped and kept inside the window: a scroll bar when they need more
     // room than there is above the buttons.
-    let lines: Vec<(String, u32)> = it.enchant_lines().into_iter().enumerate().map(|(i, l)| (l, if i == 0 { it.rarity_color() } else { 0xB8E0FF })).collect();
+    let mut lines: Vec<(String, u32)> = it.enchant_lines().into_iter().enumerate().map(|(i, l)| (l, if i == 0 { it.rarity_color() } else { 0xB8E0FF })).collect();
+    // With none, the well says so (UX-012).
+    if lines.is_empty() {
+        lines.push(("No enchantments yet".to_string(), MUTE));
+    }
+    if !note.is_empty() {
+        lines.push((String::new(), MUTE));
+        lines.push((note.to_string(), MUTE));
+    }
     let ly = y + 52;
-    // The enchantments sit in a framed well; with none, the well says so (UX-012).
+    let h = (bottom - ly).max(40);
     c.fill(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, h, 0x0A1219);
     c.outline(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, h, LINE);
-    if lines.is_empty() {
-        let t = "No enchantments yet";
-        c.text(&art.small, x + crate::ui::PAD + (w - 2 * crate::ui::PAD - art.small.width(t)) / 2, ly + (h - art.small.line) / 2, t, MUTE);
-    } else {
-        crate::textbox::draw(c, &art.small, 0x0A11, x + 22, ly + 6, w - 44, h - 12, 17, &lines);
-    }
+    crate::textbox::draw(c, &art.small, 0x0A11, x + 22, ly + 6, w - 44, h - 12, 17, &lines);
     ly + h
 }
 
@@ -542,9 +557,10 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         hint(c, small, x + crate::ui::PAD, y + 40, w - 2 * crate::ui::PAD, &format!("Wear something in your {} slot to work on it.", item::SLOT_NAMES[slot as usize].to_lowercase()), MUTE);
         return None;
     }
-    // One block: the item, what the job needs under it, the action in the footer (REV-011).
-    let by = show_item(c, art, x, y + 34, w, WELL_H, worn) + 12;
+    // One block: the item and its description well, what the job needs centred under it,
+    // the action in the footer (REV-011, UX-131).
     let it = item::item(worn)?;
+    let (cx, cw) = (x + crate::ui::PAD, w - 2 * crate::ui::PAD);
     if st == FORGE {
         match g.workshop.econ.forge_cost(worn, tier) {
             Ok((to, cost, bars)) => {
@@ -555,18 +571,19 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
                     let code = item::resource(item::RES_CATALYST, 1);
                     needs.push(Need::new(Some(code), item::RESOURCE_NAMES[item::RES_CATALYST as usize], item::id_total(&g.pack, item::base(code)) as u64, cats as u64));
                 }
-                let rh = requires(c, art, ev, x + crate::ui::PAD, by, w - 2 * crate::ui::PAD, &needs);
-                hint(c, small, x + crate::ui::PAD, by + rh + 8, w - 2 * crate::ui::PAD, &format!("{} > {}: +1 enchantment slot, and one enchantment grows a grade.", item::RARITY_NAMES[it.mods.rarity as usize], item::RARITY_NAMES[to as usize]), MUTE);
+                let top = requires(c, art, ev, cx, fy, cw, &needs);
+                let note = format!("{} > {}: +1 enchantment slot, and one enchantment grows a grade.", item::RARITY_NAMES[it.mods.rarity as usize], item::RARITY_NAMES[to as usize]);
+                show_item(c, art, x, y + 34, w, top - 10, worn, &note);
                 footer_action(c, art, ev, x, fy, w, &format!("Raise to {}", item::RARITY_NAMES[to as usize]), &needs, None, "").then_some((ws::OP_FORGE, slot, 0))
             }
             Err(why) => {
-                hint(c, small, x + crate::ui::PAD, by + 6, w - 2 * crate::ui::PAD, why, MUTE);
+                show_item(c, art, x, y + 34, w, fy - 18, worn, why);
                 None
             }
         }
     } else {
         if it.mods.rarity == 0 {
-            hint(c, small, x + crate::ui::PAD, by + 6, w - 2 * crate::ui::PAD, "Common items have no enchantment slots", MUTE);
+            show_item(c, art, x, y + 34, w, fy - 18, worn, "Common items have no enchantment slots");
             return None;
         }
         let fee = ws::enchant_gold(it.tier);
@@ -574,12 +591,16 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         // Two ways to pay: each its requirements side by side, each its own footer button.
         let pay_gold = [Need::gold(gold, fee)];
         let pay_ess = mat_needs(g, have, [0, 0, ess], None);
-        let gw = (w - 2 * crate::ui::PAD - 16) / 2;
-        c.text(small, x + crate::ui::PAD, by, "Pay with gold", MUTE);
-        crate::ui::need_grid(c, art, ev, x + crate::ui::PAD, by + 18, gw, &pay_gold);
-        c.text(small, x + 30 + gw, by, "Or with Essence", MUTE);
-        crate::ui::need_grid(c, art, ev, x + 30 + gw, by + 18, gw, &pay_ess);
-        hint(c, small, x + crate::ui::PAD, by + 18 + crate::ui::need_grid_h(1, gw) + 8, w - 2 * crate::ui::PAD, "Same rarity, new enchantments.", MUTE);
+        // Each way centred in its half, just above the footer (UX-131).
+        let gw = (cw - 16) / 2;
+        let gh = crate::ui::need_grid_h(small, &pay_gold, gw).max(crate::ui::need_grid_h(small, &pay_ess, gw));
+        let top = fy - 18 - gh - 18;
+        for (k, (label, needs)) in [("Pay with gold", &pay_gold[..]), ("Or with Essence", &pay_ess[..])].into_iter().enumerate() {
+            let hx = cx + k as i32 * (gw + 16);
+            c.text(small, hx + (gw - small.width(label)) / 2, top, label, MUTE);
+            crate::ui::need_grid(c, art, ev, hx, top + 18, gw, needs, true);
+        }
+        show_item(c, art, x, y + 34, w, top - 10, worn, "Same rarity, new enchantments.");
         use crate::ui::{ACTION_H, ACTION_W};
         let mut out = None;
         if button(c, small, ev, x + w - crate::ui::PAD - 2 * ACTION_W - 8, fy, ACTION_W, ACTION_H, "Reroll: gold", all_met(&pay_gold)) {
@@ -591,9 +612,6 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         out
     }
 }
-
-/// The height of the framed enchantment well under an item.
-const WELL_H: i32 = 60;
 
 fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
@@ -614,13 +632,12 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     }
     c.text(small, x + 166, ty + 4, &format!("This bench makes up to tier {cap}"), MUTE);
     let made = ws::bench_item(g.class, g.workshop.bench_slot, g.workshop.bench_tier)?;
-    let by = show_item(c, art, x, y + 70, w, WELL_H, made) + 12;
     let (cost, ingots) = g.workshop.econ.bench(g.workshop.bench_tier);
     let room = g.pack.contains(&0);
     let mut needs = mat_needs(g, have, cost, ingots);
     needs.push(Need::flag("Pack space", room));
-    let rh = requires(c, art, ev, x + crate::ui::PAD, by, w - 2 * crate::ui::PAD, &needs);
-    let _ = rh;
+    let top = requires(c, art, ev, x + crate::ui::PAD, fy, w - 2 * crate::ui::PAD, &needs);
+    show_item(c, art, x, y + 70, w, top - 10, made, "");
     footer_action(c, art, ev, x, fy, w, "Craft", &needs, None, "").then_some((ws::OP_CRAFT, g.workshop.bench_slot, g.workshop.bench_tier))
 }
 
