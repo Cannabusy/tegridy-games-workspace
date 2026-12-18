@@ -228,7 +228,7 @@ fn footer_action(c: &mut Canvas, art: &Art, ev: &Events, x: i32, fy: i32, w: i32
     let t = crate::ui::clip_text(small, &t, w - 2 * crate::ui::PAD - ACTION_W - 12);
     c.text(small, x + w - crate::ui::PAD - ACTION_W - 12 - small.width(&t), fy + (ACTION_H - small.line) / 2, &t, col);
     let why = (!ok).then_some(t.as_str());
-    crate::ui::button_why(c, small, ev, x + w - crate::ui::PAD - ACTION_W, fy, ACTION_W, ACTION_H, label, why)
+    crate::ui::button_why_primary(c, small, ev, x + w - crate::ui::PAD - ACTION_W, fy, ACTION_W, ACTION_H, label, why)
 }
 
 /// "Requires" and the requirement grid, centred and sitting just above the footer rule at

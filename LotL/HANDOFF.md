@@ -18,6 +18,17 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (UI thread): UI-007 art direction, batch 1 (surfaces, primary action, Market cards)
+
+- Austin's art-direction directive (21:05 UTC) is in docs/ui/ART-DIRECTION-2026-12-18.md and
+  register UI-007. First systemic finding of the baseline gallery: every surface (window, slot,
+  button, tab, tooltip) was the same flat slate, so nothing read as raised, sunk or pressable.
+- New frame art from `tools/make_ui_skin.py`: recessed slots, raised windows and buttons,
+  flat disabled, a primary button pair. `ui::drop_shadow` under windows and tooltips.
+  `ui::button_primary` / `button_why_primary` for each window's main action. Unchosen tabs sit
+  flat. Market: empty slots are wells, offers are raised cards with a state stripe.
+- `tools/ui-gallery.sh` shoots the standard screen set. No wire, save or gameplay change.
+
 ## 2026-12-18 (UI thread, round 3): auras, key icons, station spacing (UX-140..142)
 
 - Austin: a huge circle followed a player bot and hid shots and enemies. Auras riding on a
