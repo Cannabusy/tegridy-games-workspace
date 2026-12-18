@@ -34,6 +34,42 @@ Keep adding a dated section here for each round of work, and update the matching
   Test `deferred_drawing_asks_instead_of_building`. No protocol, save or server change.
   Details: docs/performance-low-end-2026-12-18.md (PERF-002).
 
+## 2026-12-18 (UI thread): UI-007 art direction, batch 1 (surfaces, primary action, Market cards)
+
+- Austin's art-direction directive (21:05 UTC) is in docs/ui/ART-DIRECTION-2026-12-18.md and
+  register UI-007. First systemic finding of the baseline gallery: every surface (window, slot,
+  button, tab, tooltip) was the same flat slate, so nothing read as raised, sunk or pressable.
+- New frame art from `tools/make_ui_skin.py`: recessed slots, raised windows and buttons,
+  flat disabled, a primary button pair. `ui::drop_shadow` under windows and tooltips.
+  `ui::button_primary` / `button_why_primary` for each window's main action. Unchosen tabs sit
+  flat. Market: empty slots are wells, offers are raised cards with a state stripe.
+- `tools/ui-gallery.sh` shoots the standard screen set. No wire, save or gameplay change.
+
+## 2026-12-18 (UI thread, round 3): auras, key icons, station spacing (UX-140..142)
+
+- Austin: a huge circle followed a player bot and hid shots and enemies. Auras riding on a
+  player (FOLLOW devices with no body) now draw a 1.6-tile see-through emblem at the feet
+  (`render::AURA_TILES`); upright rider art only shrinks; the pulse disc and ring are gone.
+  What the aura reaches and does is unchanged (draw only).
+- Keys show their dungeon's tier by danger: copper 1-6, silver 7-12, gold 13-16, glowing gold
+  17+ (`assets.rs`; new atlas cell `Key/3` built by `tools/make_key_glow.py`). The Abyss,
+  overgrown and event dungeons have no keys already (`DungeonDef::keyed`).
+- Station row buttons sit 12 px in from the row edge (`workshop::ROW_IN`), every station.
+- No wire or save change. Shots: project files previews/ui-playtest-1218c/. Not deployed.
+
+## 2026-12-18 (economy thread): day-zero economy baseline started (ECON-BASE)
+
+Austin 20:56 and 20:58 UTC (word for word in
+[docs/day-zero-economy-directive-2026-12-18.md](docs/day-zero-economy-directive-2026-12-18.md)):
+his first realm + Abyss run listed 12 ordinary pieces at 129.45M of guide value; rebuild the
+whole default economy from day zero. This first commit only adds the telemetry tool:
+
+- `tools/session-report.sh` + `.github/workflows/lotl-session-report.yml` (dispatch with
+  `since`/`until`): read-only, aggregates only, follows the staff accounts in admins.txt through
+  items.log (gear made in their bags, picked up, listed) and prints economy.tsv by mode per
+  10 minutes, currency.tsv mints/burns and staff Market fills as totals. No names, ids or rows
+  (public repo). Shares the ops report's concurrency group.
+
 ## 2026-12-18 (gameplay thread): hideout reward chest (MON-007, protocol 142)
 
 Austin 14:34 UTC: rewards from the battle pass, missions, the daily calendar and so on should

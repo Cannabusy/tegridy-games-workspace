@@ -241,8 +241,8 @@ fn paint_icon(it: Item, n: usize, content: &Content) -> Sprite {
 }
 
 /// The key an item's picture has in `sprites/items/index.json`: "<Kind>/<tier>" (its kind
-/// name: "Iron Sword" -> "Sword/1", "Riot Shield/2"), "Ring/<stat>" ("Ring/HP"), "Key/<grade>" (a plainer
-/// key for an easier dungeon), "scroll" or "pouch". Keys not in the index fall back to the
+/// name: "Iron Sword" -> "Sword/1", "Riot Shield/2"), "Ring/<stat>" ("Ring/HP"), "Key/<grade>" (copper, silver, gold or glowing
+/// gold by the dungeon's danger), "scroll" or "pouch". Keys not in the index fall back to the
 /// painted icon, so new items show something until they get art.
 pub fn icon_key(it: &Item, content: &Content) -> String {
     match it.slot {
@@ -252,11 +252,15 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
         item::RING => format!("Ring/{}", it.tier),
         // Untiered: "<Kind>/UT/<n>" if it has art of its own, else its family's "<Kind>/UT".
         _ if it.untiered() => format!("{}/UT", it.kind_name()),
+        // By the dungeon's danger (Austin 2026-12-18): copper for low, silver for the middle,
+        // gold for high, and the gold key with a glow (`tools/make_key_glow.py`) for the
+        // endgame ones. The Abyss and world event dungeons have no keys (`DungeonDef::keyed`).
         item::KEY => {
-            let grade = match content.dungeon(it.kind).tier {
-                0..=2 => 0,
-                3..=4 => 1,
-                _ => 2,
+            let grade = match content.dungeon(it.kind).danger {
+                0..=6 => 0,
+                7..=12 => 1,
+                13..=16 => 2,
+                _ => 3,
             };
             format!("Key/{grade}")
         }

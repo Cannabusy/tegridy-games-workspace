@@ -1,0 +1,78 @@
+# Staff play-session report from the private test server (ECON-BASE-01, Austin 2026-12-18).
+#
+# Read-only: opens one SSH connection, runs LotL/tools/session-report.sh on the VPS and prints its
+# AGGREGATE output: what the staff accounts (admins.txt) got in a time window (gear by design key,
+# picked up, listed), the world's kills/clears/drops by mode per 10 minutes, gold minted and burned
+# by reason, and staff Market fills as totals. This repository is PUBLIC and its Actions logs are
+# readable by anyone: the script never prints names, IP addresses, item ids or raw log rows, and
+# this workflow uploads NO artifacts. Changes nothing on the server.
+name: LotL session report
+
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: Window start, UTC (anything `date -d` reads, e.g. 2026-12-18T17:00Z)
+        type: string
+        required: true
+      until:
+        description: Window end, UTC (empty = now)
+        type: string
+        default: ''
+
+concurrency:
+  group: lotl-ops-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: LotL/tools/session-report.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Connect to the VPS
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'CFG'
+          Host *
+            ConnectTimeout 15
+            ConnectionAttempts 1
+            ServerAliveInterval 15
+            ServerAliveCountMax 4
+            ControlMaster auto
+            ControlPath ~/.ssh/cm-%C
+            ControlPersist 30m
+          CFG
+          delay=10; up=
+          for i in 1 2 3 4 5 6; do
+            if ssh -o ControlMaster=yes -fN lotl@"$HOST"; then up=1; echo "SSH master up on try $i"; break; fi
+            echo "SSH try $i/6 failed; next try in $delay s"
+            [ "$i" -lt 6 ] && sleep "$delay"
+            delay=$(( delay * 2 > 120 ? 120 : delay * 2 ))
+          done
+          [ -n "$up" ] || { echo "::error::VPS unreachable over SSH from this runner (DEPLOY-008). Re-run the job."; exit 1; }
+
+      - name: Report (aggregates only)
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+        run: |
+          s=$(date -u -d "$SINCE" +%s)
+          u=$(if [ -n "$UNTIL" ]; then date -u -d "$UNTIL" +%s; else date -u +%s; fi)
+          ssh lotl@"$HOST" "bash -s -- $s $u" < LotL/tools/session-report.sh > report.txt
+          cat report.txt
+          { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -516,7 +516,7 @@ impl Windows {
                 c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 28, "Done", HAZE);
             } else if m.ready() {
                 let room = jn::chest_room(&j.chest, &jn::mission_reward(m, j.band));
-                if crate::ui::button_why(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", if !here { Some(AT_WAYFINDER) } else if !room { Some(CHEST_FULL) } else { None }) {
+                if crate::ui::button_why_primary(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", if !here { Some(AT_WAYFINDER) } else if !room { Some(CHEST_FULL) } else { None }) {
                     out.push((jn::OP_CLAIM, k as u8, 0));
                 }
             } else {
@@ -541,7 +541,7 @@ impl Windows {
         rewards(c, &jn::BONUS, x + 26 + small.width(&swaps).max(small.width("All three")) + 18, ly + 11, j.bonus);
         if j.bonus {
             c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 16, "Done", HAZE);
-        } else if crate::ui::button_why(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else if !jn::chest_room(&j.chest, &jn::BONUS) { Some(CHEST_FULL) } else { None }) {
+        } else if crate::ui::button_why_primary(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else if !jn::chest_room(&j.chest, &jn::BONUS) { Some(CHEST_FULL) } else { None }) {
             out.push((jn::OP_BONUS, 0, 0));
         }
         if let Some(t) = tip {
@@ -646,7 +646,7 @@ impl Windows {
                     c.text(small, tx + 16, ry + (rh - small.line) / 2, "Claimed", HAZE);
                 } else if claimable {
                     let why = (!jn::chest_room(&j.chest, &r)).then_some(CHEST_FULL);
-                    if crate::ui::button_why(c, small, ev, bx + (sw - ROW_W) / 2, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", why) {
+                    if crate::ui::button_why_primary(c, small, ev, bx + (sw - ROW_W) / 2, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", why) {
                         out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                     }
                 } else {

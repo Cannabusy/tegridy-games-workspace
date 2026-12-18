@@ -39,7 +39,7 @@ pub const PAD: i32 = 14;
 pub const SP_L: i32 = 24;
 pub const SP_XL: i32 = 48;
 /// The window panel's fill colour (contrast was measured against it).
-pub const WINDOW_FILL: u32 = 0x181C23;
+pub const WINDOW_FILL: u32 = 0x181E26;
 /// Reward and highlight gold (prestige, pass tiers). Never used as a ring round windows.
 pub const REWARD: u32 = 0xFFD36A;
 /// Premium pass marks.
@@ -159,15 +159,34 @@ fn focus_ring(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
 
 /// A button. Returns true on the frame it is clicked (or pressed from the keyboard).
 pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
+    button_as(c, font, ev, x, y, w, h, label, enabled, false)
+}
+
+/// A window's main action (UI-007): one per window, in the footer, right-most. Same sizes and
+/// states as `button`, in the accent's deep tone so the likely next step stands out.
+#[allow(clippy::too_many_arguments)]
+pub fn button_primary(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
+    button_as(c, font, ev, x, y, w, h, label, enabled, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn button_as(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool, primary: bool) -> bool {
     let focused = focus_take(enabled);
     let hot = enabled && (inside(ev, x, y, w, h) || focused);
-    skin::get().frame(c, if !enabled { Frame::ButtonOff } else if hot { Frame::ButtonHot } else { Frame::Button }, x, y, w, h);
+    let f = match (enabled, hot, primary) {
+        (false, _, _) => Frame::ButtonOff,
+        (true, true, true) => Frame::ButtonPrimaryHot,
+        (true, false, true) => Frame::ButtonPrimary,
+        (true, true, false) => Frame::ButtonHot,
+        (true, false, false) => Frame::Button,
+    };
+    skin::get().frame(c, f, x, y, w, h);
     // Pressed (held down on it): a darker face and the label a pixel lower (checklist 4.1).
     let down = hot && ev.lmb;
     if down {
         c.shade(x + 1, y + 1, w - 2, h - 2, 0x000000, 70);
     }
-    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 + down as i32, label, if !enabled { DIM } else if hot { FROST } else { SOFT });
+    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 + down as i32, label, if !enabled { DIM } else if hot || primary { FROST } else { SOFT });
     if focused {
         focus_ring(c, x, y, w, h);
     }
@@ -186,6 +205,15 @@ pub fn button_why(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i
         HOVER_WHY.with(|t| *t.borrow_mut() = Some((ev.mouse.0 + 14, ev.mouse.1 + 16, r.to_string())));
     }
     button(c, font, ev, x, y, w, h, label, why.is_none())
+}
+
+/// `button_why` for a window's main action (`button_primary` look).
+#[allow(clippy::too_many_arguments)]
+pub fn button_why_primary(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, why: Option<&str>) -> bool {
+    if let Some(r) = why.filter(|r| !r.is_empty() && inside(ev, x, y, w, h)) {
+        HOVER_WHY.with(|t| *t.borrow_mut() = Some((ev.mouse.0 + 14, ev.mouse.1 + 16, r.to_string())));
+    }
+    button_primary(c, font, ev, x, y, w, h, label, why.is_none())
 }
 
 thread_local! {
@@ -207,7 +235,9 @@ pub fn draw_why(c: &mut Canvas, art: &Art) {
 pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, on: bool, enabled: bool) -> bool {
     let focused = focus_take(enabled);
     let hot = enabled && (inside(ev, x, y, w, h) || focused);
-    let f = if !enabled { Frame::ButtonOff } else if on || hot { Frame::ButtonHot } else { Frame::Button };
+    // Chosen: lit and raised; others sit flat in the bar until hovered (UI-007), so the
+    // chosen one reads at a glance without an underline.
+    let f = if on { Frame::ButtonHot } else if hot { Frame::Button } else { Frame::ButtonOff };
     skin::get().frame(c, f, x, y, w, h);
     let down = hot && ev.lmb;
     if down {
@@ -314,12 +344,23 @@ pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h:
     // rounded corners, and no square shadow or accent strip round it (Austin 2026-12-16: they
     // made the rounded windows look like a prototype).
     let _ = accent;
+    drop_shadow(c, x, y, w, h);
     c.fill(x + 8, y + 3, w - 16, h - 6, WINDOW_FILL);
     c.fill(x + 3, y + 8, w - 6, h - 16, WINDOW_FILL);
     skin::panel(c, x, y, w, h);
     c.text(&art.body, x + PAD, y + 10, &clip_text(&art.body, title, w - 120), FROST);
     c.fill(x + 10, y + TITLE_H - 4, w - 20, 1, LINE);
     close_button(c, ev, x + w - 34, y + 9)
+}
+
+/// A soft shadow under a raised surface (UI-007 surface hierarchy): it lifts a window or a
+/// tooltip off the world without an outline or glow. Four see-through steps down and right.
+pub fn drop_shadow(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
+    for (i, a) in [110u32, 70, 40, 18].into_iter().enumerate() {
+        let i = i as i32;
+        c.shade(x + 4 + i, y + h + i, w - 4, 1, 0x000000, a);
+        c.shade(x + w + i, y + 4 + i, 1, h - 4 + i, 0x000000, a);
+    }
 }
 
 /// A right-aligned note on a window's title bar (a balance, "3 / 20"), left of the close button.
@@ -362,6 +403,7 @@ pub fn lines_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, lines: &[(String, u3
     let th = rows.len() as i32 * font.line + SP_M;
     let x = x.min(c.w as i32 - tw - SP_XS).max(SP_XS);
     let y = y.min(c.h as i32 - th - SP_XS).max(SP_XS);
+    drop_shadow(c, x, y, tw, th);
     skin::boxed(c, x, y, tw, th);
     for (k, (l, col, i)) in rows.iter().enumerate() {
         c.text(font, x + SP_M + i, y + SP_XS + k as i32 * font.line, l, *col);
@@ -2472,6 +2514,7 @@ pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     // always inside the window.
     let tx = if mouse.0 - tw - 14 >= 4 { mouse.0 - tw - 14 } else { (mouse.0 + 18).min(w - tw - 4) }.max(4);
     let ty = (mouse.1 - 20).clamp(4, (h - th - 4).max(4));
+    drop_shadow(c, tx, ty, tw, th);
     skin::boxed(c, tx, ty, tw, th);
     if let Some(col) = t.band {
         c.fill(tx + 5, ty + 3, tw - 10, 2, col);

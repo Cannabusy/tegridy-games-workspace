@@ -678,11 +678,11 @@ impl Front {
         };
         match busy {
             Some(t) => {
-                skin::get().frame(c, skin::Frame::Button, x, y, w, h);
+                skin::get().frame(c, skin::Frame::ButtonPrimary, x, y, w, h);
                 c.text(&art.body, x + (w - art.body.width(t)) / 2, y + (h - art.body.line) / 2, t, RESIN);
                 false
             }
-            None => button(c, &art.body, ev, x, y, w, h, label, ready),
+            None => crate::ui::button_primary(c, &art.body, ev, x, y, w, h, label, ready),
         }
     }
 

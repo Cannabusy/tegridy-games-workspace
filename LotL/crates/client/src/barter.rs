@@ -299,7 +299,7 @@ impl Barter {
         c.text(small, x + (w - small.width(&line)) / 2, sy + 2, &line, col);
         let ready = wait <= 0.0 && !st.mine.accepted;
         let label = if wait > 0.0 && !st.mine.accepted { format!("Accept ({:.0})", wait.ceil()) } else { "Accept".to_string() };
-        if crate::ui::button_why(c, small, ev, x + w - 16 - ACTION_W, by, ACTION_W, ACTION_H, &label, (!ready).then_some(if st.mine.accepted { "You have accepted" } else { "Wait a moment: the offer just changed" })) {
+        if crate::ui::button_why_primary(c, small, ev, x + w - 16 - ACTION_W, by, ACTION_W, ACTION_H, &label, (!ready).then_some(if st.mine.accepted { "You have accepted" } else { "Wait a moment: the offer just changed" })) {
             out.push(req(TR_P_ACCEPT, 0, 0, st.offer_rev, 0));
         }
         if button(c, small, ev, x + w - 16 - 2 * ACTION_W - 8, by, ACTION_W, ACTION_H, "Decline", true) {
