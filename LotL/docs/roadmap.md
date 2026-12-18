@@ -66,6 +66,7 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
+- **Playtest UI polish (UI-006, 2026-12-18)**: Austin's client UI items (UX-120..132) built and rendered; waiting for his or the reviewer's UI OK before release.
 - **DR-12 (CD-06, 2026-12-16)**: Druid and Bard measured live against candidates that are off
   by default (`druid_forms_c`, `inspired_dmg`); piercing re-hit bug on big enemies fixed
   (STAB-013); danger 10-20 dungeons measured (dungeon boss loot an hour is about a tenth of
@@ -92,6 +93,8 @@ Stronghold and Renegade Keep get a different map each opening (new styles `stron
 `bastion`; `fort`/`keep` and Convergence unchanged). Clear rates the same or better, clears
 2-16 s longer (world.md). Minibosses loot as ordinary kills (`boss_loot: false`). Waiting on Austin: their own loot tables, forge plans, a portal
 source for Renegade Keep. Part 2 built: Overgrown Crypt and Riftbloom Hollow (miniboss, objective, telegraphs, feat) and the Abyss stages (telegraphs, one mechanic each). Renegade Keep natural portal built (PC-03). Demon Pit fans narrowed on its own minion rows (PC-06, Austin's card): 63% to 68% cleared, still under peers. Austin's 21:10 UTC notes for later: objectives only where they fit and shootable (DUNG-011), boss-by-boss gates (DUNG-012), bigger maze dungeons that push grouping (DUNG-014); scenery thinned now (DUNG-013). Left: human runs.
+
+**Austin's 2026-12-18 playtest list, gameplay part (protocol 138).** Done in this batch: Mage reworked from Stasis to Hex build-and-detonate (CLASS-008, Partial until played), no ore from kills now that veins exist (GATH-010), eggs can be taken out of the basket (PET-008), multi-select scrapping (CRAFT-010), and a chat notice when saved loot bags come back at login (BUG-009). **Next (planned, CRAFT-011):** timers for scrapping, smelting, crafting and the other station jobs, like station upgrades; enchanting stays an instant roll. Possible follow-ups: a Hex detonation VFX, residents mining ore veins (they no longer get ore from kills).
 
 **Older dungeon rewards and Abyss stage rewards (PC-02, PC-04, Austin 2026-12-17 18:00 UTC §2 and §4).** Candidate built behind `--older-dungeon-loot` (off, protocol 137): a forge plan on each of the seven older dungeons' bosses for a piece at home there, an early second home of the Wild Hunt armours at Wolf Den, and one T8 class piece (no Legendary or Divine) from each Abyss stage boss before the throne. Measurements and the combined analysis for the reviewer: [older-dungeon-rewards-2026-12-17.md](older-dungeon-rewards-2026-12-17.md). Reviewed and switched on by the reviewer (REV-087) with the doc's section 9 defaults; Austin may still change them.
 

@@ -38,11 +38,16 @@ fn world_hash() -> u64 {
 /// changes what residents fight and find on purpose. With those five dungeons' content and
 /// `dens.rs` put back and everything else of this change kept, the hash is still
 /// 0x4233_f993_4f4f_c617 (checked), so nothing else moved. Re-pinned for protocol 138
-/// (DUNG-015, 2026-12-18): every dungeon map is bigger, its hall gated until its objectives
+/// (2026-12-18, Austin's playtest list): kills drop no ore (GATH-010) and the Mage builds and
+/// detonates Hex (CLASS-008), which changes what residents find and how Mage residents fight on
+/// purpose. With the old ore column and the old Mage orb put back (and Hex building off), the
+/// hash is 0xb082_eb1f_1aae_1481 again (checked), so nothing else moved. Re-pinned for protocol
+/// 140 (DUNG-015, 2026-12-18): every dungeon map is bigger, its hall gated until its objectives
 /// are done and objectives kept out of the hall, which changes where and when residents fight
-/// on purpose (realm and Pocket Dim ground print the same before and after). Before:
-/// 0xb082_eb1f_1aae_1481.
-const LIVE_HASH: u64 = 0xbddf_fb25_92b9_ac34;
+/// on purpose (realm and Pocket Dim ground print the same before and after; on its own over
+/// 0xb082_eb1f_1aae_1481 this change hashed 0xbddf_fb25_92b9_ac34; merged with the Hex and ore
+/// change it hashes this). Before: 0x01b6_db46_529d_2b21.
+const LIVE_HASH: u64 = 0x2663_6350_c7e6_b81e;
 
 #[test]
 fn switches_off_are_the_live_game() {
@@ -856,9 +861,10 @@ fn client_costs_match_the_world_for_every_switch() {
     }
 }
 
-/// `--kill-ore-candidate`: the same matured world mints far less Iron Ore from kills.
+/// GATH-010 (Austin 2026-12-18): kills drop no ore, with or without `--kill-ore-candidate`
+/// (now moot); essence still drops. Mining is the only ore source.
 #[test]
-fn kill_ore_candidate_cuts_kill_ore() {
+fn kills_drop_no_ore() {
     use lw_kernel::progression::{EconConfig, KILL_ORE_PCT};
     let run = |cfg: EconConfig| {
         let mut h = Harness::new(WorldConfig::for_seats(48, 60), pack(), 0);
@@ -871,11 +877,11 @@ fn kill_ore_candidate_cuts_kill_ore() {
         (h.world.ledger.minted[ORE] - o0, h.world.ledger.minted[ESSENCE] - e0)
     };
     let (live_ore, live_ess) = run(EconConfig::LIVE);
-    let (cand_ore, cand_ess) = run(EconConfig { kill_ore_pct: Some(KILL_ORE_PCT), ..EconConfig::LIVE });
-    println!("ore live {live_ore} candidate {cand_ore}; essence live {live_ess} candidate {cand_ess}");
-    assert!(live_ore > 100, "the world kills enough to measure: {live_ore}");
-    assert!(cand_ore * 100 < live_ore * (KILL_ORE_PCT as u64 + 15), "ore {cand_ore} vs live {live_ore}");
-    assert!(cand_ess * 2 > live_ess, "essence untouched");
+    let (cand_ore, _) = run(EconConfig { kill_ore_pct: Some(KILL_ORE_PCT), ..EconConfig::LIVE });
+    println!("ore live {live_ore} candidate {cand_ore}; essence live {live_ess}");
+    assert!(live_ess > 50, "the world kills enough to measure: {live_ess} essence");
+    assert_eq!((live_ore, cand_ore), (0, 0), "no ore from kills");
+    assert!(lw_kernel::loot::MATERIALS.iter().all(|m| m.1 == 0));
 }
 
 /// ECON-002: the shipped guide prices by tier and rarity, against what the forge route costs

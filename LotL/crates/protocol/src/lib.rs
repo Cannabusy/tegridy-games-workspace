@@ -48,9 +48,15 @@ pub use trade::*;
 /// Protocol 137 (PC-02, PC-04; `--older-dungeon-loot`, off): seven forge plans appended
 /// (`item::PLANS` 35, blueprint rows 28-34, marked `"candidate"`), dungeon rows `"older_loot"`,
 /// and craft bit 7 (`S_WORKSHOP`), which tells the client to list the candidate's blueprints.
-/// Protocol 138 (DUNG-015): generated dungeon maps 52 tiles square with halls a third bigger
-/// each way and a gate into each hall; `S_PORTALS` carries which halls stand shut.
-pub const PROTOCOL: u8 = 138;
+/// Protocol 138 (CLASS-008, CRAFT-010, PET-008): a monster's mark carries its Hex in the top
+/// byte (`status::mark_hex`); the Mage's orb detonates Hex (shared class rules); workshop op
+/// `OP_SCRAP_MANY` (11) and pet op `PET_TAKE_EGG` (7).
+/// Protocol 139 (UX-124): the roster carries each character's four worn items (`CharEntry::gear`)
+/// in a trailing block, so character select shows their gear.
+/// Protocol 140 (DUNG-015): generated dungeon maps 52 tiles square with halls a third bigger
+/// each way (Convergence's `keep-classic` keeps its old hall) and a gate into each hall;
+/// `S_PORTALS` carries which halls stand shut.
+pub const PROTOCOL: u8 = 140;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 
@@ -127,7 +133,7 @@ pub const BAG_BYTES: usize = 8 + 8 * 8;
 /// realm's state (`REALM_BYTES` in all, `REALM_STATE` each): flags (1 up, 2 shut),
 /// population, elites slain, elites that collapse it, seconds until it collapses (0: not
 /// collapsing), and the gates of its Abyss standing open (a bit each); then (since protocol
-/// 138) the dungeon halls whose gate stands shut: a byte count, then a bit per instance slot
+/// 140) the dungeon halls whose gate stands shut: a byte count, then a bit per instance slot
 /// (bit `k % 8` of byte `k / 8`); then which lairs have their boss alive, a bit per camp of the
 /// welcome's list (bit `k % 8` of byte `k / 8`).
 pub const S_PORTALS: u8 = 5;

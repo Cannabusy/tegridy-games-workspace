@@ -209,3 +209,35 @@ fn eggs_are_loot_items_that_go_in_the_basket_when_used() {
     let b = w.pet_book(id).unwrap();
     assert_eq!(b.eggs.iter().map(|e| e.rarity).collect::<Vec<_>>(), vec![3]);
 }
+
+/// Austin 2026-12-18: an egg can be taken back out of the basket into the pack (to sell it,
+/// trade it, or make room), at the incubator, and only with a free pack slot.
+#[test]
+fn an_egg_can_be_taken_out_of_the_basket() {
+    let (mut w, id) = world();
+    give(&mut w, id, 1_000_000 - START_GOLD);
+    w.chars[id as usize].pos = pet::incubator(&w.terrain);
+    w.chars[id as usize].pack = [0; lw_kernel::item::PACK_SLOTS];
+    w.command(id, Command::Pet { op: PET_BUY, arg: 1 });
+    w.step();
+    assert_eq!(w.pet_book(id).unwrap().eggs.len(), 1);
+    // A full pack: refused, the egg stays.
+    w.chars[id as usize].pack = [lw_kernel::item::egg_item(0); lw_kernel::item::PACK_SLOTS];
+    w.command(id, Command::Pet { op: PET_TAKE_EGG, arg: 0 });
+    w.step();
+    assert_eq!(w.pet_book(id).unwrap().eggs.len(), 1, "no room, no move");
+    w.chars[id as usize].pack = [0; lw_kernel::item::PACK_SLOTS];
+    // Away from the incubator: nothing.
+    let home = w.chars[id as usize].pos;
+    w.chars[id as usize].pos = V2::new(home.x + tiles(40), home.y);
+    w.command(id, Command::Pet { op: PET_TAKE_EGG, arg: 0 });
+    w.step();
+    assert_eq!(w.pet_book(id).unwrap().eggs.len(), 1);
+    w.chars[id as usize].pos = home;
+    w.command(id, Command::Pet { op: PET_TAKE_EGG, arg: 0 });
+    w.step();
+    assert!(w.pet_book(id).unwrap().eggs.is_empty());
+    let g = w.chars[id as usize].pack[0];
+    assert_eq!(lw_kernel::world::pet_econ::egg_item_rarity(g), Some(1), "an Uncommon egg item in the pack");
+    w.pet_audit().expect("every egg still counted once");
+}

@@ -217,7 +217,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   5 columns, the map 248 tiles wider (7,288). The count matters: a matured 200-seat world keeps
   263 of its 270 ordinary slots open, each a portal somewhere, on main and on this change
   alike. There is no `grow` op: growing is painting.
-- **Gated boss halls** (DUNG-015, protocol 138, 2026-12-18; Austin: the Frozen Hearth sat in
+- **Gated boss halls** (DUNG-015, protocol 140, 2026-12-18; Austin: the Frozen Hearth sat in
   Rimefather's tiny boss room, boss rooms must be big enough to dodge, and the boss room must be
   walled off until its objectives are done, or the boss attacks before it can be hurt). Every
   style is still drawn in its old 40-tile plan, laid on a 52-tile map by `dens::tf`: the hall
@@ -229,7 +229,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   from the boss): cave 673, den 609, warren 558, pit 400, keep/bastion 988, fort 1023,
   stronghold 1015 (the old cave's boss chamber was about 145, the warren hall about 300).
   `BOSS_HALL_HALF` is 23 (`DUNGEON_ROOM_HALF` 23.5 tiles); the Abyss keeps 16.5
-  (`config::ABYSS_ROOM_HALF`, `config::room_half`). Rimefather's Hall (the only `cave`
+  (`config::ABYSS_ROOM_HALF`, `config::room_half`). Convergence uses `keep-classic` (style
+  8: the keep with its hall at the old size, moved down to the same gate), because Austin keeps
+  its difficulty (DUNG-002): the bigger hall took its brain-controller clears from 3% to 33% of
+  36 runs; with the old hall 8%. Rimefather's Hall (the only `cave`
   dungeon) now gets `dens::cave`: three winding chambers and a great frozen chamber with ice
   columns. `World::open_pocket` shuts the gate when the dungeon has an objective
   (`set_hall`), places objectives and minibosses only at homes before the gate

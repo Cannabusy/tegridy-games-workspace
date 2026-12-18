@@ -936,6 +936,10 @@ pub struct Monster {
     pub stun_until: u32,
     /// Stasis cannot land again before this tick (it lasts, then the monster is immune a while).
     pub stasis_free: u32,
+    /// Hex a Mage's weapon built on it (`class::HEX_*`), as of tick `hex_at`; read it with
+    /// `Monster::hex` (it fades on its own after a while).
+    pub hex: u8,
+    pub hex_at: u32,
     /// Status effects, ticks left of each (`status::*`): what players' hits put on it.
     pub status: status::Statuses,
     /// What it loses each second while Bleeding or Poisoned (`status::MONSTER_DOT`), and whose
@@ -1039,8 +1043,16 @@ pub const V_HEAL: u8 = 4;
 pub const V_WEAPON: u8 = 8;
 /// One jump of a chaining shot: it never strikes what the chain already struck.
 pub const V_CHAIN: u8 = 0x20;
+/// A Mage's orb: each enemy struck detonates its Hex (`class::HEX_*`). Kernel only.
+pub const V_HEX: u8 = 0x80;
 
 impl Monster {
+    /// The Hex it carries at `tick` (`class::hex_now`).
+    #[inline]
+    pub fn hex(&self, tick: u32) -> u8 {
+        if self.hex == 0 { 0 } else { crate::class::hex_now(self.hex, tick.wrapping_sub(self.hex_at)) }
+    }
+
     /// Whether bullet `bit` of the piercing volley `key` has struck it.
     #[inline]
     pub fn struck(&self, key: u32, bit: u64) -> bool {
@@ -1061,7 +1073,7 @@ impl Monster {
 
     /// A monster at full health at `home`.
     pub fn new(camp: u32, pocket: u8, kind: u16, tier: u8, home: V2, content: &Content) -> Monster {
-        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, chain: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, hurt_at: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind, struck_by: [0; MON_PIERCE_MEMORY], struck_bits: [0; MON_PIERCE_MEMORY] };
+        let mut m = Monster { camp, pocket, kind, phase: 0, clock: 0, tier, danger: tier, home, pos: home, hp: 0, target: NONE, fire_cd: 0, volleys: 0, respawn_at: 0, stun_until: 0, stasis_free: 0, hex: 0, hex_at: 0, status: [0; status::COUNT], dot: 0, dot_by: NONE, leeched: 0, infect: 0, chain: 0, way: home, way_on: false, stuck: false, sees: true, hp_pct: 100, calm: 0, hurt_at: 0, fight: 0, staged: 0, shield: 0, shield_until: 0, master: NONE, stagger: 0, stagger_from: 0, stagger_rest: 0, forms: 0, first_kind: kind, struck_by: [0; MON_PIERCE_MEMORY], struck_bits: [0; MON_PIERCE_MEMORY] };
         m.hp = m.max_hp(content);
         m
     }
@@ -1367,6 +1379,10 @@ pub struct World {
     /// The last bank/shop/Market refusal per character: why (`town::REFUSE_*`) and a count
     /// that changes with each, so the same reason twice still reaches the client (REV-016).
     pub trade_refused: Vec<(u8, u8)>,
+    /// Characters whose saved loot bags were just put down at their feet (`place_waiting_bags`),
+    /// and how many: the server tells them where those bags came from (Austin 2026-12-18 saw
+    /// bags in Pocket Dim at login and could not tell why).
+    pub bags_returned: Vec<(u32, u8)>,
     pub ledger: Ledger,
     pub chronicle: Vec<ChronicleEntry>,
     /// Each character's eggs and pets, by character id (shorter when the last have none).
@@ -1457,6 +1473,10 @@ pub struct World {
     pub(crate) dot_gen: u8,
     /// The contagion chain whose device is giving Poisoned right now (0: none).
     pub(crate) dot_chain: u32,
+    /// Monsters whose Hex an orb detonated this tick, and how much (`hex_detonate`): every
+    /// spark of the burst that lands this tick counts the same Hex; it is spent, and its
+    /// Curse or Petrify given, once the tick's bullets are done (`hex_flush`).
+    hex_spent: Vec<(u32, u8)>,
     /// Live contagion chains (`set::Proc::spreads`), by id: each started by one kill and
     /// bounded by its proc's limits. Dropped `CHAIN_IDLE` after their last infection.
     pub chains: std::collections::BTreeMap<u32, devices::Chain>,
@@ -1831,6 +1851,7 @@ impl World {
             away_since: Vec::new(),
             watching: Vec::new(),
             trade_refused: Vec::new(),
+            bags_returned: Vec::new(),
             ledger: Ledger::default(),
             chronicle: Vec::new(),
             pets: Vec::new(),
@@ -1874,6 +1895,7 @@ impl World {
             dot_from: (0, NONE),
             dot_gen: 0,
             dot_chain: 0,
+            hex_spent: Vec::new(),
             chains: std::collections::BTreeMap::new(),
             chain_next: 0,
             commands: Vec::new(),
@@ -2997,7 +3019,7 @@ impl World {
                         owner: c.id,
                         hostile: false,
                         live: live_mask(a.shots),
-                        flags: V_EVENT | if content.shot(a.shot_in(&content)).pierce { V_PIERCE } else { 0 },
+                        flags: V_EVENT | if content.shot(a.shot_in(&content)).pierce { V_PIERCE } else { 0 } | if a.hex { V_HEX } else { 0 },
                         stun: a.stun,
                         life: content.shot(a.shot_in(&content)).life,
                         far: 0,
@@ -3682,7 +3704,8 @@ impl World {
                         }
                         self.armor_pierce = sd.armor_pierce;
                         self.by_device = v.flags & devices::V_DEVICE != 0;
-                        self.hurt_monster(hit, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
+                        let dmg = self.hex_detonate(hit, &v);
+                        self.hurt_monster(hit, v.owner, dmg, v.stun, v.flags & V_WEAPON != 0);
                         self.by_device = false;
                         self.armor_pierce = false;
                         if v.inflict != u8::MAX {
@@ -3739,6 +3762,7 @@ impl World {
             self.volleys[i].live = live;
             i += 1;
         }
+        self.hex_flush();
         self.stats.volleys = self.volleys.len() as u32;
         crate::prof::mark(10);
 
@@ -4150,7 +4174,8 @@ impl World {
             });
             for &h in hits.iter().filter(|&&h| h != NONE) {
                 self.armor_pierce = sd.armor_pierce;
-                self.hurt_monster(h, v.owner, v.dmg, v.stun, v.flags & V_WEAPON != 0);
+                let dmg = self.hex_detonate(h, v);
+                self.hurt_monster(h, v.owner, dmg, v.stun, v.flags & V_WEAPON != 0);
                 self.armor_pierce = false;
                 if v.inflict != u8::MAX && self.monsters[h as usize].respawn_at == 0 {
                     self.dot_from = (v.dmg, v.owner);
@@ -4200,6 +4225,38 @@ impl World {
         self.new_volleys.push(jump);
     }
 
+    /// A volley striking monster `idx`: its damage. A Mage's orb detonates the monster's Hex:
+    /// every spark of it landing this tick counts the Hex it had when the first one did.
+    fn hex_detonate(&mut self, idx: u32, v: &Volley) -> i32 {
+        if v.flags & V_HEX == 0 {
+            return v.dmg;
+        }
+        let hex = match self.hex_spent.iter().find(|e| e.0 == idx) {
+            Some(e) => e.1,
+            None => {
+                let tick = self.tick;
+                let Some(m) = self.monsters.get(idx as usize).filter(|m| m.respawn_at == 0) else { return v.dmg };
+                let h = m.hex(tick);
+                if h > 0 {
+                    self.hex_spent.push((idx, h));
+                }
+                h
+            }
+        };
+        crate::class::hex_burst_dmg(v.dmg, hex)
+    }
+
+    /// After the tick's bullets: each detonated Hex is spent, and what it leaves is given.
+    fn hex_flush(&mut self) {
+        for (idx, hex) in std::mem::take(&mut self.hex_spent) {
+            let Some(m) = self.monsters.get_mut(idx as usize).filter(|m| m.respawn_at == 0) else { continue };
+            m.hex = 0;
+            for (st, x10) in crate::class::hex_effects(hex) {
+                self.inflict_monster(idx, st, x10);
+            }
+        }
+    }
+
     fn inflict_monster(&mut self, idx: u32, which: u8, secs_x10: u32) {
         self.wake(idx);
         let content = self.content.clone();
@@ -4227,9 +4284,9 @@ impl World {
                 self.dorm.mark_dot(idx as usize);
             }
         }
-        // Whatever holds it outside time shares one resistance window: Stasis, Time Lock and
+        // Whatever holds it still shares one resistance window: Stasis, Time Lock, Petrify and
         // Banish can never be chained to keep an enemy out of the fight.
-        if matches!(which, status::STASIS | status::TIME_LOCKED | status::BANISHED) {
+        if matches!(which, status::STASIS | status::TIME_LOCKED | status::BANISHED | status::PETRIFIED) {
             if tick < m.stasis_free {
                 return;
             }
@@ -4333,6 +4390,12 @@ impl World {
         if status::untouchable(status::mask(&self.monsters[idx as usize].status)) {
             return;
         }
+        // A Mage's weapon hit builds Hex on it (`class::HEX_*`).
+        if weapon && self.chars.get(owner as usize).is_some_and(|c| crate::class::builds_hex(c.class)) {
+            let m = &mut self.monsters[idx as usize];
+            m.hex = m.hex(tick).saturating_add(crate::class::HEX_PER_HIT).min(crate::class::HEX_MAX);
+            m.hex_at = tick;
+        }
         let m = &mut self.monsters[idx as usize];
         let def = content.monster(m.kind);
         let mut taken = status::damage_taken(dmg, if ap { 0 } else { monster_def(m.danger) }, status::mask(&m.status)).max(1);
@@ -4391,6 +4454,7 @@ impl World {
             return;
         }
         let had = status::mask(&m.status);
+        m.hex = 0;
         let (infected, chain) = (m.infect, m.chain);
         (m.infect, m.chain) = (0, 0);
         // In the realm monsters come back. In a dungeon they stay dead until it is opened anew.

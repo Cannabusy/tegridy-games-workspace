@@ -1988,7 +1988,7 @@ mod tests {
         // `bastion`) exist, where 6-7 fell back to the old cave before. With styles 0-4 only, the
         // old and new generators print the same (0x5018_791d_4ecc_b48f, 0xabc2_d69d_78ef_243c),
         // so nothing else moved. Before: 0xe182_3969_e407_0c19 and 0x0498_2079_9428_fd39.
-        // Retaken for protocol 138 (DUNG-015): dungeon maps 52 square with bigger, gated halls,
+        // Retaken for protocol 140 (DUNG-015): dungeon maps 52 square with bigger, gated halls,
         // and the cave a `dens` style. The realms and Pocket Dim alone (their grids, seed 7 at
         // 200) print 0x1387_5949_6297_e058 before and after, so only the dungeon slots moved.
         // Before: 0x17a2_d797_384c_0df5 and 0x536c_47b3_46ed_1e7f.

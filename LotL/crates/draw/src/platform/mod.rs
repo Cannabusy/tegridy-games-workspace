@@ -98,6 +98,15 @@ impl Window {
         }
     }
 
+    /// Maximise the window (the game client starts this way; UX-127). Headless: nothing.
+    pub fn maximize(&mut self) {
+        match self {
+            #[cfg(any(windows, lw_wincheck))]
+            Window::Native(w) => w.maximize(),
+            Window::Headless => {}
+        }
+    }
+
     /// Show a finished frame.
     pub fn present(&mut self, canvas: &Canvas) {
         match self {

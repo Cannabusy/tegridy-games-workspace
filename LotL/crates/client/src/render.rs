@@ -662,9 +662,14 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                 }
                 // Its statuses as small icons (REV-055: the sigil at its feet alone reads as
                 // spell specks at 1x): beside the health bar, or over its head with no bar.
-                if let Some(bits) = g.marks.get(id).filter(|&&b| b != 0).map(|&b| b | EXTRA_MARKS.load(std::sync::atomic::Ordering::Relaxed)) {
+                if let Some(bits) = g.marks.get(id).map(|&b| b & lw_shared::status::MARK_STATUS_BITS).filter(|&b| b != 0).map(|b| b | EXTRA_MARKS.load(std::sync::atomic::Ordering::Relaxed)) {
                     let bw = (reach * 1.6) as i32;
                     status_row(c, art, bits, if barred { (sx + bw / 2 + 4, top + 2) } else { (sx, top - 8) }, !barred);
+                }
+                // The Hex a Mage built on it (protocol 138): a violet meter under its feet,
+                // notched where a detonation starts to Curse; it glows when full (Petrify).
+                if let Some(hex) = g.marks.get(id).map(|&b| lw_shared::status::mark_hex(b)).filter(|&h| h > 0) {
+                    hex_meter(c, sx, sy + mid + (reach * 0.55) as i32, (reach * 1.4).max(0.8 * v.tile) as i32, hex, now);
                 }
                 // Its encounter state, as a ring round it: a shield (blue), untouchable (white),
                 // enraged (red); staggered shows the stun's stars below.
@@ -679,7 +684,7 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     c.ring(sx as f32, (sy + mid) as f32 - reach * 0.5, reach * 1.25 * beat, 2.5, col, 200);
                 }
                 // Its statuses (protocol 122 marks), standing at its feet like your own (FX-006).
-                if let Some(&bits) = g.marks.get(id) {
+                if let Some(bits) = g.marks.get(id).map(|&b| b & lw_shared::status::MARK_STATUS_BITS) {
                     art.props.marks(c, bits, sx, sy + mid + (0.1 * v.tile) as i32, v.tile, now + *id as f64 * 0.37);
                     if bits.count_ones() >= MARKS_WANTED.load(std::sync::atomic::Ordering::Relaxed).max(1) && sx > 40 && sy > 60 && sx < c.w as i32 - crate::ui::SIDEBAR - 40 && sy < c.h as i32 - 60 {
                         ENEMY_MARK_DRAWN.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -1118,6 +1123,17 @@ fn status_row(c: &mut Canvas, art: &Art, bits: u32, at: (i32, i32), centred: boo
     if more > 0 {
         art.tag(c, x + 1 + art.tag.width(&plus) / 2, y + (STATUS_CELL - art.tag.line) / 2, &plus, 0xFFFFFF);
     }
+}
+
+/// A monster's Hex (0-100) as a thin violet bar centred on `cx`.
+fn hex_meter(c: &mut Canvas, cx: i32, y: i32, w: i32, hex: u8, now: f64) {
+    use lw_shared::class::{HEX_CURSE_AT, HEX_MAX, HEX_PETRIFY_AT};
+    let hex = hex.min(HEX_MAX) as i32;
+    let full = hex >= HEX_PETRIFY_AT as i32;
+    c.fill(cx - w / 2 - 1, y - 1, w + 2, 5, 0x05080C);
+    let col = if full { if (now * 6.0).sin() > 0.0 { 0xF0A8FF } else { 0xC070F0 } } else if hex >= HEX_CURSE_AT as i32 { 0xB060E0 } else { 0x7A4AA8 };
+    c.fill(cx - w / 2, y, w * hex / HEX_MAX as i32, 3, col);
+    c.fill(cx - w / 2 + w * HEX_CURSE_AT as i32 / HEX_MAX as i32, y - 1, 1, 5, 0xE8E0F0);
 }
 
 fn health_bar(c: &mut Canvas, cx: i32, y: i32, w: i32, hp31: u8, color: u32) {

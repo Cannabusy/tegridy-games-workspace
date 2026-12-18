@@ -148,8 +148,6 @@ pub struct Trade {
     bank_top: usize,
     bank_drag: Option<usize>,
     bank_down: bool,
-    /// The scroll bar is being dragged (the press began on it, not on an item carried over).
-    bank_scroll: bool,
     bank_click: (usize, f64),
     pub bank_rect: Option<(i32, i32, i32, i32)>,
     /// The bank slot under the mouse, for an item dropped there from the inventory.
@@ -177,6 +175,11 @@ pub struct Trade {
     coin_click: f64,
     coin_drag: bool,
     bank_typing: bool,
+    /// UX-121: the bank's "X" take-out amount being typed (OSRS style: digits, then an
+    /// optional K or M), while Some.
+    coin_x: Option<String>,
+    /// Enter was pressed in the X field; the bank takes the coins out on its next draw.
+    coin_x_enter: bool,
     bank_tab: u8,
     now: f64,
     /// DR-02: Market quotes seen, one per book (the rarity table reads them), the books
@@ -251,8 +254,11 @@ fn fit_k(px: i32) -> f32 {
 }
 
 fn code_icon(art: &Art, code: u64) -> Option<&Sprite> {
+    // An egg as the inventory draws it: the egg item's icon, made to fill an item cell and
+    // centred (the pet sheet's egg is a small sprite anchored at its foot, so in the Shop and
+    // Market it came out tiny and low; Austin 2026-12-18, UX-129).
     if let Some(r) = town::egg_of(code) {
-        return art.pets.egg(lw_shared::pet::egg_look(r, 0), 0);
+        return art.icon(item::egg_item(r));
     }
     // Coins first: a big stack's amount reaches the `STACKABLE` bit (687M showed as a flask).
     if item::coins_of(code).is_some() {
@@ -426,8 +432,9 @@ impl Trade {
             self.ex.confirm = false;
             return true;
         }
-        if self.bank_typing {
+        if self.bank_typing || self.coin_x.is_some() {
             self.bank_typing = false;
+            self.coin_x = None;
             return true;
         }
         match self.open.take() {
@@ -442,14 +449,42 @@ impl Trade {
 
     /// The bank's search box has the keyboard.
     pub fn typing(&self) -> bool {
-        self.bank_typing
+        self.bank_typing || self.coin_x.is_some()
     }
 
     /// While the bank's search box has the keyboard, typing goes there and the game sees no
     /// keys (no walking, no hotkeys), as with chat. Enter or Esc lets go.
     pub fn keys(&mut self, ev: &mut Events) {
-        if !self.bank_typing || !self.bank_open() {
+        if !self.bank_open() {
             self.bank_typing = false;
+            self.coin_x = None;
+            return;
+        }
+        if let Some(x) = self.coin_x.as_mut() {
+            for &ch in &ev.text {
+                let ch = ch.to_ascii_uppercase();
+                let has_unit = x.ends_with('K') || x.ends_with('M');
+                if ch.is_ascii_digit() && !has_unit && x.len() < 10 {
+                    x.push(ch);
+                } else if (ch == 'K' || ch == 'M') && !has_unit && !x.is_empty() {
+                    x.push(ch);
+                }
+            }
+            if ev.hit(KEY_BACK) {
+                x.pop();
+            }
+            if ev.hit(KEY_ENTER) {
+                self.coin_x_enter = true;
+            }
+            if ev.hit(KEY_ESC) {
+                self.coin_x = None;
+            }
+            ev.keys = [false; 256];
+            ev.pressed.clear();
+            ev.text.clear();
+            return;
+        }
+        if !self.bank_typing {
             return;
         }
         for &ch in &ev.text {
@@ -777,25 +812,11 @@ impl Trade {
                 }
             }
         }
-        // The scroll bar, when there is more than one screen of rows.
-        if top_max > 0 {
-            let (bx, by, bh) = (x + w - 22, gy, ROWS as i32 * pitch - 6);
-            c.fill(bx, by, 8, bh, 0x0A1016);
-            let thumb = (bh * ROWS as i32 / rows as i32).max(16);
-            let ty = by + (bh - thumb) * self.bank_top as i32 / top_max as i32;
-            c.fill(bx, ty, 8, thumb, if inside(ev, bx - 4, by, 16, bh) { ACCENT } else { LINE });
-            // Only a press that begins on the bar scrolls: an item carried over it (from the
-            // bank or the inventory, the button already down) leaves it alone.
-            if ev.click && inside(ev, bx - 4, by, 16, bh) && self.bank_drag.is_none() {
-                self.bank_scroll = true;
-            }
-            if !ev.lmb {
-                self.bank_scroll = false;
-            }
-            if self.bank_scroll {
-                self.bank_top = (((ev.mouse.1 - by) * rows as i32 / bh.max(1)) as usize).saturating_sub(ROWS / 2).min(top_max);
-            }
-        }
+        // The scroll bar, when there is more than one screen of rows: wheel or drag (UX-122).
+        // Only a press that begins on the bar scrolls: an item carried over it (from the bank
+        // or the inventory, the button already down) leaves it alone.
+        let (bx, by, bh) = (x + w - 22, gy, ROWS as i32 * pitch - 6);
+        self.bank_top = crate::ui::scroll_bar(c, ev, 0xBA4C, bx, by, 8, bh, self.bank_top as i32, top_max as i32, ROWS as i32, rows as i32, self.bank_drag.is_none()) as usize;
         self.bank_hover = hover;
 
         // Mouse: drag within the bank to rearrange, onto your inventory to take out;
@@ -846,15 +867,40 @@ impl Trade {
         crate::ui::coin_amount(c, &art.small, gx, cy, coin_code);
         c.text(&art.body, gx + s + 12, cy + 6, &format!("{} gold", gold_text(st.bank as u64)), RESIN);
         c.text(&art.small, gx + s + 12, cy + 30, "Take out", MUTE);
-        // Take-out chips: one fixed size, right-aligned.
+        // Take out (UX-121, Austin 2026-12-18): All, or X to type an amount. Fixed chips,
+        // right-aligned; while typing, the field sits left of them and X becomes Take.
         const CHIP: i32 = 52;
-        let mut bx = x + w - PAD;
-        for (label, amount) in [("All", 0u64), ("1M", 1_000_000), ("100K", 100_000), ("10K", 10_000), ("1K", 1_000)].iter() {
-            bx -= CHIP;
-            if crate::ui::button_why(c, &art.small, ev, bx, cy + 14, CHIP, crate::ui::ROW_H, label, (st.bank == 0).then_some("No coins in the bank")) {
-                out.push(TradeReq { op: TR_COINS, code: *amount, ..TradeReq::default() });
+        let empty = (st.bank == 0).then_some("No coins in the bank");
+        let mut bx = x + w - PAD - CHIP;
+        if crate::ui::button_why(c, &art.small, ev, bx, cy + 14, CHIP, crate::ui::ROW_H, "All", empty) {
+            out.push(TradeReq { op: TR_COINS, code: 0, ..TradeReq::default() });
+            self.coin_x = None;
+        }
+        bx -= CHIP + 6;
+        let typed = self.coin_x.as_deref().and_then(parse_amount);
+        let take_now = std::mem::take(&mut self.coin_x_enter);
+        if self.coin_x.is_some() {
+            if crate::ui::button_why(c, &art.small, ev, bx, cy + 14, CHIP, crate::ui::ROW_H, "Take", typed.is_none().then_some("Type an amount")) || take_now {
+                if let Some(n) = typed {
+                    out.push(TradeReq { op: TR_COINS, code: n, ..TradeReq::default() });
+                    self.coin_x = None;
+                }
             }
-            bx -= 6;
+            const FW: i32 = 96;
+            let fx = bx - 6 - FW;
+            skin_slot(c, fx, cy + 14, FW, crate::ui::ROW_H, true);
+            let t = self.coin_x.as_deref().unwrap_or("");
+            let ty = cy + 14 + (crate::ui::ROW_H - art.small.line) / 2;
+            c.text(&art.small, fx + 8, ty, t, RESIN);
+            if (self.now * 2.0) as i64 % 2 == 0 {
+                c.fill(fx + 8 + art.small.width(t) + 1, ty, 1, art.small.line, RESIN);
+            }
+            if ev.click && !inside(ev, fx, cy + 14, bx + CHIP - fx, crate::ui::ROW_H) && !inside(ev, x + w - PAD - CHIP, cy + 14, CHIP, crate::ui::ROW_H) {
+                self.coin_x = None;
+            }
+        } else if crate::ui::button_why(c, &art.small, ev, bx, cy + 14, CHIP, crate::ui::ROW_H, "X", empty) {
+            self.coin_x = Some(String::new());
+            self.bank_typing = false;
         }
         if inside(ev, gx, cy, s, s) && st.bank > 0 {
             self.tip = crate::ui::item_tip(g, coin_code);
@@ -902,11 +948,6 @@ impl Trade {
         }
         if let Some(k) = hover.filter(|&k| st.vault[k] != 0 && self.bank_drag.is_none()) {
             self.tip = crate::ui::item_tip(g, st.vault[k]);
-            // Which copy it is (PERSIST-008), as on worn and carried gear.
-            if let (Some(t), Some(&id)) = (self.tip.as_mut(), st.vault_ids.get(k).filter(|&&id| id != 0)) {
-                t.lines.push((crate::ui::TIP_RULE.to_string(), 0));
-                t.lines.push((crate::ui::serial_text(id), crate::ui::MUTE));
-            }
         }
     }
 
@@ -1031,12 +1072,9 @@ impl Trade {
             let t = "Nothing in this category";
             c.text(small, gx + (gw - small.width(t)) / 2, gy + 100, t, MUTE);
         }
-        if top_max > 0 {
-            let (bx, by, bh) = (gx + gw + 6, gy, ROWS as i32 * (CARD.1 + GAP) - GAP);
-            c.fill(bx, by, 4, bh, 0x0A1016);
-            let thumb = (bh * ROWS as i32 / rows as i32).max(16);
-            c.fill(bx, by + (bh - thumb) * self.shop_top as i32 / top_max as i32, 4, thumb, 0x6A7A8E);
-        }
+        // The scroll bar: wheel or drag (UX-122, Austin 2026-12-18: only the wheel worked).
+        let (bx, by, bh) = (gx + gw + 6, gy, ROWS as i32 * (CARD.1 + GAP) - GAP);
+        self.shop_top = crate::ui::scroll_bar(c, ev, 0x5409, bx, by, 6, bh, self.shop_top as i32, top_max as i32, ROWS as i32, rows as i32, true) as usize;
         // The chosen item.
         let (sx, sy, sh) = (x + w - PAD - SIDE, hy, y + h - PAD - hy);
         c.fill(sx, sy, SIDE, sh, 0x0C151F);
@@ -1304,7 +1342,7 @@ impl Trade {
         }
     }
 
-    /// DR-02: a row of rarity chips, each underlined in its rarity's colour. With `all`, the
+    /// DR-02: a row of rarity chips, each with a pip in its rarity's colour. With `all`, the
     /// first chip is "All" (0) and the rarities are 1-5; without, the rarities are 0-4.
     /// Returns the chip clicked.
     #[allow(clippy::too_many_arguments)]
@@ -1322,7 +1360,8 @@ impl Trade {
             if crate::ui::toggle(c, small, ev, cx, y, cw, 26, label, on == i as u8, true) {
                 hit = Some(i as u8);
             }
-            c.fill(cx + 6, y + 26 - 4, cw - 12, 2, col);
+            // The rarity's colour as a small pip at the chip's left (no underline, UX-123).
+            c.fill(cx + 7, y + 10, 6, 6, col);
         }
         hit
     }
@@ -1488,15 +1527,12 @@ impl Trade {
                 let label = item::RARITY_NAMES[k as usize];
                 let col = item::RARITY_COLORS[k as usize];
                 let can = buy || held_of(g, at_rarity(code, k)) > 0;
-                if k == r {
-                    c.fill(cx, top + 28, 78, 24, 0x0B141D);
-                    c.outline(cx, top + 28, 78, 24, col);
-                    c.text(small, cx + (78 - small.width(label)) / 2, top + 28 + (24 - small.line) / 2, label, col);
-                } else if button(c, small, ev, cx, top + 28, 78, 24, label, can) {
+                // The shared toggle with a rarity pip (UX-123: no square outline, no underline).
+                let clicked = crate::ui::toggle(c, small, ev, cx, top + 28, 78, 24, label, k == r, can || k == r);
+                c.fill(cx + 6, top + 28 + 9, 5, 5, col);
+                if clicked && k != r {
                     pick_rarity(self, k, out);
                     return;
-                } else if can {
-                    c.fill(cx + 6, top + 28 + 24 - 4, 66, 2, col);
                 }
             }
         }
@@ -1939,5 +1975,29 @@ pub fn draw_lobby(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, k: u8
             let at = (p.x as f32 / ONE as f32, p.y as f32 / ONE as f32);
             stall(c, art, g, v, at, k as usize - 1, if k == 1 { "Market" } else { "Shop" }, now);
         }
+    }
+}
+
+/// UX-121: an amount typed in the bank's X field: digits, then an optional K (thousand) or
+/// M (million). None when empty or zero.
+fn parse_amount(t: &str) -> Option<u64> {
+    let (digits, mul) = match t.as_bytes().last() {
+        Some(b'K') => (&t[..t.len() - 1], 1_000u64),
+        Some(b'M') => (&t[..t.len() - 1], 1_000_000u64),
+        _ => (t, 1),
+    };
+    digits.parse::<u64>().ok()?.checked_mul(mul).filter(|&n| n > 0)
+}
+
+#[cfg(test)]
+mod amount_tests {
+    #[test]
+    fn x_amounts() {
+        assert_eq!(super::parse_amount(""), None);
+        assert_eq!(super::parse_amount("0"), None);
+        assert_eq!(super::parse_amount("250"), Some(250));
+        assert_eq!(super::parse_amount("15K"), Some(15_000));
+        assert_eq!(super::parse_amount("3M"), Some(3_000_000));
+        assert_eq!(super::parse_amount("K"), None);
     }
 }

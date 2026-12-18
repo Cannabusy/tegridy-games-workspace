@@ -18,6 +18,85 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (dungeon thread): bigger boss halls, gated until objectives are done (DUNG-015, protocol 140)
+
+- Austin's 2026-12-18 playtest list, dungeon item only: boss rooms too small to dodge (the
+  Frozen Hearth sat inside Rimefather's 13-tile boss room) and the boss could attack before its
+  objectives made it damageable. Root cause: Rimefather's Hall used the old cave carver (boss
+  chamber radius 6, homes, and so objectives, up against the boss), and every style's hall
+  opened straight onto the way in, so a sealed boss fought anyone who walked up.
+- Generated maps 52 square (`DEN_SIDE`, `DEN_AT` 6). Each style is drawn in its old plan and
+  laid by `dens::tf`: hall scaled 4/3 about its centre (pillars keep size), way in moved down
+  unchanged, rock rows 26-31 between them with one 5-wide doorway; row 29 is the hall's gate
+  (`Pocket::gates[0]`). New `dens::cave` for Rimefather's Hall. Convergence keeps its old hall
+  (`keep-classic`, style 8) because its difficulty stays (DUNG-002): the bigger hall took bot
+  clears 3% -> 33%; classic 8%.
+- Kernel: `open_pocket` shuts the gate when the dungeon has an objective (`set_hall`), puts
+  objectives and minibosses only before it (`before_gate`); `halls_step` opens it once the boss
+  is unsealed. Boss room `BOSS_HALL_HALF` 23 (Abyss keeps 16.5 via `room_half`). `S_PORTALS`
+  carries the shut halls (byte count + bitmap, before the lairs); the client applies its slot.
+- Tests: `dens::every_style_is_sound` rewritten (9 styles x 60 seeds; gate the only way in);
+  new `encounters::boss_halls_stay_gated_until_their_objectives_are_set_right` (29 dungeons).
+  Re-pinned `LIVE_HASH` and terrain prints (dungeon slots only; realm/Pocket Dim grids print the
+  same). Warren and stronghold had homes that could be cut off (now always joined). Bot
+  benchmark before/after in the register row (clears up or level everywhere, medians +0-16 s).
+  Full workspace on the merge with main (protocol 140, after the Hex/ore/UI batches): 678 passed,
+  1 failed (`LIVE_HASH`, retaken for the combined change: 0x2663_6350_c7e6_b81e), 68 ignored;
+  econ_progression rerun 13 passed.
+- Not done: no gate art (plain rock), not seen in a real client, way in not enlarged
+  (DUNG-014), live layouts saved on 40-tile maps will fall back to plain maps. Not released.
+
+## 2026-12-18 (UI thread): playtest UI polish (UI-006, UX-120..132, protocol 139)
+
+- From Austin's 2026-12-18 playtest list, client UI items only: egg icons as in the inventory;
+  character select shows a 4-slot gear row with full tooltips (protocol 139 roster gear block);
+  previews fitted and centred (`ui::portrait`); square hover fills and blue underlines removed
+  (login tabs, side/Social tabs, rarity chips, key binds); client starts maximized unless
+  `--size`; the "Entering world" text now sits inside the pressed button; "Item no." gone from
+  tooltips; Hideout dummies drawn 25% smaller (hit radius unchanged); shop/bank/menu scrollbars
+  draggable (`ui::scroll_bar`); bank withdraw All / X (K/M suffixes); one icon per ring type
+  (`tools/import_ring_icons.py`, craftpix jewellery set); station windows: description well
+  stretches down, smaller centred requirement grid whose columns fit their counts, footer at the
+  bottom.
+- Camera rotation jitter (UX-132): wall face texture anchored to the subpixel foot line and wall
+  outlines anti-aliased while turned. Reduced, not removed: 1 px edge steps remain. Dungeon A/B
+  frame time within noise.
+- Tests: lw-protocol/lw-client/lw-draw pass (roster round trip, `x_amounts`); Win32 cfg check.
+  Shots at 2560x1369: project files `previews/ui-playtest-1218/`. Not deployed (UI OK needed).
+
+## 2026-12-18 (gameplay thread): Mage Hex, no kill ore, egg take-out, multi-scrap, bag notice (protocol 138)
+
+From Austin's 11:46 UTC playtest list (this thread took only these items; UI and dungeon items
+went to other threads).
+
+- **CLASS-008 Mage Hex** (replaces Stasis). `shared/class.rs` `HEX_*`: a Mage's weapon hit adds
+  7 Hex to the enemy (max 100), held 4 s then -25/s (`hex_now`, lazy: `Monster::hex`/`hex_at`,
+  no per-tick work). `Ability::hex` volleys (flag `V_HEX`, kernel only) detonate: each spark's
+  damage x(1 + 3 x Hex/100) (`hex_burst_dmg`); every spark landing in the same tick counts the
+  same Hex (`World::hex_spent`); after the tick's bullets `hex_flush` spends it and gives Curse
+  4 s at 50+ and Petrified 2 s at 100 (bosses immune to Petrify; Petrify now shares the
+  Stasis/Time Lock/Banish resistance window). Standard orb "Detonate"; styles Unravel (Exposed),
+  Slow Time (Temporal Slow), Hex Nova (24 sparks). Marks (protocol 138): a monster's mark u32
+  carries its Hex in the top byte (`status::mark_with_hex`/`mark_hex`); the client draws a violet
+  meter under the enemy, notched at 50 and pulsing at 100 (`render.rs` `hex_meter`). Measured:
+  128 / 528 / 944 damage at 0 / 50 / 100 Hex on one level-1 target. First-pass numbers; needs
+  play and the class bench. No dedicated burst VFX yet (soul-spark ring).
+- **BUG-009 loot bags in Pocket Dim at login**: not a duplication. Own bags left unopened at a
+  restart or world change are saved (PERSIST-014) and put at the owner's feet on next login.
+  The server now tells the player in chat (`World::bags_returned`).
+- **GATH-010 no ore from kills**: `loot::RINGS` ore column 0 (old values in its comment), so
+  ordinary kills, boss stacks and the jackpot never give Iron Ore; `--kill-ore-candidate` is
+  moot. Residents don't mine, so they stop listing ore (follow-up if bot ore supply is wanted).
+- **PET-008**: `PET_TAKE_EGG` (7) takes an egg from the basket to the pack; the Pets window
+  picks an egg on click and shows Incubate / Take out.
+- **CRAFT-010**: Scrap tab multi-select (click several, Select all/Clear, combined return,
+  "Scrap N" with confirm); `ws::OP_SCRAP_MANY` (11) scraps eight pack slots a request.
+  **CRAFT-011** recorded as planned: timers for scrap/smelt/craft; enchant stays instant.
+- Tests: abilities (2 new), bag_persistence, econ_progression `kills_drop_no_ore` (replaces
+  `kill_ore_candidate_cuts_kill_ore`), pets `an_egg_can_be_taken_out_of_the_basket`, workshop
+  `the_forge_scraps_several_pieces_at_once`; full suite at commit. Not seen rendered: the new
+  Pets egg buttons and multi-scrap (the headless test account had no gear or eggs), the Hex meter.
+
 ## 2026-12-17 21:45 UTC (dungeon thread): Austin's dungeon notes recorded; less scenery (DUNG-011..014)
 
 - Austin 21:10 UTC (thread chat), noted for the future: objectives only where they fit (the

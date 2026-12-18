@@ -200,17 +200,15 @@ pub fn draw_why(c: &mut Canvas, art: &Art) {
     }
 }
 
-/// One of a set of choices (a segmented button): the chosen one is lit with an accent bar
-/// along its foot, so the state reads without brackets or colour alone. Returns true on click.
+/// One of a set of choices (a segmented button): the chosen one is drawn raised (the lit
+/// frame) with bright text, the others flat with muted text. No underline (Austin
+/// 2026-12-18, UX-123). Returns true on click.
 #[allow(clippy::too_many_arguments)]
 pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, on: bool, enabled: bool) -> bool {
     let focused = focus_take(enabled);
     let hot = enabled && (inside(ev, x, y, w, h) || focused);
     let f = if !enabled { Frame::ButtonOff } else if on || hot { Frame::ButtonHot } else { Frame::Button };
     skin::get().frame(c, f, x, y, w, h);
-    if on {
-        c.fill(x + 4, y + h - 4, w - 8, 2, ACCENT);
-    }
     let down = hot && ev.lmb;
     if down {
         c.shade(x + 1, y + 1, w - 2, h - 2, 0x000000, 70);
@@ -225,6 +223,53 @@ pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
         crate::audio::ui("click");
     }
     hit
+}
+
+// ---- Scroll bars (UX-122) ---------------------------------------------------------------------
+
+thread_local! {
+    /// The scroll bar being dragged (its id) and where on its thumb it was grabbed.
+    static BAR_GRAB: std::cell::Cell<Option<(u64, i32)>> = const { std::cell::Cell::new(None) };
+}
+
+/// A list's vertical scroll bar in (x, y, w, h): a track and a thumb `shown` / `total` of its
+/// length at `top` of `max` steps. The thumb can be dragged (grabbed where it was pressed); a
+/// press on the track jumps there and keeps dragging. Lit while hovered or held. Returns the
+/// new top. `id` tells bars apart; `allow` false (something carried) ignores a new press.
+#[allow(clippy::too_many_arguments)]
+pub fn scroll_bar(c: &mut Canvas, ev: &Events, id: u64, x: i32, y: i32, w: i32, h: i32, top: i32, max: i32, shown: i32, total: i32, allow: bool) -> i32 {
+    if max <= 0 || h <= 0 {
+        if BAR_GRAB.with(|g| g.get()).is_some_and(|(i, _)| i == id) {
+            BAR_GRAB.with(|g| g.set(None));
+        }
+        return 0;
+    }
+    let th = (h * shown / total.max(1)).clamp(16.min(h), h);
+    let span = (h - th).max(1);
+    let mut top = top.clamp(0, max);
+    let ty = y + span * top / max;
+    // A little wider than drawn, so it is easy to hit.
+    let hot = inside(ev, x - 4, y, w + 8, h);
+    if ev.click && hot && allow {
+        let grab = if ev.mouse.1 >= ty && ev.mouse.1 < ty + th { ev.mouse.1 - ty } else { th / 2 };
+        BAR_GRAB.with(|g| g.set(Some((id, grab))));
+    }
+    let held = match BAR_GRAB.with(|g| g.get()) {
+        Some((i, grab)) if i == id => {
+            if ev.lmb {
+                top = (((ev.mouse.1 - grab - y) * max + span / 2) / span).clamp(0, max);
+                true
+            } else {
+                BAR_GRAB.with(|g| g.set(None));
+                false
+            }
+        }
+        _ => false,
+    };
+    let ty = y + span * top / max;
+    c.fill(x, y, w, h, 0x0A1016);
+    c.fill(x, ty, w, th, if held { ACCENT } else if hot { 0x8FA6C0 } else { 0x4A5A6E });
+    top
 }
 
 // ---- Windows (UX-006) -------------------------------------------------------------------------
@@ -428,36 +473,56 @@ pub const ACTION_H: i32 = 28;
 pub const ROW_W: i32 = 64;
 pub const ROW_H: i32 = 24;
 
-/// Size of one requirement cell and the gap between cells.
-pub const NEED_CELL: i32 = 40;
+/// Size of one requirement cell and the gap between cells. 36 (was 40): requirements
+/// take less room so the item's description can have it (Austin 2026-12-18, UX-131).
+pub const NEED_CELL: i32 = 36;
 pub const NEED_GAP: i32 = SP_S;
 
-/// Height a requirement grid of `n` entries takes in `w` pixels (cells wrap to new rows).
-pub fn need_grid_h(n: usize, w: i32) -> i32 {
-    if n == 0 {
+/// The text under a requirement cell: owned/required, or Yes/No for a plain condition.
+fn need_label(n: &Need) -> String {
+    let count = n.count();
+    if count.is_empty() { if n.ok() { "Yes".to_string() } else { "No".to_string() } } else { count }
+}
+
+/// A requirement grid's column pitch: a cell, or wider where a count needs it, so
+/// "499/600" or "258M/480K" is never cut (UX-131).
+fn need_pitch(font: &Font, needs: &[Need]) -> i32 {
+    needs.iter().map(|n| font.width(&need_label(n)) + 4).max().unwrap_or(0).max(NEED_CELL) + NEED_GAP
+}
+
+/// Height a requirement grid takes in `w` pixels (cells wrap to new rows).
+pub fn need_grid_h(font: &Font, needs: &[Need], w: i32) -> i32 {
+    if needs.is_empty() {
         return 0;
     }
-    let cols = ((w + NEED_GAP) / (NEED_CELL + NEED_GAP)).max(1) as usize;
-    let rows = n.div_ceil(cols) as i32;
-    rows * (NEED_CELL + 16) + (rows - 1) * 4
+    let cols = ((w + NEED_GAP) / need_pitch(font, needs)).max(1) as usize;
+    let rows = needs.len().div_ceil(cols) as i32;
+    rows * (NEED_CELL + font.line + 2) + (rows - 1) * 4
 }
 
 /// The requirements as a wrapping grid of slot cells (design rule 4): the icon in a slot
-/// whose edge is green or red, a tick or cross in its corner, owned/required under it, and
-/// the full name with the count in a tooltip on hover. Wraps to more rows instead of growing
-/// sideways, so six or more entries never move the buttons. Returns the height used.
+/// whose edge is green or red, a tick or cross in its corner, owned/required under it in
+/// full, and the full name with the count in a tooltip on hover. Wraps to more rows instead
+/// of growing sideways, so six or more entries never move the buttons. Each row is centred
+/// in `w` when `center`. Returns the height used.
 #[allow(clippy::too_many_arguments)]
-pub fn need_grid(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, needs: &[Need]) -> i32 {
+pub fn need_grid(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, needs: &[Need], center: bool) -> i32 {
     let font = &art.small;
-    let cols = ((w + NEED_GAP) / (NEED_CELL + NEED_GAP)).max(1);
+    let pitch = need_pitch(font, needs);
+    let cols = ((w + NEED_GAP) / pitch).max(1);
+    let row_h = NEED_CELL + font.line + 2 + 4;
     let mut tip = None;
     for (k, n) in needs.iter().enumerate() {
-        let (cx, cy) = (x + (k as i32 % cols) * (NEED_CELL + NEED_GAP), y + (k as i32 / cols) * (NEED_CELL + 20));
+        let (col, row) = (k as i32 % cols, k as i32 / cols);
+        let in_row = (needs.len() as i32 - row * cols).min(cols);
+        let x0 = if center { x + (w - (in_row * pitch - NEED_GAP)) / 2 } else { x };
+        // Each cell centred in its column.
+        let (cx, cy) = (x0 + col * pitch + (pitch - NEED_GAP - NEED_CELL) / 2, y + row * row_h);
         let ok = n.ok();
         skin::slot(c, cx, cy, NEED_CELL, NEED_CELL, false);
         c.outline(cx, cy, NEED_CELL, NEED_CELL, if ok { 0x2F6B3A } else { 0x7A2A24 });
         match n.icon.and_then(|g| art.icon(g)) {
-            Some(sp) => c.blit_scaled(sp, cx + NEED_CELL / 2, cy + NEED_CELL / 2, (NEED_CELL - 10) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
+            Some(sp) => c.blit_scaled(sp, cx + NEED_CELL / 2, cy + NEED_CELL / 2, (NEED_CELL - 8) as f32 / sp.w.max(sp.h).max(1) as f32, &Look::PLAIN),
             None => {
                 // No icon (pack space, a station tier): the name's first letters.
                 let t: String = n.name.chars().take(4).collect();
@@ -465,18 +530,16 @@ pub fn need_grid(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32,
             }
         }
         need_mark(c, cx + NEED_CELL - 12, cy + 3, ok);
-        let count = n.count();
-        let count = if count.is_empty() { if ok { "Yes".to_string() } else { "No".to_string() } } else { count };
-        let count = clip_text(font, &count, NEED_CELL + NEED_GAP);
-        c.text(font, cx + (NEED_CELL - font.width(&count)) / 2, cy + NEED_CELL + 1, &count, if ok { SOFT } else { MISSING });
-        if inside(ev, cx, cy, NEED_CELL, NEED_CELL + 16) {
+        let count = need_label(n);
+        c.text(font, cx + (NEED_CELL - font.width(&count)) / 2, cy + NEED_CELL + 2, &count, if ok { SOFT } else { MISSING });
+        if inside(ev, cx, cy, NEED_CELL, NEED_CELL + font.line) {
             tip = Some(format!("{}  {}", n.name, n.count()));
         }
     }
     if let Some(t) = tip {
         HOVER_WHY.with(|w| *w.borrow_mut() = Some((ev.mouse.0 + 14, ev.mouse.1 + 14, t)));
     }
-    need_grid_h(needs.len(), w)
+    need_grid_h(font, needs, w)
 }
 
 /// The same needs on one line for list rows ("Herb 12/40 x  Essence 3/2 v"), cut to `w`.
@@ -525,6 +588,29 @@ pub fn field(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, lab
 }
 
 /// A soft shadow under the feet of a character drawn standing at `(x, y)`.
+/// A class portrait fitted inside (x, y, w, h): scaled so its whole drawn box (weapon
+/// included) fits, then centred on that box, never on the anchor (UX-125, Austin 2026-12-18:
+/// previews ran out of their slots). `max_tile` caps the scale; `shadow` adds the ground
+/// shadow under its feet.
+#[allow(clippy::too_many_arguments)]
+pub fn portrait(c: &mut Canvas, art: &Art, skin: usize, role: usize, at: At, x: i32, y: i32, w: i32, h: i32, max_tile: i32, shadow_too: bool) {
+    match art.atlas.bounds(skin, IDLE, 16384, 44) {
+        Some((l, t, r, b)) if r > l && b > t => {
+            let k = (w as f32 / (r - l)).min(h as f32 / (b - t));
+            let tile = ((44.0 * k).floor() as i32).clamp(8, max_tile);
+            let k = tile as f32 / 44.0;
+            let (ax, ay) = (x as f32 + w as f32 * 0.5 - (l + r) * 0.5 * k, y as f32 + h as f32 * 0.5 - (t + b) * 0.5 * k);
+            if shadow_too {
+                shadow(c, art, ax.round() as i32, (ay + b * k).round() as i32 - 2);
+            }
+            art.atlas.draw_sized(c, skin, role, 16384, at, ax.round() as i32, ay.round() as i32, &Look::PLAIN, tile);
+        }
+        _ => {
+            art.atlas.draw(c, skin, role, 16384, at, x + w / 2, y + h, &Look::PLAIN);
+        }
+    }
+}
+
 pub fn shadow(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     let t = art.tile_px as f32;
     let (cy, rx, ry) = (y as f32, t * 0.42, t * 0.13);
@@ -570,8 +656,8 @@ pub fn class_cards(c: &mut Canvas, art: &Art, ev: &Events, chosen_class: &mut u8
         if chosen {
             c.shade(x + 4, y + 4, cw - 8, ch - 8, CLASS_COLOR[i], 30);
         }
-        shadow(c, art, x + cw / 2, y + ch - 50);
-        art.atlas.draw(c, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, 16384, At::Time(now + card as f64 * 0.3), x + cw / 2, y + ch - 52, &Look::PLAIN);
+        // The preview fits inside the card above its name, centred (UX-125).
+        portrait(c, art, art.class_skin(i as u8), if chosen { RUN } else { IDLE }, At::Time(now + card as f64 * 0.3), x + 8, y + 8, cw - 16, ch - 46, 66, true);
         // The whole name, never cut (UX-008): the small font, else the tag font, else two lines.
         let col = if chosen { CLASS_COLOR[i] } else { SOFT };
         if art.small.width(def.name) <= cw - 6 {
@@ -1255,16 +1341,14 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // The loot panel sits beside the sidebar, where a centred window can reach: hide it while
     // one is open (windows never overlap). Close the window to pick up loot.
     let bag = bag && !st.window_open;
-    // Tabs across the panel's width, each an icon; the open one is underlined.
+    // Tabs across the panel's width, each an icon; the open one is raised (no underline,
+    // UX-123).
     let (tw, th) = (w / Tab::ALL.len() as i32, 34);
     for (k, tab) in Tab::ALL.iter().enumerate() {
         let tx = x + k as i32 * tw;
         let on = st.tab == *tab;
         let over = inside(ev, tx, y, tw - 2, th);
         skin::get().frame(c, if on || over { Frame::ButtonHot } else { Frame::Button }, tx, y, tw - 2, th);
-        if on {
-            c.fill(tx + 6, y + th - 4, tw - 14, 2, 0x8FA6C0);
-        }
         if let Some(icon) = art.tab_icons.get(tab.icon()) {
             c.blit(icon, tx + (tw - 2) / 2, y + th / 2, &Look { alpha: if on || over { 256 } else { 170 }, ..Look::PLAIN });
         }
@@ -1379,19 +1463,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let col = CLASS_COLOR[g.class as usize % CLASS_COLOR.len()];
             skin::slot(c, x, ly, 92, 104, false);
             // Centred in its square and scaled to fill it (Austin, 2026-12-13).
-            let sk = art.class_skin(g.class);
-            match art.atlas.bounds(sk, IDLE, 16384, 44) {
-                Some((l, t, r, b)) if r > l && b > t => {
-                    let k = ((92.0 - 12.0) / (r - l)).min((104.0 - 12.0) / (b - t));
-                    let tile = (44.0 * k).round() as i32;
-                    let k = tile as f32 / 44.0;
-                    let (ax, ay) = (x as f32 + 46.0 - (l + r) * 0.5 * k, ly as f32 + 52.0 - (t + b) * 0.5 * k);
-                    art.atlas.draw_sized(c, sk, IDLE, 16384, At::Time(now), ax.round() as i32, ay.round() as i32, &Look::PLAIN, tile);
-                }
-                _ => {
-                    art.atlas.draw(c, sk, IDLE, 16384, At::Time(now), x + 46, ly + 92, &Look::PLAIN);
-                }
-            }
+            portrait(c, art, art.class_skin(g.class), IDLE, At::Time(now), x + 6, ly + 6, 80, 92, 200, false);
             let tx = x + 104;
             c.text(body, tx, ly + 4, &clip_text(body, &g.name, w - 104), FROST);
             c.text(small, tx, ly + 30, &format!("Lv {}", me.level), RESIN);
@@ -1470,14 +1542,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             let pw = (w - 8) / 3;
             for (k, label) in ["Friends", "Clan", "Ignored"].into_iter().enumerate() {
                 let (px, on) = (x + k as i32 * (pw + 4), st.social_page == k as u8);
-                let hot = !menu_open && inside(ev, px, ly, pw, 24);
-                c.fill(px, ly, pw, 24, if on { 0x1C2C3C } else if hot { 0x15212D } else { 0x0D1620 });
-                c.outline(px, ly, pw, 24, if on { 0x3A5670 } else { 0x22303E });
-                if on {
-                    c.fill(px + 1, ly + 22, pw - 2, 2, ACCENT);
-                }
-                c.text(small, px + (pw - small.width(label)) / 2, ly + 4, label, if on { FROST } else if hot { SOFT } else { MUTE });
-                if hot && ev.click {
+                // The shared toggle (UX-123): rounded frame, no square fill, no underline.
+                if toggle(c, small, ev, px, ly, pw, 24, label, on, true) && !menu_open {
                     st.social_page = k as u8;
                 }
             }
@@ -2077,11 +2143,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             tip.lines.push((TIP_RULE.to_string(), 0));
             tip.lines.push((how.to_string(), MUTE));
         }
-        // Your own worn or carried gear: which copy it is (its instance id's serial), so a
-        // support request can name it (PERSIST-008).
-        if let Some(id) = g.ids.get(at as usize).copied().filter(|&id| at < AT_BAG && id != 0) {
-            tip.lines.push((serial_text(id), MUTE));
-        }
+        // No "Item no." line: Austin 2026-12-18 (UX-120). Instance ids stay in
+        // the save and the ledger (PERSIST-008).
         Some(tip)
     });
     if st.item_tip.is_none() {
@@ -2188,14 +2251,28 @@ fn mini_icon(c: &mut Canvas, cx: i32, cy: i32, pat: &[&str], col: u32) {
     }
 }
 
-/// An instance id as players see it: its serial (the low 44 bits; the design is the item
-/// itself), in groups of four hex digits.
-pub fn serial_text(id: u64) -> String {
-    let hex = format!("{:011X}", id & ((1u64 << 44) - 1));
-    format!("Item no. {}-{}-{}", &hex[..3], &hex[3..7], &hex[7..])
+/// What an item tooltip reads about the one looking at it: their class, what they wear (for the
+/// comparison and set lines), their elixirs, and the content pack. In the world that is the
+/// game; on the character screen, the card's own character (UX-124).
+pub struct TipCtx<'a> {
+    pub game: Option<&'a Game>,
+    pub content: &'a lw_shared::content::Content,
+    pub class: u8,
+    pub equip: [Gear; item::EQUIP_SLOTS],
+    pub elixirs: Option<&'a lw_shared::class::Elixirs>,
+}
+
+impl<'a> TipCtx<'a> {
+    pub fn of(g: &'a Game) -> TipCtx<'a> {
+        TipCtx { game: Some(g), content: &g.content, class: g.class, equip: g.equip, elixirs: Some(&g.elixirs) }
+    }
 }
 
 pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
+    item_tip_in(&TipCtx::of(g), code)
+}
+
+pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
     use lw_shared::{class, town};
     if code == 0 {
         return None;
@@ -2210,12 +2287,13 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     // The Market's and the shop's stack codes describe the item they stand for: the Health
     // Potion stack as the potion (Austin 2026-12-16: it said "Crafting material").
     if code == town::stackable(3) {
-        return item_tip(g, item::HEALTH_POTION as item::Gear);
+        return item_tip_in(g, item::HEALTH_POTION as item::Gear);
     }
     let Some(it) = item::item(code).filter(|_| code & town::STACKABLE == 0 && town::egg_of(code).is_none()) else {
         // Bank stacks and eggs: a name and what it is.
         let what = if town::egg_of(code).is_some() { "Pet egg" } else { "Crafting material" };
-        return Some(Tip { name: crate::trade::code_name(g, code), name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT)], ..Tip::default() });
+        let name = g.game.map_or_else(|| item::item(code).map_or("?".to_string(), |i| i.name()), |gm| crate::trade::code_name(gm, code));
+        return Some(Tip { name, name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT)], ..Tip::default() });
     };
     let name = if it.slot == item::KEY { format!("{} Key", g.content.dungeon(it.kind).name) } else { it.name() };
     let gear_slot = it.slot <= item::RING;
@@ -2288,9 +2366,9 @@ pub fn item_tip(g: &Game, code: u64) -> Option<Tip> {
     if gear_slot {
         stats.extend(lw_shared::set::effect_lines(it.design(), &device_name).into_iter().map(|l| (l, item::UNIQUE_COLOR)));
     }
-    if it.slot == item::ELIXIR && it.kind != item::FORTUNE_KIND {
+    if let Some(elixirs) = g.elixirs.filter(|_| it.slot == item::ELIXIR && it.kind != item::FORTUNE_KIND) {
         let k = it.kind as usize % class::STAT_COUNT;
-        let (n, cap) = (g.elixirs[k], class::elixir_cap(g.class, k));
+        let (n, cap) = (elixirs[k], class::elixir_cap(g.class, k));
         let (line, col) = if n >= cap { (format!("Your {} has drunk all {cap} it can", class::class(g.class).name), EMBER) } else { (format!("Drunk {n} / {cap} for your {}", class::class(g.class).name), 0x7FE0C8) };
         stats.push((line, col));
     }
@@ -2644,13 +2722,9 @@ impl Scroll {
             off -= ev.wheel.signum() * 40;
         }
         off = off.clamp(0, max);
+        // The bar can be dragged as well as wheeled (UX-122).
+        off = if max > 0 { scroll_bar(c, ev, 0x5C_0000 + page as u64, px + pw - 10, top, 4, room, off, max, room, total, true) } else { off };
         MENU_SCROLL.with(|m| m.set((p, off)));
-        if max > 0 {
-            let bx = px + pw - 10;
-            c.fill(bx, top, 4, room, 0x1A2029);
-            let th = (room * room / total).max(20);
-            c.fill(bx, top + (room - th) * off / max, 4, th, 0x6A7A8E);
-        }
         Scroll { top, bottom, off }
     }
 
@@ -2824,9 +2898,6 @@ fn switch(c: &mut Canvas, small: &Font, ev: &Events, x: i32, y: i32, on: bool) -
 fn key_cell(c: &mut Canvas, small: &Font, ev: &Events, x: i32, y: i32, w: i32, name: &str, key: &str, waiting: bool) -> bool {
     let hot = inside(ev, x, y, w, 24);
     skin::get().frame(c, if hot || waiting { Frame::ButtonHot } else { Frame::Button }, x, y, w, 24);
-    if waiting {
-        c.fill(x + 4, y + 20, w - 8, 2, ACCENT);
-    }
     let ty = y + (24 - small.line) / 2;
     c.text(small, x + 8, ty, name, MUTE);
     c.text(small, x + w - 8 - small.width(key), ty, key, if waiting { RESIN } else { FROST });

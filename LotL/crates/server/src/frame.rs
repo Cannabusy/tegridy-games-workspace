@@ -285,7 +285,7 @@ impl Tracker {
                 pack(m.pos, monster_bits(hp31(m.hp, m.max_hp(&world.content)), target.is_some(), tick < m.stun_until || lw_kernel::status::frozen(lw_kernel::status::mask(&m.status)), facing, m.state(&world.content, tick), m.kind)) | (m.kind as u64 & 255) << 48
             });
             if let Some(rec) = now {
-                let bits = lw_kernel::status::shown_bits(lw_kernel::status::mask(&m.status));
+                let bits = lw_kernel::status::mark_with_hex(lw_kernel::status::shown_bits(lw_kernel::status::mask(&m.status)), m.hex(tick));
                 if bits != 0 {
                     marks.push((cell_of_packed(side, rec), MONSTER_BIT | tags.tag(i), bits));
                 }

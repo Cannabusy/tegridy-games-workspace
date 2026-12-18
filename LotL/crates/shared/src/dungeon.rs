@@ -183,7 +183,7 @@ pub const PORTAL_REACH: Fx = ONE * 2;
 /// corner; the rock round it is room for the live editor to grow the dungeon into (DUNG-001,
 /// Austin 2026-12-17: "dungeon expansion"; making dungeons bigger is his layout call, not a
 /// generator change). Was 40 (the generated side) until protocol 132. The generated map was
-/// 40 square until protocol 138 (DUNG-015: halls a third bigger each way, gated).
+/// 40 square until protocol 140 (DUNG-015: halls a third bigger each way, gated).
 pub const POCKET: i32 = 64;
 pub const DEN_SIDE: i32 = 52;
 pub const DEN_AT: i32 = (POCKET - DEN_SIDE) / 2;

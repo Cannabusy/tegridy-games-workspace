@@ -81,6 +81,8 @@ struct Args {
     class: Option<u8>,
     server: Option<String>,
     size: (usize, usize),
+    /// `--size` was given: keep that window size instead of maximising.
+    size_given: bool,
     idle: bool,
     /// Headless: use the offset camera.
     offset_cam: bool,
@@ -157,7 +159,7 @@ struct Args {
 }
 
 fn args() -> Args {
-    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, frame_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), rclicks: Vec::new(), clicks_from_edit: false, edit_frame: None, keys: Vec::new(), autofire: false, shot_on_mark: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
+    let mut a = Args { headless: false, frames: 600, shot: None, name: None, class: None, server: None, size: (1280, 720), size_given: false, idle: false, offset_cam: false, map_zoom: 0, busiest: false, fx_storm: false, device_shots: None, frame_shots: None, relog: false, dungeon: false, angle: 0.0, zoom_sweep: false, content: None, menu: None, user: None, pass: None, world: None, stop: None, station: None, tip: None, chat_open: false, fixture_status: 0, fixture: String::new(), send_trade: String::new(), mouse_at: None, clicks: Vec::new(), rclicks: Vec::new(), clicks_from_edit: false, edit_frame: None, keys: Vec::new(), autofire: false, shot_on_mark: false, say: None, tab: None, report: None, report_send: false, admin_tab: None, admin_do: None, trade: None, trade_steps: String::new(), trade_menu: None, item_catalogue: None, item_registry: None };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         match flag.as_str() {
@@ -245,6 +247,7 @@ fn args() -> Args {
             "--size" => {
                 if let Some((w, h)) = it.next().as_deref().and_then(|v| v.split_once('x')) {
                     a.size = (w.parse().unwrap_or(1280), h.parse().unwrap_or(720));
+                    a.size_given = true;
                 }
             }
             other if !other.starts_with('-') => a.server = Some(other.to_string()),
@@ -561,6 +564,10 @@ fn main() {
             return;
         }
     };
+    // Start maximised (Austin 2026-12-18, UX-127), unless a size was asked for.
+    if !args.size_given {
+        window.maximize();
+    }
     boot::mark("window open");
     let mut ev = Events::new(args.size.0, args.size.1);
     let mut canvas = gfx::Canvas::new(args.size.0, args.size.1);

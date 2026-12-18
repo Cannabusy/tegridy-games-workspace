@@ -22,6 +22,9 @@ pub const PET_UPGRADE: u8 = 4;
 pub const PET_REROLL: u8 = 5;
 /// Let pet `arg` go.
 pub const PET_RELEASE: u8 = 6;
+/// Take egg `arg` out of the egg basket, back into the pack as an egg item (Austin
+/// 2026-12-18: to sell or trade it, or make room). Its look is rolled again if it goes back in.
+pub const PET_TAKE_EGG: u8 = 7;
 
 /// A volley a pet made: clients draw it from the pet, and colour a ring by its `shot`
 /// (`RING_MEND`, `RING_FOCUS`) when it is not bullets.
@@ -182,6 +185,19 @@ impl World {
                 };
                 true
             }
+            PET_TAKE_EGG if near && i < book.eggs.len() => match self.chars[id as usize].pack.iter().position(|&g| g == 0) {
+                Some(slot) => {
+                    let rarity = self.book_mut(id).eggs.remove(i).rarity;
+                    let c = &mut self.chars[id as usize];
+                    c.pack[slot] = crate::item::egg_item(rarity);
+                    c.inv_rev += 1;
+                    true
+                }
+                None => {
+                    self.refuse(id as usize, town::REFUSE_PACK_FULL);
+                    false
+                }
+            },
             _ => false,
         };
         if changed {

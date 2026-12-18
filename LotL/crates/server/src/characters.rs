@@ -94,7 +94,7 @@ impl Owners {
             .into_iter()
             .map(|(ch, name)| {
                 let c = &h.world.chars[ch as usize];
-                CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: lw_kernel::item::plain_gear(c.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32, mode: c.soft as u8 | (c.converted as u8) << 1 }
+                CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: lw_kernel::item::plain_gear(c.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32, mode: c.soft as u8 | (c.converted as u8) << 1, gear: c.equip }
             })
             .collect();
         let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: crate::graveyard::read(&self.accounts_dir, account) };
@@ -108,7 +108,7 @@ impl Owners {
         let purse: i64 = saved.iter().map(|s| s.gold + s.bank + s.pack.iter().filter_map(|&g| lw_kernel::item::coins_of(g)).sum::<i64>() + s.offers.iter().map(|(_, o)| o.gold).sum::<i64>()).sum();
         let chars = saved
             .iter()
-            .map(|s| CharEntry { name: s.name.clone(), class: s.class, level: s.level.min(255) as u8, weapon: lw_kernel::item::plain_gear(s.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32, mode: if s.extra.contains("soft=2") { 3 } else if s.extra.contains("soft=1") { 1 } else { 0 } })
+            .map(|s| CharEntry { name: s.name.clone(), class: s.class, level: s.level.min(255) as u8, weapon: lw_kernel::item::plain_gear(s.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32, mode: if s.extra.contains("soft=2") { 3 } else if s.extra.contains("soft=1") { 1 } else { 0 }, gear: s.equip })
             .collect();
         let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: crate::graveyard::read(&self.accounts_dir, account) };
         let mut out = vec![S_ACCOUNT, code];

@@ -303,14 +303,63 @@ fn soldier_sentry_and_archer_seeker_and_snare() {
 }
 
 #[test]
-fn mage_orbs_bend_time() {
+fn mage_weapon_builds_hex_and_the_orb_detonates_it() {
+    // The staff builds Hex on what it hits, and only a Mage's does.
+    let mut s = scene(MAGE, 5);
+    for _ in 0..60 {
+        let c = s.me();
+        c.input.fire = true;
+        c.input.aim = 0;
+        s.w.step();
+    }
+    let tick = s.w.tick;
+    let built = s.w.monsters[s.mon as usize].hex(tick);
+    assert!(built >= HEX_PER_HIT, "staff hits built Hex ({built})");
+    let mut n = scene(NECROMANCER, 5);
+    for _ in 0..60 {
+        n.me().input.fire = true;
+        n.w.step();
+    }
+    assert_eq!(n.w.monsters[n.mon as usize].hex(n.w.tick), 0, "another staff builds none");
+
+    // Hex holds, then fades.
+    assert_eq!(hex_now(80, HEX_HOLD_SECS * TICK_HZ), 80);
+    assert_eq!(hex_now(80, (HEX_HOLD_SECS + 2) * TICK_HZ), 80 - 2 * HEX_FADE_PER_SEC as u8);
+    assert_eq!(hex_now(80, 3600), 0);
+
+    // The orb: no Hex, plain damage and nothing else; full Hex, four times the damage,
+    // Cursed and Petrified, and the Hex is spent.
+    let hit = |hex: u8| {
+        let mut s = scene(MAGE, 6);
+        let t = s.w.tick;
+        let m = &mut s.w.monsters[s.mon as usize];
+        // Tough enough that no detonation kills it, so the whole blow is counted.
+        (m.hex, m.hex_at, m.hp) = (hex, t, 1_000_000);
+        let full = s.mon_hp();
+        s.cast(1, 12);
+        (full - s.mon_hp(), s.mon_has(status::CURSED), s.mon_has(status::PETRIFIED), s.w.monsters[s.mon as usize].hex(s.w.tick))
+    };
+    let (plain, c0, p0, _) = hit(0);
+    let (half, c50, p50, _) = hit(50);
+    let (full, c100, p100, left) = hit(100);
+    assert!(plain > 0 && !c0 && !p0, "no Hex: damage only");
+    assert!(half > plain && c50 && !p50, "50 Hex: more damage and Cursed");
+    assert!(full > half && c100 && p100 && left == 0, "100 Hex: most damage, Cursed, Petrified, spent");
+    println!("mage detonate: {plain} at 0 Hex, {half} at 50 (Cursed), {full} at 100 (Cursed + Petrified)");
+}
+
+#[test]
+fn mage_orb_styles_detonate_hex_with_their_rider() {
     let mut s = styled(MAGE, 1, 6);
     s.cast(1, 12);
-    assert!(s.mon_has(status::TIME_LOCKED));
+    assert!(s.mon_has(status::EXPOSED));
     let mut s = styled(MAGE, 2, 6);
     s.cast(1, 12);
     assert!(s.mon_has(status::TEMPORAL_SLOW));
-    println!("mage: Stillness gives Time Locked, Slow Time gives Temporal Slow");
+    for style in 0..=STYLES as u8 {
+        assert!(ability_style(MAGE, style).hex, "every orb detonates Hex");
+    }
+    println!("mage: Unravel gives Exposed, Slow Time gives Temporal Slow; all four orbs detonate Hex");
 }
 
 #[test]

@@ -130,6 +130,7 @@ const WS_OVERLAPPEDWINDOW: u32 = 0x00CF_0000;
 const CW_USEDEFAULT: i32 = i32::MIN;
 const CS_OWNDC: u32 = 0x0020;
 const SW_SHOW: i32 = 5;
+const SW_MAXIMIZE: i32 = 3;
 const PM_REMOVE: u32 = 1;
 const IDC_CROSS: usize = 32515;
 const COLORONCOLOR: i32 = 3;
@@ -317,6 +318,13 @@ impl Win {
         ev.size = self.size;
         ev.quit |= seen.quit;
         let _ = self.hwnd;
+    }
+
+    /// Fill the screen as a normal maximised window (title bar and taskbar kept).
+    pub fn maximize(&mut self) {
+        unsafe {
+            ShowWindow(self.hwnd, SW_MAXIMIZE);
+        }
     }
 
     pub fn present(&mut self, canvas: &Canvas) {

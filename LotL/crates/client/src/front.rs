@@ -662,16 +662,28 @@ impl Front {
             Screen::Characters => self.char_screen(c, art, ev, now),
             Screen::Create => self.create_screen(c, art, ev, now),
         }
-        if self.waiting.is_some() {
-            let msg = match self.waiting.map(|w| w.0) {
-                Some(Wait::Welcome) => "Entering the world...",
-                _ => "Connecting...",
-            };
-            let (w, h) = (c.w as i32, c.h as i32);
-            c.shade(w / 2 - 130, h - 74, 260, 34, 0x000000, 160);
-            c.text(&art.body, (w - art.body.width(msg)) / 2, h - 68, msg, RESIN);
-        }
         None
+    }
+
+    /// A screen's primary action. While an answer is awaited it says so in its own place
+    /// ("Entering world...") instead of a box drawn over it (UX-126, Austin 2026-12-18: the
+    /// popup covered Play; no window over another).
+    #[allow(clippy::too_many_arguments)]
+    fn cta(&self, c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, ready: bool) -> bool {
+        let busy = match self.waiting.map(|w| w.0) {
+            Some(Wait::Welcome) => Some("Entering world..."),
+            Some(Wait::Account) => Some("Connecting..."),
+            Some(Wait::Roster) => Some("Please wait..."),
+            None => None,
+        };
+        match busy {
+            Some(t) => {
+                skin::get().frame(c, skin::Frame::Button, x, y, w, h);
+                c.text(&art.body, x + (w - art.body.width(t)) / 2, y + (h - art.body.line) / 2, t, RESIN);
+                false
+            }
+            None => button(c, &art.body, ev, x, y, w, h, label, ready),
+        }
     }
 
     fn automate(&mut self, now: f64) {
@@ -767,19 +779,13 @@ impl Front {
         title(c, art, w / 2, py - 128, now);
         skin::panel(c, px, py, pw, ph);
 
-        // Two tabs: sign in, or make an account.
+        // Two tabs: sign in, or make an account. Equal-width toggles inset inside the panel's
+        // rounded frame (UX-123: no square fill over the frame, no underline).
+        let (tx0, tw) = (px + 30, (pw - 60 - ui::SP_S) / 2);
         for (i, label) in ["Sign in", "Create account"].iter().enumerate() {
-            let (tx, tw) = (px + i as i32 * pw / 2, pw / 2);
+            let tx = tx0 + i as i32 * (tw + ui::SP_S);
             let on = self.creating == (i == 1);
-            let hot = inside(ev, tx, py + 2, tw, 40);
-            if !on {
-                c.fill(tx, py + 2, tw, 40, if hot { 0x0E1A25 } else { 0x070D13 });
-            }
-            c.text(&art.body, tx + (tw - art.body.width(label)) / 2, py + 12, label, if on { FROST } else if hot { SOFT } else { MUTE });
-            if on {
-                c.fill(tx + 20, py + 40, tw - 40, 2, ACCENT);
-            }
-            if hot && ev.click && !on {
+            if ui::toggle(c, &art.body, ev, tx, py + 16, tw, 34, label, on, true) && !on {
                 self.creating = i == 1;
                 self.error.clear();
                 self.focus = if self.user.is_empty() || self.creating { 0 } else { 1 };
@@ -817,7 +823,7 @@ impl Front {
             self.saved_key = None;
         }
         let (fx, fw) = (px + 30, pw - 60);
-        let mut y = py + 62;
+        let mut y = py + 66;
         let stars = |s: &str| "*".repeat(s.len());
         for f in fields {
             let (label, value) = match f {
@@ -825,7 +831,7 @@ impl Front {
                 // A remembered password shows as dots until something is typed over it.
                 1 if self.pass.is_empty() && self.saved_key.is_some() && !self.creating => ("Password", "********".to_string()),
                 1 => ("Password", stars(&self.pass)),
-                _ => ("CONFIRM PASSWORD", stars(&self.confirm)),
+                _ => ("Confirm password", stars(&self.confirm)),
             };
             if ui::field(c, art, ev, fx, y, fw, label, &value, self.focus == f, now) {
                 self.focus = f;
@@ -847,7 +853,7 @@ impl Front {
         let has_pass = !self.pass.is_empty() || (self.saved_key.is_some() && !self.creating);
         let ready = !self.user.is_empty() && has_pass && self.waiting.is_none();
         let label = if self.creating { "Create account" } else { "Sign in" };
-        if button(c, &art.body, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
+        if self.cta(c, art, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
             self.submit_login(now);
         }
         let note = if self.creating { "Name: 3-16 letters or digits. Password: 6 or more characters." } else { "" };
@@ -941,7 +947,7 @@ impl Front {
             return;
         }
         let ready = self.waiting.is_none() && self.world < self.worlds().len();
-        if button(c, &art.body, ev, w / 2 - CTA_W / 2, h - 80, CTA_W, CTA_H, "Enter world", ready) {
+        if self.cta(c, art, ev, w / 2 - CTA_W / 2, h - 80, CTA_W, CTA_H, "Enter world", ready) {
             enter = Some(self.world);
         }
         if button(c, &art.body, ev, w / 2 + CTA_W / 2 + SIDE_GAP, h - 80, NAV_W, CTA_H, "Refresh", true) {
@@ -989,6 +995,7 @@ impl Front {
         let x0 = (w - (cols * cw + (cols - 1) * gap)) / 2;
         let y0 = 122 + ((room - rows * (ch + gap) + gap) / 2).max(0);
         let mut play = None;
+        let mut tip = None;
         for slot in 0..self.slots {
             let (x, y) = (x0 + (slot as i32 % cols) * (cw + gap), y0 + (slot as i32 / cols) * (ch + gap));
             let hot = inside(ev, x, y, cw, ch);
@@ -1000,21 +1007,32 @@ impl Front {
                     if chosen {
                         c.fill(x, y, cw, 3, col);
                     }
-                    ui::shadow(c, art, x + cw / 2, y + 130);
-                    art.atlas.draw(c, art.class_skin(ce.class), if chosen { RUN } else { IDLE }, 16384, At::Time(now + slot as f64 * 0.37), x + cw / 2, y + 128, &Look::PLAIN);
+                    // Centred inside the card above its name (UX-125).
+                    ui::portrait(c, art, art.class_skin(ce.class), if chosen { RUN } else { IDLE }, At::Time(now + slot as f64 * 0.37), x + 12, y + 10, cw - 24, 124, 66, true);
                     // Every character carries the account's name, so the card leads with the class.
                     let cname = class(ce.class).name;
                     c.text(&art.body, x + (cw - art.body.width(cname)) / 2, y + 140, cname, col);
                     let mode = if ce.mode & 1 != 0 { "Softcore" } else { "Permadeath" };
                     let what = if ce.name.eq_ignore_ascii_case(&self.account()) { format!("Level {}  -  {mode}", ce.level) } else { format!("Level {}  -  {}  -  {mode}", ce.level, ce.name) };
                     c.text(&art.small, x + (cw - art.small.width(&what)) / 2, y + 164, &what, SOFT);
-                    // What it wields.
-                    skin::slot(c, x + 16, y + 186, 36, 36, false);
-                    if let Some(sprite) = art.icon(ce.weapon) {
-                        c.blit_scaled(sprite, x + 34, y + 204, 30.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
+                    // Everything it wears, one icon a slot side by side (weapon, ability, armour,
+                    // ring); the mouse over one shows its tooltip (UX-124, Austin 2026-12-18).
+                    // A roster from an older server has only the weapon.
+                    let gear = if ce.gear == [0; 4] { [ce.weapon, 0, 0, 0] } else { ce.gear };
+                    let (gs, gg) = (36, crate::ui::SP_S);
+                    let gx = x + (cw - (4 * gs + 3 * gg)) / 2;
+                    for (k, &code) in gear.iter().enumerate() {
+                        let sx = gx + k as i32 * (gs + gg);
+                        let over = inside(ev, sx, y + 186, gs, gs);
+                        skin::slot(c, sx, y + 186, gs, gs, over && code != 0);
+                        if let Some(sprite) = (code != 0).then(|| art.icon(code)).flatten() {
+                            c.blit_scaled(sprite, sx + gs / 2, y + 186 + gs / 2, 30.0 / crate::assets::ICON_FIT as f32, &Look::PLAIN);
+                        }
+                        if over && code != 0 {
+                            let ctx = crate::ui::TipCtx { game: None, content: &art.content, class: ce.class, equip: gear, elixirs: None };
+                            tip = crate::ui::item_tip_in(&ctx, code);
+                        }
                     }
-                    let weapon = lw_shared::item::item(ce.weapon).map_or("Bare hands".to_string(), |i| i.name());
-                    c.text(&art.small, x + 60, y + 196, &clip(art, &weapon, cw - 70), SOFT);
                     if hot && ev.click {
                         self.picked = slot;
                         self.delete_armed = None;
@@ -1050,7 +1068,7 @@ impl Front {
             c.text(&art.body, (w - art.body.width(t)) / 2, y0 - 30, t, SOFT);
         }
         let some = !self.chars.is_empty() && self.waiting.is_none();
-        if button(c, &art.body, ev, w / 2 - CTA_W / 2, by, CTA_W, CTA_H, "Play", some) || (some && ev.hit(KEY_ENTER)) {
+        if self.cta(c, art, ev, w / 2 - CTA_W / 2, by, CTA_W, CTA_H, "Play", some) || (some && ev.hit(KEY_ENTER)) {
             play = Some(self.picked);
         }
         // Deleting takes two clicks, the second within four seconds.
@@ -1084,6 +1102,9 @@ impl Front {
             }
         }
         message(c, art, w / 2, h - 26, &self.error, &self.notice);
+        if let Some(t) = &tip {
+            crate::ui::draw_tip_at(c, art, t, ev.mouse);
+        }
     }
 
     /// The Graveyard: the account's characters that died for good.
@@ -1164,7 +1185,7 @@ impl Front {
         let ww = art.small.width(what) + 20;
         c.shade(w / 2 - ww / 2, my + 31, ww, art.small.line + 6, 0x000000, 150);
         c.text(&art.small, w / 2 - art.small.width(what) / 2, my + 34, what, SOFT);
-        if button(c, &art.body, ev, w / 2 - CTA_W / 2, by + 58, CTA_W, CTA_H, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
+        if self.cta(c, art, ev, w / 2 - CTA_W / 2, by + 58, CTA_W, CTA_H, "Create and play", ready) || (ready && ev.hit(KEY_ENTER)) {
             let (class, name) = (self.new_class, self.account());
             self.play(if self.new_soft { PLAY_NEW_SOFT } else { PLAY_NEW }, class, &name, now);
         }
