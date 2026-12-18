@@ -18,6 +18,18 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (UI thread, round 3): auras, key icons, station spacing (UX-140..142)
+
+- Austin: a huge circle followed a player bot and hid shots and enemies. Auras riding on a
+  player (FOLLOW devices with no body) now draw a 1.6-tile see-through emblem at the feet
+  (`render::AURA_TILES`); upright rider art only shrinks; the pulse disc and ring are gone.
+  What the aura reaches and does is unchanged (draw only).
+- Keys show their dungeon's tier by danger: copper 1-6, silver 7-12, gold 13-16, glowing gold
+  17+ (`assets.rs`; new atlas cell `Key/3` built by `tools/make_key_glow.py`). The Abyss,
+  overgrown and event dungeons have no keys already (`DungeonDef::keyed`).
+- Station row buttons sit 12 px in from the row edge (`workshop::ROW_IN`), every station.
+- No wire or save change. Shots: project files previews/ui-playtest-1218c/. Not deployed.
+
 ## 2026-12-18 (UI thread, round 2b): family eggs (UX-139)
 
 - Austin: each egg's picture hints at what it hatches (family eggs, his pick). An egg has a

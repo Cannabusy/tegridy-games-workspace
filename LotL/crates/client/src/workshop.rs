@@ -552,6 +552,10 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     Some(first)
 }
 
+/// The room between a list row's edge and the buttons inside it (Austin 2026-12-18: the Brew
+/// buttons touched their row's right edge).
+const ROW_IN: i32 = 12;
+
 /// The pitch of `n` list rows spread down from `top` to `bottom`, between `min` and `max`
 /// (Austin 2026-12-18: a tab's list stopped halfway down the window). Rows keep a 4 px gap.
 fn row_pitch(n: usize, top: i32, bottom: i32, min: i32, max: i32) -> i32 {
@@ -738,7 +742,7 @@ fn smelt_job(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w
             c.text(small, x + 174, ry + 7, &format!("Tier {} forge", ws::metal_tier(m)), MUTE);
         }
         for (j, (label, n)) in [("1", 1u8), ("All", 255)].into_iter().enumerate() {
-            let bx = x + w - crate::ui::PAD - 2 * crate::ui::ROW_W - 6 + j as i32 * (crate::ui::ROW_W + 6);
+            let bx = x + w - crate::ui::PAD - ROW_IN - 2 * crate::ui::ROW_W - 6 + j as i32 * (crate::ui::ROW_W + 6);
             if button(c, small, ev, bx, ry + 3, crate::ui::ROW_W, crate::ui::ROW_H, label, known && most > 0) {
                 out = Some((ws::OP_SMELT, m, n));
             }
@@ -820,7 +824,7 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         }
         let plan_ok = plan_code.is_none() || plans_held > 0;
         let ok = known && bp.tier <= tier && room && holds && plan_ok && affords(have, [0, 0, bp_essence]) && has_ingots(g, Some((bp.metal, bp_ingots)));
-        if button(c, small, ev, x + w - 24 - crate::ui::ROW_W, ry + 8, crate::ui::ROW_W, crate::ui::ROW_H, "Forge", ok) {
+        if button(c, small, ev, x + w - crate::ui::PAD - ROW_IN - crate::ui::ROW_W, ry + 8, crate::ui::ROW_W, crate::ui::ROW_H, "Forge", ok) {
             out = Some((ws::OP_BLUEPRINT, k as u8, 0));
         }
     }
@@ -871,7 +875,7 @@ fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         let (cost, ingots) = g.workshop.econ.tool(kind, t);
         let needs = mat_needs(g, have, cost, ingots);
         needs_inline(c, small, x + 74, ry + 32, w - 74 - 112, &needs);
-        if button(c, small, ev, x + w - 24 - crate::ui::ROW_W, ry + 16, crate::ui::ROW_W, crate::ui::ROW_H, "Craft", known && room && all_met(&needs)) {
+        if button(c, small, ev, x + w - crate::ui::PAD - ROW_IN - crate::ui::ROW_W, ry + 16, crate::ui::ROW_W, crate::ui::ROW_H, "Craft", known && room && all_met(&needs)) {
             out = Some((ws::OP_TOOL, kind, t));
         }
     }
@@ -912,7 +916,7 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
                 c.text(small, x + 50, ry + 13, &format!("Needs a tier {} table", r.tier), MUTE);
             }
             for (j, n) in [1u32, 5].into_iter().enumerate() {
-                let bx = x + w - crate::ui::PAD - 2 * crate::ui::ROW_W - 6 + j as i32 * (crate::ui::ROW_W + 6);
+                let bx = x + w - crate::ui::PAD - ROW_IN - 2 * crate::ui::ROW_W - 6 + j as i32 * (crate::ui::ROW_W + 6);
                 if button(c, small, ev, bx, ry + 2, crate::ui::ROW_W, crate::ui::ROW_H, &format!("Cook {n}"), known && affords(have, [r.herbs * n, 0, r.essence * n]) && r.held(&g.pack, n)) {
                     out = Some((ws::OP_COOK, k as u8, n as u8));
                 }
@@ -939,7 +943,7 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
             c.text(small, x + 58, ry + 22, &format!("Needs a tier {} table", b.tier), MUTE);
         }
         for (j, n) in [1u32, 5].into_iter().enumerate() {
-            let bx = x + w - crate::ui::PAD - 2 * crate::ui::ROW_W - 6 + j as i32 * (crate::ui::ROW_W + 6);
+            let bx = x + w - crate::ui::PAD - ROW_IN - 2 * crate::ui::ROW_W - 6 + j as i32 * (crate::ui::ROW_W + 6);
             if button(c, small, ev, bx, ry + 8, crate::ui::ROW_W, crate::ui::ROW_H, &format!("Brew {n}"), known && affords(have, [b.herbs * n, 0, b.essence * n])) {
                 out = Some((ws::OP_BREW, k as u8, n as u8));
             }

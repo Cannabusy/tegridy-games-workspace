@@ -713,7 +713,9 @@ fn draw_one(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, past: f64, 
                     let fill = ((past - e.last_shot) / def.delay as f64).clamp(0.0, 1.0) as f32;
                     c.disc(sx as f32, sy as f32, reach * fill, def.color, 50);
                     c.ring(sx as f32, sy as f32, reach, 2.0, 0xFFFFFF, 150);
-                } else if let Some(p) = def.pulse.filter(|_| def.trigger.is_none()) {
+                } else if let Some(p) = def.pulse.filter(|_| def.trigger.is_none() && !(def.motion == lw_shared::device::FOLLOW && def.hp == 0)) {
+                    // (An aura riding on a player beats no ring the size of its reach: it hid
+                    // the fight round every player who wore one; Austin 2026-12-18.)
                     let reach = p.radius_x10 as f32 / 10.0 * v.tile;
                     let beat = ((past - e.last_shot) / p.period as f64).fract() as f32;
                     c.disc(sx as f32, sy as f32, reach, def.color, 14);
@@ -1050,13 +1052,24 @@ fn combat_flash(c: &mut Canvas, art: &Art, v: &View, fx: &crate::vfx::Vfx, t: f3
     }
 }
 
+/// How wide an aura's emblem is drawn under the player it rides on, in tiles.
+const AURA_TILES: f32 = 1.6;
+
 /// A device's art (`tools/import_vfx.py`), standing at (x, y): a ground effect stretched to what
 /// it reaches, or an upright thing (a grenade, a turret, a spirit) at its own size. `t`: seconds
 /// into its animation (below 0: its first frame). Returns the top of the art, or None when the
 /// device has no art.
 pub(crate) fn device_art(c: &mut Canvas, props: &crate::props::Props, def: &lw_shared::device::DeviceDef, x: i32, y: i32, tile: f32, t: f64, flash: u32, aim: Option<f32>) -> Option<i32> {
     let (p, fit) = props.device(&def.id)?;
-    let grow = if fit {
+    // An aura riding on a player (Valor, Warding, set and ring auras) is a small emblem at its
+    // feet, not art the size of what it reaches (Austin 2026-12-18: a 10-tile rune circle
+    // followed a player and hid shots and enemies). What it reaches is unchanged.
+    let rider = def.motion == lw_shared::device::FOLLOW && def.hp == 0;
+    let grow = if rider {
+        // Upright rider art (the Warding dome) only ever shrinks to the emblem size.
+        let g = (AURA_TILES / p.wide().max(0.1)).max(0.2);
+        if fit { g } else { g.min(1.0) }
+    } else if fit {
         let reach = def.pulse.map(|p| p.radius_x10).or(def.trigger.map(|t| t.1)).unwrap_or(def.radius_x10 as u16) as f32 / 10.0;
         (2.0 * reach / p.wide().max(0.1)).max(0.2)
     } else {
@@ -1066,7 +1079,7 @@ pub(crate) fn device_art(c: &mut Canvas, props: &crate::props::Props, def: &lw_s
     // over what it reaches is see-through, and so is art riding on a player with no body of its
     // own, so the fight under it always shows. A summoned thing with a body is drawn whole (its
     // art carries its own see-through where it is a spirit).
-    let alpha = if fit { 110 } else if def.motion == lw_shared::device::FOLLOW && def.hp == 0 { 150 } else { 256 };
+    let alpha = if rider { if fit { 90 } else { 150 } } else if fit { 110 } else { 256 };
     let look = Look { white: flash, alpha, ..Look::PLAIN };
     // Art whose frames are facings shows the one facing `aim` (screen radians), else the camera.
     let f = if p.facings > 0 { p.facing_frame(aim.unwrap_or(std::f32::consts::FRAC_PI_2)) } else if t < 0.0 { 0 } else { p.frame_at(t) };
