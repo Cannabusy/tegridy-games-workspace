@@ -796,10 +796,14 @@ impl Trade {
             }
             let sy = gy + r as i32 * pitch;
             if !filtered && row * COLS >= size {
-                c.fill(gx, sy, COLS as i32 * pitch - 6, s, 0x0A1016);
-                c.outline(gx, sy, COLS as i32 * pitch - 6, s, LINE);
-                let lt = "Locked";
-                c.text(&art.small, gx + (COLS as i32 * pitch - 6 - art.small.width(lt)) / 2, sy + s / 2 - 8, lt, MUTE);
+                // The next row of slots, each sunk, faded and padlocked: "more room here, once
+                // bought" without a bar of text (UI-007).
+                for col in 0..COLS {
+                    let sx = gx + col as i32 * pitch;
+                    crate::skin::slot(c, sx, sy, s, s, false);
+                    c.shade(sx + 2, sy + 2, s - 4, s - 4, 0x000000, 90);
+                    crate::ui::lock_icon(c, sx + (s - 9) / 2, sy + (s - 11) / 2, crate::ui::DIM);
+                }
                 continue;
             }
             for col in 0..COLS {
@@ -940,7 +944,7 @@ impl Trade {
                 let t = "Not enough gold";
                 c.text(&art.small, x + w - PAD - aw - 12 - art.small.width(t), mid, t, EMBER);
             }
-            if crate::ui::button_why(c, &art.small, ev, x + w - PAD - aw, fy, aw, ah, "Upgrade bank", (!afford).then_some("Not enough gold")) {
+            if crate::ui::button_why_primary(c, &art.small, ev, x + w - PAD - aw, fy, aw, ah, "Upgrade bank", (!afford).then_some("Not enough gold")) {
                 out.push(TradeReq { op: TR_VAULT_UPGRADE, ..TradeReq::default() });
             }
         } else {
@@ -1127,7 +1131,7 @@ impl Trade {
                     }
                     by -= ACTION_H + 8;
                 }
-                if crate::ui::button_why(c, small, ev, bx, by, ACTION_W, ACTION_H, "Buy", (bank < each).then_some("Not enough gold")) {
+                if crate::ui::button_why_primary(c, small, ev, bx, by, ACTION_W, ACTION_H, "Buy", (bank < each).then_some("Not enough gold")) {
                     out.push(TradeReq { op: TR_SHOP_BUY, code, qty: 1, ..TradeReq::default() });
                 }
             }
@@ -1229,17 +1233,16 @@ impl Trade {
             let (bx, by) = (x + PAD + (slot as i32 % 4) * (bw + 10), y + TITLE_H + 8 + (slot as i32 / 4) * (bh + 8));
             let o = st.offers.get(slot).copied().unwrap_or_default();
             let hot = inside(ev, bx, by, bw, bh);
-            c.fill(bx, by, bw, bh, if hot { PANEL_2 } else { 0x0C151F });
-            c.outline(bx, by, bw, bh, if hot { ACCENT } else { LINE });
             if o.code == 0 {
-                // Empty: one action, the whole card: "+ New offer", then Buy or Sell.
-                c.text(small, bx + 10, by + 8, &format!("Slot {}", slot + 1), MUTE);
-                let (px, py) = (bx + bw / 2, by + 52);
+                // Empty: a recessed well that invites one action, "+ New offer" (UI-007: empty
+                // slots sink, offers stand up as cards; no "Slot N" noise).
+                crate::skin::slot(c, bx, by, bw, bh, hot);
+                let (px, py) = (bx + bw / 2, by + 46);
                 let col = if hot { FROST } else { MUTE };
                 c.fill(px - 9, py - 1, 18, 2, col);
                 c.fill(px - 1, py - 9, 2, 18, col);
                 let t = "New offer";
-                c.text(small, bx + (bw - small.width(t)) / 2, by + 74, t, if hot { FROST } else { MUTE });
+                c.text(small, bx + (bw - small.width(t)) / 2, by + 66, t, if hot { FROST } else { MUTE });
                 if hot && ev.click {
                     crate::audio::ui("click");
                     self.ex = Ex { mode: Mode::Kind, slot: slot as u8, ..Ex::default() };
@@ -1256,6 +1259,10 @@ impl Trade {
             } else {
                 ("Selling", RESIN)
             };
+            // An offer is a raised card with its state's colour down the left edge (the word
+            // says it too, so colour is never the only cue).
+            crate::skin::get().frame(c, if hot { crate::skin::Frame::ButtonHot } else { crate::skin::Frame::Button }, bx, by, bw, bh);
+            c.fill(bx + 3, by + 8, 2, bh - 16, col);
             c.text(small, bx + 10, by + 8, state, col);
             let collect = o.gold > 0 || o.items > 0;
             if collect {
@@ -1282,8 +1289,7 @@ impl Trade {
                 c.text(small, bx + bw - 10 - small.width(label), by + 8, label, item::RARITY_COLORS[r as usize]);
             }
             let (py, pw) = (by + 80, bw - 20);
-            c.fill(bx + 10, py, pw, 6, 0x060B11);
-            c.fill(bx + 10, py, (pw as u64 * o.done as u64 / o.qty.max(1) as u64) as i32, 6, if o.aborted { 0x8A2A1C } else if done { 0x3E8A2E } else { 0xC8A030 });
+            crate::skin::get().bar(c, small, bx + 10, py, pw, 6, o.done, o.qty.max(1), if o.aborted { 0x8A2A1C } else if done { 0x3E8A2E } else { 0xC8A030 }, "");
             c.text(small, bx + 10, py + 10, &format!("{}/{}", o.done, o.qty), SOFT);
             if collect {
                 c.text(small, bx + bw - 10 - small.width("Collect"), py + 10, "Collect", HAZE);
@@ -1298,7 +1304,7 @@ impl Trade {
         }
         let fy = Self::ex_footer(c, x, y, w, h);
         let waiting = st.offers.iter().any(|o| o.gold > 0 || o.items > 0);
-        if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Collect all", (!waiting).then_some("Nothing to collect")) {
+        if crate::ui::button_why_primary(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Collect all", (!waiting).then_some("Nothing to collect")) {
             out.push(TradeReq { op: TR_COLLECT, a: 255, ..TradeReq::default() });
         }
         // DR-02: History (the player's own fills) at the footer's left, the hint after it.
@@ -1681,7 +1687,7 @@ impl Trade {
         if let Some((t, col)) = why {
             c.text(small, x + w - PAD - ACTION_W - 12 - small.width(t), fy + (ACTION_H - small.line) / 2, t, col);
         }
-        if crate::ui::button_why(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Place offer", (!ok).then(|| why.map_or("Not ready", |w| w.0))) || (ok && ev.hit(KEY_ENTER)) {
+        if crate::ui::button_why_primary(c, small, ev, x + w - PAD - ACTION_W, fy, ACTION_W, ACTION_H, "Place offer", (!ok).then(|| why.map_or("Not ready", |w| w.0))) || (ok && ev.hit(KEY_ENTER)) {
             // DR-02: listing an enchanted piece asks first, in its own dialog (below).
             let wipes = !buy && code & STACKABLE == 0 && g.pack.iter().any(|&i| i != 0 && mkey(g, i) == code && i != code);
             if g.workshop.econ.market_rarity && wipes {

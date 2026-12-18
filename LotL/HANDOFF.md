@@ -45,6 +45,88 @@ docs/economy-baseline-2026-12-18.md; register ECON-BASE-01..12):
   bug (OP_CRAFT T9/T10 ability request gives T8), dashboard/calculator columns.
 - Rollback: drop the two flags from server.args (guides drift back to today's defaults at 1/50 a
   drift; a reset back would need a stamp-less table of today's values).
+## 2026-12-18 (gameplay thread): finite gathering nodes (GATH-011, protocol 143)
+
+Austin 21:01 UTC: use the progress bar to show how much a node has before it is depleted; as it
+progresses, miners get an ore per successful harvest; walking away freezes the progress, which
+persists for whoever returns, so no node is infinite.
+
+- shared `gather.rs`: `capacity` (ORE_YIELD 5-25 / FISH_YIELD 1-3 rolled from `node_hash(realm
+  seed, tile)`, times the `--gather-candidate` percent, at least 1), `piece_ticks` (the old whole
+  working's time over the average node, at least `PIECE_MIN_SECS`), `View.left/cap`.
+  `RESPAWN_SECS` and per-player spent nodes are gone.
+- kernel `gather.rs`: `World::nodes_taken` (realm seed, x, y) -> pieces taken, shared by all;
+  a working goes piece by piece (mode and Prospector yield rolled per piece, one piece off the
+  node each) until the node is empty (`DONE`), the player walks off (`MOVED_AWAY`, node keeps
+  what is left), the pack is full or someone else empties it (`SPENT`). Rebuilt realms' entries
+  are dropped each minute. `nodes_text` / `restore_nodes` for the save.
+- server: `nodes.tsv` in the world's data folder, loaded at start, saved every 20 s when
+  `nodes_rev` moved (bounded by the standing realms' nodes).
+- client: bar over the node fills as it is mined with "N left"; "Depleted" and faded when empty;
+  floats "+1 Copper Ore" per piece. Headless `--station vein` / `vein:walk`.
+- Tests updated for the new rules (gathering, fishing, econ_progression's candidate test and
+  `route` model, eq_common, equipment_utility speed check). Rendered: headless shots of a vein
+  being mined ("22 left") and a depleted vein.
+- Supply (measure_gathering, one miner, live candidate): ore an hour unchanged (copper 481/h
+  advanced, riftstone 253/h); a realm now holds a bounded amount for its life, about 1,600
+  copper, 1,580 iron, 2,180 silver, 2,540 gold, 2,600 cobalt, 1,860 crimsonite, 790 riftstone,
+  1,470 coal and 1,600 fish (veins per realm x average capacity). Sent to the economy thread.
+- Limits: others see a node emptied by someone else as whole until they press F on it.
+
+## 2026-12-18 (UI thread): UI-007 batch 3 (window fade-in, Reduce motion, rarity word)
+
+- Windows fade in over 160 ms when they open (content only; clicks work at once). New
+  Settings > Accessibility > Reduce motion (lotl.cfg `reduce_motion`) turns it off. Forge and
+  Enchant card sub line names the rarity again (REV-100). Resolution spot check at 1280x720,
+  1920x1080, 3840x2160 (previews/ui-art-direction-3/). Client only.
+
+## 2026-12-18 (UI thread): UI-007 batch 2 (item cards, padlocks, headings, depth)
+
+- Reviewer REV-098 asked for stronger depth at 1x and a Forge well that fits its content.
+  Station item panes (Forge, Enchanting, Workbench) now show the item's tooltip lines and the
+  job's note in a well sized to them. Padlocks (`ui::lock_icon`) replace repeated "Locked"
+  words (Battle Pass) and the bank's text bar. `ui::section_head` for Pets sections; Pets
+  wells recessed with a faded-egg empty state. Esc menu Resume is primary. Frame art redone
+  for more contrast. Client only.
+
+## 2026-12-18 (freeze thread, round 2): no hitches when things appear (PERF-002)
+
+- Austin 20:56 UTC playtest: spikes when many entities appear (bots arriving, dungeon entry,
+  enemy groups), new in the last 2-3 days; a freeze the first time the incubator opens.
+- Cause: art not yet built by the side builders was built on the draw thread, in the frame
+  (one 408-550 ms frame on dungeon entry; 61-268 ms when 100 bots arrive); drawing also waited
+  on a set a builder held. DUNG-007 minibosses and boss adds were missing from rosters built ahead.
+- Fix: `Atlas::set_defer` (client on): `frames_drawn` never builds or waits, lists the skin
+  (`take_missed`, re-sent to builders in `Art::end_frame`), builds on the spot only after
+  `WAIT_FRAMES` (120). `want_dungeon` adds loot-row minibosses and phase adds. `LOTL_DEFER=0` off.
+- Incubator: pet art (~20 ms a kind) read on a "pet art" side thread as soon as a pet is known
+  (`PetArt::want`, `pets::warm`); idle sheet read once.
+- After: 100 bots 33-41 ms worst, 0 over 50; realm with preload off 23-26 ms worst.
+  Test `deferred_drawing_asks_instead_of_building`. No protocol, save or server change.
+  Details: docs/performance-low-end-2026-12-18.md (PERF-002).
+
+## 2026-12-18 (UI thread): UI-007 art direction, batch 1 (surfaces, primary action, Market cards)
+
+- Austin's art-direction directive (21:05 UTC) is in docs/ui/ART-DIRECTION-2026-12-18.md and
+  register UI-007. First systemic finding of the baseline gallery: every surface (window, slot,
+  button, tab, tooltip) was the same flat slate, so nothing read as raised, sunk or pressable.
+- New frame art from `tools/make_ui_skin.py`: recessed slots, raised windows and buttons,
+  flat disabled, a primary button pair. `ui::drop_shadow` under windows and tooltips.
+  `ui::button_primary` / `button_why_primary` for each window's main action. Unchosen tabs sit
+  flat. Market: empty slots are wells, offers are raised cards with a state stripe.
+- `tools/ui-gallery.sh` shoots the standard screen set. No wire, save or gameplay change.
+
+## 2026-12-18 (UI thread, round 3): auras, key icons, station spacing (UX-140..142)
+
+- Austin: a huge circle followed a player bot and hid shots and enemies. Auras riding on a
+  player (FOLLOW devices with no body) now draw a 1.6-tile see-through emblem at the feet
+  (`render::AURA_TILES`); upright rider art only shrinks; the pulse disc and ring are gone.
+  What the aura reaches and does is unchanged (draw only).
+- Keys show their dungeon's tier by danger: copper 1-6, silver 7-12, gold 13-16, glowing gold
+  17+ (`assets.rs`; new atlas cell `Key/3` built by `tools/make_key_glow.py`). The Abyss,
+  overgrown and event dungeons have no keys already (`DungeonDef::keyed`).
+- Station row buttons sit 12 px in from the row edge (`workshop::ROW_IN`), every station.
+- No wire or save change. Shots: project files previews/ui-playtest-1218c/. Not deployed.
 
 ## 2026-12-18 (economy thread): day-zero economy baseline started (ECON-BASE)
 

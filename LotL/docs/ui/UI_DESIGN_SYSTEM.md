@@ -33,6 +33,71 @@ short labels. Check at `--size 2560x1369` (canvas 1280x684).
 Frames come from `skin.rs` (nine-slice art in `content/sprites/ui`): `Panel`, `Box`, `Slot`,
 `SlotHot`, `SlotLoot`, `Button`, `ButtonHot`, `ButtonOff`, `Bar`.
 
+## Surfaces (UI-007, 2026-12-18)
+
+Depth comes from the frame art, built by `tools/make_ui_skin.py` (nine-slice squares: crisp
+dark outline, lit top rows, darker base rows; skin.rs stretches the middle). From back to front:
+
+| Level | Frame | Look | Use |
+|---|---|---|---|
+| World | (none) | the game | |
+| Recessed | `slot`, `slot-hot`, `slot-loot` | darker than the window, shadow under the top edge, faint lip at the bottom | item slots, empty offer wells, text fields, content wells |
+| Window | `panel` + `ui::drop_shadow` | raised: lit top edge, darker base, a 4-step shadow down-right | every window (`ui::window`) |
+| Control | `button` / `button-hot` | raised, lit top, dark lip; hover lighter with a cool top | buttons, offer cards, chosen tab |
+| Main action | `button-primary(-hot)` | the control in the accent's deep tone, bright label | one per window: `ui::button_primary`, `ui::button_why_primary` |
+| Off | `button-off` | flat, sunk, no light | disabled controls; unchosen tabs (with `MUTE` text) |
+| Overlay | `box` + `ui::drop_shadow` | one step brighter outline than a window | tooltips, prompts |
+
+Rules: a window's main action is the only primary button in it (crafting footer actions,
+Place offer, Buy, Collect all, Upgrade bank, Claim, Accept, Play/Enter world); destructive
+actions stay ordinary buttons with a confirm step and a red outline when armed. Cards that
+open something stand up (control frame); places to put something sink (recessed frame).
+
+## Formal tokens (UI-007)
+
+**Spacing.** Base unit 4 px (canvas pixels; the canvas is drawn at 2x on a 2560-wide screen).
+Steps: micro `SP_XS` 4 (icon to its badge, label to its value on one line), element `SP_S` 6 /
+`SP_M` 8 (between controls of one group, icon to text), section `SP_L` 24 (between groups),
+`SP_XL` 48 (screen-level). Window padding `PAD` 14 (legacy; moves to 16 per window as each is
+redone), container padding 10 inside cards and wells, header `TITLE_H` 40, footer row 52 with
+its rule. Grid gutters 8 (slots 6-8). Minimum hit target 22 x 22 (close button 24 x 22; list
+row buttons `ROW_W/H` 64 x 24; actions `ACTION_W/H` 150 x 28). Optical nudges of 1-2 px are
+allowed where a glyph or icon reads off-centre; write why in a comment.
+
+**Type roles.** Three baked fonts (`art.title` display, `art.body`, `art.small`) plus `art.tag`
+for names over the world. No bold face exists, so hierarchy comes from size, colour and space,
+never size alone.
+
+| Role | Font | Colour | Notes |
+|---|---|---|---|
+| Screen title | title | ACCENT | front screens only |
+| Window title | body | FROST | left, `ui::window` |
+| Section heading | small | SOFT, with a `LINE` rule after it | Settings `Lay::section` pattern |
+| Item name | body or small | rarity colour | Title Case; clipped with "..." only when the row is full |
+| Body / labels | small | SOFT | left-aligned reading text |
+| Secondary | small | MUTE | sub lines, counts, notes |
+| Disabled / placeholder | small | DIM | always with the reason on hover (`button_why`) |
+| Statistics, prices, quantities | small | FROST (prices RESIN) | right-aligned in columns so digits line up |
+| Currency | small/body | RESIN + coin icon | short labels (15K) for totals |
+| Warning / error | small | MISSING or EMBER | with a word, never colour alone |
+| Button | small (body on front screens) | SOFT; FROST on hover and on primary | verbs, Title case first word |
+| Tooltip | small | rarity name, SOFT body, `TIP_RULE` sections | |
+
+**Colour roles.** Backgrounds `BG`; window `WINDOW_FILL` 0x1A212A (= panel face); recessed
+0x070B0F (slot face); raised control 0x222B35; borders `LINE`, outlines 0x05070A; separators
+`LINE` 1 px; text primary `FROST`, secondary `SOFT`, tertiary `MUTE`, disabled `DIM`;
+primary action 0x1D4C66 face; destructive `MISSING` outline when armed; positive `MET`/`HAZE`;
+negative `MISSING`; warning `EMBER`; currency `RESIN`; rarity `item::RARITY_COLORS` (always
+with the rarity word); health 0xC8382E, mana 0x2E6FC8, XP `HAZE`; statuses by their icon art.
+Station colours only for a station's minimap mark. No other per-window colours.
+
+Motion: a window's content fades up from the bare window over 160 ms when it opens
+(`ui::window_motion` in `ui::window`, drawn by `ui::motion_flush` before tooltips); input is
+never held back. Settings > Accessibility > Reduce motion (`reduce_motion`) turns it off.
+
+Helpers: `ui::section_head` (section heading with a rule), `ui::lock_icon` (padlock for a
+locked row or cell, reason on hover), `ui::drop_shadow`.
+
 ## Spacing and sizes
 
 Spacing scale (use these steps, by name): `SP_XS` 4 / `SP_S` 6 / `SP_M` 8 / `PAD` 14 / `SP_L` 24 / `SP_XL` 48 px. Window padding `PAD` (every window, Bank/Shop/Market included); gaps 4/6/8 px; button heights 22-24 (rows, tabs), 28 (actions), 38-46

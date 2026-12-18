@@ -1068,7 +1068,7 @@ impl Game {
                 }
             }
             Some(&S_GATHER) => {
-                if let Some((text, color)) = self.gathering.on_message(b, arrival) {
+                if let Some((text, color)) = self.gathering.on_message(b, arrival, &self.map) {
                     let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
                     self.floats.push(Float { x, y, text, color, at: arrival, small: false });
                 }

@@ -21,18 +21,26 @@
  },
  "button": {
   "file": "ui/button.png",
-  "corner": 5
+  "corner": 7
  },
  "button-hot": {
   "file": "ui/button-hot.png",
-  "corner": 5
+  "corner": 7
  },
  "button-off": {
   "file": "ui/button-off.png",
-  "corner": 5
+  "corner": 7
  },
  "bar": {
   "file": "ui/bar.png",
   "corner": 3
+ },
+ "button-primary": {
+  "file": "ui/button-primary.png",
+  "corner": 7
+ },
+ "button-primary-hot": {
+  "file": "ui/button-primary-hot.png",
+  "corner": 7
  }
 }

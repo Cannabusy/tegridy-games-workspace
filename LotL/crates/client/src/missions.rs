@@ -516,7 +516,7 @@ impl Windows {
                 c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 28, "Done", HAZE);
             } else if m.ready() {
                 let room = jn::chest_room(&j.chest, &jn::mission_reward(m, j.band));
-                if crate::ui::button_why(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", if !here { Some(AT_WAYFINDER) } else if !room { Some(CHEST_FULL) } else { None }) {
+                if crate::ui::button_why_primary(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", if !here { Some(AT_WAYFINDER) } else if !room { Some(CHEST_FULL) } else { None }) {
                     out.push((jn::OP_CLAIM, k as u8, 0));
                 }
             } else {
@@ -541,7 +541,7 @@ impl Windows {
         rewards(c, &jn::BONUS, x + 26 + small.width(&swaps).max(small.width("All three")) + 18, ly + 11, j.bonus);
         if j.bonus {
             c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 16, "Done", HAZE);
-        } else if crate::ui::button_why(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else if !jn::chest_room(&j.chest, &jn::BONUS) { Some(CHEST_FULL) } else { None }) {
+        } else if crate::ui::button_why_primary(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else if !jn::chest_room(&j.chest, &jn::BONUS) { Some(CHEST_FULL) } else { None }) {
             out.push((jn::OP_BONUS, 0, 0));
         }
         if let Some(t) = tip {
@@ -628,8 +628,13 @@ impl Windows {
                 // claimed (tick + "Claimed"), claimable (gold edge + Claim), locked (faded + why).
                 let claimable = !taken && reached && (!premium || j.premium);
                 let locked = !taken && !claimable;
-                c.fill(cx, ry, colw, rh, if taken { 0x14261A } else if claimable { 0x2A2410 } else { PANEL_2 });
-                c.outline(cx, ry, colw, rh, if claimable { GOLD } else { LINE });
+                // Locked rows sink (a recessed well), reachable ones stand up (UI-007).
+                if locked {
+                    crate::skin::slot(c, cx, ry, colw, rh, false);
+                } else {
+                    c.fill(cx, ry, colw, rh, if taken { 0x14261A } else { 0x2A2410 });
+                    c.outline(cx, ry, colw, rh, if claimable { GOLD } else { LINE });
+                }
                 let cells = reward_cells(&jn::Reward { points: 0, ..r });
                 // The state's own area at the row's right, wide enough for its widest word
                 // ("Claimed" with its tick) plus padding, so nothing runs past the row (Austin
@@ -646,12 +651,17 @@ impl Windows {
                     c.text(small, tx + 16, ry + (rh - small.line) / 2, "Claimed", HAZE);
                 } else if claimable {
                     let why = (!jn::chest_room(&j.chest, &r)).then_some(CHEST_FULL);
-                    if crate::ui::button_why(c, small, ev, bx + (sw - ROW_W) / 2, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", why) {
+                    if crate::ui::button_why_primary(c, small, ev, bx + (sw - ROW_W) / 2, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", why) {
                         out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                     }
                 } else {
-                    let why = if premium && !j.premium && reached { "Premium" } else { "Locked" };
-                    c.text(small, bx + (sw - small.width(why)) / 2, ry + (rh - small.line) / 2, why, MUTE);
+                    // A padlock instead of "Locked" on every row; the reason on hover.
+                    let why = if premium && !j.premium && reached { "Needs the premium pass".to_string() } else { format!("Reach tier {t}") };
+                    let (lx, ly) = (bx + (sw - 9) / 2, ry + (rh - 11) / 2);
+                    crate::ui::lock_icon(c, lx, ly, MUTE);
+                    if crate::ui::inside(ev, bx, ry, sw, rh) {
+                        tip = Some(why);
+                    }
                 }
             }
         }

@@ -1393,8 +1393,11 @@ pub struct World {
     pub dps: Vec<dummies::Dps>,
     /// Each character's gathering (grown as needed; see `gathering`).
     pub gathering: Vec<gathering::Gathering>,
-    /// Nodes spent for a character, (character, tile x, tile y), and the tick each is back.
-    pub spent_nodes: std::collections::BTreeMap<(u32, i32, i32), u32>,
+    /// Pieces taken from each node (GATH-011), by (realm seed, tile x, tile y); saved with the
+    /// world (`nodes_text`). A node's capacity is rolled from the same key.
+    pub nodes_taken: std::collections::BTreeMap<(u64, i32, i32), u16>,
+    /// Bumped whenever a node gives a piece (the server saves when it moves).
+    pub nodes_rev: u32,
     /// Each character's daily missions, battle pass and login calendar (the account's,
     /// with whoever plays; by id, missing: none yet).
     pub journeys: Vec<crate::journey::Journey>,
@@ -1858,7 +1861,8 @@ impl World {
             workshops: Vec::new(),
             dps: Vec::new(),
             gathering: Vec::new(),
-            spent_nodes: Default::default(),
+            nodes_taken: Default::default(),
+            nodes_rev: 0,
             journeys: Vec::new(),
             legacies: Vec::new(),
             legacy_asks: Vec::new(),

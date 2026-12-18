@@ -91,13 +91,16 @@ pub enum Frame {
     ButtonHot,
     ButtonOff,
     Bar,
+    /// A window's main action (UI-007): the button shape in the accent's deep tone.
+    ButtonPrimary,
+    ButtonPrimaryHot,
 }
 
 pub struct Skin {
     frames: Vec<Option<Nine>>,
 }
 
-const NAMES: [&str; 9] = ["panel", "box", "slot", "slot-hot", "slot-loot", "button", "button-hot", "button-off", "bar"];
+const NAMES: [&str; 11] = ["panel", "box", "slot", "slot-hot", "slot-loot", "button", "button-hot", "button-off", "bar", "button-primary", "button-primary-hot"];
 
 impl Skin {
     /// `dir` is the content pack's `sprites` folder.
@@ -113,6 +116,7 @@ impl Skin {
             None => {
                 let (fill, line) = match f {
                     Frame::SlotHot | Frame::ButtonHot => (0x163247, 0x5FD4FF),
+                    Frame::ButtonPrimary | Frame::ButtonPrimaryHot => (0x1D4C66, 0x05070A),
                     Frame::SlotLoot => (0x1A1608, 0x5A4A1C),
                     Frame::Slot | Frame::Bar => (0x060B11, 0x1C2D3D),
                     _ => (0x0A121A, 0x1C2D3D),

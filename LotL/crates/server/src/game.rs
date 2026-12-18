@@ -404,6 +404,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         }
     }
     let guides_saver = persist::saver(guides_path);
+    // What the realms' ore veins and fishing spots have given (GATH-011), saved with the
+    // characters so a half-mined vein stays half-mined over a restart.
+    let nodes_path = cfg.data.join("nodes.tsv");
+    if let Ok(text) = std::fs::read_to_string(&nodes_path) {
+        h.world.restore_nodes(&text);
+    }
+    let nodes_saver = persist::saver(nodes_path);
+    let mut nodes_saved = h.world.nodes_rev;
     // Item instance ids: serials from the clock and this world's number, so they stay unique
     // across restarts and worlds; what happens to players' copies goes to `items.log`.
     h.world.inst.start_at(unix_now(), cfg.here);
@@ -1271,6 +1279,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             acts.saved = batch.len() as u32;
             let _ = char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None });
             let _ = guides_saver.send(h.world.guides_text());
+        }
+        if h.world.tick % (TICK_HZ * 20) == 0 && h.world.nodes_rev != nodes_saved {
+            nodes_saved = h.world.nodes_rev;
+            let _ = nodes_saver.send(h.world.nodes_text());
         }
         let t5a = Instant::now();
         if h.world.tick % TICK_HZ == 0 && !h.world.exchange.trades.is_empty() {

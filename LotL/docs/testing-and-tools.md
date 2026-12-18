@@ -79,6 +79,8 @@ See [dev-client.md](dev-client.md).
 
 ## Headless client
 
+UI gallery: `tools/ui-gallery.sh OUTDIR [WxH]` shoots the standard set of screens and windows (36 shots, about 8 minutes; local server with `deploy/server.args`, account `uiqa`). Use it for UI-007 before/after sets and regression checks.
+
 The client runs without a window on any OS, plays itself and saves a screenshot. This is how
 Claude checks UI and features on Linux. Start a server first (use `--seats 20` for quick shots;
 150 can freeze at spawn), then e.g.:

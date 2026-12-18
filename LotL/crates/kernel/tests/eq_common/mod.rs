@@ -335,7 +335,7 @@ pub fn gather(w: &mut World, id: u32, node: Node, times: u32) -> (u64, u64) {
     let (mut got, mut ticks) = (0u64, 0u64);
     let tool = if node.kind == ga::FISHING_SPOT { item::tool(item::ROD, 3) } else { item::tool(item::PICKAXE, 3) };
     for _ in 0..times {
-        w.spent_nodes.clear();
+        w.nodes_taken.clear();
         let c = &mut w.chars[id as usize];
         c.pack = [0; item::PACK_SLOTS];
         c.pack[0] = tool;
