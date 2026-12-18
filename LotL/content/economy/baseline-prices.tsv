@@ -10,7 +10,7 @@ code	value	key	rarity	route
 80000012	30000	Rare Egg	2	found egg, abundance value (the Pet Sitter's price is a ceiling)
 80000013	14000000	Legendary Egg	3	SB-05 found-egg time value (kept)
 80000014	94000000	Divine Egg	4	SB-05 found-egg time value (kept)
-9	210	sword-arming-sword	0	base T0 0.2K x rarity 1.00 x liquidity 1.00 (4 classes)
+9	200	sword-arming-sword	0	base T0 0.2K x rarity 1.00 x liquidity 1.00 (4 classes)
 109	710	sword-arming-sword	1	base T0 0.2K x rarity 3.45 x liquidity 1.00 (4 classes)
 209	2400	sword-arming-sword	2	base T0 0.2K x rarity 11.84 x liquidity 1.00 (4 classes)
 309	18000	sword-arming-sword	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.21
@@ -45,9 +45,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 20f	21000	sword-knightly-longsword	2	base T6 2.6K x rarity 8.00 x liquidity 1.00 (4 classes)
 30f	1200000	sword-knightly-longsword	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.20
 10000000f	7500000	sword-knightly-longsword	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.25
-10000000000000f	8900	sword-vowkeeper	0	base T7 8.9K x rarity 1.00 x liquidity 1.00 (4 classes)
-10000000000010f	22000	sword-vowkeeper	1	base T7 8.9K x rarity 2.50 x liquidity 1.00 (4 classes)
-10000000000020f	71000	sword-vowkeeper	2	base T7 8.9K x rarity 8.00 x liquidity 1.00 (4 classes)
+10000000000000f	8800	sword-vowkeeper	0	base T7 8.8K x rarity 1.00 x liquidity 1.00 (4 classes)
+10000000000010f	22000	sword-vowkeeper	1	base T7 8.8K x rarity 2.50 x liquidity 1.00 (4 classes)
+10000000000020f	71000	sword-vowkeeper	2	base T7 8.8K x rarity 8.00 x liquidity 1.00 (4 classes)
 10000000000030f	1900000	sword-vowkeeper	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.24
 10000010000000f	11000000	sword-vowkeeper	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.26
 20000000000000f	18000	sword-runic-longsword	0	base T8 17.6K x rarity 1.00 x liquidity 1.00 (4 classes)
@@ -86,18 +86,18 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 300000000000310	190000000	sword-sacred-flame	3	SB-05 time value (kept)
 300000100000010	520000000	sword-sacred-flame	4	SB-05 time value (kept)
 11	170	rifle-martini-henry	0	base T0 0.2K x rarity 1.00 x liquidity 0.84 (2 classes)
-111	600	rifle-martini-henry	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
-211	2100	rifle-martini-henry	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
+111	590	rifle-martini-henry	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
+211	2000	rifle-martini-henry	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
 311	15000	rifle-martini-henry	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.00
 100000011	60000	rifle-martini-henry	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.00
 12	440	rifle-winchester-1873	0	base T1 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 112	1200	rifle-winchester-1873	1	base T1 0.5K x rarity 2.65 x liquidity 0.84 (2 classes)
-212	3500	rifle-winchester-1873	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+212	3600	rifle-winchester-1873	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 312	25000	rifle-winchester-1873	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.00
 100000012	100000	rifle-winchester-1873	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.00
 13	440	rifle-ak-47	0	base T2 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 113	1100	rifle-ak-47	1	base T2 0.5K x rarity 2.50 x liquidity 0.84 (2 classes)
-213	3500	rifle-ak-47	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+213	3600	rifle-ak-47	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 313	40000	rifle-ak-47	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.00
 100000013	160000	rifle-ak-47	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.00
 14	1100	rifle-imi-galil	0	base T3 1.3K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -120,9 +120,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 217	17000	rifle-barrett-m82	2	base T6 2.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 317	1000000	rifle-barrett-m82	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.04
 100000017	6300000	rifle-barrett-m82	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.05
-100000000000017	7400	rifle-gauss-rifle	0	base T7 8.9K x rarity 1.00 x liquidity 0.84 (2 classes)
-100000000000117	19000	rifle-gauss-rifle	1	base T7 8.9K x rarity 2.50 x liquidity 0.84 (2 classes)
-100000000000217	60000	rifle-gauss-rifle	2	base T7 8.9K x rarity 8.00 x liquidity 0.84 (2 classes)
+100000000000017	7400	rifle-gauss-rifle	0	base T7 8.8K x rarity 1.00 x liquidity 0.84 (2 classes)
+100000000000117	19000	rifle-gauss-rifle	1	base T7 8.8K x rarity 2.50 x liquidity 0.84 (2 classes)
+100000000000217	59000	rifle-gauss-rifle	2	base T7 8.8K x rarity 8.00 x liquidity 0.84 (2 classes)
 100000000000317	1600000	rifle-gauss-rifle	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.04
 100000100000017	9500000	rifle-gauss-rifle	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.05
 200000000000017	15000	rifle-coilgun	0	base T8 17.6K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -151,18 +151,18 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 100000000000318	330000000	rifle-final-directive	3	SB-05 time value (kept)
 100000100000018	610000000	rifle-final-directive	4	SB-05 time value (kept)
 19	170	bow-shortbow	0	base T0 0.2K x rarity 1.00 x liquidity 0.84 (2 classes)
-119	600	bow-shortbow	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
-219	2100	bow-shortbow	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
+119	590	bow-shortbow	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
+219	2000	bow-shortbow	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
 319	15000	bow-shortbow	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.00
 100000019	60000	bow-shortbow	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.00
 1a	440	bow-hunting-bow	0	base T1 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 11a	1200	bow-hunting-bow	1	base T1 0.5K x rarity 2.65 x liquidity 0.84 (2 classes)
-21a	3500	bow-hunting-bow	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+21a	3600	bow-hunting-bow	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 31a	25000	bow-hunting-bow	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.00
 10000001a	100000	bow-hunting-bow	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.00
 1b	440	bow-flatbow	0	base T2 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 11b	1100	bow-flatbow	1	base T2 0.5K x rarity 2.50 x liquidity 0.84 (2 classes)
-21b	3500	bow-flatbow	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+21b	3600	bow-flatbow	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 31b	40000	bow-flatbow	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.00
 10000001b	160000	bow-flatbow	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.00
 1c	1100	bow-recurve-bow	0	base T3 1.3K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -185,9 +185,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 21f	17000	bow-warbow	2	base T6 2.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 31f	1000000	bow-warbow	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 10000001f	6300000	bow-warbow	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.05
-10000000000001f	7400	bow-horizon-bow	0	base T7 8.9K x rarity 1.00 x liquidity 0.84 (2 classes)
-10000000000011f	19000	bow-horizon-bow	1	base T7 8.9K x rarity 2.50 x liquidity 0.84 (2 classes)
-10000000000021f	60000	bow-horizon-bow	2	base T7 8.9K x rarity 8.00 x liquidity 0.84 (2 classes)
+10000000000001f	7400	bow-horizon-bow	0	base T7 8.8K x rarity 1.00 x liquidity 0.84 (2 classes)
+10000000000011f	19000	bow-horizon-bow	1	base T7 8.8K x rarity 2.50 x liquidity 0.84 (2 classes)
+10000000000021f	59000	bow-horizon-bow	2	base T7 8.8K x rarity 8.00 x liquidity 0.84 (2 classes)
 10000000000031f	1600000	bow-horizon-bow	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.04
 10000010000001f	9500000	bow-horizon-bow	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.05
 20000000000001f	15000	bow-stormbow	0	base T8 17.6K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -220,9 +220,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 200000000000220	92000000	bow-huntsman-s-oath	2	SB-05 time value (kept)
 200000000000320	180000000	bow-huntsman-s-oath	3	SB-05 time value (kept)
 200000100000020	460000000	bow-huntsman-s-oath	4	SB-05 time value (kept)
-21	170	relic-rosary	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+21	160	relic-rosary	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 121	570	relic-rosary	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-221	2000	relic-rosary	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+221	1900	relic-rosary	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 321	14000	relic-rosary	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 100000021	57000	relic-rosary	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 22	420	relic-pilgrim-s-ampulla	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -255,9 +255,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 227	17000	relic-monstrance	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 327	960000	relic-monstrance	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 0.96
 100000027	6000000	relic-monstrance	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-100000000000027	7100	relic-shard-of-the-first-light	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-100000000000127	18000	relic-shard-of-the-first-light	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-100000000000227	57000	relic-shard-of-the-first-light	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+100000000000027	7100	relic-shard-of-the-first-light	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+100000000000127	18000	relic-shard-of-the-first-light	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+100000000000227	57000	relic-shard-of-the-first-light	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 100000000000327	1500000	relic-shard-of-the-first-light	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 100000100000027	9000000	relic-shard-of-the-first-light	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 200000000000027	14000	relic-heart-of-dawn	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -275,9 +275,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 100000000000228	67000000	relic-seal-of-redemption	2	SB-05 time value (kept)
 100000000000328	150000000	relic-seal-of-redemption	3	SB-05 time value (kept)
 100000100000028	420000000	relic-seal-of-redemption	4	SB-05 time value (kept)
-29	170	shield-buckler	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+29	160	shield-buckler	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 129	570	shield-buckler	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-229	2000	shield-buckler	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+229	1900	shield-buckler	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 329	14000	shield-buckler	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 100000029	57000	shield-buckler	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2a	420	shield-targe	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -310,9 +310,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 22f	17000	shield-templars-shield	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 32f	1000000	shield-templars-shield	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 10000002f	6000000	shield-templars-shield	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-10000000000002f	7100	shield-dragonscale-shield	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-10000000000012f	18000	shield-dragonscale-shield	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-10000000000022f	57000	shield-dragonscale-shield	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+10000000000002f	7100	shield-dragonscale-shield	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+10000000000012f	18000	shield-dragonscale-shield	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+10000000000022f	57000	shield-dragonscale-shield	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 10000000000032f	1500000	shield-dragonscale-shield	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 10000010000002f	9000000	shield-dragonscale-shield	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 20000000000002f	14000	shield-shield-of-aegis	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -330,9 +330,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 100000000000230	26000000	shield-unbroken-wall	2	SB-05 time value (kept)
 100000000000330	65000000	shield-unbroken-wall	3	SB-05 time value (kept)
 100000100000030	340000000	shield-unbroken-wall	4	SB-05 time value (kept)
-31	170	grenade-clay-grenade	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+31	160	grenade-clay-grenade	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 131	570	grenade-clay-grenade	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-231	2000	grenade-clay-grenade	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+231	1900	grenade-clay-grenade	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 331	14000	grenade-clay-grenade	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 100000031	57000	grenade-clay-grenade	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 32	420	grenade-black-powder-bomb	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -365,9 +365,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 237	17000	grenade-thermite-grenade	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 337	1000000	grenade-thermite-grenade	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 100000037	6000000	grenade-thermite-grenade	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-100000000000037	7100	grenade-rift-charge	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-100000000000137	18000	grenade-rift-charge	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-100000000000237	57000	grenade-rift-charge	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+100000000000037	7100	grenade-rift-charge	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+100000000000137	18000	grenade-rift-charge	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+100000000000237	57000	grenade-rift-charge	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 100000000000337	1500000	grenade-rift-charge	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 100000100000037	9000000	grenade-rift-charge	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 200000000000037	14000	grenade-plasma-charge	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -385,9 +385,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 100000000000238	220000000	grenade-project-overkill	2	SB-05 time value (kept)
 100000000000338	310000000	grenade-project-overkill	3	SB-05 time value (kept)
 100000100000038	580000000	grenade-project-overkill	4	SB-05 time value (kept)
-39	170	quiver-hip-quiver	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+39	160	quiver-hip-quiver	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 139	570	quiver-hip-quiver	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-239	2000	quiver-hip-quiver	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+239	1900	quiver-hip-quiver	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 339	14000	quiver-hip-quiver	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 100000039	57000	quiver-hip-quiver	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 3a	420	quiver-back-quiver	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -420,9 +420,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 23f	17000	quiver-quiver-of-fire-arrows	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 33f	1000000	quiver-quiver-of-fire-arrows	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 10000003f	6000000	quiver-quiver-of-fire-arrows	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-10000000000003f	7100	quiver-quiver-of-starlight	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-10000000000013f	18000	quiver-quiver-of-starlight	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-10000000000023f	57000	quiver-quiver-of-starlight	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+10000000000003f	7100	quiver-quiver-of-starlight	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+10000000000013f	18000	quiver-quiver-of-starlight	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+10000000000023f	57000	quiver-quiver-of-starlight	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 10000000000033f	1500000	quiver-quiver-of-starlight	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 10000010000003f	9000000	quiver-quiver-of-starlight	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 20000000000003f	14000	quiver-quiver-of-the-comet	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -441,18 +441,18 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 100000000000340	180000000	quiver-endless-quiver	3	SB-05 time value (kept)
 100000100000040	440000000	quiver-endless-quiver	4	SB-05 time value (kept)
 41	240	robe-cassock	0	base T0 0.2K x rarity 1.00 x liquidity 1.15 (7 classes)
-141	820	robe-cassock	1	base T0 0.2K x rarity 3.45 x liquidity 1.15 (7 classes)
+141	810	robe-cassock	1	base T0 0.2K x rarity 3.45 x liquidity 1.15 (7 classes)
 241	2800	robe-cassock	2	base T0 0.2K x rarity 11.84 x liquidity 1.15 (7 classes)
 341	21000	robe-cassock	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.38
 100000041	81000	robe-cassock	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.35
 42	610	robe-monk-s-habit	0	base T1 0.5K x rarity 1.00 x liquidity 1.15 (7 classes)
 142	1600	robe-monk-s-habit	1	base T1 0.5K x rarity 2.65 x liquidity 1.15 (7 classes)
-242	4800	robe-monk-s-habit	2	base T1 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
+242	4900	robe-monk-s-habit	2	base T1 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
 342	34000	robe-monk-s-habit	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.38
 100000042	140000	robe-monk-s-habit	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.35
 43	610	robe-vestments	0	base T2 0.5K x rarity 1.00 x liquidity 1.15 (7 classes)
 143	1500	robe-vestments	1	base T2 0.5K x rarity 2.50 x liquidity 1.15 (7 classes)
-243	4800	robe-vestments	2	base T2 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
+243	4900	robe-vestments	2	base T2 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
 343	55000	robe-vestments	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.38
 100000043	220000	robe-vestments	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.35
 44	1500	robe-chasuble	0	base T3 1.3K x rarity 1.00 x liquidity 1.15 (7 classes)
@@ -475,9 +475,9 @@ f	2600	sword-knightly-longsword	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4
 247	24000	robe-archon-s-robe	2	base T6 2.6K x rarity 8.00 x liquidity 1.15 (7 classes)
 347	1400000	robe-archon-s-robe	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.40
 100000047	8200000	robe-archon-s-robe	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.37
-100000000000047	10000	robe-robe-of-the-veil	0	base T7 8.9K x rarity 1.00 x liquidity 1.15 (7 classes)
-100000000000147	25000	robe-robe-of-the-veil	1	base T7 8.9K x rarity 2.50 x liquidity 1.15 (7 classes)
-100000000000247	81000	robe-robe-of-the-veil	2	base T7 8.9K x rarity 8.00 x liquidity 1.15 (7 classes)
+100000000000047	10000	robe-robe-of-the-veil	0	base T7 8.8K x rarity 1.00 x liquidity 1.15 (7 classes)
+100000000000147	25000	robe-robe-of-the-veil	1	base T7 8.8K x rarity 2.50 x liquidity 1.15 (7 classes)
+100000000000247	81000	robe-robe-of-the-veil	2	base T7 8.8K x rarity 8.00 x liquidity 1.15 (7 classes)
 100000000000347	2200000	robe-robe-of-the-veil	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.44
 100000100000047	13000000	robe-robe-of-the-veil	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.49
 200000000000047	20000	robe-starwoven-robe	0	base T8 17.6K x rarity 1.00 x liquidity 1.15 (7 classes)
@@ -635,9 +635,9 @@ f00000100000048	490000000	robe-wild-hunt-vestment	4	SB-05 time value (kept)
 24f	22000	plate-milanese-plate	2	base T6 2.6K x rarity 8.00 x liquidity 1.06 (5 classes)
 34f	1300000	plate-milanese-plate	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.28
 10000004f	7900000	plate-milanese-plate	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.32
-10000000000004f	9400	plate-maximilian-plate	0	base T7 8.9K x rarity 1.00 x liquidity 1.06 (5 classes)
-10000000000014f	23000	plate-maximilian-plate	1	base T7 8.9K x rarity 2.50 x liquidity 1.06 (5 classes)
-10000000000024f	75000	plate-maximilian-plate	2	base T7 8.9K x rarity 8.00 x liquidity 1.06 (5 classes)
+10000000000004f	9400	plate-maximilian-plate	0	base T7 8.8K x rarity 1.00 x liquidity 1.06 (5 classes)
+10000000000014f	23000	plate-maximilian-plate	1	base T7 8.8K x rarity 2.50 x liquidity 1.06 (5 classes)
+10000000000024f	75000	plate-maximilian-plate	2	base T7 8.8K x rarity 8.00 x liquidity 1.06 (5 classes)
 10000000000034f	2000000	plate-maximilian-plate	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.32
 10000010000004f	12000000	plate-maximilian-plate	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.31
 20000000000004f	19000	plate-runic-plate	0	base T8 17.6K x rarity 1.00 x liquidity 1.06 (5 classes)
@@ -745,8 +745,8 @@ f00000100000050	320000000	plate-revenant-plate	4	SB-05 time value (kept)
 1100000000000250	9500000	plate-alchemist-plate	2	SB-05 time value (kept)
 1100000000000350	23000000	plate-alchemist-plate	3	SB-05 time value (kept)
 1100000100000050	230000000	plate-alchemist-plate	4	SB-05 time value (kept)
-51	250	leather-leather-jerkin	0	base T0 0.2K x rarity 1.00 x liquidity 1.19 (8 classes)
-151	850	leather-leather-jerkin	1	base T0 0.2K x rarity 3.45 x liquidity 1.19 (8 classes)
+51	240	leather-leather-jerkin	0	base T0 0.2K x rarity 1.00 x liquidity 1.19 (8 classes)
+151	840	leather-leather-jerkin	1	base T0 0.2K x rarity 3.45 x liquidity 1.19 (8 classes)
 251	2900	leather-leather-jerkin	2	base T0 0.2K x rarity 11.84 x liquidity 1.19 (8 classes)
 351	21000	leather-leather-jerkin	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.42
 100000051	81000	leather-leather-jerkin	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.35
@@ -761,12 +761,12 @@ f00000100000050	320000000	plate-revenant-plate	4	SB-05 time value (kept)
 353	57000	leather-cuir-bouilli	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.42
 100000053	220000	leather-cuir-bouilli	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.35
 54	1500	leather-studded-leather	0	base T3 1.3K x rarity 1.00 x liquidity 1.19 (8 classes)
-154	3800	leather-studded-leather	1	base T3 1.3K x rarity 2.50 x liquidity 1.19 (8 classes)
+154	3900	leather-studded-leather	1	base T3 1.3K x rarity 2.50 x liquidity 1.19 (8 classes)
 254	12000	leather-studded-leather	2	base T3 1.3K x rarity 8.00 x liquidity 1.19 (8 classes)
 354	95000	leather-studded-leather	3	T3 Legendary median 0.07M (Austin's scale) x SB-05 spread 1.36
 100000054	380000	leather-studded-leather	4	T3 Divine median 0.28M (Austin's scale) x SB-05 spread 1.35
 55	1500	leather-duster	0	base T4 1.3K x rarity 1.00 x liquidity 1.19 (8 classes)
-155	3800	leather-duster	1	base T4 1.3K x rarity 2.50 x liquidity 1.19 (8 classes)
+155	3900	leather-duster	1	base T4 1.3K x rarity 2.50 x liquidity 1.19 (8 classes)
 255	12000	leather-duster	2	base T4 1.3K x rarity 8.00 x liquidity 1.19 (8 classes)
 355	170000	leather-duster	3	T4 Legendary median 0.12M (Austin's scale) x SB-05 spread 1.44
 100000055	700000	leather-duster	4	T4 Divine median 0.48M (Austin's scale) x SB-05 spread 1.47
@@ -780,9 +780,9 @@ f00000100000050	320000000	plate-revenant-plate	4	SB-05 time value (kept)
 257	25000	leather-kevlar-vest	2	base T6 2.6K x rarity 8.00 x liquidity 1.19 (8 classes)
 357	1400000	leather-kevlar-vest	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.44
 100000057	9000000	leather-kevlar-vest	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.51
-100000000000057	11000	leather-plate-carrier	0	base T7 8.9K x rarity 1.00 x liquidity 1.19 (8 classes)
-100000000000157	26000	leather-plate-carrier	1	base T7 8.9K x rarity 2.50 x liquidity 1.19 (8 classes)
-100000000000257	84000	leather-plate-carrier	2	base T7 8.9K x rarity 8.00 x liquidity 1.19 (8 classes)
+100000000000057	11000	leather-plate-carrier	0	base T7 8.8K x rarity 1.00 x liquidity 1.19 (8 classes)
+100000000000157	26000	leather-plate-carrier	1	base T7 8.8K x rarity 2.50 x liquidity 1.19 (8 classes)
+100000000000257	84000	leather-plate-carrier	2	base T7 8.8K x rarity 8.00 x liquidity 1.19 (8 classes)
 100000000000357	2200000	leather-plate-carrier	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.48
 100000100000057	13000000	leather-plate-carrier	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.49
 200000000000057	21000	leather-exo-rig	0	base T8 17.6K x rarity 1.00 x liquidity 1.19 (8 classes)
@@ -906,7 +906,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 1400000000000358	26000000	leather-alchemist-garb	3	SB-05 time value (kept)
 1400000100000058	260000000	leather-alchemist-garb	4	SB-05 time value (kept)
 59	270	ring-bronze-ring-of-hp	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-159	930	ring-bronze-ring-of-hp	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+159	920	ring-bronze-ring-of-hp	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 259	3200	ring-bronze-ring-of-hp	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 359	24000	ring-bronze-ring-of-hp	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 100000059	89000	ring-bronze-ring-of-hp	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -936,7 +936,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 20000000000035c	310000	ring-mythril-ring-of-hp	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 20000010000005c	1300000	ring-mythril-ring-of-hp	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
 5d	270	ring-bronze-ring-of-mp	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-15d	930	ring-bronze-ring-of-mp	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+15d	920	ring-bronze-ring-of-mp	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 25d	3200	ring-bronze-ring-of-mp	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 35d	24000	ring-bronze-ring-of-mp	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 10000005d	89000	ring-bronze-ring-of-mp	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -966,7 +966,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 200000000000360	310000	ring-mythril-ring-of-mp	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 200000100000060	1300000	ring-mythril-ring-of-mp	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
 61	270	ring-bronze-ring-of-att	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-161	930	ring-bronze-ring-of-att	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+161	920	ring-bronze-ring-of-att	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 261	3200	ring-bronze-ring-of-att	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 361	24000	ring-bronze-ring-of-att	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 100000061	89000	ring-bronze-ring-of-att	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -996,7 +996,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 200000000000364	310000	ring-mythril-ring-of-att	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 200000100000064	1300000	ring-mythril-ring-of-att	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
 65	270	ring-bronze-ring-of-def	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-165	930	ring-bronze-ring-of-def	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+165	920	ring-bronze-ring-of-def	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 265	3200	ring-bronze-ring-of-def	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 365	24000	ring-bronze-ring-of-def	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 100000065	89000	ring-bronze-ring-of-def	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -1026,7 +1026,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 200000000000368	310000	ring-mythril-ring-of-def	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 200000100000068	1300000	ring-mythril-ring-of-def	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
 69	270	ring-bronze-ring-of-spd	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-169	930	ring-bronze-ring-of-spd	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+169	920	ring-bronze-ring-of-spd	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 269	3200	ring-bronze-ring-of-spd	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 369	24000	ring-bronze-ring-of-spd	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 100000069	89000	ring-bronze-ring-of-spd	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -1056,7 +1056,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 20000000000036c	310000	ring-mythril-ring-of-spd	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 20000010000006c	1300000	ring-mythril-ring-of-spd	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
 6d	270	ring-bronze-ring-of-dex	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-16d	930	ring-bronze-ring-of-dex	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+16d	920	ring-bronze-ring-of-dex	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 26d	3200	ring-bronze-ring-of-dex	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 36d	24000	ring-bronze-ring-of-dex	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 10000006d	89000	ring-bronze-ring-of-dex	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -1086,7 +1086,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 200000000000370	310000	ring-mythril-ring-of-dex	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 200000100000070	1300000	ring-mythril-ring-of-dex	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
 71	270	ring-bronze-ring-of-vit	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-171	930	ring-bronze-ring-of-vit	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+171	920	ring-bronze-ring-of-vit	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 271	3200	ring-bronze-ring-of-vit	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 371	24000	ring-bronze-ring-of-vit	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 100000071	89000	ring-bronze-ring-of-vit	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -1116,7 +1116,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 200000000000374	310000	ring-mythril-ring-of-vit	3	T5 Legendary median 0.2M (Austin's scale) x SB-05 spread 1.56
 200000100000074	1300000	ring-mythril-ring-of-vit	4	T5 Divine median 0.8M (Austin's scale) x SB-05 spread 1.60
 75	270	ring-bronze-ring-of-wis	0	base T0 0.2K x rarity 1.00 x liquidity 1.30 (20 classes)
-175	930	ring-bronze-ring-of-wis	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
+175	920	ring-bronze-ring-of-wis	1	base T0 0.2K x rarity 3.45 x liquidity 1.30 (20 classes)
 275	3200	ring-bronze-ring-of-wis	2	base T0 0.2K x rarity 11.84 x liquidity 1.30 (20 classes)
 375	24000	ring-bronze-ring-of-wis	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.58
 100000075	89000	ring-bronze-ring-of-wis	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.49
@@ -1161,9 +1161,9 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 86	42000	key-13	0	35% of one clear's expected value (119K)
 87	750000	key-14	0	35% of one clear's expected value (2584K); the shop sells it for 750K, a ceiling
 88	12000	key-15	0	35% of a clear of crimson-monastery (nearest measured danger to D8)
-8e	170	pistol-flintlock-pistol	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+8e	160	pistol-flintlock-pistol	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 18e	570	pistol-flintlock-pistol	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-28e	2000	pistol-flintlock-pistol	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+28e	1900	pistol-flintlock-pistol	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 38e	14000	pistol-flintlock-pistol	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 10000008e	57000	pistol-flintlock-pistol	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 8f	420	pistol-smith-wesson-model-3	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1196,9 +1196,9 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 294	17000	pistol-desert-eagle	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 394	1000000	pistol-desert-eagle	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 100000094	6000000	pistol-desert-eagle	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-100000000000094	7100	pistol-glock-17	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-100000000000194	18000	pistol-glock-17	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-100000000000294	57000	pistol-glock-17	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+100000000000094	7100	pistol-glock-17	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+100000000000194	18000	pistol-glock-17	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+100000000000294	57000	pistol-glock-17	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 100000000000394	1500000	pistol-glock-17	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 100000100000094	9000000	pistol-glock-17	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 200000000000094	14000	pistol-fn-five-seven	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1226,9 +1226,9 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 100000000000295	310000000	pistol-frontier-justice	2	SB-05 time value (kept)
 100000000000395	390000000	pistol-frontier-justice	3	SB-05 time value (kept)
 100000100000095	660000000	pistol-frontier-justice	4	SB-05 time value (kept)
-96	170	speedloader-paper-cartridges	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+96	160	speedloader-paper-cartridges	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 196	570	speedloader-paper-cartridges	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-296	2000	speedloader-paper-cartridges	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+296	1900	speedloader-paper-cartridges	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 396	14000	speedloader-paper-cartridges	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 100000096	57000	speedloader-paper-cartridges	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 97	420	speedloader-cartridge-box	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1261,9 +1261,9 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 29c	17000	speedloader-gunfighter-s-rig	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 39c	1000000	speedloader-gunfighter-s-rig	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 10000009c	6000000	speedloader-gunfighter-s-rig	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-10000000000009c	7100	speedloader-dead-man-s-hand	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-10000000000019c	18000	speedloader-dead-man-s-hand	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-10000000000029c	57000	speedloader-dead-man-s-hand	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+10000000000009c	7100	speedloader-dead-man-s-hand	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+10000000000019c	18000	speedloader-dead-man-s-hand	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+10000000000029c	57000	speedloader-dead-man-s-hand	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 10000000000039c	1500000	speedloader-dead-man-s-hand	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 10000010000009c	9000000	speedloader-dead-man-s-hand	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 20000000000009c	14000	speedloader-gambler-s-fortune	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1281,7 +1281,7 @@ f00000100000058	45000000	leather-iron-vanguard-garb	4	SB-05 time value (kept)
 10000000000029d	310000000	speedloader-badge-of-the-marshal	2	SB-05 time value (kept)
 10000000000039d	390000000	speedloader-badge-of-the-marshal	3	SB-05 time value (kept)
 10000010000009d	660000000	speedloader-badge-of-the-marshal	4	SB-05 time value (kept)
-9e	210	greatsword-greatsword	0	base T0 0.2K x rarity 1.00 x liquidity 1.00 (4 classes)
+9e	200	greatsword-greatsword	0	base T0 0.2K x rarity 1.00 x liquidity 1.00 (4 classes)
 19e	710	greatsword-greatsword	1	base T0 0.2K x rarity 3.45 x liquidity 1.00 (4 classes)
 29e	2400	greatsword-greatsword	2	base T0 0.2K x rarity 11.84 x liquidity 1.00 (4 classes)
 39e	18000	greatsword-greatsword	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.21
@@ -1316,9 +1316,9 @@ a4	2600	greatsword-doomblade	0	base T6 2.6K x rarity 1.00 x liquidity 1.00 (4 cl
 2a4	21000	greatsword-doomblade	2	base T6 2.6K x rarity 8.00 x liquidity 1.00 (4 classes)
 3a4	1200000	greatsword-doomblade	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.20
 1000000a4	7500000	greatsword-doomblade	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.25
-1000000000000a4	8900	greatsword-gravecleaver	0	base T7 8.9K x rarity 1.00 x liquidity 1.00 (4 classes)
-1000000000001a4	22000	greatsword-gravecleaver	1	base T7 8.9K x rarity 2.50 x liquidity 1.00 (4 classes)
-1000000000002a4	71000	greatsword-gravecleaver	2	base T7 8.9K x rarity 8.00 x liquidity 1.00 (4 classes)
+1000000000000a4	8800	greatsword-gravecleaver	0	base T7 8.8K x rarity 1.00 x liquidity 1.00 (4 classes)
+1000000000001a4	22000	greatsword-gravecleaver	1	base T7 8.8K x rarity 2.50 x liquidity 1.00 (4 classes)
+1000000000002a4	71000	greatsword-gravecleaver	2	base T7 8.8K x rarity 8.00 x liquidity 1.00 (4 classes)
 1000000000003a4	1900000	greatsword-gravecleaver	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.24
 1000001000000a4	11000000	greatsword-gravecleaver	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.24
 2000000000000a4	18000	greatsword-soulreaver	0	base T8 17.6K x rarity 1.00 x liquidity 1.00 (4 classes)
@@ -1352,18 +1352,18 @@ a5	4100000000	greatsword-riftreaver	0	the drop (plain): Untiered Rare 4100.0M le
 2000000000003a5	6300000000	greatsword-realitybreaker	3	SB-05 time value (kept)
 2000001000000a5	6600000000	greatsword-realitybreaker	4	SB-05 time value (kept)
 a6	170	skull-unholy-blessing	0	base T0 0.2K x rarity 1.00 x liquidity 0.84 (2 classes)
-1a6	600	skull-unholy-blessing	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
-2a6	2100	skull-unholy-blessing	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
+1a6	590	skull-unholy-blessing	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
+2a6	2000	skull-unholy-blessing	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
 3a6	15000	skull-unholy-blessing	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.00
 1000000a6	60000	skull-unholy-blessing	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.00
 a7	440	skull-toxic-blessing	0	base T1 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 1a7	1200	skull-toxic-blessing	1	base T1 0.5K x rarity 2.65 x liquidity 0.84 (2 classes)
-2a7	3500	skull-toxic-blessing	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+2a7	3600	skull-toxic-blessing	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 3a7	25000	skull-toxic-blessing	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.00
 1000000a7	100000	skull-toxic-blessing	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.00
 a8	440	skull-kapala-blessing	0	base T2 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 1a8	1100	skull-kapala-blessing	1	base T2 0.5K x rarity 2.50 x liquidity 0.84 (2 classes)
-2a8	3500	skull-kapala-blessing	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+2a8	3600	skull-kapala-blessing	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 3a8	40000	skull-kapala-blessing	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.00
 1000000a8	160000	skull-kapala-blessing	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.00
 a9	1100	skull-fortunate-blessing	0	base T3 1.3K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -1386,9 +1386,9 @@ ac	2200	skull-curse-of-the-lich-king	0	base T6 2.6K x rarity 1.00 x liquidity 0.
 2ac	17000	skull-curse-of-the-lich-king	2	base T6 2.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 3ac	1000000	skull-curse-of-the-lich-king	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 1000000ac	6300000	skull-curse-of-the-lich-king	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.05
-1000000000000ac	7400	skull-curse-of-the-fallen-king	0	base T7 8.9K x rarity 1.00 x liquidity 0.84 (2 classes)
-1000000000001ac	19000	skull-curse-of-the-fallen-king	1	base T7 8.9K x rarity 2.50 x liquidity 0.84 (2 classes)
-1000000000002ac	60000	skull-curse-of-the-fallen-king	2	base T7 8.9K x rarity 8.00 x liquidity 0.84 (2 classes)
+1000000000000ac	7400	skull-curse-of-the-fallen-king	0	base T7 8.8K x rarity 1.00 x liquidity 0.84 (2 classes)
+1000000000001ac	19000	skull-curse-of-the-fallen-king	1	base T7 8.8K x rarity 2.50 x liquidity 0.84 (2 classes)
+1000000000002ac	59000	skull-curse-of-the-fallen-king	2	base T7 8.8K x rarity 8.00 x liquidity 0.84 (2 classes)
 1000000000003ac	1600000	skull-curse-of-the-fallen-king	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.04
 1000001000000ac	9500000	skull-curse-of-the-fallen-king	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.05
 2000000000000ac	15000	skull-eternal-compass	0	base T8 17.6K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -1428,12 +1428,12 @@ b0	490	crossbow-goat-s-foot-crossbow	0	base T2 0.5K x rarity 1.00 x liquidity 0.
 1000000b0	180000	crossbow-goat-s-foot-crossbow	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.11
 b1	1200	crossbow-repeating-crossbow	0	base T3 1.3K x rarity 1.00 x liquidity 0.93 (3 classes)
 1b1	3000	crossbow-repeating-crossbow	1	base T3 1.3K x rarity 2.50 x liquidity 0.93 (3 classes)
-2b1	9600	crossbow-repeating-crossbow	2	base T3 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
+2b1	9700	crossbow-repeating-crossbow	2	base T3 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
 3b1	78000	crossbow-repeating-crossbow	3	T3 Legendary median 0.07M (Austin's scale) x SB-05 spread 1.12
 1000000b1	310000	crossbow-repeating-crossbow	4	T3 Divine median 0.28M (Austin's scale) x SB-05 spread 1.11
 b2	1200	crossbow-cranequin-crossbow	0	base T4 1.3K x rarity 1.00 x liquidity 0.93 (3 classes)
 1b2	3000	crossbow-cranequin-crossbow	1	base T4 1.3K x rarity 2.50 x liquidity 0.93 (3 classes)
-2b2	9600	crossbow-cranequin-crossbow	2	base T4 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
+2b2	9700	crossbow-cranequin-crossbow	2	base T4 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
 3b2	130000	crossbow-cranequin-crossbow	3	T4 Legendary median 0.12M (Austin's scale) x SB-05 spread 1.12
 1000000b2	530000	crossbow-cranequin-crossbow	4	T4 Divine median 0.48M (Austin's scale) x SB-05 spread 1.11
 b3	2400	crossbow-windlass-crossbow	0	base T5 2.6K x rarity 1.00 x liquidity 0.93 (3 classes)
@@ -1446,9 +1446,9 @@ b4	2400	crossbow-siege-arbalest	0	base T6 2.6K x rarity 1.00 x liquidity 0.93 (3
 2b4	19000	crossbow-siege-arbalest	2	base T6 2.6K x rarity 8.00 x liquidity 0.93 (3 classes)
 3b4	1100000	crossbow-siege-arbalest	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.12
 1000000b4	7000000	crossbow-siege-arbalest	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.16
-1000000000000b4	8200	crossbow-starbolt-arbalest	0	base T7 8.9K x rarity 1.00 x liquidity 0.93 (3 classes)
-1000000000001b4	21000	crossbow-starbolt-arbalest	1	base T7 8.9K x rarity 2.50 x liquidity 0.93 (3 classes)
-1000000000002b4	66000	crossbow-starbolt-arbalest	2	base T7 8.9K x rarity 8.00 x liquidity 0.93 (3 classes)
+1000000000000b4	8200	crossbow-starbolt-arbalest	0	base T7 8.8K x rarity 1.00 x liquidity 0.93 (3 classes)
+1000000000001b4	21000	crossbow-starbolt-arbalest	1	base T7 8.8K x rarity 2.50 x liquidity 0.93 (3 classes)
+1000000000002b4	66000	crossbow-starbolt-arbalest	2	base T7 8.8K x rarity 8.00 x liquidity 0.93 (3 classes)
 1000000000003b4	1700000	crossbow-starbolt-arbalest	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.16
 1000001000000b4	11000000	crossbow-starbolt-arbalest	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.18
 2000000000000b4	16000	crossbow-stormbolt-arbalest	0	base T8 17.6K x rarity 1.00 x liquidity 0.93 (3 classes)
@@ -1483,18 +1483,18 @@ ee	40000	Elixir of Vitality	0	stat elixir, abundance value
 ef	40000	Elixir of Wisdom	0	stat elixir, abundance value
 f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000010	240	staff-apprentice-staff	0	base T0 0.2K x rarity 1.00 x liquidity 1.15 (7 classes)
-2000000000000110	820	staff-apprentice-staff	1	base T0 0.2K x rarity 3.45 x liquidity 1.15 (7 classes)
+2000000000000110	810	staff-apprentice-staff	1	base T0 0.2K x rarity 3.45 x liquidity 1.15 (7 classes)
 2000000000000210	2800	staff-apprentice-staff	2	base T0 0.2K x rarity 11.84 x liquidity 1.15 (7 classes)
 2000000000000310	21000	staff-apprentice-staff	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.38
 2000000100000010	81000	staff-apprentice-staff	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.35
 2000000000000011	610	staff-oak-staff	0	base T1 0.5K x rarity 1.00 x liquidity 1.15 (7 classes)
 2000000000000111	1600	staff-oak-staff	1	base T1 0.5K x rarity 2.65 x liquidity 1.15 (7 classes)
-2000000000000211	4800	staff-oak-staff	2	base T1 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
+2000000000000211	4900	staff-oak-staff	2	base T1 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
 2000000000000311	34000	staff-oak-staff	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.38
 2000000100000011	140000	staff-oak-staff	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.35
 2000000000000012	610	staff-ashwood-staff	0	base T2 0.5K x rarity 1.00 x liquidity 1.15 (7 classes)
 2000000000000112	1500	staff-ashwood-staff	1	base T2 0.5K x rarity 2.50 x liquidity 1.15 (7 classes)
-2000000000000212	4800	staff-ashwood-staff	2	base T2 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
+2000000000000212	4900	staff-ashwood-staff	2	base T2 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
 2000000000000312	55000	staff-ashwood-staff	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.38
 2000000100000012	220000	staff-ashwood-staff	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.35
 2000000000000013	1500	staff-emberwood-staff	0	base T3 1.3K x rarity 1.00 x liquidity 1.15 (7 classes)
@@ -1517,9 +1517,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000216	24000	staff-archmage-staff	2	base T6 2.6K x rarity 8.00 x liquidity 1.15 (7 classes)
 2000000000000316	1400000	staff-archmage-staff	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.40
 2000000100000016	8200000	staff-archmage-staff	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.37
-2100000000000016	10000	staff-voidstaff	0	base T7 8.9K x rarity 1.00 x liquidity 1.15 (7 classes)
-2100000000000116	25000	staff-voidstaff	1	base T7 8.9K x rarity 2.50 x liquidity 1.15 (7 classes)
-2100000000000216	81000	staff-voidstaff	2	base T7 8.9K x rarity 8.00 x liquidity 1.15 (7 classes)
+2100000000000016	10000	staff-voidstaff	0	base T7 8.8K x rarity 1.00 x liquidity 1.15 (7 classes)
+2100000000000116	25000	staff-voidstaff	1	base T7 8.8K x rarity 2.50 x liquidity 1.15 (7 classes)
+2100000000000216	81000	staff-voidstaff	2	base T7 8.8K x rarity 8.00 x liquidity 1.15 (7 classes)
 2100000000000316	2200000	staff-voidstaff	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.44
 2100000100000016	13000000	staff-voidstaff	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.49
 2200000000000016	20000	staff-starfire-staff	0	base T8 17.6K x rarity 1.00 x liquidity 1.15 (7 classes)
@@ -1562,9 +1562,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2400000000000217	210000000	staff-event-horizon	2	SB-05 time value (kept)
 2400000000000317	320000000	staff-event-horizon	3	SB-05 time value (kept)
 2400000100000017	710000000	staff-event-horizon	4	SB-05 time value (kept)
-2000000000000018	170	spellbook-primer	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000018	160	spellbook-primer	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000118	570	spellbook-primer	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000218	2000	spellbook-primer	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000218	1900	spellbook-primer	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000318	14000	spellbook-primer	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000018	57000	spellbook-primer	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000019	420	spellbook-book-of-sparks	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1597,9 +1597,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000021e	17000	spellbook-arcane-codex	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000031e	960000	spellbook-arcane-codex	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 0.96
 200000010000001e	6000000	spellbook-arcane-codex	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000001e	7100	spellbook-book-of-the-inferno	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000011e	18000	spellbook-book-of-the-inferno	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000021e	57000	spellbook-book-of-the-inferno	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000001e	7100	spellbook-book-of-the-inferno	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000011e	18000	spellbook-book-of-the-inferno	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000021e	57000	spellbook-book-of-the-inferno	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000031e	1500000	spellbook-book-of-the-inferno	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000001e	9000000	spellbook-book-of-the-inferno	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000001e	14000	spellbook-grimoire-of-the-void	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1634,12 +1634,12 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000100000022	180000	katana-uchigatana	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.11
 2000000000000023	1200	katana-nodachi	0	base T3 1.3K x rarity 1.00 x liquidity 0.93 (3 classes)
 2000000000000123	3000	katana-nodachi	1	base T3 1.3K x rarity 2.50 x liquidity 0.93 (3 classes)
-2000000000000223	9600	katana-nodachi	2	base T3 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
+2000000000000223	9700	katana-nodachi	2	base T3 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
 2000000000000323	78000	katana-nodachi	3	T3 Legendary median 0.07M (Austin's scale) x SB-05 spread 1.12
 2000000100000023	310000	katana-nodachi	4	T3 Divine median 0.28M (Austin's scale) x SB-05 spread 1.11
 2000000000000024	1200	katana-steel-katana	0	base T4 1.3K x rarity 1.00 x liquidity 0.93 (3 classes)
 2000000000000124	3000	katana-steel-katana	1	base T4 1.3K x rarity 2.50 x liquidity 0.93 (3 classes)
-2000000000000224	9600	katana-steel-katana	2	base T4 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
+2000000000000224	9700	katana-steel-katana	2	base T4 1.3K x rarity 8.00 x liquidity 0.93 (3 classes)
 2000000000000324	130000	katana-steel-katana	3	T4 Legendary median 0.12M (Austin's scale) x SB-05 spread 1.12
 2000000100000024	530000	katana-steel-katana	4	T4 Divine median 0.48M (Austin's scale) x SB-05 spread 1.11
 2000000000000025	2400	katana-moonlit-katana	0	base T5 2.6K x rarity 1.00 x liquidity 0.93 (3 classes)
@@ -1652,9 +1652,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000226	19000	katana-shadow-katana	2	base T6 2.6K x rarity 8.00 x liquidity 0.93 (3 classes)
 2000000000000326	1100000	katana-shadow-katana	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.12
 2000000100000026	7000000	katana-shadow-katana	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.16
-2100000000000026	8200	katana-ember-katana	0	base T7 8.9K x rarity 1.00 x liquidity 0.93 (3 classes)
-2100000000000126	21000	katana-ember-katana	1	base T7 8.9K x rarity 2.50 x liquidity 0.93 (3 classes)
-2100000000000226	66000	katana-ember-katana	2	base T7 8.9K x rarity 8.00 x liquidity 0.93 (3 classes)
+2100000000000026	8200	katana-ember-katana	0	base T7 8.8K x rarity 1.00 x liquidity 0.93 (3 classes)
+2100000000000126	21000	katana-ember-katana	1	base T7 8.8K x rarity 2.50 x liquidity 0.93 (3 classes)
+2100000000000226	66000	katana-ember-katana	2	base T7 8.8K x rarity 8.00 x liquidity 0.93 (3 classes)
 2100000000000326	1700000	katana-ember-katana	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.16
 2100000100000026	11000000	katana-ember-katana	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.18
 2200000000000026	16000	katana-storm-katana	0	base T8 17.6K x rarity 1.00 x liquidity 0.93 (3 classes)
@@ -1687,9 +1687,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2200000000000227	28000000	katana-dishonor	2	SB-05 time value (kept)
 2200000000000327	69000000	katana-dishonor	3	SB-05 time value (kept)
 2200000100000027	380000000	katana-dishonor	4	SB-05 time value (kept)
-2000000000000028	170	shuriken-iron-star	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000028	160	shuriken-iron-star	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000128	570	shuriken-iron-star	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000228	2000	shuriken-iron-star	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000228	1900	shuriken-iron-star	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000328	14000	shuriken-iron-star	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000028	57000	shuriken-iron-star	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000029	420	shuriken-steel-star	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1722,9 +1722,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000022e	17000	shuriken-phoenix-star	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000032e	1000000	shuriken-phoenix-star	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 200000010000002e	6000000	shuriken-phoenix-star	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000002e	7100	shuriken-jade-star	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000012e	18000	shuriken-jade-star	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000022e	57000	shuriken-jade-star	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000002e	7100	shuriken-jade-star	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000012e	18000	shuriken-jade-star	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000022e	57000	shuriken-jade-star	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000032e	1500000	shuriken-jade-star	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000002e	9000000	shuriken-jade-star	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000002e	14000	shuriken-ruin-star	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1742,7 +1742,7 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 210000000000022f	24000000	shuriken-falling-star	2	SB-05 time value (kept)
 210000000000032f	59000000	shuriken-falling-star	3	SB-05 time value (kept)
 210000010000002f	330000000	shuriken-falling-star	4	SB-05 time value (kept)
-2000000000000030	210	dagger-shiv	0	base T0 0.2K x rarity 1.00 x liquidity 1.00 (4 classes)
+2000000000000030	200	dagger-shiv	0	base T0 0.2K x rarity 1.00 x liquidity 1.00 (4 classes)
 2000000000000130	710	dagger-shiv	1	base T0 0.2K x rarity 3.45 x liquidity 1.00 (4 classes)
 2000000000000230	2400	dagger-shiv	2	base T0 0.2K x rarity 11.84 x liquidity 1.00 (4 classes)
 2000000000000330	18000	dagger-shiv	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.21
@@ -1777,9 +1777,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000236	21000	dagger-nightfang	2	base T6 2.6K x rarity 8.00 x liquidity 1.00 (4 classes)
 2000000000000336	1200000	dagger-nightfang	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.20
 2000000100000036	7500000	dagger-nightfang	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.25
-2100000000000036	8900	dagger-venom-fang	0	base T7 8.9K x rarity 1.00 x liquidity 1.00 (4 classes)
-2100000000000136	22000	dagger-venom-fang	1	base T7 8.9K x rarity 2.50 x liquidity 1.00 (4 classes)
-2100000000000236	71000	dagger-venom-fang	2	base T7 8.9K x rarity 8.00 x liquidity 1.00 (4 classes)
+2100000000000036	8800	dagger-venom-fang	0	base T7 8.8K x rarity 1.00 x liquidity 1.00 (4 classes)
+2100000000000136	22000	dagger-venom-fang	1	base T7 8.8K x rarity 2.50 x liquidity 1.00 (4 classes)
+2100000000000236	71000	dagger-venom-fang	2	base T7 8.8K x rarity 8.00 x liquidity 1.00 (4 classes)
 2100000000000336	1900000	dagger-venom-fang	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.24
 2100000100000036	11000000	dagger-venom-fang	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.26
 2200000000000036	18000	dagger-shadow-fang	0	base T8 17.6K x rarity 1.00 x liquidity 1.00 (4 classes)
@@ -1817,9 +1817,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2300000000000237	38000000	dagger-witching-hour	2	SB-05 time value (kept)
 2300000000000337	96000000	dagger-witching-hour	3	SB-05 time value (kept)
 2300000100000037	430000000	dagger-witching-hour	4	SB-05 time value (kept)
-2000000000000038	170	lute-old-lute	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000038	160	lute-old-lute	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000138	570	lute-old-lute	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000238	2000	lute-old-lute	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000238	1900	lute-old-lute	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000338	14000	lute-old-lute	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000038	57000	lute-old-lute	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000039	420	lute-travel-lute	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1852,9 +1852,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000023e	17000	lute-war-fiddle	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000033e	960000	lute-war-fiddle	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 0.96
 200000010000003e	6000000	lute-war-fiddle	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000003e	7100	lute-golden-lyre	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000013e	18000	lute-golden-lyre	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000023e	57000	lute-golden-lyre	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000003e	7100	lute-golden-lyre	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000013e	18000	lute-golden-lyre	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000023e	57000	lute-golden-lyre	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000033e	1500000	lute-golden-lyre	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000003e	9000000	lute-golden-lyre	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000003e	14000	lute-lyre-of-the-tides	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1873,18 +1873,18 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 210000000000033f	160000000	lute-instrument-of-echoes	3	SB-05 time value (kept)
 210000010000003f	430000000	lute-instrument-of-echoes	4	SB-05 time value (kept)
 2000000000000040	240	wand-twig-wand	0	base T0 0.2K x rarity 1.00 x liquidity 1.15 (7 classes)
-2000000000000140	820	wand-twig-wand	1	base T0 0.2K x rarity 3.45 x liquidity 1.15 (7 classes)
+2000000000000140	810	wand-twig-wand	1	base T0 0.2K x rarity 3.45 x liquidity 1.15 (7 classes)
 2000000000000240	2800	wand-twig-wand	2	base T0 0.2K x rarity 11.84 x liquidity 1.15 (7 classes)
 2000000000000340	21000	wand-twig-wand	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.38
 2000000100000040	81000	wand-twig-wand	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.35
 2000000000000041	610	wand-willow-wand	0	base T1 0.5K x rarity 1.00 x liquidity 1.15 (7 classes)
 2000000000000141	1600	wand-willow-wand	1	base T1 0.5K x rarity 2.65 x liquidity 1.15 (7 classes)
-2000000000000241	4800	wand-willow-wand	2	base T1 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
+2000000000000241	4900	wand-willow-wand	2	base T1 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
 2000000000000341	34000	wand-willow-wand	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.38
 2000000100000041	140000	wand-willow-wand	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.35
 2000000000000042	610	wand-bone-wand	0	base T2 0.5K x rarity 1.00 x liquidity 1.15 (7 classes)
 2000000000000142	1500	wand-bone-wand	1	base T2 0.5K x rarity 2.50 x liquidity 1.15 (7 classes)
-2000000000000242	4800	wand-bone-wand	2	base T2 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
+2000000000000242	4900	wand-bone-wand	2	base T2 0.5K x rarity 8.00 x liquidity 1.15 (7 classes)
 2000000000000342	55000	wand-bone-wand	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.38
 2000000100000042	220000	wand-bone-wand	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.35
 2000000000000043	1500	wand-ember-wand	0	base T3 1.3K x rarity 1.00 x liquidity 1.15 (7 classes)
@@ -1907,9 +1907,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000246	24000	wand-wand-of-dusk	2	base T6 2.6K x rarity 8.00 x liquidity 1.15 (7 classes)
 2000000000000346	1400000	wand-wand-of-dusk	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.40
 2000000100000046	8200000	wand-wand-of-dusk	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.37
-2100000000000046	10000	wand-wand-of-the-deep	0	base T7 8.9K x rarity 1.00 x liquidity 1.15 (7 classes)
-2100000000000146	25000	wand-wand-of-the-deep	1	base T7 8.9K x rarity 2.50 x liquidity 1.15 (7 classes)
-2100000000000246	81000	wand-wand-of-the-deep	2	base T7 8.9K x rarity 8.00 x liquidity 1.15 (7 classes)
+2100000000000046	10000	wand-wand-of-the-deep	0	base T7 8.8K x rarity 1.00 x liquidity 1.15 (7 classes)
+2100000000000146	25000	wand-wand-of-the-deep	1	base T7 8.8K x rarity 2.50 x liquidity 1.15 (7 classes)
+2100000000000246	81000	wand-wand-of-the-deep	2	base T7 8.8K x rarity 8.00 x liquidity 1.15 (7 classes)
 2100000000000346	2200000	wand-wand-of-the-deep	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.44
 2100000100000046	13000000	wand-wand-of-the-deep	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.49
 2200000000000046	20000	wand-starcaller-wand	0	base T8 17.6K x rarity 1.00 x liquidity 1.15 (7 classes)
@@ -1952,9 +1952,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2400000000000247	130000000	wand-ancient-root	2	SB-05 time value (kept)
 2400000000000347	250000000	wand-ancient-root	3	SB-05 time value (kept)
 2400000100000047	630000000	wand-ancient-root	4	SB-05 time value (kept)
-2000000000000048	170	cloak-tattered-cloak	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000048	160	cloak-tattered-cloak	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000148	570	cloak-tattered-cloak	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000248	2000	cloak-tattered-cloak	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000248	1900	cloak-tattered-cloak	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000348	14000	cloak-tattered-cloak	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000048	57000	cloak-tattered-cloak	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000049	420	cloak-wool-cloak	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -1987,9 +1987,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000024e	17000	cloak-phantom-cloak	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000034e	1000000	cloak-phantom-cloak	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 200000010000004e	6000000	cloak-phantom-cloak	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000004e	7100	cloak-cloak-of-the-veil	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000014e	18000	cloak-cloak-of-the-veil	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000024e	57000	cloak-cloak-of-the-veil	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000004e	7100	cloak-cloak-of-the-veil	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000014e	18000	cloak-cloak-of-the-veil	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000024e	57000	cloak-cloak-of-the-veil	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000034e	1500000	cloak-cloak-of-the-veil	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000004e	9000000	cloak-cloak-of-the-veil	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000004e	14000	cloak-cloak-of-the-void	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2007,9 +2007,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 210000000000024f	960000000	cloak-veil-of-nothing	2	SB-05 time value (kept)
 210000000000034f	1000000000	cloak-veil-of-nothing	3	SB-05 time value (kept)
 210000010000004f	1300000000	cloak-veil-of-nothing	4	SB-05 time value (kept)
-2000000000000050	170	tome-prayer-book	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000050	160	tome-prayer-book	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000150	570	tome-prayer-book	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000250	2000	tome-prayer-book	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000250	1900	tome-prayer-book	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000350	14000	tome-prayer-book	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000050	57000	tome-prayer-book	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000051	420	tome-hymnal	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2042,9 +2042,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000256	17000	tome-tome-of-grace	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2000000000000356	1000000	tome-tome-of-grace	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 2000000100000056	6000000	tome-tome-of-grace	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-2100000000000056	7100	tome-tome-of-miracles	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-2100000000000156	18000	tome-tome-of-miracles	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-2100000000000256	57000	tome-tome-of-miracles	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+2100000000000056	7100	tome-tome-of-miracles	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+2100000000000156	18000	tome-tome-of-miracles	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+2100000000000256	57000	tome-tome-of-miracles	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 2100000000000356	1500000	tome-tome-of-miracles	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 2100000100000056	9000000	tome-tome-of-miracles	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 2200000000000056	14000	tome-tome-of-the-dawn	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2062,9 +2062,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2100000000000257	67000000	tome-testament-of-grace	2	SB-05 time value (kept)
 2100000000000357	150000000	tome-testament-of-grace	3	SB-05 time value (kept)
 2100000100000057	420000000	tome-testament-of-grace	4	SB-05 time value (kept)
-2000000000000058	170	helm-leather-cap	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000058	160	helm-leather-cap	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000158	570	helm-leather-cap	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000258	2000	helm-leather-cap	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000258	1900	helm-leather-cap	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000358	14000	helm-leather-cap	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000058	57000	helm-leather-cap	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000059	420	helm-iron-helm	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2097,9 +2097,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000025e	17000	helm-helm-of-fury	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000035e	1000000	helm-helm-of-fury	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 200000010000005e	6000000	helm-helm-of-fury	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000005e	7100	helm-helm-of-the-juggernaut	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000015e	18000	helm-helm-of-the-juggernaut	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000025e	57000	helm-helm-of-the-juggernaut	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000005e	7100	helm-helm-of-the-juggernaut	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000015e	18000	helm-helm-of-the-juggernaut	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000025e	57000	helm-helm-of-the-juggernaut	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000035e	1500000	helm-helm-of-the-juggernaut	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000005e	9000000	helm-helm-of-the-juggernaut	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000005e	14000	helm-helm-of-the-conqueror	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2117,9 +2117,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 210000000000025f	24000000	helm-warlord-s-helm	2	SB-05 time value (kept)
 210000000000035f	59000000	helm-warlord-s-helm	3	SB-05 time value (kept)
 210000010000005f	330000000	helm-warlord-s-helm	4	SB-05 time value (kept)
-2000000000000060	170	poison-nettle-extract	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000060	160	poison-nettle-extract	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000160	570	poison-nettle-extract	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000260	2000	poison-nettle-extract	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000260	1900	poison-nettle-extract	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000360	14000	poison-nettle-extract	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000060	57000	poison-nettle-extract	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000061	420	poison-spider-venom	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2152,9 +2152,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000266	17000	poison-basilisk-venom	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2000000000000366	1000000	poison-basilisk-venom	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 2000000100000066	6000000	poison-basilisk-venom	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-2100000000000066	7100	poison-plaguebrew	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-2100000000000166	18000	poison-plaguebrew	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-2100000000000266	57000	poison-plaguebrew	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+2100000000000066	7100	poison-plaguebrew	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+2100000000000166	18000	poison-plaguebrew	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+2100000000000266	57000	poison-plaguebrew	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 2100000000000366	1500000	poison-plaguebrew	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 2100000100000066	9000000	poison-plaguebrew	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 2200000000000066	14000	poison-baneblood	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2177,9 +2177,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2200000000000267	9600000	poison-vial-of-black-rot	2	SB-05 time value (kept)
 2200000000000367	24000000	poison-vial-of-black-rot	3	SB-05 time value (kept)
 2200000100000067	240000000	poison-vial-of-black-rot	4	SB-05 time value (kept)
-2000000000000068	170	orb-glass-orb	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000068	160	orb-glass-orb	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000168	570	orb-glass-orb	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000268	2000	orb-glass-orb	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000268	1900	orb-glass-orb	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000368	14000	orb-glass-orb	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000068	57000	orb-glass-orb	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000069	420	orb-quartz-orb	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2212,9 +2212,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000026e	17000	orb-orb-of-binding	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000036e	1000000	orb-orb-of-binding	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 200000010000006e	6000000	orb-orb-of-binding	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000006e	7100	orb-orb-of-the-far-plane	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000016e	18000	orb-orb-of-the-far-plane	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000026e	57000	orb-orb-of-the-far-plane	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000006e	7100	orb-orb-of-the-far-plane	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000016e	18000	orb-orb-of-the-far-plane	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000026e	57000	orb-orb-of-the-far-plane	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000036e	1500000	orb-orb-of-the-far-plane	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000006e	9000000	orb-orb-of-the-far-plane	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000006e	14000	orb-orb-of-conflict	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2237,9 +2237,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 220000000000026f	1700000000	orb-the-origin	2	SB-05 time value (kept)
 220000000000036f	1800000000	orb-the-origin	3	SB-05 time value (kept)
 220000010000006f	2000000000	orb-the-origin	4	SB-05 time value (kept)
-2000000000000070	170	prism-cracked-prism	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000070	160	prism-cracked-prism	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000170	570	prism-cracked-prism	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000270	2000	prism-cracked-prism	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000270	1900	prism-cracked-prism	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000370	14000	prism-cracked-prism	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000070	57000	prism-cracked-prism	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000071	420	prism-clear-prism	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2272,9 +2272,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000276	17000	prism-prism-of-phantoms	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2000000000000376	1000000	prism-prism-of-phantoms	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 2000000100000076	6000000	prism-prism-of-phantoms	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-2100000000000076	7100	prism-prism-of-figments	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-2100000000000176	18000	prism-prism-of-figments	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-2100000000000276	57000	prism-prism-of-figments	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+2100000000000076	7100	prism-prism-of-figments	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+2100000000000176	18000	prism-prism-of-figments	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+2100000000000276	57000	prism-prism-of-figments	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 2100000000000376	1500000	prism-prism-of-figments	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 2100000100000076	9000000	prism-prism-of-figments	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 2200000000000076	14000	prism-prism-of-apparitions	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2292,9 +2292,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2100000000000277	30000000	prism-false-idol	2	SB-05 time value (kept)
 2100000000000377	77000000	prism-false-idol	3	SB-05 time value (kept)
 2100000100000077	340000000	prism-false-idol	4	SB-05 time value (kept)
-2000000000000078	170	scepter-copper-scepter	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000078	160	scepter-copper-scepter	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000178	570	scepter-copper-scepter	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000278	2000	scepter-copper-scepter	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000278	1900	scepter-copper-scepter	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000378	14000	scepter-copper-scepter	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000078	57000	scepter-copper-scepter	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000079	420	scepter-bronze-scepter	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2327,9 +2327,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000027e	17000	scepter-scepter-of-tempests	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000037e	1000000	scepter-scepter-of-tempests	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 200000010000007e	6000000	scepter-scepter-of-tempests	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000007e	7100	scepter-scepter-of-fulmination	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000017e	18000	scepter-scepter-of-fulmination	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000027e	57000	scepter-scepter-of-fulmination	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000007e	7100	scepter-scepter-of-fulmination	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000017e	18000	scepter-scepter-of-fulmination	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000027e	57000	scepter-scepter-of-fulmination	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000037e	1500000	scepter-scepter-of-fulmination	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000007e	9000000	scepter-scepter-of-fulmination	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000007e	14000	scepter-scepter-of-storms	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2347,9 +2347,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 210000000000027f	96000000	scepter-eye-of-the-tempest	2	SB-05 time value (kept)
 210000000000037f	180000000	scepter-eye-of-the-tempest	3	SB-05 time value (kept)
 210000010000007f	450000000	scepter-eye-of-the-tempest	4	SB-05 time value (kept)
-2000000000000080	170	mace-bone-mace	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000080	160	mace-bone-mace	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000180	570	mace-bone-mace	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000280	2000	mace-bone-mace	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000280	1900	mace-bone-mace	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000380	14000	mace-bone-mace	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000080	57000	mace-bone-mace	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000081	420	mace-iron-mace	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2382,9 +2382,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000286	17000	mace-mace-of-binding	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2000000000000386	1000000	mace-mace-of-binding	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 2000000100000086	6000000	mace-mace-of-binding	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-2100000000000086	7100	mace-mace-of-the-legion	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-2100000000000186	18000	mace-mace-of-the-legion	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-2100000000000286	57000	mace-mace-of-the-legion	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+2100000000000086	7100	mace-mace-of-the-legion	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+2100000000000186	18000	mace-mace-of-the-legion	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+2100000000000286	57000	mace-mace-of-the-legion	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 2100000000000386	1500000	mace-mace-of-the-legion	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 2100000100000086	9000000	mace-mace-of-the-legion	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 2200000000000086	14000	mace-mace-of-the-depths	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2402,9 +2402,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2100000000000287	660000000	mace-mace-of-the-gatekeeper	2	SB-05 time value (kept)
 2100000000000387	740000000	mace-mace-of-the-gatekeeper	3	SB-05 time value (kept)
 2100000100000087	1000000000	mace-mace-of-the-gatekeeper	4	SB-05 time value (kept)
-2000000000000090	170	sheath-worn-sheath	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000090	160	sheath-worn-sheath	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000190	570	sheath-worn-sheath	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000290	2000	sheath-worn-sheath	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000290	1900	sheath-worn-sheath	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000390	14000	sheath-worn-sheath	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000090	57000	sheath-worn-sheath	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000091	420	sheath-lacquered-sheath	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2437,9 +2437,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2000000000000296	17000	sheath-sheath-of-storms	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 2000000000000396	1000000	sheath-sheath-of-storms	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 2000000100000096	6000000	sheath-sheath-of-storms	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-2100000000000096	7100	sheath-sheath-of-the-dragon	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-2100000000000196	18000	sheath-sheath-of-the-dragon	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-2100000000000296	57000	sheath-sheath-of-the-dragon	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+2100000000000096	7100	sheath-sheath-of-the-dragon	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+2100000000000196	18000	sheath-sheath-of-the-dragon	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+2100000000000296	57000	sheath-sheath-of-the-dragon	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 2100000000000396	1500000	sheath-sheath-of-the-dragon	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 2100000100000096	9000000	sheath-sheath-of-the-dragon	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 2200000000000096	14000	sheath-sheath-of-the-last-cut	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2457,9 +2457,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 2100000000000297	24000000	sheath-empty-sheath	2	SB-05 time value (kept)
 2100000000000397	59000000	sheath-empty-sheath	3	SB-05 time value (kept)
 2100000100000097	330000000	sheath-empty-sheath	4	SB-05 time value (kept)
-2000000000000098	170	charm-feather-charm	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+2000000000000098	160	charm-feather-charm	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 2000000000000198	570	charm-feather-charm	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-2000000000000298	2000	charm-feather-charm	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+2000000000000298	1900	charm-feather-charm	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 2000000000000398	14000	charm-feather-charm	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 2000000100000098	57000	charm-feather-charm	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 2000000000000099	420	charm-fang-charm	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2492,9 +2492,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 200000000000029e	17000	charm-charm-of-the-grove	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 200000000000039e	1000000	charm-charm-of-the-grove	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 200000010000009e	6000000	charm-charm-of-the-grove	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-210000000000009e	7100	charm-charm-of-the-wilds	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-210000000000019e	18000	charm-charm-of-the-wilds	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-210000000000029e	57000	charm-charm-of-the-wilds	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+210000000000009e	7100	charm-charm-of-the-wilds	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+210000000000019e	18000	charm-charm-of-the-wilds	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+210000000000029e	57000	charm-charm-of-the-wilds	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 210000000000039e	1500000	charm-charm-of-the-wilds	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 210000010000009e	9000000	charm-charm-of-the-wilds	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 220000000000009e	14000	charm-charm-of-the-old-forest	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2512,9 +2512,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 210000000000029f	88000000	charm-heart-of-the-wild	2	SB-05 time value (kept)
 210000000000039f	180000000	charm-heart-of-the-wild	3	SB-05 time value (kept)
 210000010000009f	440000000	charm-heart-of-the-wild	4	SB-05 time value (kept)
-20000000000000a0	170	axe-hatchet	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
+20000000000000a0	160	axe-hatchet	0	base T0 0.2K x rarity 1.00 x liquidity 0.80 (1 classes)
 20000000000001a0	570	axe-hatchet	1	base T0 0.2K x rarity 3.45 x liquidity 0.80 (1 classes)
-20000000000002a0	2000	axe-hatchet	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
+20000000000002a0	1900	axe-hatchet	2	base T0 0.2K x rarity 11.84 x liquidity 0.80 (1 classes)
 20000000000003a0	14000	axe-hatchet	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 0.96
 20000001000000a0	57000	axe-hatchet	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 0.95
 20000000000000a1	420	axe-bearded-axe	0	base T1 0.5K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2547,9 +2547,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 20000000000002a6	17000	axe-headsman-s-axe	2	base T6 2.6K x rarity 8.00 x liquidity 0.80 (1 classes)
 20000000000003a6	1000000	axe-headsman-s-axe	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.00
 20000001000000a6	6000000	axe-headsman-s-axe	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.00
-21000000000000a6	7100	axe-stormcleaver	0	base T7 8.9K x rarity 1.00 x liquidity 0.80 (1 classes)
-21000000000001a6	18000	axe-stormcleaver	1	base T7 8.9K x rarity 2.50 x liquidity 0.80 (1 classes)
-21000000000002a6	57000	axe-stormcleaver	2	base T7 8.9K x rarity 8.00 x liquidity 0.80 (1 classes)
+21000000000000a6	7100	axe-stormcleaver	0	base T7 8.8K x rarity 1.00 x liquidity 0.80 (1 classes)
+21000000000001a6	18000	axe-stormcleaver	1	base T7 8.8K x rarity 2.50 x liquidity 0.80 (1 classes)
+21000000000002a6	57000	axe-stormcleaver	2	base T7 8.8K x rarity 8.00 x liquidity 0.80 (1 classes)
 21000000000003a6	1500000	axe-stormcleaver	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.00
 21000001000000a6	9000000	axe-stormcleaver	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.00
 22000000000000a6	14000	axe-emberfall-axe	0	base T8 17.6K x rarity 1.00 x liquidity 0.80 (1 classes)
@@ -2568,18 +2568,18 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 24000000000003a6	10000000	axe-sundering-edge	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 1.00
 24000001000000a6	68000000	axe-sundering-edge	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 0.91
 20000000000000a8	170	hammer-mallet	0	base T0 0.2K x rarity 1.00 x liquidity 0.84 (2 classes)
-20000000000001a8	600	hammer-mallet	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
-20000000000002a8	2100	hammer-mallet	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
+20000000000001a8	590	hammer-mallet	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
+20000000000002a8	2000	hammer-mallet	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
 20000000000003a8	15000	hammer-mallet	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.00
 20000001000000a8	60000	hammer-mallet	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.00
 20000000000000a9	440	hammer-flanged-mace	0	base T1 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 20000000000001a9	1200	hammer-flanged-mace	1	base T1 0.5K x rarity 2.65 x liquidity 0.84 (2 classes)
-20000000000002a9	3500	hammer-flanged-mace	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+20000000000002a9	3600	hammer-flanged-mace	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003a9	25000	hammer-flanged-mace	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.00
 20000001000000a9	100000	hammer-flanged-mace	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.00
 20000000000000aa	440	hammer-morning-star	0	base T2 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 20000000000001aa	1100	hammer-morning-star	1	base T2 0.5K x rarity 2.50 x liquidity 0.84 (2 classes)
-20000000000002aa	3500	hammer-morning-star	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+20000000000002aa	3600	hammer-morning-star	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003aa	40000	hammer-morning-star	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.00
 20000001000000aa	160000	hammer-morning-star	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.00
 20000000000000ab	1100	hammer-war-hammer	0	base T3 1.3K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -2602,9 +2602,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 20000000000002ae	17000	hammer-templar-s-maul	2	base T6 2.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003ae	1000000	hammer-templar-s-maul	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.04
 20000001000000ae	6300000	hammer-templar-s-maul	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.05
-21000000000000ae	7400	hammer-thunderhead	0	base T7 8.9K x rarity 1.00 x liquidity 0.84 (2 classes)
-21000000000001ae	19000	hammer-thunderhead	1	base T7 8.9K x rarity 2.50 x liquidity 0.84 (2 classes)
-21000000000002ae	60000	hammer-thunderhead	2	base T7 8.9K x rarity 8.00 x liquidity 0.84 (2 classes)
+21000000000000ae	7400	hammer-thunderhead	0	base T7 8.8K x rarity 1.00 x liquidity 0.84 (2 classes)
+21000000000001ae	19000	hammer-thunderhead	1	base T7 8.8K x rarity 2.50 x liquidity 0.84 (2 classes)
+21000000000002ae	59000	hammer-thunderhead	2	base T7 8.8K x rarity 8.00 x liquidity 0.84 (2 classes)
 21000000000003ae	1600000	hammer-thunderhead	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.04
 21000001000000ae	9500000	hammer-thunderhead	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.05
 22000000000000ae	15000	hammer-starfall-hammer	0	base T8 17.6K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -2623,18 +2623,18 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 24000000000003ae	9300000	hammer-hammer-of-the-last-oath	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 0.93
 24000001000000ae	68000000	hammer-hammer-of-the-last-oath	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 0.91
 20000000000000b0	170	scythe-sickle	0	base T0 0.2K x rarity 1.00 x liquidity 0.84 (2 classes)
-20000000000001b0	600	scythe-sickle	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
-20000000000002b0	2100	scythe-sickle	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
+20000000000001b0	590	scythe-sickle	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
+20000000000002b0	2000	scythe-sickle	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
 20000000000003b0	15000	scythe-sickle	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.00
 20000001000000b0	60000	scythe-sickle	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.00
 20000000000000b1	440	scythe-grain-scythe	0	base T1 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 20000000000001b1	1200	scythe-grain-scythe	1	base T1 0.5K x rarity 2.65 x liquidity 0.84 (2 classes)
-20000000000002b1	3500	scythe-grain-scythe	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+20000000000002b1	3600	scythe-grain-scythe	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003b1	25000	scythe-grain-scythe	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.00
 20000001000000b1	100000	scythe-grain-scythe	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.00
 20000000000000b2	440	scythe-war-scythe	0	base T2 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 20000000000001b2	1100	scythe-war-scythe	1	base T2 0.5K x rarity 2.50 x liquidity 0.84 (2 classes)
-20000000000002b2	3500	scythe-war-scythe	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+20000000000002b2	3600	scythe-war-scythe	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003b2	40000	scythe-war-scythe	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.00
 20000001000000b2	160000	scythe-war-scythe	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.00
 20000000000000b3	1100	scythe-reaping-hook	0	base T3 1.3K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -2657,9 +2657,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 20000000000002b6	17000	scythe-soulreaper	2	base T6 2.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003b6	1000000	scythe-soulreaper	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.04
 20000001000000b6	6300000	scythe-soulreaper	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.05
-21000000000000b6	7400	scythe-pale-harvest	0	base T7 8.9K x rarity 1.00 x liquidity 0.84 (2 classes)
-21000000000001b6	19000	scythe-pale-harvest	1	base T7 8.9K x rarity 2.50 x liquidity 0.84 (2 classes)
-21000000000002b6	60000	scythe-pale-harvest	2	base T7 8.9K x rarity 8.00 x liquidity 0.84 (2 classes)
+21000000000000b6	7400	scythe-pale-harvest	0	base T7 8.8K x rarity 1.00 x liquidity 0.84 (2 classes)
+21000000000001b6	19000	scythe-pale-harvest	1	base T7 8.8K x rarity 2.50 x liquidity 0.84 (2 classes)
+21000000000002b6	59000	scythe-pale-harvest	2	base T7 8.8K x rarity 8.00 x liquidity 0.84 (2 classes)
 21000000000003b6	1600000	scythe-pale-harvest	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.04
 21000001000000b6	9500000	scythe-pale-harvest	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.05
 22000000000000b6	15000	scythe-scythe-of-dusk	0	base T8 17.6K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -2678,18 +2678,18 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 24000000000003b6	9400000	scythe-the-final-harvest	3	T10 Legendary median 10M (Austin's scale) x SB-05 spread 0.94
 24000001000000b6	68000000	scythe-the-final-harvest	4	T10 Divine median 75M (Austin's scale) x SB-05 spread 0.91
 20000000000000b8	170	shotgun-blunderbuss	0	base T0 0.2K x rarity 1.00 x liquidity 0.84 (2 classes)
-20000000000001b8	600	shotgun-blunderbuss	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
-20000000000002b8	2100	shotgun-blunderbuss	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
+20000000000001b8	590	shotgun-blunderbuss	1	base T0 0.2K x rarity 3.45 x liquidity 0.84 (2 classes)
+20000000000002b8	2000	shotgun-blunderbuss	2	base T0 0.2K x rarity 11.84 x liquidity 0.84 (2 classes)
 20000000000003b8	15000	shotgun-blunderbuss	3	T0 Legendary median 0.015M (Austin's scale) x SB-05 spread 1.00
 20000001000000b8	60000	shotgun-blunderbuss	4	T0 Divine median 0.06M (Austin's scale) x SB-05 spread 1.00
 20000000000000b9	440	shotgun-coach-gun	0	base T1 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 20000000000001b9	1200	shotgun-coach-gun	1	base T1 0.5K x rarity 2.65 x liquidity 0.84 (2 classes)
-20000000000002b9	3500	shotgun-coach-gun	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+20000000000002b9	3600	shotgun-coach-gun	2	base T1 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003b9	25000	shotgun-coach-gun	3	T1 Legendary median 0.025M (Austin's scale) x SB-05 spread 1.00
 20000001000000b9	100000	shotgun-coach-gun	4	T1 Divine median 0.1M (Austin's scale) x SB-05 spread 1.00
 20000000000000ba	440	shotgun-trench-gun	0	base T2 0.5K x rarity 1.00 x liquidity 0.84 (2 classes)
 20000000000001ba	1100	shotgun-trench-gun	1	base T2 0.5K x rarity 2.50 x liquidity 0.84 (2 classes)
-20000000000002ba	3500	shotgun-trench-gun	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
+20000000000002ba	3600	shotgun-trench-gun	2	base T2 0.5K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003ba	40000	shotgun-trench-gun	3	T2 Legendary median 0.04M (Austin's scale) x SB-05 spread 1.00
 20000001000000ba	160000	shotgun-trench-gun	4	T2 Divine median 0.16M (Austin's scale) x SB-05 spread 1.00
 20000000000000bb	1100	shotgun-pump-shotgun	0	base T3 1.3K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -2712,9 +2712,9 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 20000000000002be	17000	shotgun-auto-shotgun	2	base T6 2.6K x rarity 8.00 x liquidity 0.84 (2 classes)
 20000000000003be	1000000	shotgun-auto-shotgun	3	T6 Legendary median 1M (Austin's scale) x SB-05 spread 1.04
 20000001000000be	6300000	shotgun-auto-shotgun	4	T6 Divine median 6M (Austin's scale) x SB-05 spread 1.05
-21000000000000be	7400	shotgun-slug-cannon	0	base T7 8.9K x rarity 1.00 x liquidity 0.84 (2 classes)
-21000000000001be	19000	shotgun-slug-cannon	1	base T7 8.9K x rarity 2.50 x liquidity 0.84 (2 classes)
-21000000000002be	60000	shotgun-slug-cannon	2	base T7 8.9K x rarity 8.00 x liquidity 0.84 (2 classes)
+21000000000000be	7400	shotgun-slug-cannon	0	base T7 8.8K x rarity 1.00 x liquidity 0.84 (2 classes)
+21000000000001be	19000	shotgun-slug-cannon	1	base T7 8.8K x rarity 2.50 x liquidity 0.84 (2 classes)
+21000000000002be	59000	shotgun-slug-cannon	2	base T7 8.8K x rarity 8.00 x liquidity 0.84 (2 classes)
 21000000000003be	1600000	shotgun-slug-cannon	3	T7 Legendary median 1.5M (Austin's scale) x SB-05 spread 1.04
 21000001000000be	9500000	shotgun-slug-cannon	4	T7 Divine median 9M (Austin's scale) x SB-05 spread 1.05
 22000000000000be	15000	shotgun-scattercoil	0	base T8 17.6K x rarity 1.00 x liquidity 0.84 (2 classes)
@@ -3068,3 +3068,43 @@ f0	25000	Elixir of Fortune	0	abundance value (CONFIG fixed)
 8d	400	Mana Potion	0	abundance value (CONFIG fixed)
 cf	2000	Tincture of Fury	0	abundance value (CONFIG fixed)
 d0	2000	Tincture of Warding	0	abundance value (CONFIG fixed)
+10000000000012	440	rifle-karabiner-98k	0	weapon variant of rifle-winchester-1873: same stats, same price
+10000000000112	1200	rifle-karabiner-98k	1	weapon variant of rifle-winchester-1873: same stats, same price
+10000000000212	3600	rifle-karabiner-98k	2	weapon variant of rifle-winchester-1873: same stats, same price
+10000000000312	25000	rifle-karabiner-98k	3	weapon variant of rifle-winchester-1873: same stats, same price
+10000100000012	100000	rifle-karabiner-98k	4	weapon variant of rifle-winchester-1873: same stats, same price
+20000000000014	1100	rifle-famas	0	weapon variant of rifle-imi-galil: same stats, same price
+20000000000114	2700	rifle-famas	1	weapon variant of rifle-imi-galil: same stats, same price
+20000000000214	8700	rifle-famas	2	weapon variant of rifle-imi-galil: same stats, same price
+20000000000314	70000	rifle-famas	3	weapon variant of rifle-imi-galil: same stats, same price
+20000100000014	280000	rifle-famas	4	weapon variant of rifle-imi-galil: same stats, same price
+30000000000015	1100	rifle-scar-l	0	weapon variant of rifle-m4a1-carbine: same stats, same price
+30000000000115	2700	rifle-scar-l	1	weapon variant of rifle-m4a1-carbine: same stats, same price
+30000000000215	8700	rifle-scar-l	2	weapon variant of rifle-m4a1-carbine: same stats, same price
+30000000000315	120000	rifle-scar-l	3	weapon variant of rifle-m4a1-carbine: same stats, same price
+30000100000015	480000	rifle-scar-l	4	weapon variant of rifle-m4a1-carbine: same stats, same price
+40000000000016	2200	rifle-hk417	0	weapon variant of rifle-fn-f2000: same stats, same price
+40000000000116	5400	rifle-hk417	1	weapon variant of rifle-fn-f2000: same stats, same price
+40000000000216	17000	rifle-hk417	2	weapon variant of rifle-fn-f2000: same stats, same price
+40000000000316	200000	rifle-hk417	3	weapon variant of rifle-fn-f2000: same stats, same price
+40000100000016	800000	rifle-hk417	4	weapon variant of rifle-fn-f2000: same stats, same price
+50000000000017	2200	rifle-awp	0	weapon variant of rifle-barrett-m82: same stats, same price
+50000000000117	5400	rifle-awp	1	weapon variant of rifle-barrett-m82: same stats, same price
+50000000000217	17000	rifle-awp	2	weapon variant of rifle-barrett-m82: same stats, same price
+50000000000317	1000000	rifle-awp	3	weapon variant of rifle-barrett-m82: same stats, same price
+50000100000017	6300000	rifle-awp	4	weapon variant of rifle-barrett-m82: same stats, same price
+1000000000008e	160	pistol-flare-gun	0	weapon variant of pistol-flintlock-pistol: same stats, same price
+1000000000018e	570	pistol-flare-gun	1	weapon variant of pistol-flintlock-pistol: same stats, same price
+1000000000028e	1900	pistol-flare-gun	2	weapon variant of pistol-flintlock-pistol: same stats, same price
+1000000000038e	14000	pistol-flare-gun	3	weapon variant of pistol-flintlock-pistol: same stats, same price
+1000010000008e	57000	pistol-flare-gun	4	weapon variant of pistol-flintlock-pistol: same stats, same price
+20000000000092	1000	pistol-ap-9	0	weapon variant of pistol-colt-m1911: same stats, same price
+20000000000192	2600	pistol-ap-9	1	weapon variant of pistol-colt-m1911: same stats, same price
+20000000000292	8300	pistol-ap-9	2	weapon variant of pistol-colt-m1911: same stats, same price
+20000000000392	120000	pistol-ap-9	3	weapon variant of pistol-colt-m1911: same stats, same price
+20000100000092	450000	pistol-ap-9	4	weapon variant of pistol-colt-m1911: same stats, same price
+30000000000094	2100	pistol-desert-eagle-mark-xix	0	weapon variant of pistol-desert-eagle: same stats, same price
+30000000000194	5200	pistol-desert-eagle-mark-xix	1	weapon variant of pistol-desert-eagle: same stats, same price
+30000000000294	17000	pistol-desert-eagle-mark-xix	2	weapon variant of pistol-desert-eagle: same stats, same price
+30000000000394	1000000	pistol-desert-eagle-mark-xix	3	weapon variant of pistol-desert-eagle: same stats, same price
+30000100000094	6000000	pistol-desert-eagle-mark-xix	4	weapon variant of pistol-desert-eagle: same stats, same price

@@ -282,14 +282,27 @@ fn day_zero_catalogue() {
     let path = std::env::var("LOTL_OUT").unwrap_or_else(|_| "/tmp/day_zero_catalogue.tsv".into());
     let content = lw_kernel::content::Content::shipped();
     let dungeons = &content.dungeons;
-    let mut out = String::from("key\trarity\tcategory\ttier\tslot\tclasses\tdef\tname\tlive_each\tcode\n");
+    let mut out = String::from("key\trarity\tcategory\ttier\tslot\tclasses\tdef\tname\tlive_each\tcode\tbase\n");
     let mut seen = std::collections::BTreeSet::new();
     // The Market's catalogue, then every other tradeable item it leaves out (potions,
     // tinctures, catalysts, pet items: they list as themselves).
     let mut codes = lw_kernel::town::catalogue();
     let more: Vec<u64> = item::other_items().into_iter().filter(|&c| lw_kernel::town::tradeable(c) && !codes.contains(&c)).collect();
     codes.extend(more);
+    // Weapon variants (`item::WEAPON_VARIANTS`): another gun of the same family and tier, same
+    // stats, own name and picture, with its own book in the catalogue (REV-103). `base` names
+    // the standard gun, whose price they take.
+    let variants: Vec<(u64, u64)> = item::WEAPON_VARIANTS
+        .iter()
+        .flat_map(|&(f, t, _, _)| item::variants_at(f, t).map(move |v| (f, t, v)))
+        .map(|(f, t, v)| {
+            let base = item::weapon_in(f, t);
+            let m = item::Mods { variant: v, ..item::Mods::unpack(base) };
+            (base | m.pack(), base)
+        })
+        .collect();
     for code in codes {
+        let base_key = variants.iter().find(|&&(g, _)| g == code).map(|&(_, b)| thing_key(b)).unwrap_or_default();
         let stack = code & lw_kernel::town::STACKABLE != 0;
         if stack || lw_kernel::town::egg_of(code).is_some() {
             let (key, cat, rarity) = match lw_kernel::town::egg_of(code) {
@@ -298,7 +311,7 @@ fn day_zero_catalogue() {
             };
             let name = if cat == "material" { lw_kernel::town::STACK_NAMES.get((code & !lw_kernel::town::STACKABLE) as usize).copied().unwrap_or("").to_string() } else { key.clone() };
             if seen.insert((key.clone(), rarity)) {
-                let _ = writeln!(out, "{key}\t{rarity}\t{cat}\t\t\t0\t\t{name}\t{}\t{code:x}", lw_kernel::pricing::initial_guide(code, dungeons));
+                let _ = writeln!(out, "{key}\t{rarity}\t{cat}\t\t\t0\t\t{name}\t{}\t{code:x}\t", lw_kernel::pricing::initial_guide(code, dungeons));
             }
             continue;
         }
@@ -317,7 +330,7 @@ fn day_zero_catalogue() {
             // everything else as listed (enchantments stripped).
             let mcode = if it.slot == item::KEY { g } else { lw_kernel::town::listing(g) };
             let live = lw_kernel::pricing::initial_guide(mcode, dungeons);
-            let _ = writeln!(out, "{key}\t{r}\t{}\t{tier}\t{slot}\t{classes}\t{def}\t{}\t{live}\t{mcode:x}", category(g), it.name());
+            let _ = writeln!(out, "{key}\t{r}\t{}\t{tier}\t{slot}\t{classes}\t{def}\t{}\t{live}\t{mcode:x}\t{base_key}", category(g), it.name());
         }
     }
     std::fs::write(&path, out).unwrap();

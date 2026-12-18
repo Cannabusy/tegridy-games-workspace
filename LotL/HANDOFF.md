@@ -18,14 +18,28 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): REV-103 fix 1, weapon variants are not retired
+
+- The eight rifle/pistol designs REV-102 reported as retired drops are weapon variants
+  (`item::WEAPON_VARIANTS`, Soldier and Gunslinger wear them, 1 weapon drop in 8 where the tier
+  has one). Their drops are correct; no loot change.
+- Real defect found: `town::catalogue` (the Market's Buy search) left variants out, so they
+  could be offered for sale but never bought. It now lists each variant right after its gun
+  (test `the_catalogue_is_all_tradeable_and_the_shop_sells_real_things`). No protocol change:
+  the client builds the same list from shared code.
+- Baseline: `day_zero_catalogue` writes a `base` column; `baseline.py` prices a variant as its
+  standard gun at each rarity. `content/economy/baseline-prices.tsv` regenerated (3,107 codes,
+  101 other rows refit by 6% or less); package files in
+  decision-package/day-zero-2026-12-18 regenerated; hours, 0 paying loops and the sim unchanged
+  within noise.
+
 ## 2026-12-18 (economy thread): REV-102 fixes to the day-zero configuration
 
 - Dungeon trash is no longer cut (`FEWER_DROPS_DUNGEON_PCT` all 100); dungeon hours use a
   measured mixed four (dung007_clears.csv + 5 min between runs): D10-20 0.78-1.91x the realm,
   D1-9 mostly 0.6-0.8x (D-BASE-2, a loot decision).
-- Realm D7/D9-D12 inflation: eight retired rifle/pistol designs still drop from themed boss
-  rolls and were priced at today's guides; the Market cannot list them, baseline prices them 0.
-  The drop itself is a loot bug for the loot owner.
+- Realm D7/D9-D12 inflation: eight rifle/pistol designs missing from the catalogue were priced
+  at today's guides (corrected by REV-103 fix 1 above: they are weapon variants, not retired).
 - Catalogue now also lists tradeable items outside `town::catalogue` (potions, tinctures);
   Potion of Recall 10K; event/Abyss keys priced from the nearest measured dungeon; reserved key
   ids 33-63 keep today's guide. Untiered plain pieces 40-99% of Rare (forge steps are cheap).

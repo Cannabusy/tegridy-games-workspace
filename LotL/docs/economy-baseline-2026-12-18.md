@@ -55,12 +55,18 @@ hour (median about 1.2x, Austin's D2 asked ~1.25x); danger 1-9 dungeons mostly 0
 Forgotten Hamlet 1.19x, Quarantine Sector 1.29x). Raising those needs their boss or table rows,
 a loot decision (open item D-BASE-2).
 
-**Bug found (REV-102):** eight retired-family designs (rifles and pistols nobody wears:
-`rifle-awp`, `rifle-hk417`, `rifle-scar-l`, `rifle-famas`, `rifle-karabiner-98k`, `pistol-ap-9`,
-`pistol-desert-eagle-mark-xix`, `pistol-flare-gun`) still drop from elites, dungeon bosses and
-the Abyss (themed boss rolls), though `item::all_gear` says nothing drops them. The Market does
-not list them, so the baseline values them at 0; at today's guides they inflated the D7 and
-D9-D12 realm hour 1.4-2.6x. Fix belongs to the loot owner (not changed here).
+**Correction (REV-103):** the eight rifle and pistol designs first reported here as retired
+(`rifle-awp`, `rifle-hk417`, `rifle-scar-l`, `rifle-famas`, `rifle-karabiner-98k`, `pistol-ap-9`,
+`pistol-desert-eagle-mark-xix`, `pistol-flare-gun`) are not retired. They are weapon variants
+(`item::WEAPON_VARIANTS`): the same Rifle or Pistol of that tier with another name and picture,
+worn by Soldiers and Gunslingers, dropping 1 weapon in 8 where the tier has one. Nothing was
+wrong with the drops. Two real gaps were behind the report: the Market's search catalogue
+(`town::catalogue`) left variants out, so a variant could be offered for sale but no one could
+place a buy offer for it; and the baseline therefore had no row for them and priced them 0,
+while the "live" comparison priced them at today's guide. Fixed: `town::catalogue` lists each
+variant right after its standard gun (test in town.rs), and the baseline prices a variant
+exactly like its standard gun at every rarity (40 more rows, 3,107 Market codes). Realm hours
+moved by 1-4% only (all still within the bands).
 
 ## 3. Prices (registry, `tools/valuation/baseline.py`)
 

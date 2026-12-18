@@ -503,8 +503,8 @@ class Baseline:
                 continue
             v = live_each if live else self.get(k, rr)
             if v is None:
-                # A design the Market does not list (a retired family's weapon that still drops,
-                # REV-102): nobody can sell it, so it pays nothing under the baseline.
+                # Every drop is in the catalogue (weapon variants included since REV-103); a
+                # design that is not would pay nothing under the baseline.
                 v = live_each if live or cat != "gear" else 0
             if is_jackpot(cat, rr, k):
                 jack += v * q
@@ -521,6 +521,12 @@ class Baseline:
         self.untiered_below_rare()
         self.fit_gear()
         self.keys_plans()
+        # Weapon variants: the same gun with another name and picture, same stats, so the same
+        # price as the standard gun of their family and tier, at every rarity.
+        for r in self.cat:
+            b = r.get("base") or ""
+            if b and self.get(b, r["rarity"]) is not None:
+                self.set(r["key"], r["rarity"], self.get(b, r["rarity"]), f"weapon variant of {b}: same stats, same price")
         # Anything left: live guide, marked for review.
         for r in self.cat:
             if (r["key"], r["rarity"]) not in self.price:
