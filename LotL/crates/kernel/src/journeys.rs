@@ -264,7 +264,7 @@ impl World {
         let days = if j.cal_month == month { j.cal_days } else { 0 };
         let day = days as usize + 1;
         let reward = if day <= jn::CALENDAR_DAYS { jn::cap_egg(jn::calendar_reward(day), self.egg_cfg.guaranteed_top) } else { Reward { points: jn::PASS_LOGIN, ..Reward::default() } };
-        // A full pack only keeps the extra back: the gold and points always come.
+        // A full reward chest only keeps the extra back: the gold and points always come.
         let minted = self.ledger.gold_minted;
         self.reward_flow = crate::world::econ::F_CALENDAR;
         if !self.give_reward(id, &reward, tn::M_SEASON) {
@@ -290,10 +290,49 @@ impl World {
         item::key(best.unwrap_or(0))
     }
 
-    /// Pay a reward, all of it or nothing: false if the pack and bank have no room.
+    /// Take what fits of reward chest slot `k` into the pack; true if anything moved. The items
+    /// are made here: materials through the ledger, eggs counted as journey eggs.
+    fn chest_take(&mut self, id: u32, k: usize) -> bool {
+        let i = id as usize;
+        let Some(s) = self.journey(id).chest.get(k).copied().filter(|s| s.count > 0) else { return false };
+        let want = s.count as u32;
+        let moved = if let Some(m) = item::material_of(s.item) {
+            let mut probe = self.chars[i].pack;
+            let fits = item::stack_into(&mut probe, m, want);
+            let given = self.chars[i].give_stock(m as usize, fits);
+            self.ledger.minted[m as usize] += given as u64;
+            given
+        } else if let Some(sid) = item::bank_stack(s.item) {
+            item::stack_id_into(&mut self.chars[i].pack, sid, want)
+        } else {
+            let mut n = 0;
+            for g in self.chars[i].pack.iter_mut().filter(|g| **g == 0) {
+                if n == want {
+                    break;
+                }
+                *g = s.item;
+                n += 1;
+            }
+            n
+        };
+        if moved == 0 {
+            return false;
+        }
+        if let Some(rarity) = crate::world::pet_econ::egg_item_rarity(s.item) {
+            self.egg_made(id, rarity, crate::world::pet_econ::Src::Journey, moved as u64);
+        }
+        self.chars[i].inv_rev += 1;
+        self.journey_mut(id).chest[k].count -= moved as u16;
+        true
+    }
+
+    /// Pay a reward, all of it or nothing: false if the reward chest has no room.
     /// `cat` is the reward's category for the character mode's multiplier (`tune::M_QUEST`,
     /// `M_SEASON`): it scales the amounts (gold, materials, experience) once. An item, a key
     /// and pass points are guaranteed and are never scaled.
+    /// Gold goes to the bank, experience and pass points at once; materials and items go into
+    /// the reward chest in the hideout (Austin 2026-12-18), made when they are taken out
+    /// (`chest_take`).
     fn give_reward(&mut self, id: u32, r: &Reward, cat: usize) -> bool {
         let pct = self.tune.mode_pct(self.chars[id as usize].soft, cat) as u64;
         // Residents receive no mission, calendar or pass gold (P121 §14).
@@ -302,56 +341,17 @@ impl World {
         let r = &scaled;
         let i = id as usize;
         let thing = if r.item == jn::KEY_FOR_LEVEL { self.key_for(id) } else { r.item };
-        // Try it on copies first: materials into the pack's stacks, items into the pack
-        // (consumables onto bank stacks first), then the bank.
-        let place = |pack: &mut [Gear], vault: &mut [Gear]| -> bool {
-            for (k, &n) in r.mats.iter().enumerate() {
-                if n > 0 && item::stack_into(pack, k as u8, n as u32) < n as u32 {
-                    return false;
-                }
+        let mut chest = self.journey(id).chest;
+        for (k, &n) in r.mats.iter().enumerate() {
+            if !jn::chest_add(&mut chest, item::material(k as u8, 1), n as u32) {
+                return false;
             }
-            let mut left = if thing != 0 { r.count.max(1) as u32 } else { 0 };
-            if let Some(id) = item::bank_stack(thing).filter(|_| left > 0) {
-                left -= item::stack_id_into(vault, id, left);
-            }
-            while left > 0 {
-                let Some(slot) = pack.iter_mut().chain(vault.iter_mut()).find(|g| **g == 0) else { return false };
-                *slot = thing;
-                left -= 1;
-            }
-            true
-        };
-        let (mut pack, mut vault) = (self.chars[i].pack, self.vaults[i].clone());
-        if !place(&mut pack, &mut vault) {
+        }
+        if thing != 0 && !jn::chest_add(&mut chest, thing, r.count.max(1) as u32) {
             return false;
         }
-        // It fits. Materials go through `give_stock` so the ledger and counts stay right.
-        for (k, &n) in r.mats.iter().enumerate() {
-            if n > 0 {
-                let given = self.chars[i].give_stock(k, n as u32);
-                self.ledger.minted[k] += given as u64;
-            }
-        }
-        let mut real_pack = self.chars[i].pack;
-        let mut real_vault = std::mem::take(&mut self.vaults[i]);
-        let mut left = if thing != 0 { r.count.max(1) as u32 } else { 0 };
-        if let Some(sid) = item::bank_stack(thing).filter(|_| left > 0) {
-            left -= item::stack_id_into(&mut real_vault, sid, left);
-        }
-        while left > 0 {
-            if let Some(slot) = real_pack.iter_mut().chain(real_vault.iter_mut()).find(|g| **g == 0) {
-                *slot = thing;
-            }
-            left -= 1;
-        }
-        self.vaults[i] = real_vault;
-        // A reward egg (battle pass, calendar): S46 telemetry.
-        if let Some(rarity) = crate::world::pet_econ::egg_item_rarity(thing) {
-            self.egg_made(id, rarity, crate::world::pet_econ::Src::Journey, r.count.max(1) as u64);
-        }
+        self.journey_mut(id).chest = chest;
         let c = &mut self.chars[i];
-        c.pack = real_pack;
-        c.inv_rev += 1;
         if r.gold > 0 {
             c.bank += r.gold;
             let f = self.reward_flow;
@@ -386,11 +386,22 @@ impl World {
         let at_npc = self.at_wayfinder(c.pos);
         let slot = a as usize;
         match op {
+            jn::OP_CHEST_TAKE if jn::at_reward_chest(&self.terrain, c.pos) => {
+                let took = if a == 255 { (0..jn::CHEST_SLOTS).fold(false, |t, k| self.chest_take(id, k) | t) } else { self.chest_take(id, slot) };
+                let j = self.journey_mut(id);
+                jn::chest_compact(&mut j.chest);
+                j.rev += 1;
+                if !took && self.journey(id).chest.iter().any(|s| s.count > 0) {
+                    self.refuse(i, crate::town::REFUSE_PACK_FULL);
+                }
+            }
             jn::OP_CLAIM if at_npc => {
                 let Some(m) = j.missions.get(slot).filter(|m| m.ready()) else { return };
                 self.reward_flow = crate::world::econ::F_MISSIONS;
                 if self.give_reward(id, &jn::mission_reward(m, j.band), tn::M_QUEST) {
                     self.journey_mut(id).missions[slot].claimed = true;
+                } else {
+                    self.refuse(i, crate::town::REFUSE_CHEST_FULL);
                 }
             }
             jn::OP_TURN_IN if at_npc => {
@@ -426,8 +437,12 @@ impl World {
             }
             jn::OP_BONUS if at_npc => {
                 self.reward_flow = crate::world::econ::F_MISSIONS;
-                if j.bonus_ready() && self.give_reward(id, &jn::BONUS, tn::M_QUEST) {
-                    self.journey_mut(id).bonus = true;
+                if j.bonus_ready() {
+                    if self.give_reward(id, &jn::BONUS, tn::M_QUEST) {
+                        self.journey_mut(id).bonus = true;
+                    } else {
+                        self.refuse(i, crate::town::REFUSE_CHEST_FULL);
+                    }
                 }
             }
             jn::OP_PASS_CLAIM => {
@@ -447,6 +462,8 @@ impl World {
                     } else {
                         jm.free |= bit;
                     }
+                } else {
+                    self.refuse(i, crate::town::REFUSE_CHEST_FULL);
                 }
             }
             jn::OP_PASS_BUY => {

@@ -56,7 +56,9 @@ pub use trade::*;
 /// Protocol 140 (DUNG-015): generated dungeon maps 52 tiles square with halls a third bigger
 /// each way (Convergence's `keep-classic` keeps its old hall) and a gate into each hall;
 /// `S_PORTALS` carries which halls stand shut.
-pub const PROTOCOL: u8 = 140;
+/// Protocol 141 (MIS-015): the account journey carries the hideout reward chest (24 slots of
+/// item + count, `journey::ChestSlot`); journey op `OP_CHEST_TAKE` (7) takes a slot or all.
+pub const PROTOCOL: u8 = 141;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

@@ -1063,7 +1063,8 @@ fn main() {
             let at_ascend = prestige::near(g);
             let at_wayfinder = missions::near(g);
             let at_insure = insurance::near(g);
-            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend || at_wayfinder || at_insure;
+            let at_rewards = missions::near_chest(g);
+            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend || at_wayfinder || at_insure || at_rewards;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
             } else if ev.hit(KEY_SPACE) && at_anvil && !menu_open {
@@ -1074,6 +1075,8 @@ fn main() {
                 insure.space();
             } else if ev.hit(KEY_SPACE) && at_wayfinder && !menu_open {
                 journeys.space();
+            } else if ev.hit(KEY_SPACE) && at_rewards && !menu_open {
+                journeys.chest_space();
             } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
                 g.pets.open = !g.pets.open;
             } else if ev.hit(KEY_SPACE) && at_station && !menu_open {
@@ -1143,11 +1146,18 @@ fn main() {
                         let mv = c.mv;
                         dummy_ctl = c.fire.then_some(c);
                         (mv, None)
+                    } else if want.starts_with("rewards") && g.map.in_hideout(g.pos) {
+                        // "rewards:look" walks up without opening it (to see the chest).
+                        let mv = missions::visit_chest(g, want != "rewards");
+                        if mv.is_none() && !journeys.chest && want == "rewards" {
+                            journeys.chest_space();
+                        }
+                        (mv, None)
                     } else if want == "pets" && g.map.in_hideout(g.pos) {
                         (pets::visit(g), None)
                     } else if matches!(want.split([':', '@']).next().unwrap_or(""), "forge" | "scrap" | "smelt" | "plans" | "tools" | "cook" | "bench" | "enchant" | "alchemy") {
                         if g.map.in_hideout(g.pos) { (workshop::visit(g, want), None) } else { stations.visit(g, "bank") }
-                    } else { stations.visit(g, if want == "pets" || want.starts_with("dummy") { "bank" } else { want }) };
+                    } else { stations.visit(g, if want == "pets" || want.starts_with("rewards") || want.starts_with("dummy") { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
                         last_act = now;
                         g.action(link, kind, 0, 0);

@@ -37,7 +37,7 @@ reconciliation 2026-12-17 (ED-06): against REV-001..068 and the release runs at 
 
 ## Summary
 
-Counts at this commit (262 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (263 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
@@ -45,12 +45,12 @@ Recount with the script in note 2 of DOC when rows change.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 68 | 2 | 0 | 0 | 1 | 0 | 71 |
 | P1 | 62 | 6 | 3 | 1 | 0 | 0 | 72 |
-| P2 | 25 | 12 | 11 | 1 | 0 | 0 | 49 |
+| P2 | 26 | 12 | 11 | 1 | 0 | 0 | 50 |
 | P3 | 24 | 14 | 10 | 2 | 4 | 1 | 55 |
 | P4 | 5 | 5 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **184** | **39** | **28** | **4** | **6** | **1** | **262** |
+| **All** | **185** | **39** | **28** | **4** | **6** | **1** | **263** |
 
-Recounted 2026-12-18 after Austin's 11:46 UTC playtest list (CLASS-008 Partial; BUG-009, GATH-010, PET-008, CRAFT-010 Done; CRAFT-011 Open, planned). Before that, recounted 2026-12-17 21:20 UTC after Austin's dungeon notes (DUNG-011..014 added: three Deferred P3; DUNG-013 P2, Partial after the scatter thinning). Before that, recounted after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
+Recounted 2026-12-18 after MON-007 (reward chest, P2 Done). Before that, recounted 2026-12-18 after Austin's 11:46 UTC playtest list (CLASS-008 Partial; BUG-009, GATH-010, PET-008, CRAFT-010 Done; CRAFT-011 Open, planned). Before that, recounted 2026-12-17 21:20 UTC after Austin's dungeon notes (DUNG-011..014 added: three Deferred P3; DUNG-013 P2, Partial after the scatter thinning). Before that, recounted after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
 register itself, kept Partial: rows are reconciled against REV verdicts and release runs, not yet
 re-read against every source) and CLIENT-007 (Deferred by Austin to the UI polish pass). Open or
 partial P1 work: LOOT-002, LOOT-006, LOOT-007, LOOT-011, LOOT-013, LOOT-016, CRAFT-001, UPG-003,
@@ -424,6 +424,7 @@ Notes:
 | MON-004 | No payments active; no public Steam release | A §10; P121 §45; D1339 Authorization | P0 | Done | - | - | Nothing wired to payments | grep | None present | Until Austin approves | - | active |
 | MON-005 | Login calendar 500K/month; battle pass 1M/month (older figures) | LMEM 2026-12-13 04:46 | P3 | Superseded | - | - | - | - | - | See Superseded table (C9) | - | superseded |
 | MON-006 | Daily missions, world events, battle pass, login calendar | LMEM 2026-12-12 | P3 | Partial | client missions, kernel | - | All four live | Client | Missions and calendar exist (H) | Pass not built | MON-002 | active |
+| MON-007 | Reward chest in the hideout: items and materials from missions, the bonus, the battle pass and the login calendar wait there instead of going into the pack or bank; gold still goes straight to the bank | Austin 2026-12-18 14:34 UTC | P2 | Done | shared journey.rs (`Journey.chest`, 24 slots, `chest_add`/`chest_room`, `REWARD_CHEST_SPOT` (23,13) beside the bank chest), kernel journeys.rs (`give_reward`, `chest_take`, op `OP_CHEST_TAKE` 7), client missions.rs (gold-tinted bank chest art, Space prompt, window: click a slot or Take all; Claim buttons say when the chest is full) | this batch (protocol 141) | Items are made only when taken out (ledger and egg audit unchanged); a full chest keeps a reward's items back but still pays its gold (calendar) or leaves the claim open (missions, pass) with `REFUSE_CHEST_FULL`; old saves load with an empty chest | Tests journey `reward_items_wait_in_the_hideout_chest`, egg_sources, shared `the_reward_chest_stands_apart` + save round trip; headless shots of the chest and window | Not yet tried by a human; take-out click verified by kernel test only, not by a rendered click | - | MON-006 | active |
 
 ## BENCH: measurements and benchmarks
 

@@ -18,6 +18,37 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (gameplay thread): hideout reward chest (MON-007, protocol 141)
+
+Austin 14:34 UTC: rewards from the battle pass, missions, the daily calendar and so on should
+not be thrown into the pack or bank; gold may still go to the bank, items go to a new reward
+chest beside the bank chest (recolour it gold or pick another sprite).
+
+- shared `journey.rs`: `Journey.chest` (24 `ChestSlot { item, count }`), `chest_add`,
+  `chest_room`, `chest_compact`, `REWARD_CHEST_SPOT` (23,13) and `REWARD_CHEST_REACH` 0.9 tiles,
+  `at_reward_chest`; wire encode/decode append the chest; the save gets a fifth `;` part
+  (`item_hex:count` joined by `/`), and saves without it load with an empty chest. `town`:
+  `REFUSE_CHEST_FULL` (13).
+- kernel `journeys.rs`: `give_reward` puts materials and the item (key for your level resolved
+  at claim) into the chest, all or nothing, and pays gold to the bank, experience and points at
+  once; it no longer writes the pack or the vault. `chest_take` makes the items when taken out
+  (materials via `give_stock` + `ledger.minted`, bank-stackables onto pack stacks, one item a free
+  pack slot, eggs counted as `Src::Journey` then). Op `OP_CHEST_TAKE` (7): slot or 255 for all,
+  only within reach of the chest; nothing moved with a full pack = `REFUSE_PACK_FULL`. Claims
+  that don't fit are refused with `REFUSE_CHEST_FULL` and stay open.
+- client `missions.rs`: the chest drawn with the bank chest's art tinted gold, label "Rewards"
+  (gold while something waits), Space prompt, a 6x4 window (icons and counts, hover name, click
+  to take, Take all, refusal note), Claim buttons greyed with why when the chest is full;
+  headless `--station rewards` (opens it) and `rewards:look`.
+- Tests: kernel journey `reward_items_wait_in_the_hideout_chest` (gold to bank, nothing to pack or
+  bank, stacking, reach, take one / all, full pack, full chest for calendar and pass, ledger and
+  pet audits); egg_sources counts eggs waiting in the chest; shared `the_reward_chest_stands_apart`
+  and the save round trip with a chest and an old save. Rendered: headless shots of the chest
+  beside the bank and of the window with an egg and 30 essence.
+- Not done / limits: not yet tried by a human; the take-out click is covered by the kernel test,
+  not a rendered click. Rewards already delivered to packs and banks before this stay where they
+  are. Residents are unaffected (they claim no journeys).
+
 ## 2026-12-18 (dungeon thread): bigger boss halls, gated until objectives are done (DUNG-015, protocol 140)
 
 - Austin's 2026-12-18 playtest list, dungeon item only: boss rooms too small to dodge (the

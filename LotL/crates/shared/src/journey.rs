@@ -71,6 +71,8 @@ pub const OP_BONUS: u8 = 4;
 pub const OP_PASS_CLAIM: u8 = 5;
 /// Buy this month's premium pass for `PASS_PRICE` gold. Anywhere safe.
 pub const OP_PASS_BUY: u8 = 6;
+/// Take reward chest slot `a` into the pack (255: everything that fits), at the reward chest.
+pub const OP_CHEST_TAKE: u8 = 7;
 
 // ---- The battle pass ---------------------------------------------------------------------------
 
@@ -94,6 +96,85 @@ pub const PASS_KILL_CAP: u16 = 150;
 /// The tier reached with these points (0 to `PASS_TIERS`).
 pub fn pass_tier(points: u32) -> usize {
     ((points / PASS_STEP) as usize).min(PASS_TIERS)
+}
+
+// ---- The reward chest (Austin 2026-12-18) ------------------------------------------------------
+
+/// Item rewards (missions, the daily bonus, the pass, the calendar, events) wait here, in a chest
+/// beside the bank in the hideout, until the player takes them; they are not thrown into the
+/// pack or the bank. Gold still goes straight to the bank. Nothing in it exists yet as an item:
+/// it is made (and counted in the ledger) when it is taken out.
+pub const CHEST_SLOTS: usize = 24;
+
+/// One chest slot: a base item (a material is `item::material(kind, 1)`) and how many.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ChestSlot {
+    pub item: Gear,
+    pub count: u16,
+}
+
+/// Add `n` of `item` to a chest: onto a slot of the same item, else into an empty one.
+/// False (and nothing changed) if there is no room.
+pub fn chest_add(chest: &mut [ChestSlot; CHEST_SLOTS], item: Gear, n: u32) -> bool {
+    if n == 0 || item == 0 {
+        return true;
+    }
+    let mut copy = *chest;
+    let mut left = n;
+    for s in copy.iter_mut().filter(|s| s.count > 0 && s.item == item) {
+        let k = left.min(u16::MAX as u32 - s.count as u32);
+        s.count += k as u16;
+        left -= k;
+    }
+    for s in copy.iter_mut().filter(|s| s.count == 0) {
+        if left == 0 {
+            break;
+        }
+        let k = left.min(u16::MAX as u32);
+        *s = ChestSlot { item, count: k as u16 };
+        left -= k;
+    }
+    if left > 0 {
+        return false;
+    }
+    *chest = copy;
+    true
+}
+
+/// Would reward `r`'s materials and item fit in `chest`? A key for your level (`KEY_FOR_LEVEL`,
+/// picked by the server) is counted as needing a slot of its own.
+pub fn chest_room(chest: &[ChestSlot; CHEST_SLOTS], r: &Reward) -> bool {
+    let mut copy = *chest;
+    let mats = r.mats.iter().enumerate().all(|(k, &n)| chest_add(&mut copy, crate::item::material(k as u8, 1), n as u32));
+    mats && match r.item {
+        0 => true,
+        KEY_FOR_LEVEL => copy.iter().any(|s| s.count == 0),
+        item => chest_add(&mut copy, item, r.count.max(1) as u32),
+    }
+}
+
+/// Close the gaps left by emptied slots, keeping the order.
+pub fn chest_compact(chest: &mut [ChestSlot; CHEST_SLOTS]) {
+    let full: Vec<ChestSlot> = chest.iter().copied().filter(|s| s.count > 0).collect();
+    *chest = [ChestSlot::default(); CHEST_SLOTS];
+    chest[..full.len()].copy_from_slice(&full);
+}
+
+/// Where the reward chest stands, in tiles from the hideout pocket's corner: beside the bank
+/// chest (`town::CHESTS`), far enough apart that their reaches never overlap.
+pub const REWARD_CHEST_SPOT: (i32, i32) = (23, 13);
+/// How near one must stand to open it: under a tile, so its reach and the bank chest's
+/// (`town::STATION_REACH`, three tiles away) never meet.
+pub const REWARD_CHEST_REACH: crate::fx::Fx = crate::fx::tenths(9);
+
+pub fn reward_chest(t: &crate::terrain::Terrain) -> crate::fx::V2 {
+    let (px, py) = t.pockets[t.hideout_slot()].corner;
+    crate::fx::V2::new(crate::fx::tiles(px + REWARD_CHEST_SPOT.0) + crate::fx::ONE / 2, crate::fx::tiles(py + REWARD_CHEST_SPOT.1) + crate::fx::ONE / 2)
+}
+
+/// Is `p` in the hideout and in reach of the reward chest?
+pub fn at_reward_chest(t: &crate::terrain::Terrain, p: crate::fx::V2) -> bool {
+    t.in_hideout(p) && p.dist2(reward_chest(t)) <= crate::fx::sq(REWARD_CHEST_REACH)
 }
 
 // ---- One account's state ----------------------------------------------------------------------
@@ -123,6 +204,8 @@ pub struct Journey {
     pub cal_month: u32,
     pub cal_days: u8,
     pub cal_last: u32,
+    /// The reward chest (`CHEST_SLOTS`).
+    pub chest: [ChestSlot; CHEST_SLOTS],
 }
 
 impl Journey {
@@ -155,6 +238,11 @@ impl Journey {
         out.extend_from_slice(&self.cal_month.to_le_bytes());
         out.push(self.cal_days);
         out.extend_from_slice(&self.cal_last.to_le_bytes());
+        // Protocol 141: the reward chest.
+        for c in &self.chest {
+            out.extend_from_slice(&c.item.to_le_bytes());
+            out.extend_from_slice(&c.count.to_le_bytes());
+        }
     }
 
     /// Reads what `encode` wrote; returns it and the bytes used.
@@ -176,15 +264,20 @@ impl Journey {
         j.cal_month = r.u32()?;
         j.cal_days = r.u8()?;
         j.cal_last = r.u32()?;
+        for c in j.chest.iter_mut() {
+            *c = ChestSlot { item: r.u64()?, count: r.u16()? };
+        }
         Some((j, r.at))
     }
 
     /// The `journey=` save field (without the name).
     pub fn save(&self) -> String {
         let ms: Vec<String> = self.missions.iter().map(|m| format!("{}:{}:{}:{}:{}", m.kind, m.target, m.need, m.have, m.claimed as u8)).collect();
+        // The reward chest, last: `item:count` in hex/decimal, slot by slot, `/` between.
+        let chest: Vec<String> = self.chest.iter().filter(|c| c.count > 0).map(|c| format!("{:x}:{}", c.item, c.count)).collect();
         format!(
-            "{},{},{},{},{};{};{},{},{},{},{};{},{},{}",
-            self.day, self.band, self.rerolls, self.bonus as u8, self.kill_points, ms.join("/"), self.season, self.points, self.premium as u8, self.free, self.prem, self.cal_month, self.cal_days, self.cal_last
+            "{},{},{},{},{};{};{},{},{},{},{};{},{},{};{}",
+            self.day, self.band, self.rerolls, self.bonus as u8, self.kill_points, ms.join("/"), self.season, self.points, self.premium as u8, self.free, self.prem, self.cal_month, self.cal_days, self.cal_last, chest.join("/")
         )
     }
 
@@ -204,6 +297,16 @@ impl Journey {
         (j.season, j.points, j.premium, j.free, j.prem) = (n(&p, 0) as u32, n(&p, 1) as u32, n(&p, 2) != 0, n(&p, 3) as u32, n(&p, 4) as u32);
         let c = nums(3);
         (j.cal_month, j.cal_days, j.cal_last) = (n(&c, 0) as u32, n(&c, 1) as u8, n(&c, 2) as u32);
+        // The reward chest (2026-12-18); older saves have none. Unreadable slots are dropped.
+        let mut k = 0;
+        for e in parts.get(4).map(|p| p.split('/').collect::<Vec<_>>()).unwrap_or_default() {
+            let Some((g, n)) = e.split_once(':') else { continue };
+            let (Ok(item), Ok(count)) = (u64::from_str_radix(g.trim(), 16), n.trim().parse::<u16>()) else { continue };
+            if k < CHEST_SLOTS && item != 0 && count > 0 {
+                j.chest[k] = ChestSlot { item, count };
+                k += 1;
+            }
+        }
         j
     }
 }
@@ -227,6 +330,9 @@ impl Reader<'_> {
     }
     fn u32(&mut self) -> Option<u32> {
         self.take().map(u32::from_le_bytes)
+    }
+    fn u64(&mut self) -> Option<u64> {
+        self.take().map(u64::from_le_bytes)
     }
 }
 
@@ -513,12 +619,32 @@ mod tests {
         assert_eq!(season_of(20_799 - 55), SEASON_HOLLOW);
     }
 
+    /// The reward chest stands in the hideout room, and no other station's reach meets its own.
+    #[test]
+    fn the_reward_chest_stands_apart() {
+        use crate::fx::{sq, tiles};
+        let (x, y) = REWARD_CHEST_SPOT;
+        let r = crate::town::ROOM;
+        assert!(x > r.0 && x < r.2 && y > r.1 && y < r.3);
+        let ws = crate::workshop::SPOTS.iter().chain([&crate::workshop::ANVIL_SPOT]).map(|&p| (p, crate::workshop::REACH));
+        let pets = [crate::pet::SITTER_SPOT, crate::pet::INCUBATOR_SPOT].map(|p| (p, crate::pet::SITTER_REACH));
+        let bank = crate::town::CHESTS.map(|p| (p, crate::town::STATION_REACH));
+        for ((sx, sy), reach) in ws.chain(pets).chain(bank) {
+            let d2 = tiles(sx - x) as i64 * tiles(sx - x) as i64 + tiles(sy - y) as i64 * tiles(sy - y) as i64;
+            assert!(d2 > sq(reach + REWARD_CHEST_REACH), "({sx}, {sy})");
+        }
+    }
+
     #[test]
     fn save_and_wire_round_trip() {
         let mut j = Journey { day: 20_799, band: 3, rerolls: 1, kill_points: 40, season: 24_323, points: 1234, premium: true, free: 0b101, prem: 0b1, cal_month: 24_323, cal_days: 5, cal_last: 20_799, ..Journey::default() };
         j.missions[0] = Mission { kind: M_KILL, target: 7, need: 20, have: 5, claimed: false };
         j.missions[2] = Mission { kind: M_CLEAR, target: 1, need: 2, have: 2, claimed: true };
+        assert!(chest_add(&mut j.chest, crate::item::egg_item(2), 1) && chest_add(&mut j.chest, crate::item::material(2, 1), 300));
         assert_eq!(Journey::load(&j.save()), Journey { rev: 0, ..j });
+        // A save from before the reward chest loads with it empty.
+        let old = j.save().rsplitn(2, ';').nth(1).unwrap().to_string();
+        assert_eq!(Journey::load(&old).chest, [ChestSlot::default(); CHEST_SLOTS]);
         let mut b = Vec::new();
         j.encode(&mut b);
         let (back, used) = Journey::decode(&b).unwrap();
