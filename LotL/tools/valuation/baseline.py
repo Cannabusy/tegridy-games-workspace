@@ -110,6 +110,23 @@ CONFIG = {
 
 JACKPOT_CATS = {"untiered", "set"}
 
+# Austin 2026-12-18 23:29 UTC "Exceptional Equipment Valuation Correction" (word for word in
+# docs/exceptional-valuation-2026-12-18.md): no default valuation over ~1.2B at any rarity; the
+# finished item at its top rarity sits in its category's band. His approved Untiered time
+# categories (SB-01, sb01_ut_categories.csv) map onto his valuation categories:
+UT_BANDS = {
+    "Accessible": (1e6, 25e6),        # Accessible UT
+    "Uncommon": (25e6, 50e6),         # Desirable UT
+    "Rare": (50e6, 150e6),            # Rare endgame
+    "Exceptional": (150e6, 300e6),    # Exceptional and best-in-slot
+    "Mega-rare": (300e6, 600e6),      # Mega-rare
+    "Mythical": (600e6, 1.2e9),       # Mythical jackpot
+}
+# The finished (Divine) value's share at each rarity: each step adds an enchantment, so each
+# is worth clearly more than the one below (his "upgrading justified by effectiveness").
+UT_LADDER = [0.30, 0.38, 0.50, 0.70, 1.0]
+VALUE_MAX = 1.2e9
+
 # Keys are `key-<dungeon index>`; the index is the dungeon's place in content/world.json.
 try:
     import os
@@ -224,6 +241,7 @@ class Baseline:
         self.price = {}      # (key, rarity) -> value
         self.why = {}
         self.info = {(r["key"], r["rarity"]): r for r in cat}
+        self.sb01 = {}       # key -> SB-01 Untiered category row (set by main)
 
     def set(self, k, r, v, why):
         self.price[(k, r)] = int(round(v))
@@ -321,6 +339,30 @@ class Baseline:
                 self.set(k, rr, v, why)
             if k == "Divine Catalyst":
                 self.set(k, 0, self.sb05.get((k, 0), r["live_each"]), "SB-05 time value (kept)")
+
+    def ut_categories(self, sb01):
+        """Every Untiered identity by Austin's categories: the finished Divine in its band,
+        placed by acquisition time (SB-01 Divine mean hours) and how many classes wear it; the
+        lower rarities by `UT_LADDER`. Replaces the SB-05 time values (up to 6.6B)."""
+        if not sb01:
+            return
+        groups = collections.defaultdict(list)
+        classes = {r["key"]: r["classes"] for r in self.cat if r["category"] == "untiered"}
+        for k, row in sb01.items():
+            if k not in classes:
+                continue
+            h = float(row.get("Divine_mean_h") or row.get("target_mean_h") or 1)
+            groups[row["category"]].append((math.log(max(h, 1)) + math.log(self.liquidity(classes[k])), k))
+        for cat, items in groups.items():
+            lo, hi = UT_BANDS[cat]
+            items.sort()
+            n = len(items)
+            for i, (_, k) in enumerate(items):
+                pos = 0.1 + 0.8 * (i / (n - 1) if n > 1 else 0.5)
+                top = min(lo * (hi / lo) ** pos, VALUE_MAX)
+                for rr in range(5):
+                    v = float(f"{top * UT_LADDER[rr]:.2g}")
+                    self.set(k, rr, v, f"UT {cat} (SB-01): Divine {top/1e6:.0f}M in {lo/1e6:g}-{hi/1e6:g}M by acquisition time and classes; x{UT_LADDER[rr]:.2f} at this rarity")
 
     def untiered_below_rare(self):
         """Untiered home and pool rows drop plain (Common); SB-05's time value of that drop route
@@ -519,6 +561,7 @@ class Baseline:
         self.fixed_things()
         self.jackpots()
         self.untiered_below_rare()
+        self.ut_categories(self.sb01)
         self.fit_gear()
         self.keys_plans()
         # Weapon variants: the same gun with another name and picture, same stats, so the same
@@ -601,6 +644,7 @@ def main():
     ap.add_argument("--catalogue", required=True)
     ap.add_argument("--chains", required=True)
     ap.add_argument("--sb05", required=True)
+    ap.add_argument("--sb01", help="sb01_ut_categories.csv (default: beside --sb05)")
     ap.add_argument("--counts", required=True, help="JSON: units run per activity (trash, elites, clears, abyss, events)")
     ap.add_argument("--config", help="JSON overrides of CONFIG")
     ap.add_argument("--out", required=True, help="output folder")
@@ -615,6 +659,9 @@ def main():
         act = key[0].split(":")[0]
         n_units[key] = counts[{"realm": "trash", "elite": "elites", "dungeon": "clears", "abyss": "abyss", "event": "events"}[act]]
     bl = Baseline(load_catalogue(a.catalogue), units, load_chains(a.chains), load_sb05(a.sb05), c)
+    import os
+    sb01 = a.sb01 or os.path.join(os.path.dirname(a.sb05), "sb01_ut_categories.csv")
+    bl.sb01 = {r["key"]: r for r in csv.DictReader(open(sb01))}
     bl.build(n_units)
     import os
     os.makedirs(a.out, exist_ok=True)

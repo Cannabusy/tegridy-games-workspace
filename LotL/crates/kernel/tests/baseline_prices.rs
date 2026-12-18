@@ -15,6 +15,8 @@ fn the_shipped_table_moves_guides_only() {
     }
     let shipped = pricing::parse_baseline(pricing::SHIPPED_BASELINE).expect("the shipped table parses");
     assert!(shipped.len() > 3000, "every Market code and rarity ({})", shipped.len());
+    // Austin 2026-12-18 23:29 UTC: no default valuation over about 1.2B, at any rarity.
+    assert!(shipped.values().all(|&v| v <= 1_200_000_000), "a default over 1.2B");
 
     let sword = town::listing(item::weapon_in(item::SWORD, 3));
     let top = town::listing(item::weapon_in(item::SWORD, 10) | 3 << 8);

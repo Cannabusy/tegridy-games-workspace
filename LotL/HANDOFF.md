@@ -18,6 +18,19 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): exceptional equipment revalued under 1.2B (ECON-BASE-16)
+
+- Austin 23:29 UTC (word for word in docs/exceptional-valuation-2026-12-18.md): nothing over
+  ~1.2B by default; new UT bands. `baseline.py ut_categories` maps his SB-01 Untiered time
+  categories onto the bands (Divine), placed by acquisition hours and classes; ladder
+  30/38/50/70/100%. `--sb01` (default beside `--sb05`).
+- `content/economy/baseline-prices.tsv` regenerated (also the 19 key prices that move with the
+  ECON-BASE-15 elixir rows): top 1.1B (Realitybreaker Divine), 0 codes over 1.2B (was 79);
+  top plan 62M. Chains: 0 paying loops. Hours: typical unchanged; Convergence mean 137M -> 29M,
+  Hollow Prison 125M -> 16M. Package regenerated.
+- Open D-BASE-3 (Austin): Untiered Legendary/Divine forging at 3/10 catalysts (29M each) costs
+  more than it adds for all but the top items; recommended catalysts by category.
+
 ## 2026-12-18 (economy thread): stat elixirs on every dungeon boss (ECON-BASE-15)
 
 - content/world.json: each of 30 dungeons (ordinary and event; not the Abyss) gets two stat

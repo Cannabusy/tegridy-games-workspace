@@ -231,6 +231,8 @@ python3 tools/econ-sim/day_zero_sim.py --units /tmp/units.tsv --registry DIR/bas
   end-game group bosses, harvesting and the existing rewards, fine-tuned after verification.
   Tiered items stay cheap, expensive only at T9-T10, Untiered, Legendary and Divine (the
   baseline's shape). Low early trade prices (finding 1) are the intended gold scarcity.
+- **Exceptional equipment correction (ECON-BASE-16, Austin 23:29 UTC):** no default value over
+  1.2B; Untiered by his categories; see docs/exceptional-valuation-2026-12-18.md (and D-BASE-3).
 - **Stat elixirs on every dungeon boss (ECON-BASE-15, Austin's card "Yes, per boss, more at
   higher danger", 23:18 UTC, via the reviewer):** each of the 30 ordinary and event dungeons'
   bosses has two stat-elixir rows of its own (two of the eight stats, rotated so neighbours
