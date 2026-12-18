@@ -232,6 +232,13 @@ python3 tools/econ-sim/day_zero_sim.py --units /tmp/units.tsv --registry DIR/bas
   Tiered items stay cheap, expensive only at T9-T10, Untiered, Legendary and Divine (the
   baseline's shape). Low early trade prices (finding 1) are the intended gold scarcity.
 - **D-BASE-2: early dungeons** pay 0.6-0.8x the realm hour at their danger for a four (section 2).
+  **ANSWERED 2026-12-18 23:16 UTC** (word for word in day-zero-economy-directive-2026-12-18.md,
+  register ECON-BASE-14): no loot change; their value is meant to come from per-boss stat potions,
+  better potions at higher danger and the existing Untiered tables. **Discrepancy found:** stat
+  elixirs are counted in the hours at 40K, but no boss table has elixir rows; they come only
+  from the general roll at monster tier 6+ (random stat), so the eight dungeons below tier 6 drop
+  none and there is no better-potion tier. Per-boss stat potions would be a content change
+  (dungeon loot rows) that waits on Austin.
 - **Client display (REV-102):** the item viewer (`client/src/catalogue.rs`) and the Market's
   price before anything trades (`client/src/trade.rs`) read today's tables. Plan: on activation
   the table becomes the default for both server and client (no flag, no protocol bump), shipped

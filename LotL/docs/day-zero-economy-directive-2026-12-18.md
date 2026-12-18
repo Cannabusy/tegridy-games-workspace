@@ -303,3 +303,22 @@ after verification. Tiered items stay cheap and get expensive only at T9-T10, Un
 Legendary and Divine, which is the baseline's shape. Low Market prices in the first days
 (price level ~10-20% of guide, finding 1) are accepted as the intended scarcity of gold.
 Mystery boxes and other monetization are future work, not now.
+
+## Austin's answer to D-BASE-2 (low-danger dungeons), 2026-12-18 23:16 UTC (word for word)
+
+> they would already give slightly better loot with different stat pots in the boss drop table too for different ones, and higher danger dungeons would give better stat pots and possible UTs we already figured the UTs drop tables i thought though so that question is a bit confusing
+
+Reading (register ECON-BASE-14): no loot change for low-danger dungeons. Their extra value is
+meant to come from stat potions in each boss's table and, at higher danger, better potions and
+the Untiered tables already set.
+
+Check (economy thread, same evening): the dungeon hour rows DO count stat elixirs at their
+baseline price (40K each, "typical" value), but only where they drop. No dungeon's boss table
+has a stat-elixir row; stat elixirs come only from the general kill roll (`World::roll_loot`:
+monster tier 6 and up, 1 in 400, bosses 1 in 40, faster with the dungeon loot boost), and the
+stat is random among the eight, not chosen per boss. So the eight dungeons below monster
+tier 6 (Forgotten Hamlet, Wolf Den, Goblin Warren, Orc Stronghold, Renegade Keep, Quarantine
+Sector, Demon Pit, Witchmire) drop no stat elixirs at all; from Bunker-17 (D7) up they are
+1.9-7.7K a clear (11-14% of a D7-D8 clear's typical value, under 3% from D14). There is no
+"better stat pot" tier: all eight elixirs are one item kind at one price. Austin's answer
+assumes per-boss stat pots in low dungeons' tables, which the game does not have yet.

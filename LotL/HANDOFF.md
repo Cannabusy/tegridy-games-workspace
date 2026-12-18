@@ -18,6 +18,16 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): D-BASE-2 answered (low-danger dungeons), discrepancy noted
+
+- Austin 23:16 UTC (word for word in docs/day-zero-economy-directive-2026-12-18.md, register
+  ECON-BASE-14): no loot change; low dungeons' value is meant to come from per-boss stat potions,
+  better potions at higher danger and the Untiered tables.
+- Checked: dungeon hours count stat elixirs at 40K, but no dungeon table has elixir rows; they
+  come only from the general kill roll at monster tier 6+ with a random stat. The eight
+  dungeons below tier 6 drop none; there is no better-potion tier. Reported to the reviewer;
+  per-boss rows would be a content change for Austin. No code change.
+
 ## 2026-12-18 (economy thread): D-BASE-1 answered (launch gold)
 
 - Austin 23:15 UTC (word for word in docs/day-zero-economy-directive-2026-12-18.md, register
