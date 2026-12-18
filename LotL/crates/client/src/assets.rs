@@ -25,6 +25,8 @@ pub struct Art {
     pub shots: Shots,
     /// Item icons by item id, made the first time each is drawn.
     icons: Vec<OnceCell<Sprite>>,
+    /// Egg item icons by rarity and family (`pet::EGG_FAMILIES` a rarity).
+    egg_icons: Vec<OnceCell<Sprite>>,
     pub bag: Sprite,
     /// Pixel-art props and effects (see `props.rs`).
     pub props: crate::props::Props,
@@ -286,10 +288,10 @@ pub fn icon_key(it: &Item, content: &Content) -> String {
     }
 }
 
-/// A pet egg's icon: the first design of its rarity (`pet::EGG_LOOKS`) from `pets/eggs.png`.
-fn egg_icon(sprites: &Path, rarity: u8) -> Option<Sprite> {
+/// A pet egg's icon: its rarity's design for its family (`pet::EGG_LOOKS`) from `pets/eggs.png`.
+fn egg_icon(sprites: &Path, rarity: u8, family: u8) -> Option<Sprite> {
     let img = lw_draw::png::decode(&lw_shared::pak::read(sprites.join("pets").join("eggs.png")).ok()?).ok()?;
-    let row = lw_shared::pet::EGG_LOOKS[(rarity as usize).min(lw_shared::pet::RARITIES - 1)][0] as usize;
+    let row = lw_shared::pet::family_look(rarity, family) as usize;
     if (row + 1) * 16 > img.h {
         return None;
     }
@@ -464,6 +466,7 @@ impl Art {
             content,
             tile_px: 0,
             icons: (0..=item::MAX_ID as usize).map(|_| OnceCell::new()).collect(),
+            egg_icons: (0..lw_shared::pet::RARITIES * lw_shared::pet::EGG_FAMILIES).map(|_| OnceCell::new()).collect(),
             bag: Sprite::from_rgba(&[0; 4], 1, 1, 0, 0),
             props: crate::props::Props::load(&dir.join("sprites")),
             decor: crate::decor::Decor::load(&dir.join("sprites")),
@@ -653,9 +656,11 @@ impl Art {
         if let Some(s) = self.icon_art.get(&icon_key(&it, &self.content)) {
             return Some(s);
         }
-        // A pet egg: its rarity's first egg design from the pet art, scaled up.
+        // A pet egg: its rarity's design for its family, from the pet art, scaled up.
         if let Some(r) = it.egg_rarity() {
-            return Some(self.icons[it.id as usize].get_or_init(|| egg_icon(&self.sprites, r).unwrap_or_else(|| paint_icon(it, ICON_FIT, &self.content))));
+            let f = item::egg_family(g);
+            let k = (r as usize).min(lw_shared::pet::RARITIES - 1) * lw_shared::pet::EGG_FAMILIES + f as usize;
+            return Some(self.egg_icons[k].get_or_init(|| egg_icon(&self.sprites, r, f).unwrap_or_else(|| paint_icon(it, ICON_FIT, &self.content))));
         }
         Some(self.icons[it.id as usize].get_or_init(|| paint_icon(it, ICON_FIT, &self.content)))
     }

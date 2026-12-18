@@ -597,8 +597,15 @@ impl TickFrame {
         Self { tick: 0, side: 1, cells: Vec::new(), start: vec![0], near: Vec::new(), far: Vec::new(), ents: Vec::new(), vol_cells: Vec::new(), vol_start: vec![0], vols: Vec::new(), marks: Vec::new(), selfs: Vec::new(), inv_at: Vec::new(), inv_bytes: Vec::new(), portals: Vec::new(), realm: [0; lw_protocol::REALM_BYTES], lairs: Vec::new(), halls: Vec::new(), trades: Vec::new(), pets: Default::default(), map: Default::default(), live: Default::default() }
     }
 
-    /// The portals within sight of a character, as one message.
-    pub fn portals_msg(&self, ch: u32, out: &mut Vec<u8>) {
+    /// A hash of the lair bitmap, to send it only when it changes.
+    pub fn lairs_hash(&self) -> u64 {
+        self.lairs.iter().fold(0xCBF2_9CE4_8422_2325u64 ^ self.lairs.len() as u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01B3))
+    }
+
+    /// The portals within sight of a character, as one message; the lair bitmap at its end
+    /// only with `lairs` (protocol 141: it was over 2 KB, sent to everyone every second
+    /// though it seldom changes; Austin 2026-12-18 saw the net meter jump with it).
+    pub fn portals_msg(&self, ch: u32, lairs: bool, out: &mut Vec<u8>) {
         let me = self.selfs.get(ch as usize).map_or(V2::new(0, 0), |s| V2::new(s.x, s.y));
         out.extend_from_slice(&[S_PORTALS, 0]);
         for (_, _, rec) in self.portals.iter().filter(|(pos, everywhere, _)| *everywhere || pos.dist2(me) <= sq(tiles(40))).take(40) {
@@ -609,7 +616,9 @@ impl TickFrame {
         let halls = &self.halls[..self.halls.len().min(255)];
         out.push(halls.len() as u8);
         out.extend_from_slice(halls);
-        out.extend_from_slice(&self.lairs);
+        if lairs {
+            out.extend_from_slice(&self.lairs);
+        }
     }
 
     /// A visitor's trade state and its revision, while they are somewhere safe.

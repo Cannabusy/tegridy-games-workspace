@@ -56,7 +56,9 @@ pub use trade::*;
 /// Protocol 140 (DUNG-015): generated dungeon maps 52 tiles square with halls a third bigger
 /// each way (Convergence's `keep-classic` keeps its old hall) and a gate into each hall;
 /// `S_PORTALS` carries which halls stand shut.
-pub const PROTOCOL: u8 = 140;
+/// Protocol 141 (2026-12-18, Austin's net meter note): `S_PORTALS` carries the lair bitmap
+/// only when it changed since that client's last one; clients keep the last bitmap otherwise.
+pub const PROTOCOL: u8 = 141;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

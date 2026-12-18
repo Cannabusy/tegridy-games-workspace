@@ -34,6 +34,36 @@ Keep adding a dated section here for each round of work, and update the matching
 - No protocol, save or config change. Left open: 50-60 ms frames on 2 cores when a new monster's
   art is first built; ~1.1 GB client RSS. Details: docs/performance-low-end-2026-12-18.md.
 
+## 2026-12-18 (UI thread, round 2b): family eggs (UX-139)
+
+- Austin: each egg's picture hints at what it hatches (family eggs, his pick). An egg has a
+  family: dinosaur, cat, animal, or mystery (any). Pack/bank items keep it in the variant bits
+  (`item::egg_item_of`, `item::egg_family`; 0 = mystery, so every older egg is a mystery egg);
+  basket and incubator eggs keep it as their picture (`pet::Egg::family`, `pet::EGG_LOOKS`
+  rows re-picked per family). `pet::hatch` picks from the egg's family. Monster and dungeon
+  drops roll a family (a quarter mystery); Pet Sitter, Market and reward eggs are mystery eggs.
+  Selling a family egg on the Market makes it a mystery egg (the Market trades eggs by rarity).
+  Eggs already in baskets whose picture is not in the new rows count as mystery eggs.
+- No wire change; save format unchanged (eggs keep their code and picture byte).
+- Tests: lw-shared 120 pass (new family test); kernel pet suites pass.
+
+## 2026-12-18 (UI thread, round 2): Austin's second playtest notes (UX-133..138, protocol 141)
+
+- Rotation shake (UX-133): the outline smoothing shipped in UX-132 tested only three points down
+  each column; short runs through a turned pillar's corners were missed and notches flickered
+  every frame. Now an exact tile-grid walk. Pillar shape steady in 0.2 degree steps.
+- Eggs keep one picture per rarity in the incubator too (UX-134, draw only); pets in the pets
+  grid are still unless hovered or chosen (UX-135).
+- Station tabs (Plans, Smelt, Scrap, Tools, Brew, Cook) and Rewards Missions fill their windows
+  (UX-136, `workshop::row_pitch`; Plans rows a page follow the room).
+- Stats tab showed fixed "Permadeath" text (UX-137). A real conversion was tested end to end
+  locally: save `soft=2`, Stats and character select both Softcore.
+- Net meter (UX-138): a 2 KB+ lair bitmap went to every client every second; protocol 141
+  sends it only when it changes (idle lobby about 4 to 1.2 KB/s); the meter averages 2 s.
+- Tests: lw-protocol/lw-draw pass; lw-client 45 pass (the music mixer timing test failed once
+  under CPU load from parallel renders, passes alone); lw-server 53 pass.
+- Shots: project files `previews/ui-playtest-1218b/`. Not deployed (UI OK needed).
+
 ## 2026-12-18 (dungeon thread): bigger boss halls, gated until objectives are done (DUNG-015, protocol 140)
 
 - Austin's 2026-12-18 playtest list, dungeon item only: boss rooms too small to dodge (the

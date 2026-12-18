@@ -25,8 +25,10 @@ pub const RARITY_SLOTS: [usize; RARITIES] = [1, 2, 2, 3, 3];
 pub const RARITY_PCT: [i32; RARITIES] = [100, 120, 145, 175, 210];
 /// What the Pet Sitter asks for an egg of each rarity.
 pub const EGG_PRICE: [i64; RARITIES] = [30_000, 100_000, 400_000, 1_500_000, 6_000_000];
-/// Egg looks (rows of the egg sheet) for each rarity.
-pub const EGG_LOOKS: [[u8; 4]; RARITIES] = [[1, 13, 21, 3], [8, 11, 15, 22], [9, 17, 5, 27], [16, 24, 20, 29], [18, 26, 31, 12]];
+/// Egg looks (rows of the egg sheet) for each rarity, by family (`EGG_FAMILIES`): a scaly
+/// dinosaur egg, a soft cat egg, a plain animal egg, and a bright mystery egg that can hatch
+/// any of them (Austin 2026-12-18). Eggs saved with any other picture count as mystery eggs.
+pub const EGG_LOOKS: [[u8; 4]; RARITIES] = [[11, 1, 21, 3], [8, 23, 22, 2], [29, 25, 15, 17], [16, 13, 9, 24], [14, 30, 12, 18]];
 
 // ---- Species -----------------------------------------------------------------------------------
 
@@ -284,8 +286,48 @@ pub fn at_pets(t: &crate::terrain::Terrain, p: V2) -> bool {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Egg {
     pub rarity: u8,
-    /// Which picture: a row of the egg sheet.
+    /// Which picture: a row of the egg sheet, one of its rarity's `EGG_LOOKS`. Its place in
+    /// that row is the egg's family (`Egg::family`).
     pub look: u8,
+}
+
+// ---- Egg families (Austin 2026-12-18: each egg's picture hints at what it hatches) ----------
+
+/// What an egg can hatch, by the place of its picture in `EGG_LOOKS`: dinosaurs, cats, other
+/// animals, or any of them (a mystery egg: the Pet Sitter's, the Market's, rewards, and every
+/// egg from before families).
+pub const EGG_FAMILIES: usize = 4;
+pub const FAMILY_DINO: u8 = 0;
+pub const FAMILY_CAT: u8 = 1;
+pub const FAMILY_ANIMAL: u8 = 2;
+pub const FAMILY_ANY: u8 = 3;
+/// For tooltips: "Hatches a dinosaur" and so on.
+pub const FAMILY_HATCHES: [&str; EGG_FAMILIES] = ["Hatches a dinosaur", "Hatches a cat", "Hatches an animal", "Hatches any pet"];
+
+impl Egg {
+    /// An egg of `rarity` and `family`, drawn with that family's picture.
+    pub fn of(rarity: u8, family: u8) -> Egg {
+        Egg { rarity, look: family_look(rarity, family) }
+    }
+
+    /// Its family: where its picture sits in its rarity's `EGG_LOOKS` (any other: any).
+    pub fn family(&self) -> u8 {
+        EGG_LOOKS[(self.rarity as usize).min(RARITIES - 1)].iter().position(|&l| l == self.look).map_or(FAMILY_ANY, |f| f as u8)
+    }
+}
+
+/// The picture of an egg of `rarity` and `family`.
+pub fn family_look(rarity: u8, family: u8) -> u8 {
+    EGG_LOOKS[(rarity as usize).min(RARITIES - 1)][(family as usize).min(EGG_FAMILIES - 1)]
+}
+
+/// A species' family, for eggs: the dinosaurs, the cats, and every other animal.
+pub fn species_family(id: u8) -> u8 {
+    match species(id).look {
+        Look::Cat(_) => FAMILY_CAT,
+        Look::Beast(n) if n < 14 => FAMILY_DINO,
+        _ => FAMILY_ANIMAL,
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -379,7 +421,10 @@ pub fn hatch_with(egg: Egg, r: u64, up: HatchUp) -> Pet {
     // One in twelve hatch a rarity better than their egg (live).
     let rarity = hatched_rarity(egg.rarity, r, up);
     let pool: Vec<u8> = (0..SPECIES.len() as u8).filter(|&i| species(i).look != Look::Retired && (species(i).rarity == rarity || species(i).rarity + 1 == rarity)).collect();
-    let pool = if pool.is_empty() { vec![0] } else { pool };
+    // A family egg hatches one of its family (any, if its family has none at this rarity).
+    let family = egg.family();
+    let kin: Vec<u8> = pool.iter().copied().filter(|&i| family == FAMILY_ANY || species_family(i) == family).collect();
+    let pool = if !kin.is_empty() { kin } else if pool.is_empty() { vec![0] } else { pool };
     let species = pool[below(mix(r ^ 0x5EED), pool.len() as u32) as usize];
     let mut pet = Pet { species, rarity, level: 1, skills: [Skill::default(); MAX_ABILITIES] };
     roll_skills(&mut pet, mix(r ^ 0xAB1));
@@ -842,6 +887,29 @@ mod tests {
             assert_ne!(species(pet.species).look, Look::Retired, "a retired species hatched");
             assert!(pet.skills.iter().all(|s| s.kind != FORTUNE), "Fortune is retired");
         }
+    }
+
+    #[test]
+    fn family_eggs_hatch_their_family_and_keep_their_picture() {
+        for rarity in 0..RARITIES as u8 {
+            let looks: std::collections::HashSet<u8> = (0..EGG_FAMILIES as u8).map(|f| family_look(rarity, f)).collect();
+            assert_eq!(looks.len(), EGG_FAMILIES, "each family of rarity {rarity} has its own picture");
+            for family in 0..EGG_FAMILIES as u8 {
+                let egg = Egg::of(rarity, family);
+                assert_eq!(egg.family(), family);
+                let g = crate::item::egg_item_of(rarity, family);
+                assert_eq!((crate::item::item(g).and_then(|it| it.egg_rarity()), crate::item::egg_family(g)), (Some(rarity), family));
+                for seed in 0..200u64 {
+                    let p = hatch(egg, mix(seed));
+                    if family != FAMILY_ANY {
+                        assert_eq!(species_family(p.species), family, "rarity {rarity} family {family} seed {seed}");
+                    }
+                }
+            }
+        }
+        // Eggs from before families: mystery eggs.
+        assert_eq!(crate::item::egg_family(crate::item::egg_item(2)), FAMILY_ANY);
+        assert_eq!(Egg { rarity: 0, look: 31 }.family(), FAMILY_ANY);
     }
 
     #[test]

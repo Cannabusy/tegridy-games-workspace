@@ -245,6 +245,12 @@ impl PetArt {
     }
 }
 
+/// The design an egg is drawn with: its rarity's picture for its family, the same as its item
+/// in the pack (Austin 2026-12-18: the picture hints at what it hatches and never changes).
+fn egg_look(e: Egg) -> u8 {
+    pet::family_look(e.rarity, e.family())
+}
+
 /// The skin index of the Pet Sitter, for warming the atlas.
 pub fn sitter_skin(content: &Content) -> Option<usize> {
     content.skins.iter().position(|s| s.id == SITTER_SKIN)
@@ -546,7 +552,7 @@ const HATCH_ANIM: f64 = 2.6;
 fn egg_waiting(c: &mut Canvas, art: &Art, e: Egg, progress: f32, now: f64, cx: i32, foot: i32, k: f32) {
     let frame = if progress < 0.5 { 0 } else { (1 + ((progress - 0.5) / 0.5 * 4.0) as usize).min(4) };
     let rock = if progress > 0.6 { ((now * 9.0).sin() as f32 * progress * 2.0 * k / 2.0) as i32 } else { 0 };
-    if let Some(s) = art.pets.egg(e.look, frame) {
+    if let Some(s) = art.pets.egg(egg_look(e), frame) {
         c.blit_scaled(s, cx + rock, foot, k, &Look::PLAIN);
     }
 }
@@ -569,7 +575,7 @@ fn egg_opening(c: &mut Canvas, art: &Art, e: Egg, p: &pet::Pet, t: f32, cx: i32,
     let pa = &art.pets;
     if t < 0.35 {
         let shake = ((t * 60.0).sin() * 1.5 * k) as i32;
-        if let Some(s) = pa.egg(e.look, 4) {
+        if let Some(s) = pa.egg(egg_look(e), 4) {
             c.blit_scaled(s, cx + shake, foot, k, &Look::PLAIN);
         }
         return;
@@ -577,14 +583,14 @@ fn egg_opening(c: &mut Canvas, art: &Art, e: Egg, p: &pet::Pet, t: f32, cx: i32,
     let u = t - 0.35;
     // The bottom shell stays a moment, then fades.
     let fade = (1.0 - (t - 1.6).max(0.0) / 1.0).clamp(0.0, 1.0);
-    if let Some(s) = pa.egg(e.look, 6) {
+    if let Some(s) = pa.egg(egg_look(e), 6) {
         c.blit_scaled(s, cx, foot, k, &Look { alpha: (fade * 256.0) as u32, edge: (fade * 256.0) as u32, ..Look::PLAIN });
     }
     // The cap flies up and to the side, turning over, and fades as it goes.
     if u < 0.9 {
         let a = 1.0 - u / 0.9;
         let (dx, dy) = (u * 22.0 * k, -(u * 40.0 - u * u * 38.0) * k);
-        if let Some(s) = pa.egg(e.look, 5) {
+        if let Some(s) = pa.egg(egg_look(e), 5) {
             c.blit_scaled(s, cx + dx as i32, foot + dy as i32 - (5.0 * k) as i32, k, &Look { alpha: (a * 256.0) as u32, edge: (a * 256.0) as u32, ..Look::PLAIN });
         }
     }
@@ -684,14 +690,14 @@ fn portrait(c: &mut Canvas, art: &Art, p: &pet::Pet, cx: i32, foot: i32, scale: 
 
 /// An egg centred on (cx, cy).
 fn egg_centred(c: &mut Canvas, art: &Art, e: Egg, cx: i32, cy: i32, scale: f32) {
-    match art.pets.egg(e.look, 0) {
+    match art.pets.egg(egg_look(e), 0) {
         Some(s) => blit_centred(c, s, cx, cy, scale, &Look::PLAIN),
         None => c.disc(cx as f32, cy as f32, 7.0 * scale, pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES], 256),
     }
 }
 
 fn egg_icon(c: &mut Canvas, art: &Art, e: Egg, cx: i32, foot: i32, scale: f32, frame: usize) {
-    if let Some(s) = art.pets.egg(e.look, frame) {
+    if let Some(s) = art.pets.egg(egg_look(e), frame) {
         c.blit_scaled(s, cx, foot, scale, &Look::PLAIN);
     } else {
         c.disc(cx as f32, foot as f32 - 8.0 * scale, 7.0 * scale, pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES], 256);
@@ -734,7 +740,9 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         let edge = p.map_or(LINE, |p| pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES]);
         c.outline(cx, cy, cell, cell, if chosen || hot { edge } else { LINE });
         if let Some(p) = p {
-            portrait_centred(c, art, p, cx + cell / 2, cy + cell / 2, 1.05, now);
+            // Still on its first idle frame unless hovered or chosen (Austin 2026-12-18: thirty
+            // pets all moving at once is busy and wasted drawing).
+            portrait_centred(c, art, p, cx + cell / 2, cy + cell / 2, 1.05, if hot || chosen { now } else { 0.0 });
             c.label(small, cx + 3, cy + 1, &p.level.to_string(), SOFT);
             if st.book.active == Some(i as u8) {
                 c.fill(cx + cell - 10, cy + 3, 7, 7, HAZE);
@@ -804,7 +812,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         Some(e) => {
             let left = st.hatch_left(now);
             let progress = 1.0 - left / pet::HATCH_SECS as f32;
-            if art.pets.egg(e.look, 0).is_some() {
+            if art.pets.egg(egg_look(e), 0).is_some() {
                 egg_waiting(c, art, e, progress, now, gx + 55, iy + 82, 3.0);
             } else {
                 egg_icon(c, art, e, gx + 55, iy + 82, 3.0, 0);
@@ -836,7 +844,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let hovered = st.book.eggs.iter().enumerate().find(|(i, _)| inside(ev, egg_at(*i).0, egg_at(*i).1, ew, eh)).map(|(_, e)| *e);
     let shown = hovered.or_else(|| st.egg_sel.and_then(|i| st.book.eggs.get(i).copied()));
     let egg_title = match shown {
-        Some(e) => format!("{} egg", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES]),
+        Some(e) => format!("{} egg: {}", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES], pet::FAMILY_HATCHES[e.family() as usize].to_lowercase()),
         None => format!("Eggs  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
     };
     c.text(small, ex, iy, &egg_title, shown.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
@@ -883,7 +891,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         if crate::ui::button_why(c, small, ev, bx, sy + 24, bw, 40, "", why.filter(|_| !ok)) {
             act = Some((PET_BUY, r as u8));
         }
-        egg_icon(c, art, Egg { rarity: r as u8, look: pet::EGG_LOOKS[r][0] }, bx + 18, sy + 58, 2.0, 0);
+        egg_icon(c, art, Egg::of(r as u8, pet::FAMILY_ANY), bx + 18, sy + 58, 2.0, 0);
         c.text(small, bx + 34, sy + 28, pet::RARITY_NAMES[r], if ok { pet::RARITY_COLOR[r] } else { MUTE });
         c.text(small, bx + 34, sy + 44, &lw_shared::item::short_gold(price as i64), if ok { RESIN } else { MUTE });
     }

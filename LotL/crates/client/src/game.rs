@@ -964,7 +964,10 @@ impl Game {
                     let rest = &b[at + lw_protocol::REALM_BYTES..];
                     let n = rest.first().map_or(0, |&n| n as usize).min(rest.len().saturating_sub(1));
                     self.halls = rest.get(1..1 + n).unwrap_or(&[]).to_vec();
-                    self.lairs = rest.get(1 + n..).unwrap_or(&[]).to_vec();
+                    // The lair bitmap comes only when it changed (protocol 141): keep the last.
+                    if rest.len() > 1 + n {
+                        self.lairs = rest[1 + n..].to_vec();
+                    }
                     // The hall gate of the dungeon we are in, as the server has it now.
                     if let Some((slot, _)) = self.carved {
                         self.reopen_gates(slot as usize);

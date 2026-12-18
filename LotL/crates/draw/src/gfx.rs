@@ -1049,15 +1049,40 @@ impl Canvas {
         // wall covers (four samples). Square to the screen there are no steps: left crisp.
         let square = cos.abs() < 1e-4 || sin.abs() < 1e-4;
         if !square {
-            // Covered if the floor is wall somewhere from this point to `hp` rows below
-            // (sampled at the two ends and the middle: a wall's run down a column is a
-            // whole tile, longer than `hp`).
+            // Covered if the floor is wall anywhere from this point to `hp` rows below: walk
+            // the tiles that stretch of floor crosses, in order (a grid walk, exact). Sampling
+            // a few points missed the short runs through a turned pillar's corners and cut
+            // notches out of its sides that flickered as the camera turned.
+            let gt = GROUND_TEX as f32;
             let walled = |fx: f32, fy: f32| {
-                [0.0, hp as f32 * 0.5, hp as f32].iter().any(|&t| {
-                    let (u, v) = world(fx, fy + t);
-                    let k = tile_of(u, v);
-                    g.kind(k.0, k.1) == WALL as usize
-                })
+                let (u0, v0) = world(fx, fy);
+                let (u1, v1) = world(fx, fy + hp as f32);
+                let (x0, y0, x1, y1) = (u0 / gt, v0 / gt, u1 / gt, v1 / gt);
+                let (mut tx, mut ty) = (x0.floor() as i32, y0.floor() as i32);
+                let (ex, ey) = (x1.floor() as i32, y1.floor() as i32);
+                let (dx, dy) = (x1 - x0, y1 - y0);
+                let (sx, sy) = (if dx > 0.0 { 1 } else { -1 }, if dy > 0.0 { 1 } else { -1 });
+                let next = |p: f32, t: i32, d: f32, s: i32| if d == 0.0 { f32::INFINITY } else { ((t + (s > 0) as i32) as f32 - p) / d };
+                let (mut mx, mut my) = (next(x0, tx, dx, sx), next(y0, ty, dy, sy));
+                let (stx, sty) = (if dx == 0.0 { f32::INFINITY } else { (1.0 / dx).abs() }, if dy == 0.0 { f32::INFINITY } else { (1.0 / dy).abs() });
+                for _ in 0..16 {
+                    if g.kind(tx, ty) == WALL as usize {
+                        return true;
+                    }
+                    if (tx, ty) == (ex, ey) {
+                        return false;
+                    }
+                    if mx < my {
+                        if mx > 1.0 { return false; }
+                        tx += sx;
+                        mx += stx;
+                    } else {
+                        if my > 1.0 { return false; }
+                        ty += sy;
+                        my += sty;
+                    }
+                }
+                false
             };
             let (wn, hn) = (w as i32, self.h as i32);
             let (px, base) = (&self.px, &self.wall_base);

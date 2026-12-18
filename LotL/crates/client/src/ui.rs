@@ -1470,13 +1470,20 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(small, tx + small.width(&format!("Lv {}", me.level)) + 8, ly + 30, def.name, col);
             bar(c, small, tx, ly + 54, w - 104, 16, me.xp_pct as u32, 100, 0x4FA83A, &format!("XP {}%", me.xp_pct));
             let pr = lw_shared::class::prestiges(&g.prestige);
-            // Every death is for good (Austin, 2026-12-13: at any level).
+            // Prestige, and the mode the character plays in.
             {
                 let pre = if pr > 0 { format!("Prestige {pr}/{}  ", lw_shared::class::PRESTIGE_MAX) } else { String::new() };
                 c.text(small, tx, ly + 78, &pre, 0xC89AFF);
-                c.text(small, tx + small.width(&pre), ly + 78, "Permadeath", EMBER);
+                // The character's real mode (Austin 2026-12-18: a converted character still read
+                // Permadeath here; the label was fixed text).
+                let (mode, col, tip) = if g.soft {
+                    ("Softcore", 0x9AD8FF, "Death keeps worn gear, level, elixirs and prestige; carried items are lost")
+                } else {
+                    ("Permadeath", EMBER, "Death is for good: gear drops for anyone, prestige and elixirs are lost")
+                };
+                c.text(small, tx + small.width(&pre), ly + 78, mode, col);
                 if inside(ev, tx, ly + 76, w - 104, 18) {
-                    st.tip = Some("Death is for good: gear drops for anyone, prestige and elixirs are lost");
+                    st.tip = Some(tip);
                 }
             }
             ly += 108;
@@ -2291,7 +2298,7 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
     }
     let Some(it) = item::item(code).filter(|_| code & town::STACKABLE == 0 && town::egg_of(code).is_none()) else {
         // Bank stacks and eggs: a name and what it is.
-        let what = if town::egg_of(code).is_some() { "Pet egg" } else { "Crafting material" };
+        let what = if town::egg_of(code).is_some() { "Pet egg. Hatches any pet" } else { "Crafting material" };
         let name = g.game.map_or_else(|| item::item(code).map_or("?".to_string(), |i| i.name()), |gm| crate::trade::code_name(gm, code));
         return Some(Tip { name, name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT)], ..Tip::default() });
     };
@@ -2313,6 +2320,10 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
     let mut compare: Vec<(String, u32)> = Vec::new();
     let who = if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) { it.wearers() } else { Vec::new() };
     let device_name = |id: &str| g.content.devices.iter().find(|d| d.id == id).map_or(id.to_string(), |d| d.name.clone());
+    // A pet egg: what its picture hints at (Austin 2026-12-18).
+    if it.egg_rarity().is_some() {
+        stats.push((lw_shared::pet::FAMILY_HATCHES[item::egg_family(code) as usize].to_string(), SOFT));
+    }
     // What it does, from the class that uses it.
     if let Some(&c0) = who.first() {
         match it.slot {
