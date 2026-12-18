@@ -789,3 +789,12 @@ cargo test --release -p lw-kernel --test pet_config hatching_up_measured -- --ig
 cargo test --release -p lw-kernel --test pet_config residents_and_players_measured -- --ignored --nocapture  # 2 seeds x 2 formulas x 1 h, ~13 min
 LOTL_PET_VISITORS=20 LOTL_PET_SEEDS=107 cargo test --release -p lw-kernel --test pet_config residents_and_players_measured -- --ignored --nocapture
 ```
+
+## Egg families (UX-139, Austin 2026-12-18)
+
+Each egg's picture hints at what it hatches. Families: dinosaur, cat, animal, mystery (any).
+Stored in the egg item's variant bits (`item::egg_item_of`, 0 = mystery, so every older egg is
+a mystery egg) and, in the basket and incubator, as the egg's picture (`pet::EGG_LOOKS` by
+family). `pet::hatch` picks a species of the egg's family; rarity odds and hatching-up are
+unchanged. Monster and dungeon drops roll a family (a quarter mystery); the Pet Sitter, the
+Market (which trades eggs by rarity) and journey rewards give mystery eggs.

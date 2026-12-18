@@ -22,7 +22,7 @@ Binding rules for this phase:
 
 ## State (2026-12-18, playtest polish)
 
-UX-120..132 (register UI-006) from Austin's 2026-12-18 playtest list: shared `ui::scroll_bar`, `ui::portrait`, centred `ui::need_grid`, `TipCtx` tooltips without a live game, no underlines in `ui::toggle`. Shots: project files `previews/ui-playtest-1218/`. Not deployed; needs the UI OK.
+UX-120..132 (register UI-006) from Austin's 2026-12-18 playtest list: shared `ui::scroll_bar`, `ui::portrait`, centred `ui::need_grid`, `TipCtx` tooltips without a live game, no underlines in `ui::toggle`. Shots: project files `previews/ui-playtest-1218/`. Second list UX-133..138 (shots `previews/ui-playtest-1218b/`): wall outline smoothing walks the tile grid exactly; station and Missions lists fill their windows (`workshop::row_pitch`). Not deployed; needs the UI OK.
 
 ## State (2026-12-16, batch 3)
 

@@ -708,8 +708,9 @@ fn main() {
     let mut tiles_across = settings.zoom as f32;
     let mut quit = false;
     let (mut sweep_frame, mut worst_zoom_ms, mut worst_frame_ms) = (0u32, 0f64, 0f64);
+    let mut net_hist: std::collections::VecDeque<(f64, u64)> = std::collections::VecDeque::new();
     let mut meter = ui::Meter { fps: 0.0, frame_ms: 0.0, worst_ms: 0.0, kbps: 0.0, sprites: 0, bullets: 0 };
-    let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy, mut bytes_before) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64, 0u64);
+    let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64);
     let (mut busiest, mut busiest_px) = (0usize, Vec::new());
     let mut device_saved = 0u32;
     let mut frame_saved = 0u32;
@@ -719,6 +720,8 @@ fn main() {
     let (mut world_frames, mut relogs) = (0u32, 0u32);
     // Headless: the slowest frame drawn in the world, and how many took over 50 ms.
     let (mut worst_world_ms, mut slow_world) = (0f64, 0u32);
+    // Headless: every world frame's time, for the percentiles printed at the end (PERF-001).
+    let mut world_ms: Vec<f32> = Vec::new();
     // The first 120 frames after first stepping into a dungeon: the slowest, and how many
     // over 50 ms (Phase A: monsters met for the first time).
     let (mut dungeon_frames, mut worst_dungeon_ms, mut slow_dungeon) = (0u32, 0f64, 0u32);
@@ -1584,6 +1587,9 @@ fn main() {
         busy += spent;
         if session.is_some() && world_frames > 2 {
             worst_world_ms = worst_world_ms.max(spent * 1000.0);
+            if args.headless {
+                world_ms.push((spent * 1000.0) as f32);
+            }
             slow_world += (spent > 0.05) as u32;
         }
         if dungeon_frames < 120 && session.as_ref().is_some_and(|(g, _)| g.in_dungeon()) {
@@ -1603,10 +1609,17 @@ fn main() {
         }
         window_frames += 1;
         if now - window_start >= 0.5 {
-            let before = std::mem::replace(&mut bytes_before, window_bytes);
+            // Bytes over the last two seconds: the server sends some things once a second, so
+            // a half-second window swung between them (Austin 2026-12-18 saw 1 and 20 KB/s).
+            net_hist.push_back((now, window_bytes));
+            while net_hist.len() > 2 && now - net_hist[1].0 >= 2.0 {
+                net_hist.pop_front();
+            }
             meter.fps = window_frames as f32 / (now - window_start) as f32;
             meter.frame_ms = (busy / window_frames as f64 * 1000.0) as f32;
-            meter.kbps = (window_bytes.saturating_sub(before)) as f32 / 1024.0 / (now - window_start) as f32;
+            if let (Some(&(t0, b0)), Some(&(t1, b1))) = (net_hist.front(), net_hist.back()) {
+                meter.kbps = if t1 > t0 { b1.saturating_sub(b0) as f32 / 1024.0 / (t1 - t0) as f32 } else { 0.0 };
+            }
             (window_frames, window_start, busy) = (0, now, 0.0);
             if frames % 4 == 0 {
                 meter.worst_ms = 0.0;
@@ -1637,6 +1650,16 @@ fn main() {
                     println!("zoom sweep: {sweep_frame} zoom changes, slowest rescale {worst_zoom_ms:.2} ms, slowest frame drawn {worst_frame_ms:.2} ms");
                 }
                 println!("drawing: {:.2} ms a frame at {} x {}, {} sprites and {} bullets in the last one; slowest {worst_world_ms:.1} ms, {slow_world} over 50 ms", meter.frame_ms, canvas.w, canvas.h, meter.sprites, meter.bullets);
+                if !world_ms.is_empty() {
+                    let mut v = world_ms.clone();
+                    v.sort_by(|a, b| a.total_cmp(b));
+                    let pct = |p: f64| v[((v.len() - 1) as f64 * p).round() as usize];
+                    let over = |t: f32| v.iter().filter(|&&x| x > t).count();
+                    println!(
+                        "frame time: {} world frames on {} threads, p50 {:.1} ms, p95 {:.1}, p99 {:.1}, max {:.1}; over 16.7 ms {}, over 33 ms {}, over 50 ms {}",
+                        v.len(), std::thread::available_parallelism().map_or(1, |n| n.get()), pct(0.5), pct(0.95), pct(0.99), v[v.len() - 1], over(16.7), over(33.3), over(50.0)
+                    );
+                }
                 if dungeon_frames > 0 {
                     println!("dungeon entry: first {dungeon_frames} frames inside, slowest {worst_dungeon_ms:.1} ms, {slow_dungeon} over 50 ms");
                 }

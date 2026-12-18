@@ -33,6 +33,8 @@ pub const RING_MEND: u16 = 1;
 pub const RING_FOCUS: u16 = 2;
 
 // Roll purposes, apart from every other kind of decision.
+/// Retired 2026-12-18 (the Pet Sitter's eggs are mystery eggs, no roll): never reuse it.
+#[allow(dead_code)]
 const P_PET_EGG: u32 = 1700;
 const P_PET_HATCH: u32 = 1701;
 const P_PET_FIND: u32 = 1702;
@@ -135,8 +137,8 @@ impl World {
             PET_BUY if near && i < RARITIES && self.egg_cfg.sells(i as u8) && book.eggs.len() < MAX_EGGS => {
                 let bought = self.pay(id, pet::EGG_PRICE[i]);
                 if bought {
-                    let look = pet::egg_look(i as u8, roll(seed, tick, P_PET_EGG));
-                    self.book_mut(id).eggs.push(Egg { rarity: i as u8, look });
+                    // The Pet Sitter's eggs are mystery eggs (any family), as its window shows.
+                    self.book_mut(id).eggs.push(Egg::of(i as u8, pet::FAMILY_ANY));
                     self.egg_bought_npc(id, i as u8, pet::EGG_PRICE[i]);
                 }
                 bought
@@ -187,9 +189,10 @@ impl World {
             }
             PET_TAKE_EGG if near && i < book.eggs.len() => match self.chars[id as usize].pack.iter().position(|&g| g == 0) {
                 Some(slot) => {
-                    let rarity = self.book_mut(id).eggs.remove(i).rarity;
+                    // It keeps its family, and so its picture (Austin 2026-12-18).
+                    let egg = self.book_mut(id).eggs.remove(i);
                     let c = &mut self.chars[id as usize];
-                    c.pack[slot] = crate::item::egg_item(rarity);
+                    c.pack[slot] = crate::item::egg_item_of(egg.rarity, egg.family());
                     c.inv_rev += 1;
                     true
                 }
@@ -394,7 +397,8 @@ impl World {
                 let at = self.monsters[monster as usize].pos;
                 // Counted before the drop: a full set of bags may push out an older one.
                 self.egg_made(owner, rarity, src, 1);
-                self.drop_item(owner, at, crate::item::egg_item(rarity));
+                // A family drawn from the same roll (a quarter are mystery eggs).
+                self.drop_item(owner, at, crate::item::egg_item_of(rarity, below(mix(r ^ 0xFA3), pet::EGG_FAMILIES as u32) as u8));
             } else if self.pet_book(owner).map_or(0, |b| b.eggs.len()) < MAX_EGGS {
                 let b = self.book_mut(owner);
                 b.eggs.push(Egg { rarity, look: pet::egg_look(rarity, mix(r ^ 0xE66)) });

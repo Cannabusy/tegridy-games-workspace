@@ -616,9 +616,21 @@ pub fn stack_out(slots: &mut [Gear], kind: u8, n: u32) -> u32 {
     n - left
 }
 
-/// The egg item of a pet rarity.
+/// The egg item of a pet rarity (a mystery egg: it hatches any family).
 pub const fn egg_item(rarity: u8) -> Gear {
     (EGG_ITEM + rarity) as Gear
+}
+
+/// The egg item of a pet rarity and family (`pet::FAMILY_*`), kept in the variant bits as
+/// family + 1 (0, every egg from before families: any).
+pub const fn egg_item_of(rarity: u8, family: u8) -> Gear {
+    egg_item(rarity) | ((family as Gear + 1) & 15) << VARIANT_AT
+}
+
+/// An egg item's family (`pet::FAMILY_*`).
+pub const fn egg_family(g: Gear) -> u8 {
+    let v = (g >> VARIANT_AT & 15) as u8;
+    if v == 0 || v as usize > crate::pet::EGG_FAMILIES { crate::pet::FAMILY_ANY } else { v - 1 }
 }
 
 impl Item {

@@ -597,6 +597,22 @@ pub struct Ground<'a> {
     pub outside: u8,
 }
 
+/// The four ground textures around one tile corner, ready to sample (see `Ground::quad`).
+struct Quad<'a> {
+    tex: [&'a [u32]; 4],
+    drift: [(i32, i32); 4],
+    mode: u8,
+}
+
+/// `x.floor() as i32` without the library call: on x86-64 without SSE4.1 `f32::floor` is a
+/// call into libm, and the wall pass made one per pixel (PERF-001). Same result for any
+/// value inside the i32 range.
+#[inline(always)]
+fn floor_i32(x: f32) -> i32 {
+    let i = x as i32;
+    if (i as f32) > x { i - 1 } else { i }
+}
+
 impl Ground<'_> {
     #[inline]
     fn kind(&self, tx: i32, ty: i32) -> usize {
@@ -643,6 +659,58 @@ impl Ground<'_> {
         let (bx, by) = ((tu - half) >> GROUND_TEX_BITS, (tv - half) >> GROUND_TEX_BITS);
         let (k, mode) = self.corners(bx, by);
         self.mixed(tu, tv, &k, mode)
+    }
+
+    /// `corners`, made ready for drawing a run of pixels: the four textures themselves and
+    /// each one's water drift, so a pixel costs one lookup and no division (PERF-001).
+    #[inline]
+    fn quad(&self, bx: i32, by: i32) -> Quad<'_> {
+        let (k, mode) = self.corners(bx, by);
+        let n = self.texels.len();
+        let one = |kind: usize| -> (&[u32], (i32, i32)) {
+            let drift = if kind <= 1 { (self.drift, self.drift / 2) } else { (0, 0) };
+            (&self.texels[kind % n][..], drift)
+        };
+        let q = [one(k[0]), one(k[1]), one(k[2]), one(k[3])];
+        Quad { tex: [q[0].0, q[1].0, q[2].0, q[3].0], drift: [q[0].1, q[1].1, q[2].1, q[3].1], mode }
+    }
+
+    /// The same colour as `mixed` with the same corners, from a `Quad`.
+    #[inline(always)]
+    fn mixed_quad(&self, tu: i32, tv: i32, q: &Quad) -> u32 {
+        let m = GROUND_PERIOD as i32 - 1;
+        let at = |i: usize| {
+            let (du, dv) = q.drift[i];
+            q.tex[i][(((tv + dv) & m) << GROUND_PERIOD_BITS | ((tu + du) & m)) as usize]
+        };
+        if q.mode == 0 {
+            return at(0);
+        }
+        let half = GROUND_TEX as i32 / 2;
+        let (hu, hv) = (tu - half, tv - half);
+        if q.mode == 1 {
+            let (fx, fy) = ((hu & (GROUND_TEX as i32 - 1)) >= half, (hv & (GROUND_TEX as i32 - 1)) >= half);
+            return at(fx as usize + 2 * fy as usize);
+        }
+        let w = self.warp[((tv & m) << GROUND_PERIOD_BITS | (tu & m)) as usize];
+        let (wx, wy) = ((w & 255) as i32 - 128, (w >> 8 & 255) as i32 - 128);
+        let mask = GROUND_TEX as i32 - 1;
+        let sharp = |f: i32| ((f - half) * 2 + half).clamp(0, GROUND_TEX as i32);
+        let (fx, fy) = (sharp((hu & mask) + wx), sharp((hv & mask) + wy));
+        let n = GROUND_TEX as i32;
+        let wt = [(n - fx) * (n - fy), fx * (n - fy), (n - fx) * fy, fx * fy];
+        let (mut r, mut g, mut b) = (0i32, 0i32, 0i32);
+        for (i, &wi) in wt.iter().enumerate() {
+            if wi == 0 {
+                continue;
+            }
+            let c = at(i);
+            r += (c >> 16 & 255) as i32 * wi;
+            g += (c >> 8 & 255) as i32 * wi;
+            b += (c & 255) as i32 * wi;
+        }
+        let sh = 2 * GROUND_TEX_BITS;
+        ((r >> sh) as u32) << 16 | ((g >> sh) as u32) << 8 | (b >> sh) as u32
     }
 
     #[inline]
@@ -758,15 +826,15 @@ impl Canvas {
                         // The four corner kinds change only every few dozen pixels: keep them.
                         let half = GROUND_TEX as i32 / 2;
                         let mut at = (i32::MIN, i32::MIN);
-                        let mut corners = ([0usize; 4], 0u8);
+                        let mut quad = g.quad(0, 0);
                         for p in &mut row[..w] {
                             let (tu, tv) = ((u >> 16) as i32, (v >> 16) as i32);
                             let b = ((tu - half) >> GROUND_TEX_BITS, (tv - half) >> GROUND_TEX_BITS);
                             if b != at {
                                 at = b;
-                                corners = g.corners(b.0, b.1);
+                                quad = g.quad(b.0, b.1);
                             }
-                            *p = g.mixed(tu, tv, &corners.0, corners.1);
+                            *p = g.mixed_quad(tu, tv, &quad);
                             u += dux;
                             v += dvx;
                         }
@@ -816,7 +884,11 @@ impl Canvas {
         let (ux, vx, uy, vy) = (cos * t / tile, sin * t / tile, -sin * t / tile, cos * t / tile);
         let (u0, v0) = (cx * t - (ox - 0.5) * ux - (oy - 0.5) * uy, cy * t - (ox - 0.5) * vx - (oy - 0.5) * vy);
         let world = move |x: f32, y: f32| (u0 + x * ux + y * uy, v0 + x * vx + y * vy);
-        let tile_of = |u: f32, v: f32| ((u.floor() as i32) >> GROUND_TEX_BITS, (v.floor() as i32) >> GROUND_TEX_BITS);
+        let tile_of = |u: f32, v: f32| (floor_i32(u) >> GROUND_TEX_BITS, floor_i32(v) >> GROUND_TEX_BITS);
+        // The same mapping in 16.16 fixed point, as `ground` uses it.
+        let fk = t * 65536.0 / tile;
+        let (dux, dvx) = ((cos * fk) as i64, (sin * fk) as i64);
+        let (fu0, fv0) = ((cx as f64 * t as f64 * 65536.0) as i64, (cy as f64 * t as f64 * 65536.0) as i64);
 
         // Which ground pixels, down to H rows below the canvas, are wall; then for each the
         // lowest wall row at or above it in its column.
@@ -830,20 +902,27 @@ impl Canvas {
                 scope.spawn(move || {
                     for (r, row) in chunk.chunks_mut(w).enumerate() {
                         let yi = b * band + r;
-                        let (mut u, mut v) = world(0.0, yi as f32);
-                        let mut at = (i32::MIN, i32::MIN);
+                        // Stepped in 16.16 fixed point exactly as `ground` steps, so the wall
+                        // mask lines up with the ground's own tiles and a pixel costs integer
+                        // adds only (PERF-001: float floors here were a fifth of a frame).
+                        let dy = yi as f32 + 0.5 - oy;
+                        let dx = 0.5 - ox;
+                        let mut u = fu0 + (dx * cos * fk) as i64 + (dy * -sin * fk) as i64;
+                        let mut v = fv0 + (dx * sin * fk) as i64 + (dy * cos * fk) as i64;
+                        let shift = 16 + GROUND_TEX_BITS;
+                        let mut at = (i64::MIN, i64::MIN);
                         let mut wall = false;
                         for cell in row.iter_mut() {
-                            let tile = tile_of(u, v);
+                            let tile = (u >> shift, v >> shift);
                             if tile != at {
                                 at = tile;
-                                wall = g.kind(tile.0, tile.1) == WALL as usize;
+                                wall = g.kind(tile.0 as i32, tile.1 as i32) == WALL as usize;
                             }
                             if wall {
                                 *cell = yi as i16;
                             }
-                            u += ux;
-                            v += vx;
+                            u += dux;
+                            v += dvx;
                         }
                     }
                 });
@@ -888,7 +967,7 @@ impl Canvas {
         let side = look.side;
         let per_px = t / tile;
         let m = GROUND_PERIOD as i32 - 1;
-        let top_tex = |u: f32, v: f32| g.texel(WALL as usize, u.floor() as i32, v.floor() as i32);
+        let top_tex = |u: f32, v: f32| g.texel(WALL as usize, floor_i32(u), floor_i32(v));
         let side_tex = |s: i32, h: i32| side[((h & m) << GROUND_PERIOD_BITS | (s & m)) as usize];
         std::thread::scope(|scope| {
             let parts = self.px.chunks_mut(stride * band).zip(self.wall_base.chunks_mut(stride * band)).zip(self.wall_px.chunks_mut(stride * band));
@@ -930,7 +1009,7 @@ impl Canvas {
                                 let (a, b2) = (tile_of(u, v), tile_of(u1, v1));
                                 let (nx, ny) = (b2.0 - a.0, b2.1 - a.1);
                                 let across_x = nx != 0 && (ny == 0 || (u1 - u).abs() >= (v1 - v).abs());
-                                let (s, nxf, nyf) = if across_x { (v.floor() as i32, nx.signum() as f32, 0.0) } else { (u.floor() as i32, 0.0, ny.signum() as f32) };
+                                let (s, nxf, nyf) = if across_x { (floor_i32(v), nx.signum() as f32, 0.0) } else { (floor_i32(u), 0.0, ny.signum() as f32) };
                                 // Light from the upper left of the screen.
                                 let sx = nxf * cos + nyf * sin;
                                 // Where, between this row and the next, the floor really
@@ -970,15 +1049,40 @@ impl Canvas {
         // wall covers (four samples). Square to the screen there are no steps: left crisp.
         let square = cos.abs() < 1e-4 || sin.abs() < 1e-4;
         if !square {
-            // Covered if the floor is wall somewhere from this point to `hp` rows below
-            // (sampled at the two ends and the middle: a wall's run down a column is a
-            // whole tile, longer than `hp`).
+            // Covered if the floor is wall anywhere from this point to `hp` rows below: walk
+            // the tiles that stretch of floor crosses, in order (a grid walk, exact). Sampling
+            // a few points missed the short runs through a turned pillar's corners and cut
+            // notches out of its sides that flickered as the camera turned.
+            let gt = GROUND_TEX as f32;
             let walled = |fx: f32, fy: f32| {
-                [0.0, hp as f32 * 0.5, hp as f32].iter().any(|&t| {
-                    let (u, v) = world(fx, fy + t);
-                    let k = tile_of(u, v);
-                    g.kind(k.0, k.1) == WALL as usize
-                })
+                let (u0, v0) = world(fx, fy);
+                let (u1, v1) = world(fx, fy + hp as f32);
+                let (x0, y0, x1, y1) = (u0 / gt, v0 / gt, u1 / gt, v1 / gt);
+                let (mut tx, mut ty) = (x0.floor() as i32, y0.floor() as i32);
+                let (ex, ey) = (x1.floor() as i32, y1.floor() as i32);
+                let (dx, dy) = (x1 - x0, y1 - y0);
+                let (sx, sy) = (if dx > 0.0 { 1 } else { -1 }, if dy > 0.0 { 1 } else { -1 });
+                let next = |p: f32, t: i32, d: f32, s: i32| if d == 0.0 { f32::INFINITY } else { ((t + (s > 0) as i32) as f32 - p) / d };
+                let (mut mx, mut my) = (next(x0, tx, dx, sx), next(y0, ty, dy, sy));
+                let (stx, sty) = (if dx == 0.0 { f32::INFINITY } else { (1.0 / dx).abs() }, if dy == 0.0 { f32::INFINITY } else { (1.0 / dy).abs() });
+                for _ in 0..16 {
+                    if g.kind(tx, ty) == WALL as usize {
+                        return true;
+                    }
+                    if (tx, ty) == (ex, ey) {
+                        return false;
+                    }
+                    if mx < my {
+                        if mx > 1.0 { return false; }
+                        tx += sx;
+                        mx += stx;
+                    } else {
+                        if my > 1.0 { return false; }
+                        ty += sy;
+                        my += sty;
+                    }
+                }
+                false
             };
             let (wn, hn) = (w as i32, self.h as i32);
             let (px, base) = (&self.px, &self.wall_base);
@@ -1070,3 +1174,50 @@ impl Canvas {
 struct SharedRows(*mut i16);
 // SAFETY: only used where each thread writes a disjoint set of indices.
 unsafe impl Sync for SharedRows {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn floor_i32_matches_floor() {
+        let mut x = -70000.0f32;
+        while x < 70000.0 {
+            for f in [x, x + 0.25, x + 0.5, x + 0.999, -x - 0.001] {
+                assert_eq!(floor_i32(f), f.floor() as i32, "{f}");
+            }
+            x += 13.37;
+        }
+        for f in [0.0, -0.0, -1e-9, 1e-9, -0.5, 0.5, -1.0, 1.0] {
+            assert_eq!(floor_i32(f), f.floor() as i32, "{f}");
+        }
+    }
+
+    /// The ground pass draws through `quad`/`mixed_quad`; they must give the very colour
+    /// `corners`/`mixed` (still used by the editors) give, for every mode and water drift.
+    #[test]
+    fn quad_matches_mixed() {
+        let mut seed = 0x1234_5678u32;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed
+        };
+        let area = GROUND_PERIOD * GROUND_PERIOD;
+        let texels: Vec<Vec<u32>> = (0..13).map(|_| (0..area).map(|_| next() & 0xFFFFFF).collect()).collect();
+        let warp: Vec<u32> = (0..area).map(|_| next() & 0xFFFF).collect();
+        let side = 24;
+        let tiles: Vec<u8> = (0..side * side).map(|i| if i % 7 == 0 { 10 } else { (next() % 14) as u8 }).collect();
+        for drift in [0, 37, -5] {
+            let g = Ground { tiles: &tiles, side: side as i32, origin: (-3, -2), texels: &texels, warp: &warp, drift, bounds: (-4, -4, 20, 20), outside: 1 };
+            for _ in 0..200_000 {
+                let (tu, tv) = ((next() % 2000) as i32 - 400, (next() % 2000) as i32 - 400);
+                let half = GROUND_TEX as i32 / 2;
+                let (bx, by) = ((tu - half) >> GROUND_TEX_BITS, (tv - half) >> GROUND_TEX_BITS);
+                let (k, mode) = g.corners(bx, by);
+                assert_eq!(g.mixed_quad(tu, tv, &g.quad(bx, by)), g.mixed(tu, tv, &k, mode), "{tu},{tv}");
+            }
+        }
+    }
+}

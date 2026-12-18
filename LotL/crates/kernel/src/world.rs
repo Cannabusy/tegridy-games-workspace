@@ -2473,10 +2473,9 @@ impl World {
         let (gold, mut items) = (o.held_gold(), o.held_items());
         self.chars[id as usize].bank += gold;
         if let Some(r) = town::egg_of(o.code) {
-            let seed = self.chars[id as usize].seed ^ self.tick as u64;
             let b = self.book_mut(id);
-            for n in 0..items {
-                b.eggs.push(crate::pet::Egg { rarity: r, look: crate::pet::egg_look(r, mix(seed ^ n as u64)) });
+            for _ in 0..items {
+                b.eggs.push(crate::pet::Egg::of(r, crate::pet::FAMILY_ANY)); // Market eggs trade by rarity: mystery eggs.
             }
             b.rev += 1;
             items = 0;
@@ -4862,7 +4861,7 @@ impl World {
                             _ => 1,
                         }
                     };
-                    drops[5] = item::egg_item(rarity);
+                    drops[5] = item::egg_item_of(rarity, below(mix(g ^ 11), crate::pet::EGG_FAMILIES as u32) as u8);
                 }
             }
         } else {
@@ -6292,7 +6291,8 @@ impl World {
             }
             Command::UseItem { slot } => {
                 let c = self.chars[id as usize];
-                let held = c.pack.get(slot as usize).and_then(|&i| item::item(i));
+                let held_code = c.pack.get(slot as usize).copied().unwrap_or(0);
+                let held = item::item(held_code).filter(|_| held_code != 0);
                 // A consumable is drunk on the spot (pack items are not ledgered goods).
                 if let Some(item::Item { slot: item::POTION, kind, .. }) = held {
                     let (seed, tick) = (self.cfg.seed, self.tick);
@@ -6380,9 +6380,10 @@ impl World {
                 // A pet egg goes into the egg basket, for the incubator, if there is room.
                 if let Some(r) = held.and_then(|it| it.egg_rarity()) {
                     if self.pet_book(id).map_or(0, |b| b.eggs.len()) < crate::pet::MAX_EGGS {
-                        let look = crate::pet::egg_look(r, roll(c.seed, self.tick, P_GEAR + 98));
+                        // Its family, and so its picture, comes with it (Austin 2026-12-18).
+                        let egg = crate::pet::Egg::of(r, item::egg_family(held_code));
                         let b = self.book_mut(id);
-                        b.eggs.push(crate::pet::Egg { rarity: r, look });
+                        b.eggs.push(egg);
                         b.rev += 1;
                         self.chars[id as usize].pack[slot as usize] = 0;
                         self.chars[id as usize].inv_rev += 1;
@@ -6964,10 +6965,9 @@ impl World {
                     let room = crate::pet::MAX_EGGS.saturating_sub(self.pet_book(id).map_or(0, |b| b.eggs.len())) as u32;
                     let (_, gold, items) = self.exchange.collect(id, slot as usize, room);
                     self.chars[i].bank += gold;
-                    let seed = self.chars[i].seed ^ self.tick as u64;
                     let b = self.book_mut(id);
-                    for n in 0..items {
-                        b.eggs.push(crate::pet::Egg { rarity: r, look: crate::pet::egg_look(r, mix(seed ^ n as u64)) });
+                    for _ in 0..items {
+                        b.eggs.push(crate::pet::Egg::of(r, crate::pet::FAMILY_ANY)); // Market eggs trade by rarity: mystery eggs.
                     }
                     b.rev += 1;
                     return;

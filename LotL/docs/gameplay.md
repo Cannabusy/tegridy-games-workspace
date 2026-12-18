@@ -1425,7 +1425,7 @@ now day N of a 28-day calendar: logging in on a new UTC day takes the next day's
 materials, tinctures, keys and eggs on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
 logged in, not dates; it starts again each month; days past 28 give pass points only.
 
-**Reward chest** (MON-007, Austin 2026-12-18 14:34 UTC, protocol 141). Everything a mission, the
+**Reward chest** (MON-007, Austin 2026-12-18 14:34 UTC, protocol 142). Everything a mission, the
 three-mission bonus, a pass tier or a calendar day gives except gold waits in the account's reward
 chest in the hideout (`journey::REWARD_CHEST_SPOT` (23,13), right of the bank chest; the bank
 chest's art tinted gold, labelled "Rewards", the label gold while something waits). Gold still

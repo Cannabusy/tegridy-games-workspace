@@ -325,7 +325,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         req = match st {
             FORGE | ENCHANT => gear_job(c, art, g, ev, x, top, w, fy, st, tier, have, gold),
             BENCH => bench_job(c, art, g, ev, x, top, w, fy, tier, have),
-            _ => brew_job(c, art, g, ev, x, top, w, tier, have),
+            _ => brew_job(c, art, g, ev, x, top, w, fy, tier, have),
         };
     }
     // A multi-slot scrap goes out over the next frames, eight slots a request.
@@ -488,8 +488,13 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         g.workshop.scrap_armed = false;
         return None;
     }
+    // What the pick gives back sits in a well down to the footer (Austin 2026-12-18).
+    let (wy, wh) = (ty + 26, (fy - 16 - (ty + 26)).max(30));
+    c.fill(x + crate::ui::PAD, wy, w - 2 * crate::ui::PAD, wh, 0x0A1219);
+    c.outline(x + crate::ui::PAD, wy, w - 2 * crate::ui::PAD, wh, LINE);
     if sel == 0 {
-        hint(c, small, x + crate::ui::PAD, ty + 4, w - 2 * crate::ui::PAD - aw - 12, "Pick gear from your pack.", MUTE);
+        let t = "Pick gear from your pack.";
+        c.text(small, x + (w - small.width(t)) / 2, wy + (wh - small.line) / 2, t, MUTE);
         return None;
     }
     // What the pick gives back, all together.
@@ -520,8 +525,8 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let gives = mats.into_iter().chain(bars).collect::<Vec<_>>().join(", ");
     // Scrapping destroys the items: the first press arms, the second confirms.
     let armed = g.workshop.scrap_armed;
-    c.text(small, x + crate::ui::PAD, ty + 30, "You get", MUTE);
-    c.text(small, x + 100, ty + 30, &crate::ui::clip_text(small, &gives, w - 114), SOFT);
+    c.text(small, x + crate::ui::PAD + 12, wy + 10, "You get", MUTE);
+    hint(c, small, x + 112, wy + 10, w - 112 - crate::ui::PAD - 12, &gives, SOFT);
     // The action in the footer, like every station job; the warning beside it.
     use crate::ui::{ACTION_H, ACTION_W};
     let (bx, note) = (x + w - crate::ui::PAD - ACTION_W, if armed { "Press again to destroy them" } else if n > 1 { "The items are destroyed" } else { "The item is destroyed" });
@@ -545,6 +550,12 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let first = reqs.remove(0);
     g.workshop.scrap_queue = reqs;
     Some(first)
+}
+
+/// The pitch of `n` list rows spread down from `top` to `bottom`, between `min` and `max`
+/// (Austin 2026-12-18: a tab's list stopped halfway down the window). Rows keep a 4 px gap.
+fn row_pitch(n: usize, top: i32, bottom: i32, min: i32, max: i32) -> i32 {
+    ((bottom - top) / n.max(1) as i32).clamp(min, max)
 }
 
 /// A note wrapped to `w` (up to three lines), so it never runs past the window's edge.
@@ -595,11 +606,11 @@ fn gear_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
     g.workshop.slot = slot_tabs(c, art, ev, x, y, w, g.workshop.slot, tabs);
     let slot = g.workshop.slot;
     if slot == PLANS_TAB {
-        return plans_job(c, art, g, ev, x, y + 32, w, tier, have);
+        return plans_job(c, art, g, ev, x, y + 32, w, fy, tier, have);
     }
     g.workshop.plan_wait = 0;
     if slot == SMELT_TAB {
-        return smelt_job(c, art, g, ev, x, y + 32, w, tier);
+        return smelt_job(c, art, g, ev, x, y + 32, w, fy, tier);
     }
     if slot == SCRAP_TAB {
         return scrap_job(c, art, g, ev, x, y + 34, w, fy);
@@ -669,7 +680,7 @@ fn bench_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     let small = &art.small;
     g.workshop.bench_slot = slot_tabs(c, art, ev, x, y, w, g.workshop.bench_slot, &[item::WEAPON, item::ABILITY, item::ARMOR, TOOLS_TAB]);
     if g.workshop.bench_slot == TOOLS_TAB {
-        return tools_job(c, art, g, ev, x, y + 32, w, tier, have);
+        return tools_job(c, art, g, ev, x, y + 32, w, fy, tier, have);
     }
     let cap = ws::bench_cap(tier);
     g.workshop.bench_tier = g.workshop.bench_tier.min(cap);
@@ -698,12 +709,14 @@ fn has_ingots(g: &Game, ingots: Option<(u8, u32)>) -> bool {
 }
 
 /// The forge's Smelt tab: a row a metal, two ore (and a coal for the best three) an ingot.
-fn smelt_job(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8) -> Option<(u8, u8, u8)> {
+fn smelt_job(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32, tier: u8) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     let mut out = None;
+    let pitch = row_pitch(item::METALS, y, fy - 16, 34, 52);
     for m in 0..item::METALS as u8 {
-        let ry = y + m as i32 * 34;
-        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, 30, 0x0D1620);
+        let ry = y + m as i32 * pitch;
+        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, pitch - 4, 0x0D1620);
+        let ry = ry + (pitch - 34) / 2;
         let ingot = item::ingot(m, 1);
         if let Some(s) = art.icon(ingot) {
             c.blit_scaled(s, x + 30, ry + 15, 24.0 / s.w.max(s.h).max(1) as f32, &Look::PLAIN);
@@ -737,9 +750,13 @@ fn smelt_job(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, x: i32, y: i32, w
 /// The forge's Plans tab: blueprints, four to a page. One is known once the account's record
 /// holds enough kills of its boss; forging burns ingots, essence and a piece of gear.
 #[allow(clippy::too_many_arguments)]
-fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
-    const ROWS: usize = 4;
+fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
+    // As many rows as the window has room for, the pager on the last line (Austin 2026-12-18:
+    // the page stopped halfway down).
+    let pager_y = fy - 16 - 24;
+    let rows: usize = ((pager_y - 6 - y) / 44).max(1) as usize;
+    let pitch = ((pager_y - 6 - y) / rows as i32).max(44);
     // The record says which are known: ask when the tab opens, and again now and then.
     if g.workshop.plan_wait == 0 {
         g.workshop.plan_wait = 300;
@@ -750,14 +767,15 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     // A candidate's blueprints (`--older-dungeon-loot`) are listed only when the server runs it.
     let econ = g.workshop.econ;
     let listed = || content.blueprints.iter().enumerate().filter(|(_, bp)| econ.blueprint_on(bp));
-    let pages = listed().count().div_ceil(ROWS).max(1) as u8;
+    let pages = listed().count().div_ceil(rows).max(1) as u8;
     g.workshop.plan_page = g.workshop.plan_page.min(pages - 1);
     let page = g.workshop.plan_page as usize;
     let room = g.pack.contains(&0);
     let mut out = None;
-    for (row, (k, bp)) in listed().skip(page * ROWS).take(ROWS).enumerate() {
-        let ry = y + row as i32 * 44;
-        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, 40, 0x0D1620);
+    for (row, (k, bp)) in listed().skip(page * rows).take(rows).enumerate() {
+        let ry = y + row as i32 * pitch;
+        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, pitch - 4, 0x0D1620);
+        let ry = ry + (pitch - 44) / 2;
         let made = item::def_gear(bp.def);
         if let Some(s) = art.icon(made) {
             c.blit_scaled(s, x + 34, ry + 20, 32.0 / s.w.max(s.h).max(1) as f32, &Look::PLAIN);
@@ -807,7 +825,7 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
         }
     }
     if pages > 1 {
-        let py = y + ROWS as i32 * 44 + 2;
+        let py = pager_y;
         if button(c, small, ev, x + w - 98, py, 34, 22, "<", page > 0) {
             g.workshop.plan_page -= 1;
         }
@@ -820,7 +838,7 @@ fn plans_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
 }
 
 /// The workbench's Tools tab: the pickaxe and the rod of the tier picked.
-fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     let top = item::TOOL_TIERS - 1;
     g.workshop.tool_tier = g.workshop.tool_tier.min(top);
@@ -839,9 +857,11 @@ fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     }
     let room = g.pack.contains(&0);
     let mut out = None;
+    let pitch = row_pitch(2, y + 40, fy - 16, 62, 140);
     for kind in [item::PICKAXE, item::ROD] {
-        let ry = y + 40 + kind as i32 * 62;
-        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, 56, 0x0D1620);
+        let ry = y + 40 + kind as i32 * pitch;
+        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, pitch - 6, 0x0D1620);
+        let ry = ry + (pitch - 62) / 2;
         let made = item::tool(kind, t);
         if let Some(s) = art.icon(made) {
             c.blit_scaled(s, x + 42, ry + 28, 40.0 / s.w.max(s.h).max(1) as f32, &Look::PLAIN);
@@ -859,7 +879,7 @@ fn tools_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
 }
 
 #[allow(clippy::too_many_arguments)]
-fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
+fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32, w: i32, fy: i32, tier: u8, have: [u32; 3]) -> Option<(u8, u8, u8)> {
     let small = &art.small;
     let mut out = None;
     // Two tabs, so the list never reaches the upgrade line below it.
@@ -868,9 +888,11 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
     let y = y + 32;
     if cooking {
         // Six foods in the room of four brews.
+        let pitch = row_pitch(ws::COOKS.len(), y, fy - 16, 30, 52);
         for (k, r) in ws::COOKS.iter().enumerate() {
-            let ry = y + k as i32 * 30;
-            c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, 28, 0x0D1620);
+            let ry = y + k as i32 * pitch;
+            c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, pitch - 2, 0x0D1620);
+            let ry = ry + (pitch - 30) / 2;
             if let Some(s) = art.icon(item::food(r.food, 1)) {
                 let kf = 24.0 / s.w.max(s.h).max(1) as f32;
                 c.blit_scaled(s, x + 30, ry + 14, kf, &Look::PLAIN);
@@ -898,9 +920,11 @@ fn brew_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i32
         }
         return out;
     }
+    let pitch = row_pitch(ws::BREWS.len(), y, fy - 16, 46, 80);
     for (k, b) in ws::BREWS.iter().enumerate() {
-        let ry = y + k as i32 * 46;
-        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, 40, 0x0D1620);
+        let ry = y + k as i32 * pitch;
+        c.fill(x + crate::ui::PAD, ry, w - 2 * crate::ui::PAD, pitch - 6, 0x0D1620);
+        let ry = ry + (pitch - 46) / 2;
         let icon = item::consumable(b.kind);
         if let Some(s) = art.icon(icon) {
             let kf = 32.0 / s.w.max(s.h).max(1) as f32;
