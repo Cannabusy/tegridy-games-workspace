@@ -2298,7 +2298,7 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
     }
     let Some(it) = item::item(code).filter(|_| code & town::STACKABLE == 0 && town::egg_of(code).is_none()) else {
         // Bank stacks and eggs: a name and what it is.
-        let what = if town::egg_of(code).is_some() { "Pet egg" } else { "Crafting material" };
+        let what = if town::egg_of(code).is_some() { "Pet egg. Hatches any pet" } else { "Crafting material" };
         let name = g.game.map_or_else(|| item::item(code).map_or("?".to_string(), |i| i.name()), |gm| crate::trade::code_name(gm, code));
         return Some(Tip { name, name_col: FROST, band: None, lines: vec![(what.to_string(), SOFT)], ..Tip::default() });
     };
@@ -2320,6 +2320,10 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
     let mut compare: Vec<(String, u32)> = Vec::new();
     let who = if matches!(it.slot, item::WEAPON | item::ABILITY | item::ARMOR) { it.wearers() } else { Vec::new() };
     let device_name = |id: &str| g.content.devices.iter().find(|d| d.id == id).map_or(id.to_string(), |d| d.name.clone());
+    // A pet egg: what its picture hints at (Austin 2026-12-18).
+    if it.egg_rarity().is_some() {
+        stats.push((lw_shared::pet::FAMILY_HATCHES[item::egg_family(code) as usize].to_string(), SOFT));
+    }
     // What it does, from the class that uses it.
     if let Some(&c0) = who.first() {
         match it.slot {

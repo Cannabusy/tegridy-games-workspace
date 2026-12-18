@@ -245,11 +245,10 @@ impl PetArt {
     }
 }
 
-/// The design an egg is drawn with: one per rarity, the same picture as its item in the pack
-/// and the shop (Austin 2026-12-18: an egg kept its own random design in the incubator and
-/// changed picture going in and out). Saved designs are ignored.
+/// The design an egg is drawn with: its rarity's picture for its family, the same as its item
+/// in the pack (Austin 2026-12-18: the picture hints at what it hatches and never changes).
 fn egg_look(e: Egg) -> u8 {
-    pet::EGG_LOOKS[(e.rarity as usize).min(pet::RARITIES - 1)][0]
+    pet::family_look(e.rarity, e.family())
 }
 
 /// The skin index of the Pet Sitter, for warming the atlas.
@@ -845,7 +844,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let hovered = st.book.eggs.iter().enumerate().find(|(i, _)| inside(ev, egg_at(*i).0, egg_at(*i).1, ew, eh)).map(|(_, e)| *e);
     let shown = hovered.or_else(|| st.egg_sel.and_then(|i| st.book.eggs.get(i).copied()));
     let egg_title = match shown {
-        Some(e) => format!("{} egg", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES]),
+        Some(e) => format!("{} egg: {}", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES], pet::FAMILY_HATCHES[e.family() as usize].to_lowercase()),
         None => format!("Eggs  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
     };
     c.text(small, ex, iy, &egg_title, shown.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
@@ -892,7 +891,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         if crate::ui::button_why(c, small, ev, bx, sy + 24, bw, 40, "", why.filter(|_| !ok)) {
             act = Some((PET_BUY, r as u8));
         }
-        egg_icon(c, art, Egg { rarity: r as u8, look: pet::EGG_LOOKS[r][0] }, bx + 18, sy + 58, 2.0, 0);
+        egg_icon(c, art, Egg::of(r as u8, pet::FAMILY_ANY), bx + 18, sy + 58, 2.0, 0);
         c.text(small, bx + 34, sy + 28, pet::RARITY_NAMES[r], if ok { pet::RARITY_COLOR[r] } else { MUTE });
         c.text(small, bx + 34, sy + 44, &lw_shared::item::short_gold(price as i64), if ok { RESIN } else { MUTE });
     }

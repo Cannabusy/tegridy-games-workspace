@@ -18,6 +18,19 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (UI thread, round 2b): family eggs (UX-139)
+
+- Austin: each egg's picture hints at what it hatches (family eggs, his pick). An egg has a
+  family: dinosaur, cat, animal, or mystery (any). Pack/bank items keep it in the variant bits
+  (`item::egg_item_of`, `item::egg_family`; 0 = mystery, so every older egg is a mystery egg);
+  basket and incubator eggs keep it as their picture (`pet::Egg::family`, `pet::EGG_LOOKS`
+  rows re-picked per family). `pet::hatch` picks from the egg's family. Monster and dungeon
+  drops roll a family (a quarter mystery); Pet Sitter, Market and reward eggs are mystery eggs.
+  Selling a family egg on the Market makes it a mystery egg (the Market trades eggs by rarity).
+  Eggs already in baskets whose picture is not in the new rows count as mystery eggs.
+- No wire change; save format unchanged (eggs keep their code and picture byte).
+- Tests: lw-shared 120 pass (new family test); kernel pet suites pass.
+
 ## 2026-12-18 (UI thread, round 2): Austin's second playtest notes (UX-133..138, protocol 141)
 
 - Rotation shake (UX-133): the outline smoothing shipped in UX-132 tested only three points down
