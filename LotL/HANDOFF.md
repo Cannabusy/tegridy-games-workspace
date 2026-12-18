@@ -18,6 +18,24 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (UI thread): playtest UI polish (UI-006, UX-120..132, protocol 139)
+
+- From Austin's 2026-12-18 playtest list, client UI items only: egg icons as in the inventory;
+  character select shows a 4-slot gear row with full tooltips (protocol 139 roster gear block);
+  previews fitted and centred (`ui::portrait`); square hover fills and blue underlines removed
+  (login tabs, side/Social tabs, rarity chips, key binds); client starts maximized unless
+  `--size`; the "Entering world" text now sits inside the pressed button; "Item no." gone from
+  tooltips; Hideout dummies drawn 25% smaller (hit radius unchanged); shop/bank/menu scrollbars
+  draggable (`ui::scroll_bar`); bank withdraw All / X (K/M suffixes); one icon per ring type
+  (`tools/import_ring_icons.py`, craftpix jewellery set); station windows: description well
+  stretches down, smaller centred requirement grid whose columns fit their counts, footer at the
+  bottom.
+- Camera rotation jitter (UX-132): wall face texture anchored to the subpixel foot line and wall
+  outlines anti-aliased while turned. Reduced, not removed: 1 px edge steps remain. Dungeon A/B
+  frame time within noise.
+- Tests: lw-protocol/lw-client/lw-draw pass (roster round trip, `x_amounts`); Win32 cfg check.
+  Shots at 2560x1369: project files `previews/ui-playtest-1218/`. Not deployed (UI OK needed).
+
 ## 2026-12-18 (gameplay thread): Mage Hex, no kill ore, egg take-out, multi-scrap, bag notice (protocol 138)
 
 From Austin's 11:46 UTC playtest list (this thread took only these items; UI and dungeon items

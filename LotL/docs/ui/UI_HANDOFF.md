@@ -20,6 +20,10 @@ Binding rules for this phase:
 - Push to `main` in small batches (no PRs); docs, HANDOFF.md and register in each commit.
 - A build is not verification: render it with the headless client.
 
+## State (2026-12-18, playtest polish)
+
+UX-120..132 (register UI-006) from Austin's 2026-12-18 playtest list: shared `ui::scroll_bar`, `ui::portrait`, centred `ui::need_grid`, `TipCtx` tooltips without a live game, no underlines in `ui::toggle`. Shots: project files `previews/ui-playtest-1218/`. Not deployed; needs the UI OK.
+
 ## State (2026-12-16, batch 3)
 
 On main: batch 1 (05e3192), batch 2 (stations grid, buffs, 7eaeba5 Rewards hub), batch 3

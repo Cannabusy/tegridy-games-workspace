@@ -320,7 +320,7 @@ pub struct CharEntry {
     pub gold: u32,
     /// Its mode: bit 0 softcore, bit 1 converted from permadeath.
     pub mode: u8,
-    /// Protocol 138 (UX-124): everything it wears, as worn (weapon, ability, armour, ring,
+    /// Protocol 139 (UX-124): everything it wears, as worn (weapon, ability, armour, ring,
     /// rarity and enchantments kept), for the gear row and tooltips on its card. Sent in a
     /// block after the Graveyard, so a roster without it still reads (all zero).
     pub gear: [u64; 4],
@@ -396,7 +396,7 @@ impl Roster {
             out.extend_from_slice(&f.when.to_le_bytes());
             put_str(out, &f.place);
         }
-        // Protocol 138: each character's worn gear, in roster order.
+        // Protocol 139: each character's worn gear, in roster order.
         out.push(self.chars.len().min(255) as u8);
         for c in self.chars.iter().take(255) {
             for g in c.gear {
@@ -436,7 +436,7 @@ impl Roster {
                 place: get_str(b, &mut at)?,
             });
         }
-        // Protocol 138: worn gear per character, when the block is there.
+        // Protocol 139: worn gear per character, when the block is there.
         let n = b.get(at).copied().unwrap_or(0) as usize;
         at += 1;
         for k in 0..n.min(r.chars.len()) {

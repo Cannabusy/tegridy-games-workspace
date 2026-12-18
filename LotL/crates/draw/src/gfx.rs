@@ -933,11 +933,24 @@ impl Canvas {
                                 let (s, nxf, nyf) = if across_x { (v.floor() as i32, nx.signum() as f32, 0.0) } else { (u.floor() as i32, 0.0, ny.signum() as f32) };
                                 // Light from the upper left of the screen.
                                 let sx = nxf * cos + nyf * sin;
-                                let up = ((hp - h) as f32 * per_px) as i32;
+                                // Where, between this row and the next, the floor really
+                                // leaves the wall (UX-132): the face's texture is laid from
+                                // that exact line, not the whole pixel row. A turned face's
+                                // foot steps a pixel at a time; laid from the row, its whole
+                                // texture jumped with each step and slid as the camera turned.
+                                let mut lo = 0.0f32;
+                                let mut hi = 1.0f32;
+                                for _ in 0..4 {
+                                    let mid = (lo + hi) * 0.5;
+                                    let (mu, mv) = world(x as f32, j as f32 + mid);
+                                    if tile_of(mu, mv) == a { lo = mid } else { hi = mid }
+                                }
+                                let hc = h as f32 + (lo + hi) * 0.5 - 0.5;
+                                let up = ((hp as f32 - hc) * per_px) as i32;
                                 let c = side_tex(s, up);
                                 let mut k = 232.0 - sx * 40.0;
                                 // Darker towards the foot, a crisp line at the very bottom.
-                                let rise = h as f32 / hp as f32;
+                                let rise = hc.max(0.0) / hp as f32;
                                 k *= 0.72 + 0.28 * rise.min(0.35) / 0.35;
                                 let c = mix(0x000000, c, k.clamp(0.0, 256.0) as u32);
                                 if h == 0 { mix(c, 0x000000, 140) } else if h + 1 == hp { mix(c, 0xFFFFFF, 50) } else { c }
@@ -950,6 +963,85 @@ impl Canvas {
                 });
             }
         });
+        // UX-132: smooth the walls' outline while the camera is turned. A turned square's
+        // edges step a whole pixel at a time, and as the camera turns those steps run along
+        // small blocks (the hideout's pillars) so they seemed to jump (Austin 2026-12-18).
+        // Each pixel on the outline is mixed between wall and floor by how much of it the
+        // wall covers (four samples). Square to the screen there are no steps: left crisp.
+        let square = cos.abs() < 1e-4 || sin.abs() < 1e-4;
+        if !square {
+            // Covered if the floor is wall somewhere from this point to `hp` rows below
+            // (sampled at the two ends and the middle: a wall's run down a column is a
+            // whole tile, longer than `hp`).
+            let walled = |fx: f32, fy: f32| {
+                [0.0, hp as f32 * 0.5, hp as f32].iter().any(|&t| {
+                    let (u, v) = world(fx, fy + t);
+                    let k = tile_of(u, v);
+                    g.kind(k.0, k.1) == WALL as usize
+                })
+            };
+            let (wn, hn) = (w as i32, self.h as i32);
+            let (px, base) = (&self.px, &self.wall_base);
+            let at = move |x: i32, y: i32| y as usize * stride + x as usize;
+            let band = (hn as usize).div_ceil(threads).max(1) as i32;
+            // Each row's walled span (first and last wall pixel), so open floor is skipped.
+            let spans: Vec<(i32, i32)> = (0..hn)
+                .map(|y| {
+                    let row = &base[y as usize * stride..y as usize * stride + w];
+                    match (row.iter().position(|&b| b != NO_WALL), row.iter().rposition(|&b| b != NO_WALL)) {
+                        (Some(a), Some(b)) => (a as i32, b as i32),
+                        _ => (i32::MAX, i32::MIN),
+                    }
+                })
+                .collect();
+            let spans = &spans;
+            let fixes: Vec<(usize, u32)> = std::thread::scope(|scope| {
+                let jobs: Vec<_> = (0..hn)
+                    .step_by(band as usize)
+                    .map(|y0| {
+                        let walled = &walled;
+                        scope.spawn(move || {
+                            let mut out = Vec::new();
+                            for y in y0..(y0 + band).min(hn) {
+                                let near = |r: i32| spans.get(r as usize).copied().unwrap_or((i32::MAX, i32::MIN));
+                                let (a, b) = [near(y - 1), near(y), near(y + 1)].iter().fold((i32::MAX, i32::MIN), |m, s| (m.0.min(s.0), m.1.max(s.1)));
+                                if a > b {
+                                    continue;
+                                }
+                                for x in (a - 1).max(0)..=(b + 1).min(wn - 1) {
+                                    let inside = base[at(x, y)] != NO_WALL;
+                                    let mut other = None;
+                                    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                                        let (nx, ny) = (x + dx, y + dy);
+                                        if nx >= 0 && ny >= 0 && nx < wn && ny < hn && (base[at(nx, ny)] != NO_WALL) != inside {
+                                            other = Some(px[at(nx, ny)]);
+                                            break;
+                                        }
+                                    }
+                                    let Some(other) = other else { continue };
+                                    let (fx, fy) = (x as f32, y as f32);
+                                    let n = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)].iter().filter(|&&(dx, dy)| walled(fx + dx, fy + dy)).count() as u32;
+                                    let own = px[at(x, y)];
+                                    let (floor, wall) = if inside { (other, own) } else { (own, other) };
+                                    let k = n * 64;
+                                    if (inside && k < 256) || (!inside && k > 0) {
+                                        out.push((at(x, y), mix(floor, wall, k)));
+                                    }
+                                }
+                            }
+                            out
+                        })
+                    })
+                    .collect();
+                jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
+            });
+            for (i, c) in fixes {
+                self.px[i] = c;
+                if self.wall_base[i] != NO_WALL {
+                    self.wall_px[i] = c;
+                }
+            }
+        }
         self.walls_on = true;
         self.wall_low = owned;
     }

@@ -66,6 +66,7 @@ change classes. Move items between sections as work lands, with the date.
 
 ## In progress
 
+- **Playtest UI polish (UI-006, 2026-12-18)**: Austin's client UI items (UX-120..132) built and rendered; waiting for his or the reviewer's UI OK before release.
 - **DR-12 (CD-06, 2026-12-16)**: Druid and Bard measured live against candidates that are off
   by default (`druid_forms_c`, `inspired_dmg`); piercing re-hit bug on big enemies fixed
   (STAB-013); danger 10-20 dungeons measured (dungeon boss loot an hour is about a tenth of

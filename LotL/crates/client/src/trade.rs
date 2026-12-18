@@ -1527,15 +1527,12 @@ impl Trade {
                 let label = item::RARITY_NAMES[k as usize];
                 let col = item::RARITY_COLORS[k as usize];
                 let can = buy || held_of(g, at_rarity(code, k)) > 0;
-                if k == r {
-                    c.fill(cx, top + 28, 78, 24, 0x0B141D);
-                    c.outline(cx, top + 28, 78, 24, col);
-                    c.text(small, cx + (78 - small.width(label)) / 2, top + 28 + (24 - small.line) / 2, label, col);
-                } else if button(c, small, ev, cx, top + 28, 78, 24, label, can) {
+                // The shared toggle with a rarity pip (UX-123: no square outline, no underline).
+                let clicked = crate::ui::toggle(c, small, ev, cx, top + 28, 78, 24, label, k == r, can || k == r);
+                c.fill(cx + 6, top + 28 + 9, 5, 5, col);
+                if clicked && k != r {
                     pick_rarity(self, k, out);
                     return;
-                } else if can {
-                    c.fill(cx + 6, top + 28 + 24 - 4, 66, 2, col);
                 }
             }
         }
