@@ -344,9 +344,10 @@ pub(crate) fn coin(c: &mut Canvas, art: &Art, x: i32, y: i32) {
     }
 }
 
-/// What a sensible price is when nothing has traded yet: the default worth (`town::default_price`).
+/// What a sensible price is when nothing has traded yet: where the server's guide starts
+/// (`pricing::initial_guide`, the day-zero baseline table).
 fn fallback_price(g: &Game, code: u64) -> u64 {
-    town::price_in(code, &g.content.dungeons).max(1) as u64
+    lw_shared::pricing::initial_guide(code, &g.content.dungeons).max(1) as u64
 }
 
 impl Trade {

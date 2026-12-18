@@ -53,16 +53,16 @@ pub fn guide_override(code: u64) -> Option<i64> {
 /// multipliers, as the stock worth is), else its stock worth (`town::price_in`), as before.
 /// At least 1. A guide price is a reference only: it never limits a player's price.
 pub fn initial_guide(code: u64, dungeons: &[crate::dungeon::DungeonDef]) -> i64 {
-    if let Some(v) = baseline_price(code) {
-        return v.clamp(1, town::MAX_PRICE);
-    }
+    // An `items.json` row's own `guide` (a hand edit) wins, then the day-zero baseline table,
+    // then the stock worth.
     let over = guide_override(code).and_then(|g| item::item(code).map(|it| if it.slot <= item::RING { town::rarity_worth(g, &it) } else { g }));
-    over.unwrap_or_else(|| town::price_in(code, dungeons)).clamp(1, town::MAX_PRICE)
+    over.or_else(|| baseline_price(code)).unwrap_or_else(|| town::price_in(code, dungeons)).clamp(1, town::MAX_PRICE)
 }
 
-// ---- ECON-BASE candidate: the day-zero baseline price table (`--baseline-prices`, off) ------
+// ---- ECON-BASE: the day-zero baseline price table (on by default since 2026-12-18) ----------
 //
-// One table for the whole process (the server loads it once at start, before any world runs),
+// One table for the whole process (shipped in the build; the server may load its content
+// folder's copy once at start, before any world runs),
 // keyed by Market code: `tools/valuation/baseline.py` writes it from the measured hours
 // (docs/economy-baseline-2026-12-18.md) as `content/economy/baseline-prices.tsv`. It replaces
 // only where the Market's guide starts and drifts back to (`initial_guide`); shop prices,
@@ -92,25 +92,38 @@ pub fn parse_baseline(text: &str) -> Result<std::collections::HashMap<u64, i64>,
     Ok(m)
 }
 
-/// Turns the baseline table on for this process (once; a second call is refused). Returns how
-/// many codes it prices.
+/// The table every build ships with (Austin switched the day-zero prices on, 2026-12-18 23:18
+/// UTC): server and client read the same one, so the item viewer and the Market's first price
+/// show what the server's guides start at.
+pub const SHIPPED_BASELINE: &str = include_str!("../../../content/economy/baseline-prices.tsv");
+
+fn fnv(text: &str) -> u64 {
+    // FNV-1a of the text, so a world can tell whether its guides were reset to this table.
+    text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+}
+
+/// Sets the process's table from `text` instead of the shipped one (the server, from its
+/// content folder, at start before any world runs). Once only, and only before anything has
+/// read the table; a second call is refused. Returns how many codes it prices.
 pub fn set_baseline_prices(text: &str) -> Result<usize, String> {
     let m = parse_baseline(text)?;
     let n = m.len();
-    // FNV-1a of the text, so a world can tell whether its guides were reset to this table.
-    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
-    BASELINE.set((m, hash)).map_err(|_| "the baseline table is already set".to_string())?;
+    BASELINE.set((m, fnv(text))).map_err(|_| "the baseline table is already set".to_string())?;
     Ok(n)
 }
 
-/// The baseline guide of a Market code, when `--baseline-prices` loaded a table that prices it.
-pub fn baseline_price(code: u64) -> Option<i64> {
-    BASELINE.get().and_then(|(m, _)| m.get(&code).copied())
+fn baseline() -> &'static (std::collections::HashMap<u64, i64>, u64) {
+    BASELINE.get_or_init(|| (parse_baseline(SHIPPED_BASELINE).expect("the shipped baseline table parses"), fnv(SHIPPED_BASELINE)))
 }
 
-/// The loaded table's hash, if any.
+/// The baseline guide of a Market code, if the table prices it.
+pub fn baseline_price(code: u64) -> Option<i64> {
+    baseline().0.get(&code).copied()
+}
+
+/// The table's hash (the shipped one unless the server set another).
 pub fn baseline_hash() -> Option<u64> {
-    BASELINE.get().map(|(_, h)| *h)
+    Some(baseline().1)
 }
 
 /// What the Pocket Dim shop asks for one, if it sells it.
@@ -305,7 +318,8 @@ mod tests {
         codes.extend(item::all_gear().into_iter().take(200).map(|g| g | 3 << 8));
         for code in codes {
             let v = static_valuation(code, &c.dungeons);
-            assert_eq!(v.initial_guide, town::price_in(code, &c.dungeons).max(1), "{code:x}");
+            // The guide starts at the day-zero baseline where the shipped table prices it.
+            assert_eq!(v.initial_guide, baseline_price(code).map_or(town::price_in(code, &c.dungeons).max(1), |b| b.clamp(1, town::MAX_PRICE)), "{code:x}");
             assert_eq!(v.npc_purchase, town::shop_cost(code, &c.dungeons));
             assert_eq!(v.npc_sell, None, "the shop never buys");
             assert!(!v.guide_overridden);

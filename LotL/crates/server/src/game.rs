@@ -390,7 +390,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if let Ok(text) = std::fs::read_to_string(&guides_path) {
         h.world.restore_guides(&text);
     }
-    // ECON-BASE `--baseline-prices` (off): the first start under a new baseline table starts
+    // ECON-BASE baseline table (on since 2026-12-18): the first start under a new table starts
     // the saved guides it prices again from it; later starts keep where players moved them.
     if let Some(hash) = lw_kernel::pricing::baseline_hash() {
         let stamp_path = cfg.data.join("baseline-prices.applied");

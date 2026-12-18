@@ -239,10 +239,15 @@ python3 tools/econ-sim/day_zero_sim.py --units /tmp/units.tsv --registry DIR/bas
   from the general roll at monster tier 6+ (random stat), so the eight dungeons below tier 6 drop
   none and there is no better-potion tier. Per-boss stat potions would be a content change
   (dungeon loot rows) that waits on Austin.
-- **Client display (REV-102):** the item viewer (`client/src/catalogue.rs`) and the Market's
-  price before anything trades (`client/src/trade.rs`) read today's tables. Plan: on activation
-  the table becomes the default for both server and client (no flag, no protocol bump), shipped
-  in content; until then the flag is server-only.
+- **ACTIVATED (Austin "OK." 2026-12-18 23:18 UTC to switching the new prices and fewer drops
+  on, reviewer thread):** the table is now the default in every build (`pricing::SHIPPED_BASELINE`,
+  embedded from `content/economy/baseline-prices.tsv`). The server uses its content folder's
+  copy when present (same file), with or without `--baseline-prices` (still accepted, no
+  effect). The client's item viewer (`catalogue.rs`) and the Market's nothing-traded-yet price
+  (`trade.rs fallback_price`) show `pricing::initial_guide`, so they match the server. Order: an
+  `items.json` row `guide` (hand edit) > baseline table > stock worth. Shop prices, insurance and
+  stock worths keep today's tables. No protocol bump. `--fewer-drops` is a server.args flag the
+  reviewer sets.
 - **`--baseline-prices` resets saved guides once per table** (the stamp file). Turning the flag
   off does not undo that: guides then drift back to today's defaults at 1/50 a drift step.
 - Every registry row has a route; 31 reserved key ids keep today's guide (no dungeon uses them).

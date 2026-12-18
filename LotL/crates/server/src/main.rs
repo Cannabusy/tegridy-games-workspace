@@ -261,16 +261,21 @@ fn main() {
     println!("  content: {} enemies, {} shots, {} dungeons from {dir:?} (pack {:016x})", content.monsters.len(), content.shots.len(), content.dungeons.len(), content.hash);
     // DR-03 candidate (off): default worths without the 2B ceiling (`town::value_cap`).
     lw_kernel::town::set_uncapped_values(args.iter().any(|a| a == "--uncapped-values"));
-    // ECON-BASE candidate (off): the day-zero baseline guide prices (`pricing::set_baseline_prices`).
-    if args.iter().any(|a| a == "--baseline-prices") {
-        let path = dir.join("economy").join("baseline-prices.tsv");
+    // ECON-BASE (on since 2026-12-18, Austin): the day-zero baseline guide prices. The build
+    // ships the table (`pricing::SHIPPED_BASELINE`, the client shows the same); the content
+    // folder's copy wins when present, so a table edit needs no rebuild. `--baseline-prices`
+    // is still accepted and changes nothing.
+    let path = dir.join("economy").join("baseline-prices.tsv");
+    if path.exists() {
         match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| lw_kernel::pricing::set_baseline_prices(&t)) {
             Ok(n) => println!("  baseline prices: {n} Market codes from {path:?}"),
             Err(e) => {
-                eprintln!("  --baseline-prices: {path:?} cannot be used: {e}");
+                eprintln!("  baseline prices: {path:?} cannot be used: {e}");
                 std::process::exit(2);
             }
         }
+    } else {
+        println!("  baseline prices: the shipped table ({} Market codes)", lw_kernel::pricing::SHIPPED_BASELINE.lines().filter(|l| !l.starts_with('#') && !l.starts_with("code")).count());
     }
     let cfg = game::Config { content, world: WorldConfig::for_seats(seed, seats), mature: args.iter().any(|a| a == "--mature"), free_gold: args.iter().any(|a| a == "--free-gold"), loot_candidate: args.iter().any(|a| a == "--loot-candidate"), eggs: egg_config(&args), guide_unbounded: args.iter().any(|a| a == "--guide-unbounded"), econ: lw_kernel::progression::EconConfig::from_args(&args), accounts_dir, primary: !child, data, worlds: world_list, here };
     game::run(cfg, cmd_rx, reply_txs, shared);

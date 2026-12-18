@@ -77,7 +77,8 @@ fn a_trade_far_from_its_guide_is_noted_and_still_trades() {
     w.admin_give(a, item::def_id(item::weapon(KNIGHT, 2)), 1).unwrap();
     w.step();
     let sword = town::plain(item::weapon(KNIGHT, 2));
-    let price = w.guide(sword) * 50;
+    // Far from the guide, and over a million (the day-zero baseline prices a T2 sword low).
+    let price = (w.guide(sword) * 50).max(2_000_000);
     w.command(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price });
     w.step();
     w.command(b, Command::Offer { slot: 0, code: sword, buy: true, qty: 1, price });

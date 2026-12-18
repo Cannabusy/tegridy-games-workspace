@@ -18,6 +18,22 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): day-zero prices switched on as the default (ECON-BASE-03)
+
+- Austin approved switching the new prices and fewer drops on, 23:18 UTC ("OK.", reviewer
+  thread).
+- `pricing::SHIPPED_BASELINE` embeds `content/economy/baseline-prices.tsv`; the table is read
+  lazily (`pricing::baseline`), so it is on in every build. The server loads its content
+  folder's copy first when present (no flag needed; `--baseline-prices` accepted, no effect)
+  and resets saved guides once per table (stamp `data/baseline-prices.applied`; smoke run: 3,107
+  codes, stamp written). `initial_guide`: items.json `guide` > table > stock worth.
+- Client: item viewer and the Market's nothing-traded-yet price use `pricing::initial_guide`.
+- Tests: baseline_prices.rs rewritten for the shipped table; pricing_layers (table is the
+  shipped guide) and econ_watch outlier test (price floor 2M so the mule-ring signal still
+  fires at the new low T2 guide) updated; pricing::, market_rarity, economic_integrity,
+  item_lifecycle, currency_accounting, loot_sources, kernel, econ_progression pass. No
+  protocol change. `--fewer-drops` is set in deploy/server.args by the reviewer.
+
 ## 2026-12-18 (economy thread): D-BASE-2 answered (low-danger dungeons), discrepancy noted
 
 - Austin 23:16 UTC (word for word in docs/day-zero-economy-directive-2026-12-18.md, register
