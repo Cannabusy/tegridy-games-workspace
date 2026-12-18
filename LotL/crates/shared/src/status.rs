@@ -514,6 +514,19 @@ pub fn shown_bits(mask: Mask) -> u32 {
     out
 }
 
+/// A mark record's top byte (protocol 138): the Hex a monster carries, 0-100
+/// (`class::HEX_*`). The low bits stay the `SHOWN` statuses.
+pub const MARK_HEX_SHIFT: u32 = 24;
+pub const MARK_STATUS_BITS: u32 = (1 << MARK_HEX_SHIFT) - 1;
+
+pub fn mark_with_hex(bits: u32, hex: u8) -> u32 {
+    bits & MARK_STATUS_BITS | (hex.min(127) as u32) << MARK_HEX_SHIFT
+}
+
+pub fn mark_hex(bits: u32) -> u8 {
+    (bits >> MARK_HEX_SHIFT) as u8 & 127
+}
+
 /// The statuses in shown bits, in `SHOWN` order.
 pub fn shown_list(bits: u32) -> impl Iterator<Item = u8> {
     SHOWN.iter().enumerate().filter(move |(i, _)| bits & 1 << i != 0).map(|(_, &s)| s)

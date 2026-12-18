@@ -18,6 +18,39 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (gameplay thread): Mage Hex, no kill ore, egg take-out, multi-scrap, bag notice (protocol 138)
+
+From Austin's 11:46 UTC playtest list (this thread took only these items; UI and dungeon items
+went to other threads).
+
+- **CLASS-008 Mage Hex** (replaces Stasis). `shared/class.rs` `HEX_*`: a Mage's weapon hit adds
+  7 Hex to the enemy (max 100), held 4 s then -25/s (`hex_now`, lazy: `Monster::hex`/`hex_at`,
+  no per-tick work). `Ability::hex` volleys (flag `V_HEX`, kernel only) detonate: each spark's
+  damage x(1 + 3 x Hex/100) (`hex_burst_dmg`); every spark landing in the same tick counts the
+  same Hex (`World::hex_spent`); after the tick's bullets `hex_flush` spends it and gives Curse
+  4 s at 50+ and Petrified 2 s at 100 (bosses immune to Petrify; Petrify now shares the
+  Stasis/Time Lock/Banish resistance window). Standard orb "Detonate"; styles Unravel (Exposed),
+  Slow Time (Temporal Slow), Hex Nova (24 sparks). Marks (protocol 138): a monster's mark u32
+  carries its Hex in the top byte (`status::mark_with_hex`/`mark_hex`); the client draws a violet
+  meter under the enemy, notched at 50 and pulsing at 100 (`render.rs` `hex_meter`). Measured:
+  128 / 528 / 944 damage at 0 / 50 / 100 Hex on one level-1 target. First-pass numbers; needs
+  play and the class bench. No dedicated burst VFX yet (soul-spark ring).
+- **BUG-009 loot bags in Pocket Dim at login**: not a duplication. Own bags left unopened at a
+  restart or world change are saved (PERSIST-014) and put at the owner's feet on next login.
+  The server now tells the player in chat (`World::bags_returned`).
+- **GATH-010 no ore from kills**: `loot::RINGS` ore column 0 (old values in its comment), so
+  ordinary kills, boss stacks and the jackpot never give Iron Ore; `--kill-ore-candidate` is
+  moot. Residents don't mine, so they stop listing ore (follow-up if bot ore supply is wanted).
+- **PET-008**: `PET_TAKE_EGG` (7) takes an egg from the basket to the pack; the Pets window
+  picks an egg on click and shows Incubate / Take out.
+- **CRAFT-010**: Scrap tab multi-select (click several, Select all/Clear, combined return,
+  "Scrap N" with confirm); `ws::OP_SCRAP_MANY` (11) scraps eight pack slots a request.
+  **CRAFT-011** recorded as planned: timers for scrap/smelt/craft; enchant stays instant.
+- Tests: abilities (2 new), bag_persistence, econ_progression `kills_drop_no_ore` (replaces
+  `kill_ore_candidate_cuts_kill_ore`), pets `an_egg_can_be_taken_out_of_the_basket`, workshop
+  `the_forge_scraps_several_pieces_at_once`; full suite at commit. Not seen rendered: the new
+  Pets egg buttons and multi-scrap (the headless test account had no gear or eggs), the Hex meter.
+
 ## 2026-12-17 21:45 UTC (dungeon thread): Austin's dungeon notes recorded; less scenery (DUNG-011..014)
 
 - Austin 21:10 UTC (thread chat), noted for the future: objectives only where they fit (the

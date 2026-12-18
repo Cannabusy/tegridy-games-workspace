@@ -176,6 +176,9 @@ impl World {
         }
         if n > 0 {
             self.chars[id as usize].inv_rev += 1;
+            if self.chars[id as usize].kind == Kind::Visitor {
+                self.bags_returned.push((id, n.min(255) as u8));
+            }
         }
     }
 }

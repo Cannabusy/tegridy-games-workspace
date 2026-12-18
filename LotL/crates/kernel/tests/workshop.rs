@@ -213,6 +213,34 @@ fn the_forge_scraps_pack_gear_for_a_share_of_its_making() {
     w.audit().expect("scrap materials minted through the ledger");
 }
 
+/// Austin 2026-12-18: several pieces scrapped at once (`OP_SCRAP_MANY`, eight pack slots a
+/// request), each exactly as a single scrap would; what isn't gear is left alone.
+#[test]
+fn the_forge_scraps_several_pieces_at_once() {
+    let (mut w, id) = world();
+    w.chars[id as usize].pack = [0; item::PACK_SLOTS];
+    let swords = [item::weapon(KNIGHT, 2), item::weapon(KNIGHT, 3), item::weapon(KNIGHT, 4)];
+    for (k, &g) in [1usize, 6, 17].iter().zip(&swords) {
+        w.chars[id as usize].pack[*k] = g;
+    }
+    w.chars[id as usize].pack[2] = item::consumable(1);
+    let want = swords.iter().fold([0u32; 3], |mut t, &g| {
+        let b = ws::scrap_yield(g).unwrap();
+        (0..3).for_each(|m| t[m] += b[m]);
+        t
+    });
+    w.chars[id as usize].pos = ws::anvil(&w.terrain);
+    let before = w.chars[id as usize].inv;
+    // Slots 1, 2 (the flask) and 6 in the first eight; slot 17 in the third eight.
+    job(&mut w, id, ws::OP_SCRAP_MANY, 0, 0b0100_0110);
+    job(&mut w, id, ws::OP_SCRAP_MANY, 2, 0b0000_0010);
+    let c = &w.chars[id as usize];
+    assert!(swords.iter().all(|g| !c.pack.contains(g)), "all three swords scrapped (their bars may stack into a freed slot)");
+    assert_eq!(c.pack[2], item::consumable(1), "the flask stays");
+    assert_eq!([c.inv[HERB] - before[HERB], c.inv[ORE] - before[ORE], c.inv[ESSENCE] - before[ESSENCE]], want, "the three yields together");
+    w.audit().expect("conservation");
+}
+
 #[test]
 fn a_speed_ring_makes_a_maxed_character_faster() {
     use lw_kernel::world::Kind;

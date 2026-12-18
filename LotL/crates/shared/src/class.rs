@@ -260,6 +260,55 @@ pub struct Ability {
     /// Mark and return: a step (`blink`) leaves a mark where the caster stood for this many
     /// tenths of a second; pressing the key again while it lasts brings them back, free.
     pub recall: u16,
+    /// Detonates Hex (the Mage's orb, `HEX_*`): each enemy its volley strikes takes more damage
+    /// the more Hex it carries, and is Cursed or Petrified by how much; its Hex is spent.
+    pub hex: bool,
+}
+
+// ---- Hex (Mage, CLASS-008, Austin 2026-12-18) ------------------------------------------------
+// The Mage's weapon builds Hex on what it hits, 0-100 on each enemy; the orb detonates it.
+// First-pass numbers (Claude's), for playtesting.
+
+/// The most Hex an enemy can carry.
+pub const HEX_MAX: u8 = 100;
+/// Hex each weapon hit of a Mage adds.
+pub const HEX_PER_HIT: u8 = 7;
+/// Hex stays put this long after the last hit that added to it, then fades.
+pub const HEX_HOLD_SECS: u32 = 4;
+/// How fast it fades after that, per second.
+pub const HEX_FADE_PER_SEC: u32 = 25;
+/// A detonation's extra damage at full Hex, in percent of the orb's damage (scaled linearly).
+pub const HEX_BURST_PCT: i32 = 300;
+/// From this much Hex a detonation Curses (takes a quarter more damage), for this long (tenths).
+pub const HEX_CURSE_AT: u8 = 50;
+pub const HEX_CURSE_X10: u32 = 40;
+/// At this much Hex it Petrifies as well (no moving or shooting, a tenth less damage taken).
+pub const HEX_PETRIFY_AT: u8 = 100;
+pub const HEX_PETRIFY_X10: u32 = 20;
+
+/// Whether this class's weapon hits build Hex.
+pub const fn builds_hex(class_id: u8) -> bool {
+    class_id == MAGE
+}
+
+/// Hex an enemy carries now: `hex` as last set, `since` ticks ago.
+pub fn hex_now(hex: u8, since: u32) -> u8 {
+    let hold = HEX_HOLD_SECS * TICK_HZ;
+    if since <= hold {
+        return hex;
+    }
+    let gone = (since - hold) as u64 * HEX_FADE_PER_SEC as u64 / TICK_HZ as u64;
+    (hex as u64).saturating_sub(gone) as u8
+}
+
+/// A detonation's damage against an enemy carrying `hex`.
+pub fn hex_burst_dmg(dmg: i32, hex: u8) -> i32 {
+    (dmg as i64 * (100 + HEX_BURST_PCT as i64 * hex.min(HEX_MAX) as i64 / HEX_MAX as i64) / 100).min(i32::MAX as i64) as i32
+}
+
+/// What a detonation leaves on an enemy carrying `hex`: (status, tenths of a second).
+pub fn hex_effects(hex: u8) -> impl Iterator<Item = (u8, u32)> {
+    [(HEX_CURSE_AT, CURSED, HEX_CURSE_X10), (HEX_PETRIFY_AT, crate::status::PETRIFIED, HEX_PETRIFY_X10)].into_iter().filter(move |e| hex >= e.0).map(|e| (e.1, e.2))
 }
 
 /// How far from its mark a caster may be and still return to it (`Ability::recall`).
@@ -300,7 +349,7 @@ pub fn charge_step(a: &Ability, key: bool, ready: bool, held: &mut u16) -> Optio
 pub const NO_STATUS: u8 = 255;
 const NONE_FOR: (u8, u8) = (NO_STATUS, 0);
 
-use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, BLEEDING, CURSED, DAMAGING, EXPOSED, HEALING, INSPIRED, INVISIBLE, PARALYZED, POISONED, SLOWED, SPEEDY, STASIS, WEAK};
+use crate::status::{ARMORED, ARMOR_BROKEN, BERSERK, BLEEDING, CURSED, DAMAGING, EXPOSED, HEALING, INSPIRED, INVISIBLE, PARALYZED, POISONED, SLOWED, SPEEDY, WEAK};
 
 const NO_ABILITY: Ability = Ability {
     name: "",
@@ -330,6 +379,7 @@ const NO_ABILITY: Ability = Ability {
     ward: 0,
     channel: 0,
     recall: 0,
+    hex: false,
 };
 
 pub struct ClassDef {
@@ -481,11 +531,11 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Mage",
-        blurb: "Fights with a staff and uses a crystal orb to bind enemies to a distant plane.",
+        blurb: "Builds Hex on enemies with a staff, then detonates it with a crystal orb.",
         base: [105, 130, 13, 2, 12, 13, 8, 17],
         gain: [(20, 26), (6, 11), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Staff", shot: STAFF_WAVE, shots: 2, spread: 0, dmg: (13, 22), rate_pct: 100 },
-        ability: Ability { name: "Banish", item: "Orb", what: "A ring where you aim that puts enemies in Stasis", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 18, dmg_per_level: 2, reach: tiles(8), on_hit: (STASIS, 30), ..NO_ABILITY },
+        ability: Ability { name: "Detonate", item: "Orb", what: "Detonates Hex where you aim: more Hex, more damage; Curses at 50, Petrifies at 100", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 16, spread: 0, dmg: 15, dmg_per_level: 2, reach: tiles(8), hex: true, ..NO_ABILITY },
     },
     ClassDef {
         name: "Witch",
@@ -557,7 +607,7 @@ pub const STYLE_NAMES: [[&str; STYLES]; CLASS_COUNT] = [
     ["Fury", "Iron", "Thunder"],
     ["Venom", "Nerve Toxin", "Rot"],
     ["Dread", "Blood", "Grasping"],
-    ["Stillness", "Slowing", "Curses"],
+    ["Unraveling", "Slowing", "the Nova"],
     ["Shadows", "Flight", "Trickery"],
     ["Storms", "Sparks", "Ruin"],
     ["Swarms", "Guardians", "Hunger"],
@@ -662,11 +712,11 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
         Ability { name: "Blood Rite", item: "Skull", what: "A big heal for all near you", cost: 45, cooldown: 90, heal: 55, heal_radius: tiles(4), ..NO_ABILITY },
         Ability { name: "Grasp", item: "Skull", what: "A ring of souls where you aim that Slows", cost: 35, cooldown: 50, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 34, dmg_per_level: 4, reach: tiles(8), on_hit: (SLOWED, 40), ..NO_ABILITY },
     ],
-    // Mage.
+    // Mage: every orb detonates Hex; each style adds its own rider.
     [
-        Ability { name: "Stillness", item: "Orb", what: "A wide ring where you aim that Time Locks", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 16, spread: 0, dmg: 14, dmg_per_level: 2, reach: tiles(8), on_hit: (crate::status::TIME_LOCKED, 20), ..NO_ABILITY },
-        Ability { name: "Slow Time", item: "Orb", what: "A ring where you aim that slows time for enemies", cost: 35, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 20, dmg_per_level: 2, reach: tiles(8), on_hit: (crate::status::TEMPORAL_SLOW, 60), ..NO_ABILITY },
-        Ability { name: "Curse", item: "Orb", what: "A ring where you aim that Curses", cost: 40, cooldown: 60, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 30, dmg_per_level: 3, reach: tiles(8), on_hit: (CURSED, 40), ..NO_ABILITY },
+        Ability { name: "Unravel", item: "Orb", what: "Detonates Hex where you aim and leaves enemies Exposed", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 13, dmg_per_level: 2, reach: tiles(8), on_hit: (EXPOSED, 40), hex: true, ..NO_ABILITY },
+        Ability { name: "Slow Time", item: "Orb", what: "Detonates Hex where you aim and slows time for enemies", cost: 40, cooldown: 90, shot: SOUL_SPARK, shots: 12, spread: 0, dmg: 12, dmg_per_level: 2, reach: tiles(8), on_hit: (crate::status::TEMPORAL_SLOW, 30), hex: true, ..NO_ABILITY },
+        Ability { name: "Hex Nova", item: "Orb", what: "A wide detonation of Hex where you aim", cost: 45, cooldown: 90, shot: SOUL_SPARK, shots: 24, spread: 0, dmg: 12, dmg_per_level: 2, reach: tiles(9), hex: true, ..NO_ABILITY },
     ],
     // Witch.
     [

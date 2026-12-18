@@ -51,7 +51,10 @@ pub const OP_COOK: u8 = 9;
 /// Forge an Untiered piece from its blueprint (`Blueprint`, world.json "blueprints"): `a`
 /// is the blueprint's row.
 pub const OP_BLUEPRINT: u8 = 10;
-pub const OP_LAST: u8 = OP_BLUEPRINT;
+/// Scrap several pieces at once at the forge (protocol 138): pack slots `a` x 8 to `a` x 8 + 7,
+/// those whose bit is set in `b`. Each is scrapped as `OP_SCRAP` would.
+pub const OP_SCRAP_MANY: u8 = 11;
+pub const OP_LAST: u8 = OP_SCRAP_MANY;
 
 /// A blueprint (Austin's directive, section "Crafting and blueprints"): a sure way to one
 /// Untiered piece for those who have beaten its boss often enough. It is known to an account

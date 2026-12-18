@@ -50,30 +50,34 @@ const fn r(gear_pct: u32, potion_pct: u32, herb_pct: u32, ore_pct: u32, essence_
     Ring { gear_pct, potion_pct, herb_pct, ore_pct, essence_pct }
 }
 
+/// Kills drop no ore (Austin 2026-12-18, GATH-010: "remove ore from drop tables now that we
+/// have ore veins"): the ore column is 0 everywhere, so ordinary kills, boss stacks and the
+/// boss jackpot never give Iron Ore; mining is its only source. Until then it was, rings 1-20:
+/// 8 12 14 15 15 15 15 14 14 13 13 12 12 11 11 10 10 9 9 8.
 /// The table, ring 1 first. Gear and potion chances of rings 11-20 are ring 10's (11% and 6%):
 /// what they were while the code clamped rings past 10 to 10. Materials were already per ring.
 pub const RINGS: [Ring; RING_COUNT] = [
-    r(5, 9, 12, 8, 0),
-    r(5, 9, 8, 12, 2),
-    r(6, 8, 5, 14, 5),
-    r(6, 8, 3, 15, 8),
-    r(7, 8, 2, 15, 11),
-    r(7, 7, 2, 15, 13),
-    r(8, 7, 1, 15, 15),
-    r(9, 7, 1, 14, 16),
-    r(10, 6, 1, 14, 18),
-    r(11, 6, 1, 13, 19),
+    r(5, 9, 12, 0, 0),
+    r(5, 9, 8, 0, 2),
+    r(6, 8, 5, 0, 5),
+    r(6, 8, 3, 0, 8),
+    r(7, 8, 2, 0, 11),
+    r(7, 7, 2, 0, 13),
+    r(8, 7, 1, 0, 15),
+    r(9, 7, 1, 0, 16),
+    r(10, 6, 1, 0, 18),
+    r(11, 6, 1, 0, 19),
     // 11-20: chances as ring 10 until Austin sets them.
-    r(11, 6, 1, 13, 20),
-    r(11, 6, 1, 12, 21),
-    r(11, 6, 1, 12, 22),
-    r(11, 6, 1, 11, 23),
-    r(11, 6, 1, 11, 24),
-    r(11, 6, 1, 10, 25),
-    r(11, 6, 1, 10, 26),
-    r(11, 6, 1, 9, 27),
-    r(11, 6, 1, 9, 28),
-    r(11, 6, 1, 8, 30),
+    r(11, 6, 1, 0, 20),
+    r(11, 6, 1, 0, 21),
+    r(11, 6, 1, 0, 22),
+    r(11, 6, 1, 0, 23),
+    r(11, 6, 1, 0, 24),
+    r(11, 6, 1, 0, 25),
+    r(11, 6, 1, 0, 26),
+    r(11, 6, 1, 0, 27),
+    r(11, 6, 1, 0, 28),
+    r(11, 6, 1, 0, 30),
 ];
 
 /// The row of a monster of `tier` (clamped to 1-20, the whole scale).
@@ -811,8 +815,9 @@ mod tests {
         assert_eq!(
             MATERIALS,
             [
-                (12, 8, 0), (8, 12, 2), (5, 14, 5), (3, 15, 8), (2, 15, 11), (2, 15, 13), (1, 15, 15), (1, 14, 16), (1, 14, 18), (1, 13, 19),
-                (1, 13, 20), (1, 12, 21), (1, 12, 22), (1, 11, 23), (1, 11, 24), (1, 10, 25), (1, 10, 26), (1, 9, 27), (1, 9, 28), (1, 8, 30),
+                // Ore 0 since GATH-010 (2026-12-18): kills drop none, mining is the source.
+                (12, 0, 0), (8, 0, 2), (5, 0, 5), (3, 0, 8), (2, 0, 11), (2, 0, 13), (1, 0, 15), (1, 0, 16), (1, 0, 18), (1, 0, 19),
+                (1, 0, 20), (1, 0, 21), (1, 0, 22), (1, 0, 23), (1, 0, 24), (1, 0, 25), (1, 0, 26), (1, 0, 27), (1, 0, 28), (1, 0, 30),
             ]
         );
     }

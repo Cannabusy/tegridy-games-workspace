@@ -981,6 +981,15 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 log.push(lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &format!("[Event] {line}")));
             }
         }
+        // Loot bags left unopened before a restart or a world change are put down where their
+        // owner appears (`bag_store`): say so, or they look like someone else's litter.
+        if !h.world.bags_returned.is_empty() {
+            let mut log = shared.chat.lock().unwrap();
+            for (id, n) in h.world.bags_returned.drain(..) {
+                let text = if n == 1 { "A loot bag you left unopened last time is at your feet.".to_string() } else { format!("{n} loot bags you left unopened last time are at your feet.") };
+                log.push_to(Some(id), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &text));
+            }
+        }
         // Characters that died for good: into their account's Graveyard, and a word to them.
         for f in std::mem::take(&mut h.world.fallen) {
             let Some(account) = owners.of.get(&f.id).cloned() else { continue };
