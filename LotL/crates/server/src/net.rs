@@ -255,7 +255,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 c.inputs = 0;
                 c.snapshot(&frame, &shared, &mut scratch, &mut volleys);
                 // Portals near the player, once a second.
-                if let (Some(ch), true) = (c.ch, (frame.tick / 2) % 15 == 0) {
+                if let (Some(ch), true) = (c.ch, crate::frame::portals_due(frame.tick)) {
                     scratch.clear();
                     frame.portals_msg(ch, &mut scratch);
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &scratch, None);

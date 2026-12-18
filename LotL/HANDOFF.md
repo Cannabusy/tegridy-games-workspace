@@ -18,6 +18,22 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (freeze thread): smoother on low-end hardware, lighter idle tick (PERF-001)
+
+- Austin 2026-12-18 14:35 UTC: nothing should add client/server lag; smooth on all hardware,
+  low-end included. Profiled first; every change keeps output identical (tests below).
+- Client (crates/draw/src/gfx.rs): ground pass resolves the four corner textures once per tile
+  (`Ground::quad`/`mixed_quad`, no `%` per pixel); wall pass 1 steps in 16.16 fixed point like
+  the ground; `floor_i32` replaces libm `floorf`. 1080p on 2 cores p50 22 to 13.4 ms, 1 core
+  32.7 to 16.2 ms. Headless prints `frame time:` percentiles (crates/client/src/main.rs).
+- Server: `Dormancy::parked` (kernel, read-only); `Tracker::build` skips asleep monsters
+  already written off; `lair_alive` worked out only on portals ticks (`frame::portals_due`,
+  shared with net.rs). Idle world (1 core): work p50 5.7 to 2.3 ms, frame phase 4.1 to 0.88 ms.
+- Tests: `quad_matches_mixed`, `floor_i32_matches_floor` (lw-draw), `partial_frames_send_the_same`
+  now compares portals messages too; release gate `tools/ci_tests.py` (see the commit).
+- No protocol, save or config change. Left open: 50-60 ms frames on 2 cores when a new monster's
+  art is first built; ~1.1 GB client RSS. Details: docs/performance-low-end-2026-12-18.md.
+
 ## 2026-12-18 (dungeon thread): bigger boss halls, gated until objectives are done (DUNG-015, protocol 140)
 
 - Austin's 2026-12-18 playtest list, dungeon item only: boss rooms too small to dodge (the
