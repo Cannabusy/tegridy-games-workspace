@@ -18,6 +18,16 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): REV-103 fix 2, the workbench charges what it makes
+
+- Live bug (REV-102): asked for a T9 or T10 ability, the workbench charged the T9/T10 recipe
+  and made the T8 ability (abilities stop at T8). `OP_CRAFT` in `kernel/src/stations.rs` now
+  charges the tier of the piece it makes (`it.tier.min(b)`); weapons and armour are unchanged.
+- Test `bench_charges_the_tier_it_makes` (econ_progression.rs): a max-tier bench asked for a
+  T10 ability makes the T8 one and takes exactly the T8 cost; it fails without the fix.
+  `day_zero_chains` `bench_overtier` rows now cost T8 and its world cross-check passes.
+- No protocol or save change; server-side only.
+
 ## 2026-12-18 (economy thread): REV-103 fix 1, weapon variants are not retired
 
 - The eight rifle/pistol designs REV-102 reported as retired drops are weapon variants

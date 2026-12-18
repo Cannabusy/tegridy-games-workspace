@@ -983,3 +983,39 @@ fn measure_combat_value_per_hour() {
         );
     }
 }
+
+/// REV-102: a bench request above the class's highest ability (T8) is paid at the tier of the
+/// ability it makes, not of the tier asked for.
+#[test]
+fn bench_charges_the_tier_it_makes() {
+    use lw_kernel::progression::EconConfig;
+    use lw_kernel::world::Command;
+    use lw_kernel::{item, workshop as ws};
+    let (mut w, id) = bench_world(EconConfig::LIVE, ws::BENCH);
+    let i = id as usize;
+    let mut shop = w.workshop(id);
+    shop.tiers[ws::BENCH as usize] = ws::MAX_TIER;
+    w.restore_workshop(id, shop, 0);
+    let made = ws::bench_item(w.chars[i].class, item::ABILITY, 10).unwrap();
+    let t = item::item(made).unwrap().tier;
+    assert!(t < 10, "abilities stop below T10 (T{t})");
+    let (cost, ingots) = EconConfig::LIVE.bench(t);
+    // Exactly the T{t} bars, so a dearer recipe could not be paid.
+    if let Some((metal, n)) = ingots {
+        let free = w.chars[i].pack.iter().position(|&g| g == 0).unwrap();
+        w.chars[i].pack[free] = item::ingot(metal, n);
+    }
+    for (n, k) in [HERB, ORE, ESSENCE].into_iter().enumerate() {
+        let short = (cost[n] as i64 - w.chars[i].inv[k] as i64).max(0) as u32;
+        let g = w.chars[i].give_stock(k, short);
+        w.ledger.minted[k] += g as u64;
+    }
+    let stock = |w: &lw_kernel::world::World| [HERB, ORE, ESSENCE].map(|k| w.chars[i].inv[k]);
+    let s0 = stock(&w);
+    w.command(id, Command::Workshop { op: ws::OP_CRAFT, a: item::ABILITY, b: 10 });
+    w.step();
+    let s1 = stock(&w);
+    assert!(w.chars[i].pack.iter().any(|&g| g != 0 && item::def_id(g) == item::def_id(made)), "the T{t} ability was made for a T10 request");
+    assert_eq!([s0[0] - s1[0], s0[1] - s1[1], s0[2] - s1[2]], cost, "paid at T{t}");
+    w.audit().expect("ledger");
+}

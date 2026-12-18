@@ -259,9 +259,10 @@ fn rows(content: &lw_kernel::content::Content, econ: &EconConfig, eggs: &pet::Eg
         }
     }
     for (&(tier, slot, def), classes) in &bench {
-        let (cost, bars) = econ.bench(tier);
         let made = item::item(item::def_gear(def)).expect("the piece");
-        // An ability stops at T8: asked for T9 or T10 the bench charges that tier and makes the T8.
+        // An ability stops at T8: asked for T9 or T10 the bench makes the T8 and charges T8
+        // (REV-103 fix 2; it used to charge the tier asked for).
+        let (cost, bars) = econ.bench(made.tier.min(tier));
         let over = made.tier != tier;
         let names: Vec<&str> = classes.iter().map(|&c| lw_kernel::class::class(c).name).collect();
         let bench_tier = (1..=ws::MAX_TIER).find(|&t| ws::bench_cap(t) >= tier).unwrap_or(ws::MAX_TIER);
@@ -272,7 +273,7 @@ fn rows(content: &lw_kernel::content::Content, econ: &EconConfig, eggs: &pet::Eg
             .note(format!("bench_tier={bench_tier}"))
             .note(format!("classes={}", names.join("|")));
         if over {
-            r = r.note(format!("asked=T{tier}: charged as T{tier}, makes the {}", made.tier_label()));
+            r = r.note(format!("asked=T{tier}: makes and charges the {}", made.tier_label()));
         }
         if modelled {
             r = r.note(model_hours(bars, cost[2], prog::payer_essence_h(tier)));
