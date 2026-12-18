@@ -18,6 +18,8 @@ use lw_shared::fx::{ONE, V2};
 use lw_shared::pet::{self, Book, Egg, Look as PetLook};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Why a pet button is off away from the incubator.
 const AT_INCUBATOR: &str = "Do this at the incubator in your hideout";
@@ -109,9 +111,15 @@ fn foot_of(img: &lw_draw::png::Image, c: usize) -> usize {
 
 pub struct PetArt {
     cats: Vec<CatArt>,
-    /// The eight-facing animals and the side-on ones, each read the first time it is drawn.
-    beasts: Vec<std::cell::OnceCell<Option<BeastArt>>>,
-    sides: Vec<std::cell::OnceCell<Option<SideArt>>>,
+    /// The eight-facing animals and the side-on ones, each read the first time it is wanted:
+    /// on the side (`want`) as soon as a pet of that kind is known, so the window and the
+    /// hideout never stop to read one (PERF-002: about 20 ms each, a pause per pet on the
+    /// first incubator open). Drawing one not read yet reads it there, as before.
+    beasts: Arc<Vec<OnceLock<Option<BeastArt>>>>,
+    sides: Arc<Vec<OnceLock<Option<SideArt>>>>,
+    /// Kinds already sent to the reader thread (beasts, then sides), and that thread.
+    asked: Vec<AtomicBool>,
+    reader: Mutex<Option<std::sync::mpsc::Sender<PetLook>>>,
     dir: std::path::PathBuf,
     /// Egg designs: the whole egg, then five frames of hatching.
     eggs: Vec<Vec<Sprite>>,
@@ -149,12 +157,52 @@ fn read(dir: &Path, file: &str) -> Option<lw_draw::png::Image> {
     lw_draw::png::decode(&lw_shared::pak::read(dir.join(file)).ok()?).ok()
 }
 
+/// Read an eight-facing animal's art (`PetArt::beast`, or the reader thread).
+fn read_beast(dir: &Path, n: u8) -> Option<BeastArt> {
+    let name = pet::BEASTS[n as usize];
+    // A clip: eight square frames a row, eight rows of facings. The feet sit on the
+    // lowest drawn line of the sheet's cells.
+    let cut = |img: &lw_draw::png::Image| -> Vec<Vec<Sprite>> {
+        let c = img.w / 8;
+        let foot = ground_of(img, c);
+        (0..8).map(|row| (0..8).map(|f| Sprite::outlined(&crop(img, f * c, row * c, c, c), c, c, (c / 2) as i32, foot as i32, OUTLINE)).collect()).collect()
+    };
+    let clip = |what: &str| -> Option<Vec<Vec<Sprite>>> { Some(cut(&read(dir, &format!("{name}-{what}.png"))?)) };
+    // The idle sheet is read once, for its frames and the animal's size.
+    let idle_img = read(dir, &format!("{name}-idle.png"))?;
+    let size = extent(&idle_img, idle_img.w / 8, 1);
+    Some(BeastArt { idle: cut(&idle_img), walk: clip("walk")?, run: clip("run")?, attack: clip("attack")?, size })
+}
+
+/// Read a side-on animal's art.
+fn read_side(dir: &Path, n: u8) -> Option<SideArt> {
+    let (name, sleeps) = pet::SIDES[n as usize];
+    // Square frames in a row, facing right.
+    let clip = |what: &str| -> Option<Vec<[Sprite; 2]>> {
+        let img = read(dir, &format!("side-{name}-{what}.png"))?;
+        let c = img.h;
+        let foot = foot_of(&img, c) as i32;
+        Some(
+            (0..img.w / c)
+                .map(|f| {
+                    let px = crop(&img, f * c, 0, c, c);
+                    [Sprite::outlined(&px, c, c, c as i32 / 2, foot, OUTLINE), Sprite::outlined(&flip(&px, c, c), c, c, c as i32 / 2, foot, OUTLINE)]
+                })
+                .collect(),
+        )
+    };
+    let sleep = if sleeps { clip("sleep")? } else { Vec::new() };
+    let size = read(dir, &format!("side-{name}-idle.png")).map_or(32.0, |img| extent(&img, img.h, 0));
+    Some(SideArt { idle: clip("idle")?, run: clip("run")?, sleep, size })
+}
+
 impl PetArt {
     pub fn load(sprites: &Path) -> PetArt {
         let dir = sprites.join("pets");
-        let beasts = (0..pet::BEASTS.len()).map(|_| std::cell::OnceCell::new()).collect();
-        let sides = (0..pet::SIDES.len()).map(|_| std::cell::OnceCell::new()).collect();
-        let mut art = PetArt { cats: Vec::new(), beasts, sides, dir: dir.clone(), eggs: Vec::new(), incubator: Vec::new(), loaded: false };
+        let beasts = Arc::new((0..pet::BEASTS.len()).map(|_| OnceLock::new()).collect());
+        let sides = Arc::new((0..pet::SIDES.len()).map(|_| OnceLock::new()).collect());
+        let asked = (0..pet::BEASTS.len() + pet::SIDES.len()).map(|_| AtomicBool::new(false)).collect();
+        let mut art = PetArt { cats: Vec::new(), beasts, sides, asked, reader: Mutex::new(None), dir: dir.clone(), eggs: Vec::new(), incubator: Vec::new(), loaded: false };
         // A cat clip: 50 px frames in a row, the feet on row 32, facing right.
         let clip = |name: &str| -> Vec<[Sprite; 2]> {
             let Some(img) = read(&dir, name) else { return Vec::new() };
@@ -191,49 +239,63 @@ impl PetArt {
         art
     }
 
+    /// A pet of this species will be drawn (one you own, or one near): read its art on the
+    /// side thread now, once. Cats and eggs are read at start.
+    pub fn want(&self, species: u8) {
+        if !self.loaded {
+            return;
+        }
+        let look = pet::species(species).look;
+        let k = match look {
+            PetLook::Beast(n) => n as usize,
+            PetLook::Side(n) => pet::BEASTS.len() + n as usize,
+            _ => return,
+        };
+        let Some(asked) = self.asked.get(k) else { return };
+        if asked.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let mut reader = self.reader.lock().unwrap_or_else(|e| e.into_inner());
+        if reader.is_none() {
+            let (tx, rx) = std::sync::mpsc::channel::<PetLook>();
+            let (beasts, sides, dir) = (self.beasts.clone(), self.sides.clone(), self.dir.clone());
+            let spawned = std::thread::Builder::new().name("pet art".into()).spawn(move || {
+                while let Ok(look) = rx.recv() {
+                    match look {
+                        PetLook::Beast(n) => {
+                            if let Some(cell) = beasts.get(n as usize) {
+                                cell.get_or_init(|| read_beast(&dir, n));
+                            }
+                        }
+                        PetLook::Side(n) => {
+                            if let Some(cell) = sides.get(n as usize) {
+                                cell.get_or_init(|| read_side(&dir, n));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            });
+            if spawned.is_err() {
+                return;
+            }
+            *reader = Some(tx);
+        }
+        if let Some(tx) = reader.as_ref() {
+            let _ = tx.send(look);
+        }
+    }
+
     /// An eight-facing animal's art, read on first use.
     fn beast(&self, n: u8) -> Option<&BeastArt> {
         let cell = self.beasts.get(n as usize)?;
-        cell.get_or_init(|| {
-            let name = pet::BEASTS[n as usize];
-            // A clip: eight square frames a row, eight rows of facings. The feet sit on the
-            // lowest drawn line of the sheet's cells.
-            let clip = |what: &str| -> Option<Vec<Vec<Sprite>>> {
-                let img = read(&self.dir, &format!("{name}-{what}.png"))?;
-                let c = img.w / 8;
-                let foot = ground_of(&img, c);
-                Some((0..8).map(|row| (0..8).map(|f| Sprite::outlined(&crop(&img, f * c, row * c, c, c), c, c, (c / 2) as i32, foot as i32, OUTLINE)).collect()).collect())
-            };
-            let size = read(&self.dir, &format!("{name}-idle.png")).map_or(48.0, |img| extent(&img, img.w / 8, 1));
-            Some(BeastArt { idle: clip("idle")?, walk: clip("walk")?, run: clip("run")?, attack: clip("attack")?, size })
-        })
-        .as_ref()
+        cell.get_or_init(|| read_beast(&self.dir, n)).as_ref()
     }
 
     /// A side-on animal's art, read on first use.
     fn side(&self, n: u8) -> Option<&SideArt> {
         let cell = self.sides.get(n as usize)?;
-        cell.get_or_init(|| {
-            let (name, sleeps) = pet::SIDES[n as usize];
-            // Square frames in a row, facing right.
-            let clip = |what: &str| -> Option<Vec<[Sprite; 2]>> {
-                let img = read(&self.dir, &format!("side-{name}-{what}.png"))?;
-                let c = img.h;
-                let foot = foot_of(&img, c) as i32;
-                Some(
-                    (0..img.w / c)
-                        .map(|f| {
-                            let px = crop(&img, f * c, 0, c, c);
-                            [Sprite::outlined(&px, c, c, c as i32 / 2, foot, OUTLINE), Sprite::outlined(&flip(&px, c, c), c, c, c as i32 / 2, foot, OUTLINE)]
-                        })
-                        .collect(),
-                )
-            };
-            let sleep = if sleeps { clip("sleep")? } else { Vec::new() };
-            let size = read(&self.dir, &format!("side-{name}-idle.png")).map_or(32.0, |img| extent(&img, img.h, 0));
-            Some(SideArt { idle: clip("idle")?, run: clip("run")?, sleep, size })
-        })
-        .as_ref()
+        cell.get_or_init(|| read_side(&self.dir, n)).as_ref()
     }
 
     /// An egg design's frame: 0 whole, 1-4 cracking, 5 the cap, 6 the open bottom. Half the
@@ -613,6 +675,17 @@ fn blit_centred(c: &mut Canvas, s: &lw_draw::gfx::Sprite, cx: i32, cy: i32, k: f
     c.blit_scaled(s, cx - (dx * k).round() as i32, cy - (dy * k).round() as i32, k, look);
 }
 
+/// Every frame: start reading the art of every pet kind this player owns or has near, on the
+/// side, before it is drawn (PERF-002). Each kind is sent once; this is a few map reads.
+pub fn warm(art: &Art, g: &Game) {
+    for p in &g.pets.book.pets {
+        art.pets.want(p.species);
+    }
+    for &(species, _, _) in g.pets.near.values() {
+        art.pets.want(species);
+    }
+}
+
 /// A species' picture centred at (`mid`, `mid`), for the item catalogue (`catalogue.rs`).
 pub fn catalogue_portrait(c: &mut Canvas, art: &Art, species: u8, mid: i32) {
     let p = pet::Pet { species, rarity: pet::species(species).rarity, level: 1, skills: Default::default() };
@@ -730,7 +803,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
     // Your pets: thirty places, six by five.
     let (gx, gy, cell, cols) = (x + crate::ui::PAD, y + 46, 48, 6);
-    c.text(small, gx, gy, &format!("Your pets  {}/{}", st.book.pets.len(), pet::MAX_PETS), MUTE);
+    crate::ui::section_head(c, small, gx, gy, cols * (cell + 4) - 4, "Your pets", &format!("{}/{}", st.book.pets.len(), pet::MAX_PETS));
     for i in 0..pet::MAX_PETS {
         let (cx, cy) = (gx + (i as i32 % cols) * (cell + 4), gy + 20 + (i as i32 / cols) * (cell + 4));
         let p = st.book.pets.get(i);
@@ -756,8 +829,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     // The chosen pet.
     // Beside the pets and the incubator, as tall as both.
     let (dx, dy, dw, dh) = (gx + cols * (cell + 4) + 8, y + 46, w - (cols * (cell + 4) + 8) - 28, 20 + 5 * (cell + 4) - 4);
-    c.fill(dx, dy, dw, dh, PANEL_2);
-    c.outline(dx, dy, dw, dh, LINE);
+    crate::skin::slot(c, dx, dy, dw, dh, false);
     if let Some(&p) = st.book.pets.get(st.selected) {
         let rc = pet::RARITY_COLOR[p.rarity as usize % pet::RARITIES];
         c.text(body, dx + 10, dy + 8, p.name(), rc);
@@ -798,16 +870,21 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         }
     } else {
         // Empty state: centred, short.
-        let (a, b) = ("No pets yet", "");
-        c.text(body, dx + (dw - body.width(a)) / 2, dy + dh / 2 - 22, a, SOFT);
-        c.text(small, dx + (dw - small.width(b)) / 2, dy + dh / 2 + 4, b, MUTE);
+        // Empty state (UI-007): a faded egg over the words, so the pane reads as "a pet goes
+        // here" rather than an empty box.
+        let a = "No pets yet";
+        let (cx, cy) = (dx + dw / 2, dy + dh / 2 - 24);
+        if let Some(s) = art.pets.egg(egg_look(Egg::of(0, pet::FAMILY_ANY)), 0) {
+            blit_centred(c, s, cx, cy, 4.0, &Look { alpha: 70, ..Look::PLAIN });
+        }
+        c.text(body, dx + (dw - body.width(a)) / 2, cy + 34, a, MUTE);
+        let _ = small;
     }
 
     // The incubator and your eggs.
     let iy = y + 46 + 20 + 5 * (cell + 4) + 10;
-    c.text(small, gx, iy, "Incubator", MUTE);
-    c.fill(gx, iy + 20, 110, 96, PANEL_2);
-    c.outline(gx, iy + 20, 110, 96, LINE);
+    crate::ui::section_head(c, small, gx, iy, 110, "Incubator", "");
+    crate::skin::slot(c, gx, iy + 20, 110, 96, false);
     match st.book.incubating {
         Some(e) => {
             let left = st.hatch_left(now);
@@ -847,7 +924,12 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         Some(e) => format!("{} egg: {}", pet::RARITY_NAMES[e.rarity as usize % pet::RARITIES], pet::FAMILY_HATCHES[e.family() as usize].to_lowercase()),
         None => format!("Eggs  {}/{}", st.book.eggs.len(), pet::MAX_EGGS),
     };
-    c.text(small, ex, iy, &egg_title, shown.map_or(MUTE, |e| pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]));
+    match shown {
+        Some(e) => {
+            c.text(small, ex, iy, &egg_title, pet::RARITY_COLOR[e.rarity as usize % pet::RARITIES]);
+        }
+        None => crate::ui::section_head(c, small, ex, iy, x + w - crate::ui::PAD - ex, "Eggs", &format!("{}/{}", st.book.eggs.len(), pet::MAX_EGGS)),
+    }
     // The picked egg's two actions, on the title's line, right-aligned over the basket.
     if let Some(sel) = st.egg_sel {
         let (bw, bh, right) = (84, 20, ex + 10 * (ew + 4) - 4);
@@ -879,7 +961,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
 
     // The Pet Sitter's eggs for sale.
     let sy = iy + 20 + 3 * (eh + 3) + 10;
-    c.text(small, gx, sy, "Buy an egg", MUTE);
+    crate::ui::section_head(c, small, gx, sy, w - 2 * crate::ui::PAD, "Buy an egg", "");
     let bw = (w - 2 * crate::ui::PAD - 4 * 8) / 5;
     // Only what this world's Pet Sitter sells (REV-011: rarer eggs are found, never bought).
     for r in (0..pet::RARITIES).filter(|&r| g.workshop.eggs.sells(r as u8)) {

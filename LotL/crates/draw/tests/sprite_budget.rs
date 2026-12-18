@@ -109,3 +109,30 @@ fn draws_beside_builders_and_trims_stay_whole() {
         b.join().unwrap();
     }
 }
+
+#[test]
+fn deferred_drawing_asks_instead_of_building() {
+    // PERF-002: with builders on the side, drawing an unbuilt skin builds nothing on the spot:
+    // it is left out and listed once for the builders; built, it draws; never built, it is
+    // built on the spot after WAIT_FRAMES, one set a frame.
+    let (_, atlas, monsters) = pack();
+    atlas.set_defer(true);
+    let (a, b) = (monsters[0], monsters[1]);
+    atlas.next_frame();
+    assert!(!drawn(&atlas, a), "nothing built on the spot");
+    assert!(!drawn(&atlas, a));
+    assert_eq!(atlas.take_missed(), vec![a], "asked for once");
+    assert!(atlas.take_missed().is_empty());
+    atlas.build_skin(a);
+    atlas.next_frame();
+    assert!(drawn(&atlas, a), "built on the side, it draws");
+    // Nobody builds b: it waits, then is built on the spot.
+    let mut frames = 0;
+    while !drawn(&atlas, b) {
+        atlas.next_frame();
+        frames += 1;
+        assert!(frames <= lw_draw::atlas::WAIT_FRAMES + 2, "built on the spot once overdue");
+    }
+    assert!(frames >= lw_draw::atlas::WAIT_FRAMES - 1, "not before it is overdue ({frames})");
+    atlas.set_defer(false);
+}

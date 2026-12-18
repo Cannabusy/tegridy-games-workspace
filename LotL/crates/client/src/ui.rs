@@ -39,7 +39,7 @@ pub const PAD: i32 = 14;
 pub const SP_L: i32 = 24;
 pub const SP_XL: i32 = 48;
 /// The window panel's fill colour (contrast was measured against it).
-pub const WINDOW_FILL: u32 = 0x181C23;
+pub const WINDOW_FILL: u32 = 0x1A212A;
 /// Reward and highlight gold (prestige, pass tiers). Never used as a ring round windows.
 pub const REWARD: u32 = 0xFFD36A;
 /// Premium pass marks.
@@ -159,15 +159,34 @@ fn focus_ring(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
 
 /// A button. Returns true on the frame it is clicked (or pressed from the keyboard).
 pub fn button(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
+    button_as(c, font, ev, x, y, w, h, label, enabled, false)
+}
+
+/// A window's main action (UI-007): one per window, in the footer, right-most. Same sizes and
+/// states as `button`, in the accent's deep tone so the likely next step stands out.
+#[allow(clippy::too_many_arguments)]
+pub fn button_primary(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool) -> bool {
+    button_as(c, font, ev, x, y, w, h, label, enabled, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn button_as(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, enabled: bool, primary: bool) -> bool {
     let focused = focus_take(enabled);
     let hot = enabled && (inside(ev, x, y, w, h) || focused);
-    skin::get().frame(c, if !enabled { Frame::ButtonOff } else if hot { Frame::ButtonHot } else { Frame::Button }, x, y, w, h);
+    let f = match (enabled, hot, primary) {
+        (false, _, _) => Frame::ButtonOff,
+        (true, true, true) => Frame::ButtonPrimaryHot,
+        (true, false, true) => Frame::ButtonPrimary,
+        (true, true, false) => Frame::ButtonHot,
+        (true, false, false) => Frame::Button,
+    };
+    skin::get().frame(c, f, x, y, w, h);
     // Pressed (held down on it): a darker face and the label a pixel lower (checklist 4.1).
     let down = hot && ev.lmb;
     if down {
         c.shade(x + 1, y + 1, w - 2, h - 2, 0x000000, 70);
     }
-    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 + down as i32, label, if !enabled { DIM } else if hot { FROST } else { SOFT });
+    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 + down as i32, label, if !enabled { DIM } else if hot || primary { FROST } else { SOFT });
     if focused {
         focus_ring(c, x, y, w, h);
     }
@@ -186,6 +205,15 @@ pub fn button_why(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i
         HOVER_WHY.with(|t| *t.borrow_mut() = Some((ev.mouse.0 + 14, ev.mouse.1 + 16, r.to_string())));
     }
     button(c, font, ev, x, y, w, h, label, why.is_none())
+}
+
+/// `button_why` for a window's main action (`button_primary` look).
+#[allow(clippy::too_many_arguments)]
+pub fn button_why_primary(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, why: Option<&str>) -> bool {
+    if let Some(r) = why.filter(|r| !r.is_empty() && inside(ev, x, y, w, h)) {
+        HOVER_WHY.with(|t| *t.borrow_mut() = Some((ev.mouse.0 + 14, ev.mouse.1 + 16, r.to_string())));
+    }
+    button_primary(c, font, ev, x, y, w, h, label, why.is_none())
 }
 
 thread_local! {
@@ -207,7 +235,9 @@ pub fn draw_why(c: &mut Canvas, art: &Art) {
 pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, on: bool, enabled: bool) -> bool {
     let focused = focus_take(enabled);
     let hot = enabled && (inside(ev, x, y, w, h) || focused);
-    let f = if !enabled { Frame::ButtonOff } else if on || hot { Frame::ButtonHot } else { Frame::Button };
+    // Chosen: lit and raised; others sit flat in the bar until hovered (UI-007), so the
+    // chosen one reads at a glance without an underline.
+    let f = if on { Frame::ButtonHot } else if hot { Frame::Button } else { Frame::ButtonOff };
     skin::get().frame(c, f, x, y, w, h);
     let down = hot && ev.lmb;
     if down {
@@ -314,12 +344,107 @@ pub fn window(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, w: i32, h:
     // rounded corners, and no square shadow or accent strip round it (Austin 2026-12-16: they
     // made the rounded windows look like a prototype).
     let _ = accent;
+    window_motion(title, x, y, w, h);
+    drop_shadow(c, x, y, w, h);
     c.fill(x + 8, y + 3, w - 16, h - 6, WINDOW_FILL);
     c.fill(x + 3, y + 8, w - 6, h - 16, WINDOW_FILL);
     skin::panel(c, x, y, w, h);
     c.text(&art.body, x + PAD, y + 10, &clip_text(&art.body, title, w - 120), FROST);
     c.fill(x + 10, y + TITLE_H - 4, w - 20, 1, LINE);
     close_button(c, ev, x + w - 34, y + 9)
+}
+
+/// A section heading inside a window (UI-007 type role): the label in `SOFT`, an optional
+/// count in `MUTE`, then a 1 px rule to `x + w`, so a group reads as one region.
+pub fn section_head(c: &mut Canvas, font: &Font, x: i32, y: i32, w: i32, label: &str, note: &str) {
+    c.text(font, x, y, label, SOFT);
+    let mut after = x + font.width(label) + 8;
+    if !note.is_empty() {
+        c.text(font, after, y, note, MUTE);
+        after += font.width(note) + 8;
+    }
+    if after < x + w - 8 {
+        c.fill(after, y + font.line / 2, x + w - after, 1, LINE);
+    }
+}
+
+/// A small padlock (9 x 11): marks a locked row or cell by shape, so the state never rests on
+/// colour or a repeated word (UI-007 SYS-6).
+pub fn lock_icon(c: &mut Canvas, x: i32, y: i32, col: u32) {
+    c.fill(x + 2, y, 5, 1, col);
+    c.fill(x + 1, y + 1, 1, 4, col);
+    c.fill(x + 7, y + 1, 1, 4, col);
+    c.fill(x, y + 5, 9, 6, col);
+    c.fill(x + 4, y + 7, 1, 2, 0x0A0F14);
+}
+
+// ---- Motion (UI-007 SYS-8) ------------------------------------------------------------------
+
+/// Settings > Accessibility > Reduce motion: windows appear at once.
+pub static REDUCE_MOTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How long a window takes to settle in when it opens, in seconds (directive: 120-220 ms).
+const WINDOW_IN: f32 = 0.16;
+
+thread_local! {
+    /// Windows drawn: title, the frame it was last drawn, when it opened.
+    static WINDOWS_SEEN: std::cell::RefCell<Vec<(String, u64, std::time::Instant)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// This frame's count, and the windows still settling in (rect, how far in, 0..1).
+    static MOTION_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    static SETTLING: std::cell::RefCell<Vec<(i32, i32, i32, i32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Notes a window drawn this frame; a window not drawn last frame has just opened, and its
+/// content fades up from the bare window over `WINDOW_IN` (input is never held back).
+fn window_motion(title: &str, x: i32, y: i32, w: i32, h: i32) {
+    let frame = MOTION_FRAME.with(|f| f.get());
+    let now = std::time::Instant::now();
+    let opened = WINDOWS_SEEN.with(|s| {
+        let mut s = s.borrow_mut();
+        s.retain(|e| e.1 + 2 >= frame);
+        match s.iter_mut().find(|e| e.0 == title) {
+            Some(e) => {
+                if e.1 + 1 < frame {
+                    e.2 = now;
+                }
+                e.1 = frame;
+                e.2
+            }
+            None => {
+                s.push((title.to_string(), frame, now));
+                now
+            }
+        }
+    });
+    if REDUCE_MOTION.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
+    let t = now.duration_since(opened).as_secs_f32() / WINDOW_IN;
+    if t < 1.0 {
+        SETTLING.with(|s| s.borrow_mut().push((x, y, w, h, t)));
+    }
+}
+
+/// Once a frame, after every window and before tooltips: covers the content of windows that
+/// are still settling in with their own fill, fading out (ease-out), and starts the next frame.
+pub fn motion_flush(c: &mut Canvas) {
+    for (x, y, w, h, t) in SETTLING.with(|s| std::mem::take(&mut *s.borrow_mut())) {
+        let a = ((1.0 - t).powi(2) * 230.0) as u32;
+        if a > 0 {
+            c.shade(x + 6, y + TITLE_H, w - 12, h - TITLE_H - 6, WINDOW_FILL, a);
+        }
+    }
+    MOTION_FRAME.with(|f| f.set(f.get() + 1));
+}
+
+/// A soft shadow under a raised surface (UI-007 surface hierarchy): it lifts a window or a
+/// tooltip off the world without an outline or glow. Four see-through steps down and right.
+pub fn drop_shadow(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
+    for (i, a) in [160u32, 110, 70, 40, 18].into_iter().enumerate() {
+        let i = i as i32;
+        c.shade(x + 4 + i, y + h + i, w - 4, 1, 0x000000, a);
+        c.shade(x + w + i, y + 4 + i, 1, h - 4 + i, 0x000000, a);
+    }
 }
 
 /// A right-aligned note on a window's title bar (a balance, "3 / 20"), left of the close button.
@@ -362,6 +487,7 @@ pub fn lines_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, lines: &[(String, u3
     let th = rows.len() as i32 * font.line + SP_M;
     let x = x.min(c.w as i32 - tw - SP_XS).max(SP_XS);
     let y = y.min(c.h as i32 - th - SP_XS).max(SP_XS);
+    drop_shadow(c, x, y, tw, th);
     skin::boxed(c, x, y, tw, th);
     for (k, (l, col, i)) in rows.iter().enumerate() {
         c.text(font, x + SP_M + i, y + SP_XS + k as i32 * font.line, l, *col);
@@ -2472,6 +2598,7 @@ pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     // always inside the window.
     let tx = if mouse.0 - tw - 14 >= 4 { mouse.0 - tw - 14 } else { (mouse.0 + 18).min(w - tw - 4) }.max(4);
     let ty = (mouse.1 - 20).clamp(4, (h - th - 4).max(4));
+    drop_shadow(c, tx, ty, tw, th);
     skin::boxed(c, tx, ty, tw, th);
     if let Some(col) = t.band {
         c.fill(tx + 5, ty + 3, tw - 10, 2, col);
@@ -2587,6 +2714,8 @@ pub struct Settings {
     /// Accessibility: no view sway (Drunk) and no swapped enemy looks (Hallucinating). The
     /// effects still apply and still show their chip; nothing that changes the rules is hidden.
     pub reduce_fx: bool,
+    /// Accessibility: windows appear at once instead of fading in (UI-007).
+    pub reduce_motion: bool,
     /// The rebindable keys.
     pub keys: Keys,
     /// Volumes, in percent: master, music, effects, interface, voice (Settings > Sound).
@@ -2599,7 +2728,7 @@ impl Default for Settings {
     /// Austin's own settings (2026-12-12) are every new player's defaults. Cursor 5 is the
     /// "Red dot" in `cursors.json`.
     fn default() -> Settings {
-        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: false, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, reduce_fx: false, keys: Keys::default(), sound: Default::default(), binding: None }
+        Settings { player_opacity: 60, pet_opacity: 100, shot_opacity: 20, hit_ring: false, aim_assist: false, offset_cam: false, perf: false, turn_speed: 150, zoom: 36, cursor: 5, cursor_size: 50, health_bars: crate::render::BARS_FRIENDS, chat_filter: true, chat_bubbles: true, reduce_fx: false, reduce_motion: false, keys: Keys::default(), sound: Default::default(), binding: None }
     }
 }
 
@@ -2632,6 +2761,7 @@ impl Settings {
                 "chat_filter" => s.chat_filter = v == "1" || v == "true",
                 "chat_bubbles" => s.chat_bubbles = v == "1" || v == "true",
                 "reduce_fx" => s.reduce_fx = v == "1" || v == "true",
+                "reduce_motion" => s.reduce_motion = v == "1" || v == "true",
                 "quick_keys" | "pack_keys" => {
                     let keys: Vec<u8> = v.split(',').map(|k| k.trim().parse().unwrap_or(0)).collect();
                     let into: &mut [u8] = if k == "quick_keys" { &mut s.keys.quick } else { &mut s.keys.pack };
@@ -2669,8 +2799,8 @@ impl Settings {
     pub fn save(&self, path: &std::path::Path) {
         let list = |keys: &[u8]| keys.iter().map(|k| k.to_string()).collect::<Vec<_>>().join(",");
         let text = format!(
-            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_set=1\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nreduce_fx={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
-            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, self.reduce_fx as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
+            "player_opacity={}\npet_opacity={}\nshot_opacity={}\nhit_ring={}\naim_set=1\naim_assist={}\noffset_cam={}\nperf={}\nturn_speed={}\nzoom={}\ncursor={}\ncursor_size={}\nhealth_bars={}\nchat_filter={}\nchat_bubbles={}\nreduce_fx={}\nreduce_motion={}\nquick_keys={}\npack_keys={}\ninteract_key={}\nvolume_set=3\nvolume_master={}\nvolume_music={}\nvolume_effects={}\nvolume_ui={}\nvolume_voice={}\n",
+            self.player_opacity, self.pet_opacity, self.shot_opacity, self.hit_ring as u8, self.aim_assist as u8, self.offset_cam as u8, self.perf as u8, self.turn_speed, self.zoom, self.cursor, self.cursor_size, self.health_bars, self.chat_filter as u8, self.chat_bubbles as u8, self.reduce_fx as u8, self.reduce_motion as u8, list(&self.keys.quick), list(&self.keys.pack), self.keys.interact, self.sound.master, self.sound.music, self.sound.effects, self.sound.ui, self.sound.voice
         );
         let _ = std::fs::write(path, text);
     }
@@ -2785,7 +2915,8 @@ pub fn menu(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &mut Set
                 if i == 3 {
                     c.fill(x + 16, by - 10, w - 32, 1, LINE);
                 }
-                if button(c, small, ev, x + 16, by, w - 32, ACTION_H, label, true) {
+                // Resume is the likely choice: the primary look (UI-007).
+                if button_as(c, small, ev, x + 16, by, w - 32, ACTION_H, label, true, i == 0) {
                     match i {
                         0 => *page = Page::Closed,
                         1 => *page = Page::Settings,
@@ -3067,6 +3198,11 @@ fn settings_window(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &
                     s.reduce_fx = !s.reduce_fx;
                 }
             }
+            if let Some(ry) = l.row(c, small, ev, "Reduce motion", "Windows appear at once.") {
+                if switch(c, small, ev, l.col, ry, s.reduce_motion) {
+                    s.reduce_motion = !s.reduce_motion;
+                }
+            }
             if let Some(ry) = l.row(c, small, ev, "Cursor size", "Makes the pointer easier to follow.") {
                 let v = stepper(c, small, ev, l.col, ry, &format!("{}%", s.cursor_size));
                 s.cursor_size = (s.cursor_size as i32 + v * 25).clamp(50, 250) as u32;
@@ -3084,7 +3220,7 @@ fn settings_window(c: &mut Canvas, art: &Art, ev: &Events, page: &mut Page, s: &
             2 => (s.zoom, s.offset_cam, s.turn_speed) = (d.zoom, d.offset_cam, d.turn_speed),
             3 => (s.keys, s.binding) = (d.keys, None),
             4 => s.sound = d.sound,
-            _ => (s.reduce_fx, s.cursor_size) = (d.reduce_fx, d.cursor_size),
+            _ => (s.reduce_fx, s.reduce_motion, s.cursor_size) = (d.reduce_fx, d.reduce_motion, d.cursor_size),
         }
     }
     let note = hint;
@@ -3237,6 +3373,26 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// UI-007: a window that was not drawn last frame fades in once; one drawn every frame
+    /// does not; Reduce motion turns the fade off. The fade covers only the content.
+    #[test]
+    fn windows_fade_in_once_and_reduce_motion_skips_it() {
+        let settling = || SETTLING.with(|s| s.borrow().len());
+        let mut c = Canvas::new(64, 64);
+        window_motion("Fade test", 0, 0, 60, 60);
+        assert_eq!(settling(), 1, "a newly opened window settles in");
+        motion_flush(&mut c);
+        std::thread::sleep(std::time::Duration::from_secs_f32(WINDOW_IN + 0.02));
+        window_motion("Fade test", 0, 0, 60, 60);
+        assert_eq!(settling(), 0, "an open window drawn again is not faded");
+        motion_flush(&mut c);
+        REDUCE_MOTION.store(true, std::sync::atomic::Ordering::Relaxed);
+        window_motion("Another window", 0, 0, 60, 60);
+        REDUCE_MOTION.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(settling(), 0, "reduce motion: no fade");
+        motion_flush(&mut c);
+    }
 
     /// STAB-011: aim assist is off by default for mouse and keyboard, a saved choice is kept,
     /// and files from before the fix (which always wrote the old "on" default) load as off.
