@@ -18,6 +18,19 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): day-zero economy baseline started (ECON-BASE)
+
+Austin 20:56 and 20:58 UTC (word for word in
+[docs/day-zero-economy-directive-2026-12-18.md](docs/day-zero-economy-directive-2026-12-18.md)):
+his first realm + Abyss run listed 12 ordinary pieces at 129.45M of guide value; rebuild the
+whole default economy from day zero. This first commit only adds the telemetry tool:
+
+- `tools/session-report.sh` + `.github/workflows/lotl-session-report.yml` (dispatch with
+  `since`/`until`): read-only, aggregates only, follows the staff accounts in admins.txt through
+  items.log (gear made in their bags, picked up, listed) and prints economy.tsv by mode per
+  10 minutes, currency.tsv mints/burns and staff Market fills as totals. No names, ids or rows
+  (public repo). Shares the ops report's concurrency group.
+
 ## 2026-12-18 (gameplay thread): hideout reward chest (MON-007, protocol 142)
 
 Austin 14:34 UTC: rewards from the battle pass, missions, the daily calendar and so on should
