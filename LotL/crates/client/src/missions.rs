@@ -27,6 +27,8 @@ const GOLD: u32 = crate::ui::REWARD;
 const PREMIUM: u32 = crate::ui::PREMIUM;
 /// Why a mission button is off away from the Wayfinder.
 const AT_WAYFINDER: &str = "Do this at the Wayfinder in Pocket Dim";
+/// A reward's items wait in the reward chest in your hideout; a full chest takes no more.
+const CHEST_FULL: &str = "Your reward chest is full: empty it in your hideout";
 
 /// What the client knows: the account's journey and the world event, and when it arrived.
 #[derive(Default)]
@@ -84,6 +86,119 @@ pub fn place(g: &Game) -> (f32, f32) {
 
 pub fn near(g: &Game) -> bool {
     g.alive() && g.in_lobby() && g.pos.dist2(town::station_at(g.map.lobby(), town::WAYFINDER)) <= sq(town::STATION_REACH)
+}
+
+/// Standing at the reward chest in your hideout (`journey::at_reward_chest`).
+pub fn near_chest(g: &Game) -> bool {
+    g.alive() && jn::at_reward_chest(&g.map, g.pos)
+}
+
+/// Headless (`--station rewards`): the way to walk to the reward chest once in the hideout.
+/// `look` stands a tile and a half south of it instead, to see it.
+pub fn visit_chest(g: &Game, look: bool) -> Option<u16> {
+    let mut at = jn::reward_chest(&g.map);
+    if look {
+        at.y += ONE * 3 / 2;
+    }
+    if g.pos.dist2(at) <= sq(ONE / 2) {
+        return None;
+    }
+    let (x, y) = (at.x as f32 / ONE as f32, at.y as f32 / ONE as f32);
+    let me = g.me_at(1.0);
+    Some(crate::game::angle_of(y - me.1, x - me.0))
+}
+
+/// The name of what sits in a reward chest slot.
+fn chest_name(s: &jn::ChestSlot) -> String {
+    let name = match item::material_of(s.item) {
+        Some(m) => item::MATERIAL_NAMES[m as usize].to_string(),
+        None => item::item(s.item).map_or("Item".to_string(), |i| i.name()),
+    };
+    if s.count > 1 { format!("{name} x{}", s.count) } else { name }
+}
+
+/// The reward chest: what missions, the pass and the calendar gave, waiting to be taken out.
+/// Click a slot to take it, or take all. Returns whether the mouse is over the window.
+#[allow(clippy::too_many_arguments)]
+fn chest_window(w: &mut Windows, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, view_w: i32, note: Option<&str>, out: &mut Vec<(u8, u8, u8)>) -> bool {
+    let small = &art.small;
+    let chest = &g.journal.state.chest;
+    let (cols, s, gap) = (6, 52, 6);
+    let rows = (jn::CHEST_SLOTS as i32 + cols - 1) / cols;
+    let ww = 2 * crate::ui::PAD + cols * s + (cols - 1) * gap;
+    let wh = crate::ui::TITLE_H + rows * (s + gap) + 12 + crate::ui::ROW_H + 18;
+    let (x, y, ww, wh) = crate::ui::window_at(view_w, c.h as i32, ww, wh);
+    if crate::ui::window(c, art, ev, x, y, ww, wh, "Reward chest", GOLD) {
+        w.chest = false;
+    }
+    let held = chest.iter().filter(|s| s.count > 0).count();
+    crate::ui::title_note(c, art, x, y, ww, &format!("{held} / {}", jn::CHEST_SLOTS), MUTE);
+    let top = y + crate::ui::TITLE_H;
+    let mut tip = None;
+    for (k, slot) in chest.iter().enumerate() {
+        let (cx, cy) = (x + crate::ui::PAD + (k as i32 % cols) * (s + gap), top + (k as i32 / cols) * (s + gap));
+        let hover = inside(ev, cx, cy, s, s) && slot.count > 0;
+        c.fill(cx, cy, s, s, if hover { 0x162230 } else { 0x060B11 });
+        c.outline(cx, cy, s, s, if hover { GOLD } else { LINE });
+        if slot.count == 0 {
+            continue;
+        }
+        if let Some(sp) = art.icon(slot.item) {
+            c.blit_scaled(sp, cx + s / 2, cy + s / 2, (s - 8) as f32 / sp.w.max(sp.h).clamp(1, crate::assets::ICON_FIT as i32) as f32, &Look::PLAIN);
+        }
+        if slot.count > 1 {
+            let t = slot.count.to_string();
+            c.outlined(small, cx + s - 3 - small.width(&t), cy + s - small.line, &t, FROST);
+        }
+        if hover {
+            tip = Some(format!("{}  (click to take)", chest_name(slot)));
+            if ev.click {
+                out.push((jn::OP_CHEST_TAKE, k as u8, 0));
+            }
+        }
+    }
+    let by = top + rows * (s + gap) + 6;
+    let bw = 120;
+    let ty = by + (crate::ui::ROW_H - small.line) / 2;
+    if let Some(n) = note {
+        c.text(small, x + crate::ui::PAD, ty, &clip_text(small, n, ww - 3 * crate::ui::PAD - bw), crate::ui::EMBER);
+    } else if held == 0 {
+        c.text(small, x + crate::ui::PAD, ty, "Empty", MUTE);
+    }
+    if button(c, small, ev, x + ww - crate::ui::PAD - bw, by, bw, crate::ui::ROW_H, "Take all", held > 0) {
+        out.push((jn::OP_CHEST_TAKE, 255, 0));
+    }
+    if let Some(t) = tip {
+        crate::ui::text_tip(c, art, ev.mouse.0 + 14, ev.mouse.1 + 14, &t);
+    }
+    inside(ev, x, y, ww, wh)
+}
+
+/// The reward chest in the hideout: the bank chest's art tinted gold. Called by the world
+/// renderer over the ground, under the characters.
+pub fn draw_chest(c: &mut Canvas, art: &Art, g: &Game, v: &View) {
+    if !g.map.in_hideout(g.pos) {
+        return;
+    }
+    let at = jn::reward_chest(&g.map);
+    let (x, y) = (at.x as f32 / ONE as f32, at.y as f32 / ONE as f32);
+    if !v.sees(x, y) {
+        return;
+    }
+    let (sx, sy) = v.at(x, y);
+    let open = near_chest(g);
+    let gold = Look { tint: [440, 360, 120], ..Look::PLAIN };
+    match &art.props.chest {
+        Some(p) => p.draw(c, open as usize, sx as i32, sy as i32, v.tile, 1.0, &gold),
+        None => {
+            let (bx, by, bw, bh) = ((sx - 0.45 * v.tile) as i32, (sy - 0.6 * v.tile) as i32, (0.9 * v.tile) as i32, (0.6 * v.tile) as i32);
+            c.fill(bx, by, bw, bh, 0xB08A2A);
+            c.outline(bx, by, bw, bh, 0xFFE27A);
+        }
+    }
+    let waiting = g.journal.state.chest.iter().any(|s| s.count > 0);
+    let label_y = (sy - 1.3 * v.tile) as i32;
+    art.tag(c, sx as i32, label_y, "Rewards", if waiting { GOLD } else { 0xFFFFFF });
 }
 
 /// Headless: the way to walk to the Wayfinder, or None once there.
@@ -223,11 +338,24 @@ pub struct Windows {
     pub shop_rect: Option<(i32, i32, i32, i32)>,
     /// The account's record (Esc menu).
     pub record: crate::record::Window,
+    /// The reward chest in the hideout is open.
+    pub chest: bool,
+    /// The server's last refusal seen (`TradeState::refused` count), and the words of a new
+    /// one with when it came, shown in the chest window.
+    refused_seen: Option<u8>,
+    note: Option<(&'static str, f64)>,
 }
 
 impl Windows {
     pub fn any(&self) -> bool {
-        self.hub || self.record.open
+        self.hub || self.record.open || self.chest
+    }
+
+    /// Space at the reward chest: open it, or close it again.
+    pub fn chest_space(&mut self) {
+        self.chest = !self.chest;
+        self.hub = false;
+        self.record.open = false;
     }
 
     /// Space at the Wayfinder: the hub on Missions, or closed again.
@@ -267,6 +395,7 @@ impl Windows {
         let was = self.any();
         self.hub = false;
         self.record.open = false;
+        self.chest = false;
         was
     }
 
@@ -278,6 +407,22 @@ impl Windows {
         self.shop_rect = None;
         if near(g) && !self.any() {
             crate::ui::space_prompt(c, art, ev, view_w, "Space   Speak to the Wayfinder");
+        }
+        if let Some(t) = &g.trade {
+            let (why, seq) = t.refused;
+            if self.refused_seen.is_some_and(|s| s != seq) && why != 0 {
+                self.note = Some((town::refusal_text(why), now));
+            }
+            self.refused_seen = Some(seq);
+        }
+        let note = self.note.filter(|&(_, at)| now - at < 3.0).map(|(m, _)| m);
+        if near_chest(g) && !self.any() {
+            crate::ui::space_prompt(c, art, ev, view_w, "Space   Rewards");
+        }
+        // Walking away closes the chest, like the bank.
+        self.chest &= near_chest(g);
+        if self.chest {
+            over |= chest_window(self, c, art, g, ev, view_w, note, &mut out);
         }
         if self.hub {
             over |= self.hub_window(c, art, g, ev, view_w, now, &mut out);
@@ -370,7 +515,8 @@ impl Windows {
             if m.claimed {
                 c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 28, "Done", HAZE);
             } else if m.ready() {
-                if crate::ui::button_why(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", (!here).then_some(AT_WAYFINDER)) {
+                let room = jn::chest_room(&j.chest, &jn::mission_reward(m, j.band));
+                if crate::ui::button_why(c, small, ev, bx, ly + 23, ACTION_W, ACTION_H, "Claim", if !here { Some(AT_WAYFINDER) } else if !room { Some(CHEST_FULL) } else { None }) {
                     out.push((jn::OP_CLAIM, k as u8, 0));
                 }
             } else {
@@ -395,7 +541,7 @@ impl Windows {
         rewards(c, &jn::BONUS, x + 26 + small.width(&swaps).max(small.width("All three")) + 18, ly + 11, j.bonus);
         if j.bonus {
             c.text(small, bx + (ACTION_W - small.width("Done")) / 2, ly + 16, "Done", HAZE);
-        } else if crate::ui::button_why(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else { None }) {
+        } else if crate::ui::button_why(c, small, ev, bx, ly + 10, ACTION_W, ACTION_H, "Claim bonus", if !ready { Some("Finish all three first") } else if !here { Some(AT_WAYFINDER) } else if !jn::chest_room(&j.chest, &jn::BONUS) { Some(CHEST_FULL) } else { None }) {
             out.push((jn::OP_BONUS, 0, 0));
         }
         if let Some(t) = tip {
@@ -499,7 +645,8 @@ impl Windows {
                     crate::ui::need_mark(c, tx, ry + rh / 2 - 6, true);
                     c.text(small, tx + 16, ry + (rh - small.line) / 2, "Claimed", HAZE);
                 } else if claimable {
-                    if button(c, small, ev, bx + (sw - ROW_W) / 2, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", true) {
+                    let why = (!jn::chest_room(&j.chest, &r)).then_some(CHEST_FULL);
+                    if crate::ui::button_why(c, small, ev, bx + (sw - ROW_W) / 2, ry + (rh - ROW_H) / 2, ROW_W, ROW_H, "Claim", why) {
                         out.push((jn::OP_PASS_CLAIM, t as u8, premium as u8));
                     }
                 } else {

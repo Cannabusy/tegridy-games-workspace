@@ -92,6 +92,7 @@ pub const REFUSE_TOO_FEW: u8 = 9;
 pub const REFUSE_NOTHING: u8 = 10;
 pub const REFUSE_NO_FIT: u8 = 11;
 pub const REFUSE_BANK_FULL: u8 = 12;
+pub const REFUSE_CHEST_FULL: u8 = 13;
 
 /// The words a refusal shows in the window.
 pub fn refusal_text(why: u8) -> &'static str {
@@ -108,6 +109,7 @@ pub fn refusal_text(why: u8) -> &'static str {
         REFUSE_NOTHING => "Nothing to collect",
         REFUSE_NO_FIT => "Your class can't wear that there",
         REFUSE_BANK_FULL => "The bank is full",
+        REFUSE_CHEST_FULL => "Your reward chest is full",
         _ => "That did not go through",
     }
 }

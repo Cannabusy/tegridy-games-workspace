@@ -281,6 +281,7 @@ pub fn world(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, alpha: f64
         art.tag(c, sx as i32, ly as i32, &label, color);
     }
     crate::trade::draw_world(c, art, g, v);
+    crate::missions::draw_chest(c, art, g, v);
     for p in g.portals.iter().filter(|p| g.inside().is_none() && v.sees(p.x, p.y)) {
         let d = g.content.dungeon(p.dungeon);
         let kind = crate::gates::dungeon_kind(&g.content, p, None);

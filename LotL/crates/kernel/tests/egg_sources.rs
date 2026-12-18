@@ -26,9 +26,12 @@ fn world(eggs: EggConfig) -> (World, u32) {
     (w, id)
 }
 
+/// Eggs in the pack and bank, and waiting in the reward chest (pass rewards go there).
 fn eggs_held(w: &World, id: u32) -> Vec<u8> {
     let i = id as usize;
-    w.chars[i].pack.iter().chain(w.vaults[i].iter()).filter_map(|&g| item::item(g).and_then(|it| it.egg_rarity()).map(|r| std::iter::repeat(r).take(item::stack_count(g).max(1) as usize))).flatten().collect()
+    let held = w.chars[i].pack.iter().chain(w.vaults[i].iter()).map(|&g| (g, item::stack_count(g).max(1) as usize));
+    let chest = w.journey(id).chest.into_iter().map(|s| (s.item, s.count as usize));
+    held.chain(chest).filter_map(|(g, n)| item::item(g).and_then(|it| it.egg_rarity()).map(|r| std::iter::repeat(r).take(n))).flatten().collect()
 }
 
 /// Claim premium pass tiers 10, 20 and 30: live gives Legendary, Legendary, Divine; capped,

@@ -30,6 +30,66 @@ Keep adding a dated section here for each round of work, and update the matching
 - Station row buttons sit 12 px in from the row edge (`workshop::ROW_IN`), every station.
 - No wire or save change. Shots: project files previews/ui-playtest-1218c/. Not deployed.
 
+## 2026-12-18 (economy thread): day-zero economy baseline started (ECON-BASE)
+
+Austin 20:56 and 20:58 UTC (word for word in
+[docs/day-zero-economy-directive-2026-12-18.md](docs/day-zero-economy-directive-2026-12-18.md)):
+his first realm + Abyss run listed 12 ordinary pieces at 129.45M of guide value; rebuild the
+whole default economy from day zero. This first commit only adds the telemetry tool:
+
+- `tools/session-report.sh` + `.github/workflows/lotl-session-report.yml` (dispatch with
+  `since`/`until`): read-only, aggregates only, follows the staff accounts in admins.txt through
+  items.log (gear made in their bags, picked up, listed) and prints economy.tsv by mode per
+  10 minutes, currency.tsv mints/burns and staff Market fills as totals. No names, ids or rows
+  (public repo). Shares the ops report's concurrency group.
+
+## 2026-12-18 (gameplay thread): hideout reward chest (MON-007, protocol 142)
+
+Austin 14:34 UTC: rewards from the battle pass, missions, the daily calendar and so on should
+not be thrown into the pack or bank; gold may still go to the bank, items go to a new reward
+chest beside the bank chest (recolour it gold or pick another sprite).
+
+- shared `journey.rs`: `Journey.chest` (24 `ChestSlot { item, count }`), `chest_add`,
+  `chest_room`, `chest_compact`, `REWARD_CHEST_SPOT` (23,13) and `REWARD_CHEST_REACH` 0.9 tiles,
+  `at_reward_chest`; wire encode/decode append the chest; the save gets a fifth `;` part
+  (`item_hex:count` joined by `/`), and saves without it load with an empty chest. `town`:
+  `REFUSE_CHEST_FULL` (13).
+- kernel `journeys.rs`: `give_reward` puts materials and the item (key for your level resolved
+  at claim) into the chest, all or nothing, and pays gold to the bank, experience and points at
+  once; it no longer writes the pack or the vault. `chest_take` makes the items when taken out
+  (materials via `give_stock` + `ledger.minted`, bank-stackables onto pack stacks, one item a free
+  pack slot, eggs counted as `Src::Journey` then). Op `OP_CHEST_TAKE` (7): slot or 255 for all,
+  only within reach of the chest; nothing moved with a full pack = `REFUSE_PACK_FULL`. Claims
+  that don't fit are refused with `REFUSE_CHEST_FULL` and stay open.
+- client `missions.rs`: the chest drawn with the bank chest's art tinted gold, label "Rewards"
+  (gold while something waits), Space prompt, a 6x4 window (icons and counts, hover name, click
+  to take, Take all, refusal note), Claim buttons greyed with why when the chest is full;
+  headless `--station rewards` (opens it) and `rewards:look`.
+- Tests: kernel journey `reward_items_wait_in_the_hideout_chest` (gold to bank, nothing to pack or
+  bank, stacking, reach, take one / all, full pack, full chest for calendar and pass, ledger and
+  pet audits); egg_sources counts eggs waiting in the chest; shared `the_reward_chest_stands_apart`
+  and the save round trip with a chest and an old save. Rendered: headless shots of the chest
+  beside the bank and of the window with an egg and 30 essence.
+- Not done / limits: not yet tried by a human; the take-out click is covered by the kernel test,
+  not a rendered click. Rewards already delivered to packs and banks before this stay where they
+  are. Residents are unaffected (they claim no journeys).
+
+## 2026-12-18 (freeze thread): smoother on low-end hardware, lighter idle tick (PERF-001)
+
+- Austin 2026-12-18 14:35 UTC: nothing should add client/server lag; smooth on all hardware,
+  low-end included. Profiled first; every change keeps output identical (tests below).
+- Client (crates/draw/src/gfx.rs): ground pass resolves the four corner textures once per tile
+  (`Ground::quad`/`mixed_quad`, no `%` per pixel); wall pass 1 steps in 16.16 fixed point like
+  the ground; `floor_i32` replaces libm `floorf`. 1080p on 2 cores p50 22 to 13.4 ms, 1 core
+  32.7 to 16.2 ms. Headless prints `frame time:` percentiles (crates/client/src/main.rs).
+- Server: `Dormancy::parked` (kernel, read-only); `Tracker::build` skips asleep monsters
+  already written off; `lair_alive` worked out only on portals ticks (`frame::portals_due`,
+  shared with net.rs). Idle world (1 core): work p50 5.7 to 2.3 ms, frame phase 4.1 to 0.88 ms.
+- Tests: `quad_matches_mixed`, `floor_i32_matches_floor` (lw-draw), `partial_frames_send_the_same`
+  now compares portals messages too; release gate `tools/ci_tests.py` (see the commit).
+- No protocol, save or config change. Left open: 50-60 ms frames on 2 cores when a new monster's
+  art is first built; ~1.1 GB client RSS. Details: docs/performance-low-end-2026-12-18.md.
+
 ## 2026-12-18 (UI thread, round 2b): family eggs (UX-139)
 
 - Austin: each egg's picture hints at what it hatches (family eggs, his pick). An egg has a

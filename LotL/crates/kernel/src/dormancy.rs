@@ -76,6 +76,13 @@ impl Dormancy {
         }
     }
 
+    /// Monster `i` was asleep (`respawn_at` is `u32::MAX`) when the loop last passed it, and
+    /// nothing has woken it since: it is still asleep (anything that wakes it clears this).
+    #[inline]
+    pub fn parked(&self, i: usize) -> bool {
+        self.parked.get(i >> 6).is_some_and(|w| w >> (i & 63) & 1 != 0)
+    }
+
     /// Monster `i` is asleep and the loop passed it: pass it over until something wakes it.
     #[inline]
     pub fn park(&mut self, i: usize) {

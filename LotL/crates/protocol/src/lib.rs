@@ -58,7 +58,9 @@ pub use trade::*;
 /// `S_PORTALS` carries which halls stand shut.
 /// Protocol 141 (2026-12-18, Austin's net meter note): `S_PORTALS` carries the lair bitmap
 /// only when it changed since that client's last one; clients keep the last bitmap otherwise.
-pub const PROTOCOL: u8 = 141;
+/// Protocol 142 (MON-007): the account journey carries the hideout reward chest (24 slots of
+/// item + count, `journey::ChestSlot`); journey op `OP_CHEST_TAKE` (7) takes a slot or all.
+pub const PROTOCOL: u8 = 142;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

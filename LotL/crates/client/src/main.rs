@@ -720,6 +720,8 @@ fn main() {
     let (mut world_frames, mut relogs) = (0u32, 0u32);
     // Headless: the slowest frame drawn in the world, and how many took over 50 ms.
     let (mut worst_world_ms, mut slow_world) = (0f64, 0u32);
+    // Headless: every world frame's time, for the percentiles printed at the end (PERF-001).
+    let mut world_ms: Vec<f32> = Vec::new();
     // The first 120 frames after first stepping into a dungeon: the slowest, and how many
     // over 50 ms (Phase A: monsters met for the first time).
     let (mut dungeon_frames, mut worst_dungeon_ms, mut slow_dungeon) = (0u32, 0f64, 0u32);
@@ -1064,7 +1066,8 @@ fn main() {
             let at_ascend = prestige::near(g);
             let at_wayfinder = missions::near(g);
             let at_insure = insurance::near(g);
-            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend || at_wayfinder || at_insure;
+            let at_rewards = missions::near_chest(g);
+            let at_station = trade::station(g).is_some() || at_anvil || at_pets || at_ascend || at_wayfinder || at_insure || at_rewards;
             if ev.hit(KEY_SPACE) && at_portal {
                 g.action(link, ACT_ENTER, 0, 0);
             } else if ev.hit(KEY_SPACE) && at_anvil && !menu_open {
@@ -1075,6 +1078,8 @@ fn main() {
                 insure.space();
             } else if ev.hit(KEY_SPACE) && at_wayfinder && !menu_open {
                 journeys.space();
+            } else if ev.hit(KEY_SPACE) && at_rewards && !menu_open {
+                journeys.chest_space();
             } else if ev.hit(KEY_SPACE) && at_pets && !menu_open {
                 g.pets.open = !g.pets.open;
             } else if ev.hit(KEY_SPACE) && at_station && !menu_open {
@@ -1144,11 +1149,18 @@ fn main() {
                         let mv = c.mv;
                         dummy_ctl = c.fire.then_some(c);
                         (mv, None)
+                    } else if want.starts_with("rewards") && g.map.in_hideout(g.pos) {
+                        // "rewards:look" walks up without opening it (to see the chest).
+                        let mv = missions::visit_chest(g, want != "rewards");
+                        if mv.is_none() && !journeys.chest && want == "rewards" {
+                            journeys.chest_space();
+                        }
+                        (mv, None)
                     } else if want == "pets" && g.map.in_hideout(g.pos) {
                         (pets::visit(g), None)
                     } else if matches!(want.split([':', '@']).next().unwrap_or(""), "forge" | "scrap" | "smelt" | "plans" | "tools" | "cook" | "bench" | "enchant" | "alchemy") {
                         if g.map.in_hideout(g.pos) { (workshop::visit(g, want), None) } else { stations.visit(g, "bank") }
-                    } else { stations.visit(g, if want == "pets" || want.starts_with("dummy") { "bank" } else { want }) };
+                    } else { stations.visit(g, if want == "pets" || want.starts_with("rewards") || want.starts_with("dummy") { "bank" } else { want }) };
                     if let (Some(kind), true) = (act, now - last_act > 0.5) {
                         last_act = now;
                         g.action(link, kind, 0, 0);
@@ -1575,6 +1587,9 @@ fn main() {
         busy += spent;
         if session.is_some() && world_frames > 2 {
             worst_world_ms = worst_world_ms.max(spent * 1000.0);
+            if args.headless {
+                world_ms.push((spent * 1000.0) as f32);
+            }
             slow_world += (spent > 0.05) as u32;
         }
         if dungeon_frames < 120 && session.as_ref().is_some_and(|(g, _)| g.in_dungeon()) {
@@ -1635,6 +1650,16 @@ fn main() {
                     println!("zoom sweep: {sweep_frame} zoom changes, slowest rescale {worst_zoom_ms:.2} ms, slowest frame drawn {worst_frame_ms:.2} ms");
                 }
                 println!("drawing: {:.2} ms a frame at {} x {}, {} sprites and {} bullets in the last one; slowest {worst_world_ms:.1} ms, {slow_world} over 50 ms", meter.frame_ms, canvas.w, canvas.h, meter.sprites, meter.bullets);
+                if !world_ms.is_empty() {
+                    let mut v = world_ms.clone();
+                    v.sort_by(|a, b| a.total_cmp(b));
+                    let pct = |p: f64| v[((v.len() - 1) as f64 * p).round() as usize];
+                    let over = |t: f32| v.iter().filter(|&&x| x > t).count();
+                    println!(
+                        "frame time: {} world frames on {} threads, p50 {:.1} ms, p95 {:.1}, p99 {:.1}, max {:.1}; over 16.7 ms {}, over 33 ms {}, over 50 ms {}",
+                        v.len(), std::thread::available_parallelism().map_or(1, |n| n.get()), pct(0.5), pct(0.95), pct(0.99), v[v.len() - 1], over(16.7), over(33.3), over(50.0)
+                    );
+                }
                 if dungeon_frames > 0 {
                     println!("dungeon entry: first {dungeon_frames} frames inside, slowest {worst_dungeon_ms:.1} ms, {slow_dungeon} over 50 ms");
                 }

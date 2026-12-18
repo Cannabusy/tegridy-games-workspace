@@ -1425,6 +1425,20 @@ now day N of a 28-day calendar: logging in on a new UTC day takes the next day's
 materials, tinctures, keys and eggs on days 3/5/7/14/21/28 (`calendar_reward`). It counts days
 logged in, not dates; it starts again each month; days past 28 give pass points only.
 
+**Reward chest** (MON-007, Austin 2026-12-18 14:34 UTC, protocol 142). Everything a mission, the
+three-mission bonus, a pass tier or a calendar day gives except gold waits in the account's reward
+chest in the hideout (`journey::REWARD_CHEST_SPOT` (23,13), right of the bank chest; the bank
+chest's art tinted gold, labelled "Rewards", the label gold while something waits). Gold still
+goes straight to the bank; experience and pass points come at once. The chest holds 24 slots of
+item + count (`Journey.chest`, saved as the journey's fifth part, sent with the journey); same
+items stack. Walk up (within 0.9 tiles, so it never shares reach with the bank chest) and press
+Space: click a slot to take what fits into the pack, or Take all (`OP_CHEST_TAKE`, slot or 255).
+Items are only made when taken out: materials through `give_stock` and the ledger, eggs counted
+as journey eggs then. A reward whose items don't fit is not paid: mission, bonus and pass Claim
+buttons are greyed with "Your reward chest is full" (`journey::chest_room`) and the server
+refuses with `REFUSE_CHEST_FULL`; a calendar day still pays its gold and points and keeps the
+items back.
+
 ## The account's permanent record (phase 7, `shared/src/legacy.rs`)
 
 Austin's three layers: a character's own progression (lost with it), class mastery, and the

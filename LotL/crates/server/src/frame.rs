@@ -116,6 +116,15 @@ pub struct Tracker {
     /// Per monster: the kernel's nap count (`Dormancy::nap`) when its record was last worked
     /// out while dormant. Same nap, same record: a dormant monster cannot change.
     naps: Vec<u32>,
+    /// `World::lair_alive` as of the last tick the portals message went out.
+    lairs: Option<Vec<u8>>,
+}
+
+/// Does the portals message (portals near, realm state, halls, lairs) go out on this tick?
+/// Once a second.
+#[inline]
+pub fn portals_due(tick: u32) -> bool {
+    (tick / 2) % 15 == 0
 }
 
 #[inline]
@@ -265,6 +274,13 @@ impl Tracker {
             // A dormant monster whose record was worked out since it last fell dormant: the
             // same record (nothing about it can change while it sleeps). Out of everyone's
             // reach that is nearly every monster in a big world.
+            // Asleep (a realm not open, a spent slot: most monsters in a big world) and already
+            // written off as gone, or never seen: `note` would do nothing, so the monster itself
+            // is not read (PERF-001: reading each one was most of an idle world's frame build).
+            if !self.everything && world.dorm.parked(i) && (slot.0 == 0 || slot.0 & GONE != 0 && tick.wrapping_sub(slot.1) > 3) {
+                self.naps[i] = u32::MAX;
+                continue;
+            }
             let nap = world.dorm.nap(i);
             if !self.everything && nap.is_some_and(|n| n == self.naps[i]) && slot.0 != 0 && slot.0 & GONE == 0 {
                 let class = match tick.wrapping_sub(slot.1) {
@@ -566,7 +582,13 @@ impl Tracker {
             self.map = Some(Arc::new((world.map_rev, crate::game::realms_msg(world))));
         }
         let map = self.map.clone().unwrap_or_default();
-        TickFrame { tick, side, cells: ent_cells, start, near, far, ents, vol_cells, vol_start, vols, marks, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs: world.lair_alive(), halls: world.hall_bits(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
+        // Which boss lairs stand: a walk over every monster, read only by the portals message,
+        // so it is worked out only on the ticks that message goes out (PERF-001).
+        if self.everything || portals_due(tick) || self.lairs.is_none() {
+            self.lairs = Some(world.lair_alive());
+        }
+        let lairs = self.lairs.clone().unwrap_or_default();
+        TickFrame { tick, side, cells: ent_cells, start, near, far, ents, vol_cells, vol_start, vols, marks, selfs, inv_at, inv_bytes, portals, realm: world.realm_status(), lairs, halls: world.hall_bits(), trades, pets: crate::petframe::build(world), map, live: Default::default() }
     }
 }
 
@@ -879,6 +901,12 @@ mod tests {
                 b.assemble(v, since, &mut homes[k].1, k as u64, &mut ob, &mut vb);
                 assert_eq!(oa, ob, "visitor {k} at step {t}");
                 compared += oa.len();
+                if portals_due(h.world.tick) {
+                    let (mut pa, mut pb) = (Vec::new(), Vec::new());
+                    a.portals_msg(v, true, &mut pa);
+                    b.portals_msg(v, true, &mut pb);
+                    assert_eq!(pa, pb, "portals for visitor {k} at step {t}");
+                }
             }
         }
         assert!(compared > 100_000, "the visitors saw something ({compared} bytes)");

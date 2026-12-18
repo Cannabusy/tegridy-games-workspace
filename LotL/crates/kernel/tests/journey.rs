@@ -221,3 +221,73 @@ fn every_event_boss_opens_its_own_dungeon() {
     w.step();
     assert_eq!(w.portals.iter().filter(|p| p.dungeon == d).count(), before);
 }
+
+/// Austin 2026-12-18: rewards' items wait in the reward chest beside the bank chest in the
+/// hideout; only gold goes straight to the bank. Items are made when taken out.
+#[test]
+fn reward_items_wait_in_the_hideout_chest() {
+    let (mut w, id) = world();
+    let i = id as usize;
+    let (pack, vault, bank) = (w.chars[i].pack, w.vaults[i].clone(), w.chars[i].bank);
+    let mut gold = 0;
+    for d in 0..14u32 {
+        w.set_today(DAY + d);
+        let day = w.login_day(id).expect("a new day");
+        gold += jn::calendar_reward(day).gold;
+    }
+    assert_eq!(w.chars[i].bank, bank + gold, "gold to the bank");
+    assert_eq!((w.chars[i].pack, &w.vaults[i]), (pack, &vault), "nothing into the pack or bank");
+    let chest = w.journey(id).chest;
+    assert!(chest.iter().any(|s| s.count > 0 && item::item(s.item).and_then(|t| t.egg_rarity()).is_some()), "day 14's egg");
+    assert!(chest.iter().any(|s| item::material_of(s.item) == Some(ESSENCE as u8) && s.count == 4), "days 3 and 10 stack");
+    w.audit().expect("chest items are not made yet");
+    w.pet_audit().expect("nor eggs");
+    // Not from anywhere but the chest.
+    act(&mut w, id, jn::OP_CHEST_TAKE, 255, 0);
+    assert_eq!(w.journey(id).chest, chest);
+    let hideout = w.terrain.pockets[w.terrain.hideout_slot()].entrance;
+    w.chars[i].pos = hideout;
+    act(&mut w, id, jn::OP_CHEST_TAKE, 255, 0);
+    assert_eq!(w.journey(id).chest, chest, "the entrance is out of reach");
+    w.chars[i].pos = jn::reward_chest(&w.terrain);
+    // One slot.
+    act(&mut w, id, jn::OP_CHEST_TAKE, 0, 0);
+    let left = w.journey(id).chest.iter().filter(|s| s.count > 0).count();
+    assert_eq!(left, chest.iter().filter(|s| s.count > 0).count() - 1);
+    // A full pack keeps the rest in the chest.
+    let saved = w.chars[i].pack;
+    for g in w.chars[i].pack.iter_mut().filter(|g| **g == 0) {
+        *g = item::weapon(KNIGHT, 1);
+    }
+    act(&mut w, id, jn::OP_CHEST_TAKE, 255, 0);
+    assert_eq!(w.journey(id).chest.iter().filter(|s| s.count > 0).count(), left);
+    assert_eq!(w.trade_refused[i].0, town::REFUSE_PACK_FULL, "told why");
+    w.chars[i].pack = saved;
+    act(&mut w, id, jn::OP_CHEST_TAKE, 255, 0);
+    assert!(w.journey(id).chest.iter().all(|s| s.count == 0), "all taken");
+    assert!(w.chars[i].pack.iter().any(|&g| item::item(g).and_then(|t| t.egg_rarity()).is_some()));
+    assert!(w.chars[i].inv[ESSENCE] >= 4);
+    w.audit().expect("materials made through the ledger");
+    w.pet_audit().expect("the egg counted when taken");
+    // A full chest refuses the item but still pays the gold.
+    let mut j = w.journey(id);
+    for (k, s) in j.chest.iter_mut().enumerate() {
+        *s = jn::ChestSlot { item: item::weapon(PLAYABLE[k / 10], (k % 10) as u8), count: 1 };
+    }
+    j.cal_days = 16;
+    w.restore_journey(id, j);
+    let bank = w.chars[i].bank;
+    w.set_today(DAY + 15);
+    assert_eq!(w.login_day(id), Some(17), "a materials day");
+    assert_eq!(w.chars[i].bank, bank + jn::calendar_reward(17).gold);
+    assert_eq!(w.journey(id).chest, j.chest, "no room: the materials stay back");
+    assert!(!jn::chest_room(&j.chest, &jn::calendar_reward(17)) && jn::chest_room(&j.chest, &jn::calendar_reward(16)));
+    // A pass tier with an item is refused and stays unclaimed; the client greys its button.
+    let mut j = w.journey(id);
+    j.points = jn::PASS_STEP * 30;
+    w.restore_journey(id, j);
+    let tier = (1..=30u8).find(|&t| jn::pass_reward(t as usize, false).item != 0).unwrap();
+    act(&mut w, id, jn::OP_PASS_CLAIM, tier, 0);
+    assert_eq!(w.journey(id).free & (1 << (tier - 1)), 0);
+    assert_eq!(w.trade_refused[i].0, town::REFUSE_CHEST_FULL);
+}
