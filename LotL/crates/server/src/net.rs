@@ -88,6 +88,9 @@ struct Conn {
     barter_rev: u32,
     /// The realms' map revision last sent (`S_REALMS`; none yet: `None`).
     map_rev: Option<u32>,
+    /// A hash of the lair bitmap last sent with `S_PORTALS` (protocol 141: sent only when it
+    /// changes; none yet: `None`).
+    lairs_sent: Option<u64>,
     /// The live tuning revision last sent (`S_LIVE`; none yet: `None`).
     live_rev: Option<u32>,
     /// The trade state revision this client was last sent.
@@ -174,6 +177,7 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 history_rev: 0,
                 barter_rev: 0,
                 map_rev: None,
+                lairs_sent: None,
                 live_rev: None,
                 trade_rev: 0,
                 chat_seen: 0,
@@ -257,7 +261,11 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
                 // Portals near the player, once a second.
                 if let (Some(ch), true) = (c.ch, (frame.tick / 2) % 15 == 0) {
                     scratch.clear();
-                    frame.portals_msg(ch, &mut scratch);
+                    let lairs = c.lairs_sent != Some(frame.lairs_hash());
+                    frame.portals_msg(ch, lairs, &mut scratch);
+                    if lairs {
+                        c.lairs_sent = Some(frame.lairs_hash());
+                    }
                     ws::write_frame(&mut c.out, ws::OP_BINARY, &scratch, None);
                     if let Some(me) = frame.selfs.get(ch as usize) {
                         scratch.clear();

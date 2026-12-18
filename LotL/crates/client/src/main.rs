@@ -708,8 +708,9 @@ fn main() {
     let mut tiles_across = settings.zoom as f32;
     let mut quit = false;
     let (mut sweep_frame, mut worst_zoom_ms, mut worst_frame_ms) = (0u32, 0f64, 0f64);
+    let mut net_hist: std::collections::VecDeque<(f64, u64)> = std::collections::VecDeque::new();
     let mut meter = ui::Meter { fps: 0.0, frame_ms: 0.0, worst_ms: 0.0, kbps: 0.0, sprites: 0, bullets: 0 };
-    let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy, mut bytes_before) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64, 0u64);
+    let (mut frames, mut window_frames, mut window_start, mut window_bytes, mut busy) = (0u64, 0u32, 0.0f64, 0u64, 0.0f64);
     let (mut busiest, mut busiest_px) = (0usize, Vec::new());
     let mut device_saved = 0u32;
     let mut frame_saved = 0u32;
@@ -1593,10 +1594,17 @@ fn main() {
         }
         window_frames += 1;
         if now - window_start >= 0.5 {
-            let before = std::mem::replace(&mut bytes_before, window_bytes);
+            // Bytes over the last two seconds: the server sends some things once a second, so
+            // a half-second window swung between them (Austin 2026-12-18 saw 1 and 20 KB/s).
+            net_hist.push_back((now, window_bytes));
+            while net_hist.len() > 2 && now - net_hist[1].0 >= 2.0 {
+                net_hist.pop_front();
+            }
             meter.fps = window_frames as f32 / (now - window_start) as f32;
             meter.frame_ms = (busy / window_frames as f64 * 1000.0) as f32;
-            meter.kbps = (window_bytes.saturating_sub(before)) as f32 / 1024.0 / (now - window_start) as f32;
+            if let (Some(&(t0, b0)), Some(&(t1, b1))) = (net_hist.front(), net_hist.back()) {
+                meter.kbps = if t1 > t0 { b1.saturating_sub(b0) as f32 / 1024.0 / (t1 - t0) as f32 } else { 0.0 };
+            }
             (window_frames, window_start, busy) = (0, now, 0.0);
             if frames % 4 == 0 {
                 meter.worst_ms = 0.0;

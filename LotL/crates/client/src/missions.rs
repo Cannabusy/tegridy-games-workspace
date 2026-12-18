@@ -331,14 +331,13 @@ impl Windows {
         inside(ev, x, y, w, h)
     }
 
-    fn missions_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, top, w, _h): (i32, i32, i32, i32), out: &mut Vec<(u8, u8, u8)>) {
+    fn missions_tab(&mut self, c: &mut Canvas, art: &Art, g: &Game, ev: &Events, (x, top, w, h): (i32, i32, i32, i32), out: &mut Vec<(u8, u8, u8)>) {
         use crate::ui::{ACTION_H, ACTION_W};
         let (small, body) = (&art.small, &art.body);
         let j = &g.journal.state;
         // Claiming, turning in and swapping happen at the Wayfinder (the server checks).
         let here = near(g);
         let bx = x + w - 26 - ACTION_W;
-        let mut ly = top;
         let mut tip = None;
         // A reward as icon cells (REV-011), with the pass points after them.
         let mut rewards = |c: &mut Canvas, r: &jn::Reward, rx: i32, ry: i32, dim: bool| {
@@ -352,10 +351,16 @@ impl Windows {
                 c.text(small, rx + cells.len().min(8) as i32 * 29 + 6, ry + 5, &t, MUTE);
             }
         };
+        // The bonus row sits at the bottom and the missions share the room above it (Austin
+        // 2026-12-18: lists stopped halfway down their windows).
+        let bonus_y = (top + h - 14 - 48).max(top + j.missions.len() as i32 * 88);
+        let pitch = ((bonus_y - 8 - top) / j.missions.len().max(1) as i32).clamp(88, 140);
         for (k, m) in j.missions.iter().enumerate() {
-            let rh = 80;
+            let rh = pitch - 8;
+            let ly = top + k as i32 * pitch;
             c.fill(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, rh, PANEL_2);
             c.outline(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, rh, if m.ready() { crate::ui::ACCENT } else { LINE });
+            let ly = ly + (rh - 80) / 2;
             let done_color = if m.claimed { MUTE } else { FROST };
             c.text(body, x + 26, ly + 6, &clip_text(body, &mission_text(m, &g.content), bx - x - 40), done_color);
             let prog = format!("{} / {}", m.have.min(m.need), m.need);
@@ -378,8 +383,8 @@ impl Windows {
                     out.push((jn::OP_REROLL, k as u8, 0));
                 }
             }
-            ly += rh + 8;
         }
+        let ly = bonus_y;
         // The bonus for all three.
         let ready = j.bonus_ready();
         c.fill(x + crate::ui::PAD, ly, w - 2 * crate::ui::PAD, 48, PANEL_2);

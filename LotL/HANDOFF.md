@@ -18,6 +18,23 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (UI thread, round 2): Austin's second playtest notes (UX-133..138, protocol 141)
+
+- Rotation shake (UX-133): the outline smoothing shipped in UX-132 tested only three points down
+  each column; short runs through a turned pillar's corners were missed and notches flickered
+  every frame. Now an exact tile-grid walk. Pillar shape steady in 0.2 degree steps.
+- Eggs keep one picture per rarity in the incubator too (UX-134, draw only); pets in the pets
+  grid are still unless hovered or chosen (UX-135).
+- Station tabs (Plans, Smelt, Scrap, Tools, Brew, Cook) and Rewards Missions fill their windows
+  (UX-136, `workshop::row_pitch`; Plans rows a page follow the room).
+- Stats tab showed fixed "Permadeath" text (UX-137). A real conversion was tested end to end
+  locally: save `soft=2`, Stats and character select both Softcore.
+- Net meter (UX-138): a 2 KB+ lair bitmap went to every client every second; protocol 141
+  sends it only when it changes (idle lobby about 4 to 1.2 KB/s); the meter averages 2 s.
+- Tests: lw-protocol/lw-draw pass; lw-client 45 pass (the music mixer timing test failed once
+  under CPU load from parallel renders, passes alone); lw-server 53 pass.
+- Shots: project files `previews/ui-playtest-1218b/`. Not deployed (UI OK needed).
+
 ## 2026-12-18 (dungeon thread): bigger boss halls, gated until objectives are done (DUNG-015, protocol 140)
 
 - Austin's 2026-12-18 playtest list, dungeon item only: boss rooms too small to dodge (the
