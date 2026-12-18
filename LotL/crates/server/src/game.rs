@@ -398,7 +398,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if std::fs::read_to_string(&stamp_path).ok().as_deref().map(str::trim) != Some(stamp.as_str()) {
             let n = h.world.reset_guides_to_baseline();
             println!("  baseline prices: {n} saved guides start again from the table {stamp}");
-            if let Err(e) = std::fs::write(&stamp_path, &stamp) {
+            if let Err(e) = std::fs::create_dir_all(&cfg.data).and_then(|_| std::fs::write(&stamp_path, &stamp)) {
                 eprintln!("  baseline prices: cannot write {stamp_path:?}: {e}");
             }
         }
