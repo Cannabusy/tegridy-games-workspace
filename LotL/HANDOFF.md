@@ -18,6 +18,34 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (gameplay thread): finite gathering nodes (GATH-011, protocol 143)
+
+Austin 21:01 UTC: use the progress bar to show how much a node has before it is depleted; as it
+progresses, miners get an ore per successful harvest; walking away freezes the progress, which
+persists for whoever returns, so no node is infinite.
+
+- shared `gather.rs`: `capacity` (ORE_YIELD 5-25 / FISH_YIELD 1-3 rolled from `node_hash(realm
+  seed, tile)`, times the `--gather-candidate` percent, at least 1), `piece_ticks` (the old whole
+  working's time over the average node, at least `PIECE_MIN_SECS`), `View.left/cap`.
+  `RESPAWN_SECS` and per-player spent nodes are gone.
+- kernel `gather.rs`: `World::nodes_taken` (realm seed, x, y) -> pieces taken, shared by all;
+  a working goes piece by piece (mode and Prospector yield rolled per piece, one piece off the
+  node each) until the node is empty (`DONE`), the player walks off (`MOVED_AWAY`, node keeps
+  what is left), the pack is full or someone else empties it (`SPENT`). Rebuilt realms' entries
+  are dropped each minute. `nodes_text` / `restore_nodes` for the save.
+- server: `nodes.tsv` in the world's data folder, loaded at start, saved every 20 s when
+  `nodes_rev` moved (bounded by the standing realms' nodes).
+- client: bar over the node fills as it is mined with "N left"; "Depleted" and faded when empty;
+  floats "+1 Copper Ore" per piece. Headless `--station vein` / `vein:walk`.
+- Tests updated for the new rules (gathering, fishing, econ_progression's candidate test and
+  `route` model, eq_common, equipment_utility speed check). Rendered: headless shots of a vein
+  being mined ("22 left") and a depleted vein.
+- Supply (measure_gathering, one miner, live candidate): ore an hour unchanged (copper 481/h
+  advanced, riftstone 253/h); a realm now holds a bounded amount for its life, about 1,600
+  copper, 1,580 iron, 2,180 silver, 2,540 gold, 2,600 cobalt, 1,860 crimsonite, 790 riftstone,
+  1,470 coal and 1,600 fish (veins per realm x average capacity). Sent to the economy thread.
+- Limits: others see a node emptied by someone else as whole until they press F on it.
+
 ## 2026-12-18 (UI thread, round 3): auras, key icons, station spacing (UX-140..142)
 
 - Austin: a huge circle followed a player bot and hid shots and enemies. Auras riding on a

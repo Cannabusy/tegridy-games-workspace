@@ -57,8 +57,9 @@ fn prospector_three_and_four_pieces_on_a_test_set() {
     let (base, two, three, four) = (runs[0], runs[2], runs[3], runs[4]);
     assert_eq!(runs[1], base, "one piece gives nothing");
     assert!((1.10..=1.20).contains(&(two.0 / base.0)));
-    // Speed: 90 ticks become 90 / 1.15 = 78.3 on average, the fraction rolled for.
-    assert!((two.2 - 90.0).abs() < 1.5 && (three.2 - 78.3).abs() < 1.0, "{} {}", two.2, three.2);
+    // Speed: a whole node (a piece at a time, GATH-011) takes 1 / 1.15 as long on average,
+    // the fraction of each piece's ticks rolled for.
+    assert!((three.2 / two.2 - 1.0 / 1.15).abs() < 0.02, "{} {}", two.2, three.2);
     assert!((three.0 / two.0 - 1.0).abs() < 0.06, "speed adds no yield");
     // Four pieces: 15% + 25% = 40% more.
     assert!((1.33..=1.47).contains(&(four.0 / base.0)), "{:.3}", four.0 / base.0);

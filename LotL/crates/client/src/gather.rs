@@ -1,6 +1,7 @@
-//! Ore veins and fishing spots (`lw_shared::gather`): where they show, the F key, the three
-//! seconds of work and what came of it. Which nodes are spent is remembered here from what the
-//! server said; a node it says is spent after a reconnect is marked again then.
+//! Ore veins and fishing spots (`lw_shared::gather`): where they show, the F key, the work
+//! piece by piece and what came of it. What each node has left (GATH-011: nodes are finite and
+//! shared) is remembered here from what the server said, by realm seed and tile, so a vein you
+//! half-mined shows its bar when you come back and an emptied one shows faded.
 
 use crate::assets::Art;
 use crate::game::Game;
@@ -14,27 +15,38 @@ use std::collections::HashMap;
 pub struct Gathering {
     pub view: ga::View,
     got: f64,
-    /// Nodes spent for you, and when each is back.
-    spent: HashMap<(i32, i32), f64>,
+    /// What nodes had left when last heard of, and held in all, by (realm seed, x, y).
+    left: HashMap<(u64, i32, i32), (u16, u16)>,
+}
+
+/// The realm seed of a node's tile (0 outside the realms).
+fn seed_of(g: &Game, x: i32, y: i32) -> u64 {
+    g.map.realm_of_tile(x, y).map_or(0, |k| g.map.realm_seeds[k])
 }
 
 impl Gathering {
     /// `S_GATHER`. Returns a line to float over the player, and its colour.
-    pub fn on_message(&mut self, b: &[u8], now: f64) -> Option<(String, u32)> {
+    pub fn on_message(&mut self, b: &[u8], now: f64, map: &lw_shared::terrain::Terrain) -> Option<(String, u32)> {
         let v = ga::View::decode(b.get(1..).unwrap_or(&[]))?;
+        let before = self.view;
         (self.view, self.got) = (v, now);
         let node = Node { kind: v.kind, x: v.x, y: v.y };
+        if v.kind != ga::OBJECTIVE && v.cap > 0 {
+            let seed = map.realm_of_tile(v.x, v.y).map_or(0, |k| map.realm_seeds[k]);
+            self.left.insert((seed, v.x, v.y), (v.left, v.cap));
+        }
+        // A piece came in: the same working with more had.
+        let more = (before.x, before.y) == (v.x, v.y) && before.state == ga::WORKING && v.count > before.count;
+        let piece = || {
+            let name = item::item(item::gear_of(v.item)).map_or(String::new(), |it| it.name());
+            let n = v.count - if more { before.count } else { 0 };
+            Some((format!("+{n} {name}"), 0x9DFF7A))
+        };
         match v.state {
             ga::DONE if v.kind == ga::OBJECTIVE => Some(("Done".to_string(), 0x9DFF7A)),
-            ga::DONE => {
-                self.spent.insert((v.x, v.y), now + v.secs as f64);
-                let name = item::item(item::gear_of(v.item)).map_or(String::new(), |it| it.name());
-                Some((format!("+{} {name}", v.count), 0x9DFF7A))
-            }
-            ga::SPENT => {
-                self.spent.insert((v.x, v.y), now + v.secs as f64);
-                Some((format!("Back in {}:{:02}", v.secs / 60, v.secs % 60), 0xC8C8C8))
-            }
+            ga::WORKING if more => piece(),
+            ga::DONE if v.count > 0 => piece(),
+            ga::SPENT => Some(("Depleted".to_string(), 0xC8C8C8)),
             ga::NEED_TOOL => {
                 let (tool, tier) = node.tool();
                 let name = if tool == item::ROD { "a fishing rod".to_string() } else if v.kind == ga::COAL_SEAM { "a pickaxe".to_string() } else { item::PICKAXE_NAMES[tier as usize % item::METALS].to_string() };
@@ -45,14 +57,22 @@ impl Gathering {
         }
     }
 
-    pub fn is_spent(&self, x: i32, y: i32, now: f64) -> bool {
-        self.spent.get(&(x, y)).is_some_and(|&back| back > now)
+    /// What a node had left when last heard of, and held in all.
+    fn known(&self, g: &Game, x: i32, y: i32) -> Option<(u16, u16)> {
+        self.left.get(&(seed_of(g, x, y), x, y)).copied()
     }
 
-    /// How far through the work you are (0..1), if you are working the node at (x, y).
-    fn progress(&self, x: i32, y: i32, now: f64) -> Option<f32> {
+    /// How far the node at (x, y) has been mined (0..1), counting the piece you are working
+    /// now, if you know anything about it.
+    fn mined(&self, g: &Game, x: i32, y: i32, now: f64) -> Option<f32> {
+        let (left, cap) = self.known(g, x, y)?;
         let v = &self.view;
-        (v.state == ga::WORKING && (v.x, v.y) == (x, y)).then(|| ((now - self.got) / v.secs.max(1) as f64).clamp(0.0, 1.0) as f32)
+        let piece = if v.state == ga::WORKING && (v.x, v.y) == (x, y) { ((now - self.got) / v.secs.max(1) as f64).clamp(0.0, 1.0) as f32 } else { 0.0 };
+        Some(((cap - left) as f32 + piece) / cap.max(1) as f32)
+    }
+
+    pub fn is_spent(&self, g: &Game, x: i32, y: i32) -> bool {
+        self.known(g, x, y).is_some_and(|(left, _)| left == 0)
     }
 }
 
@@ -97,7 +117,7 @@ pub fn icon_key(kind: u8) -> String {
 /// A node standing on its tile; (sx, sy) is the tile's middle on screen.
 pub fn draw(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, node: Node, sx: i32, sy: i32) {
     let t = v.tile;
-    let spent = g.gathering.is_spent(node.x, node.y, now);
+    let spent = g.gathering.is_spent(g, node.x, node.y);
     let look = if spent { Look { alpha: 90, ..Look::PLAIN } } else { Look::PLAIN };
     let top = sy - (0.95 * t) as i32;
     // Veins and the coal seam: a boulder with the ore in it (`tools/make_veins.py`); the
@@ -108,14 +128,26 @@ pub fn draw(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, node: Node,
         Some(s) => c.blit_scaled(s, sx, sy - (0.4 * t) as i32, t / 28.0, &look),
         None => c.disc(sx as f32, sy as f32 - 0.3 * t, 0.3 * t, if node.kind == ga::FISHING_SPOT { 0x6FB6E8 } else { 0x9A8F80 }, if spent { 90 } else { 255 }),
     }
+    let here = near(g) == Some(node);
     if spent {
+        if here {
+            art.tag(c, sx, top - art.tag.line, "Depleted", 0xC8C8C8);
+        }
         return;
     }
-    if let Some(p) = g.gathering.progress(node.x, node.y, now) {
-        let (w, h) = ((0.9 * t) as i32, (0.12 * t).max(4.0) as i32);
-        c.fill(sx - w / 2 - 1, top - h - 1, w + 2, h + 2, 0x101010);
-        c.fill(sx - w / 2, top - h, (w as f32 * p) as i32, h, 0xFFD36A);
-    } else if near(g) == Some(node) {
-        art.tag(c, sx, top - art.tag.line, &node.name(), 0xFFFFFF);
+    // GATH-011: the bar fills as the node is mined, a piece each step, and stays where it is
+    // when everyone walks away; the count says what is left.
+    let working = g.gathering.view.state == ga::WORKING && (g.gathering.view.x, g.gathering.view.y) == (node.x, node.y);
+    match g.gathering.mined(g, node.x, node.y, now).filter(|_| working || here) {
+        Some(p) => {
+            let (w, h) = ((0.9 * t) as i32, (0.12 * t).max(4.0) as i32);
+            c.fill(sx - w / 2 - 1, top - h - 1, w + 2, h + 2, 0x101010);
+            c.fill(sx - w / 2, top - h, (w as f32 * p) as i32, h, 0xFFD36A);
+            if let Some((left, _)) = g.gathering.known(g, node.x, node.y) {
+                art.tag(c, sx, top - h - 2 - art.tag.line, &format!("{} left", left), 0xFFFFFF);
+            }
+        }
+        None if here => art.tag(c, sx, top - art.tag.line, &node.name(), 0xFFFFFF),
+        None => {}
     }
 }

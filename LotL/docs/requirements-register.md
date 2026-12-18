@@ -37,7 +37,7 @@ reconciliation 2026-12-17 (ED-06): against REV-001..068 and the release runs at 
 
 ## Summary
 
-Counts at this commit (265 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (266 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
@@ -45,12 +45,12 @@ Recount with the script in note 2 of DOC when rows change.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | P0 | 68 | 2 | 0 | 0 | 1 | 0 | 71 |
 | P1 | 62 | 8 | 3 | 1 | 0 | 0 | 74 |
-| P2 | 26 | 12 | 11 | 1 | 0 | 0 | 50 |
+| P2 | 27 | 12 | 11 | 1 | 0 | 0 | 51 |
 | P3 | 24 | 14 | 10 | 2 | 4 | 1 | 55 |
 | P4 | 5 | 5 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **185** | **41** | **28** | **4** | **6** | **1** | **265** |
+| **All** | **186** | **41** | **28** | **4** | **6** | **1** | **266** |
 
-Recounted 2026-12-18 after MON-007 (reward chest, P2 Done), with the script in note 2 (two P1 Partial rows had been added on main since the last count). Before that, recounted 2026-12-18 after Austin's 11:46 UTC playtest list (CLASS-008 Partial; BUG-009, GATH-010, PET-008, CRAFT-010 Done; CRAFT-011 Open, planned). Before that, recounted 2026-12-17 21:20 UTC after Austin's dungeon notes (DUNG-011..014 added: three Deferred P3; DUNG-013 P2, Partial after the scatter thinning). Before that, recounted after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
+Recounted 2026-12-18 after GATH-011 (finite gathering nodes, P2 Done). Before that, recounted 2026-12-18 after MON-007 (reward chest, P2 Done), with the script in note 2 (two P1 Partial rows had been added on main since the last count). Before that, recounted 2026-12-18 after Austin's 11:46 UTC playtest list (CLASS-008 Partial; BUG-009, GATH-010, PET-008, CRAFT-010 Done; CRAFT-011 Open, planned). Before that, recounted 2026-12-17 21:20 UTC after Austin's dungeon notes (DUNG-011..014 added: three Deferred P3; DUNG-013 P2, Partial after the scatter thinning). Before that, recounted after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
 register itself, kept Partial: rows are reconciled against REV verdicts and release runs, not yet
 re-read against every source) and CLIENT-007 (Deferred by Austin to the UI polish pass). Open or
 partial P1 work: LOOT-002, LOOT-006, LOOT-007, LOOT-011, LOOT-013, LOOT-016, CRAFT-001, UPG-003,
@@ -307,6 +307,7 @@ Notes:
 | GATH-008 | Resources stack to 999 | LMEM 2026-12-12 | P1 | Done | item.rs | - | - | - | LMEM; A §4 premise | - | - | active |
 | GATH-009 | Kill-dropped Iron Ore must not undercut the mining band (live 208-390 an hour endgame vs iron 425-475) | Austin 2026-12-16 07:04 UTC; REV-004 | P1 | Done | loot in kernel world.rs, `--kill-ore-candidate`, `progression::KILL_ORE_PCT` | S62 | Kill ore well under the band | `kill_ore_candidate_cuts_kill_ore`; `measure_recipes_and_scrap` | Live on the private VPS (--kill-ore-candidate in deploy/server.args; release run 49757691317 (eb7cf3e, REV-007/REV-012)). Candidate: 42-78 an hour endgame, 11-21 fresh (docs/crafting-hours-s62-2026-12-16.md) | - | GATH-002 | live |
 | GATH-010 | Remove ore from drop tables now that ore veins exist | Austin 2026-12-18 11:46 UTC (playtest list) | P1 | Done | shared loot.rs `RINGS` ore column 0 (old values in its doc comment); kernel world.rs `roll_loot`, config.rs `boss_materials` read it | this batch | No Iron Ore from any kill, boss stack or boss jackpot, with or without `--kill-ore-candidate` (now moot); mining is the only source | Test econ_progression `kills_drop_no_ore` (240 s matured 48-seat world, live and candidate configs: 0 ore, essence still drops); loot.rs pinned table | Supersedes GATH-009's 20% rule. Residents do not mine, so they no longer get or list Iron Ore and save none for weapon upgrades; Market ore now comes only from human miners. Follow-up: resident mining (RES) if Austin wants bot ore supply | GATH-009, RES | active |
+| GATH-011 | Finite gathering nodes: each ore vein and fishing spot holds a fixed amount shared by everyone; a bar shows how far it has been mined; one piece per successful harvest; walking away freezes it and it keeps what is left, never refilling | Austin 2026-12-18 21:01 UTC | P2 | Done | shared gather.rs (`capacity`, `node_hash`, `piece_ticks`, View left/cap), kernel gather.rs (`nodes_taken`, piece-by-piece working, `nodes_text`/`restore_nodes`), server game.rs (`nodes.tsv` saved every 20 s when changed), client gather.rs (bar, "N left", "Depleted"; headless `--station vein`, `vein:walk`) | this batch (protocol 143) | A vein holds 5-25 x the candidate percent (live 1-5), a spot 1-3; pieces come at the old working's rate; nothing refills for the life of the realm; saved over restarts | Tests gathering (empties a piece at a time, frozen on walking off, shared, save round trip, rebuilt realm forgotten), fishing, econ_progression candidate, equipment_utility, shared `nodes_hold_a_fixed_amount`; headless shots of a vein being mined ("22 left") and a depleted one | Others see a node emptied by someone else as whole until they try it (no broadcast of node state). Per-realm ore supply now bounded (numbers sent to the economy thread). Not yet played by a human | Economy thread for yield numbers | GATH-001 | active |
 
 Notes:
 1. Rough bound only: 15 ore per 3 s action is 18,000 an hour if a vein never ran dry; real

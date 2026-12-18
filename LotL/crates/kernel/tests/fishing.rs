@@ -89,15 +89,17 @@ fn the_rod_picks_the_fish_and_the_count_is_its_own_roll() {
     }
 }
 
-/// Through the world itself: a fishing spot worked 60 times gives 1, 2 and 3 fish, and more
-/// than one kind of fish on a tier 3 rod.
+/// Through the world itself: 60 fishing spots each give 1, 2 or 3 fish in all (a spot holds a
+/// fixed amount, GATH-011), all three counts turn up, and more than one kind of fish on a tier 3
+/// rod.
 #[test]
 fn working_a_fishing_spot_gives_one_to_three_of_several_fish() {
     let (mut w, id) = angler();
-    let spot = spots(&w)[0];
+    let all = spots(&w);
+    assert!(all.len() >= 60, "{} spots", all.len());
     let mut seen_counts = [false; 4];
     let mut kinds = std::collections::BTreeSet::new();
-    for _ in 0..60 {
+    for &spot in all.iter().take(60) {
         let (g, n, _) = work(&mut w, id, spot, item::tool(item::ROD, 3));
         seen_counts[n as usize] = true;
         kinds.insert(g);
@@ -134,7 +136,7 @@ fn spots(w: &World) -> Vec<Node> {
 
 /// One working of `node` with `tool` in an otherwise empty pack: (what, how many, ticks).
 fn work(w: &mut World, id: u32, node: Node, tool: item::Gear) -> (item::Id, u32, u32) {
-    w.spent_nodes.clear();
+    w.nodes_taken.clear();
     let p = node.pos();
     let at = V2::new(p.x + ONE, p.y);
     let c = &mut w.chars[id as usize];
