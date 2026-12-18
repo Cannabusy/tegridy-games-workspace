@@ -112,7 +112,8 @@ fn every_untiered_row_has_a_home_chance() {
 fn candidate_rows_roll_only_with_the_flag() {
     let content = Arc::new(Content::shipped());
     let kind = (0..content.dungeons.len() as u8).find(|&d| content.dungeon(d).id == "renegade-keep").unwrap();
-    let keys: Vec<item::DefId> = content.dungeon(kind).loot.iter().map(|l| l.def).collect();
+    // The candidate's Untiered home rows (the boss's stat elixirs, ECON-BASE-15, roll either way).
+    let keys: Vec<item::DefId> = content.dungeon(kind).loot.iter().filter(|l| l.homes_per_1000.is_some()).map(|l| l.def).collect();
     assert_eq!(keys.len(), 3);
     let run = |on: bool| {
         let mut got = 0;

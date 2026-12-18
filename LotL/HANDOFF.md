@@ -18,6 +18,16 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-18 (economy thread): release gate fixes for the stat-elixir rows (ECON-BASE-15)
+
+- The 8b67c08 release gate failed 3 tests on the new elixir rows; nothing went live.
+  stream_b_candidates `candidate_rows_roll_only_with_the_flag` now counts only the Untiered
+  home rows (elixirs roll either way); encounters `slice_dungeons_drop_their_own_tables` accepts
+  stat elixirs as a row kind (check kept); `report::check` does not count the boss's stat
+  elixirs as "its own loot table" (equipment or plans), so docs/content-status.md is unchanged
+  and the Wolf Den is still honestly listed as lacking one. encounters (33) and
+  stream_b_candidates (8) pass.
+
 ## 2026-12-18 (economy thread): exceptional equipment revalued under 1.2B (ECON-BASE-16)
 
 - Austin 23:29 UTC (word for word in docs/exceptional-valuation-2026-12-18.md): nothing over
