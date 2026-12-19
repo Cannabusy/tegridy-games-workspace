@@ -1189,7 +1189,10 @@ impl Front {
             self.error.clear();
             return;
         }
-        let top = 110;
+        // Centred in the room under the header like the character grid (PRR-005 UIA-12: on
+        // tall 1x screens it hung from the top with half the screen empty under it). The block
+        // is the 400-row grid, the mode toggle and line, the button and its note: 546 rows.
+        let top = 110 + ((h - 30 - 110 - 546) / 2).max(0);
         ui::class_cards(c, art, ev, &mut self.new_class, top, now);
         // One character of each class per world: they all go by the account's name.
         let owned = self.chars.iter().any(|ch| ch.class == self.new_class);
