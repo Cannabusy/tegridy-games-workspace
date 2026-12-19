@@ -70,7 +70,10 @@ pub use trade::*;
 /// (it dropped `OP_CHEST_TAKE`); the bank holds up to 420 slots (`town::VAULT_MAX`), so
 /// `S_TRADE` sends its bank counts as u16 and bank requests carry slot high bytes in
 /// `TradeReq.price` (`TradeReq::bank`, `bank_a`, `bank_b`).
-pub const PROTOCOL: u8 = 145;
+/// Protocol 146 (D-BASE-3 tiered option 3, candidate `--forge-low-steps`, off): the second
+/// crafting byte's bit 1; a tiered piece's steps to Uncommon and Rare take
+/// `progression::FORGE_LOW_STEP_PCT` of their ingots and essence under the flag.
+pub const PROTOCOL: u8 = 146;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

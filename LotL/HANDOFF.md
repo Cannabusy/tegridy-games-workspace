@@ -32,6 +32,19 @@ Keep adding a dated section here for each round of work, and update the matching
 - Headless checks against a local server: `--station rewards:take` empties the chest into the pack; the bank window reads 6 / 420. Not yet tried by a human.
 
 
+## 2026-12-19 (economy thread): cheaper tiered Common-to-Rare forge steps (ECON-BASE-18)
+
+- Austin's card 08:41 UTC: "Cut Common to Rare materials only". `--forge-low-steps` (off,
+  protocol 146): tiered steps to Uncommon and Rare take `FORGE_LOW_STEP_PCT` of their ingots and
+  essence (`EconConfig::forge_amounts`, used by the forge, recipes and scrap); the client learns
+  it from bit 1 of the second crafting byte. Uncommon-to-Rare now ~0.9-1.07x what it adds from
+  T3 up (was 5-13x).
+- Found while checking chains: with the live scrap candidate, scrapping tiered Common-Rare paid
+  1-11x the day-zero guide. Under the flag the workbench share of scrap scales the same way; 0
+  paying loops with both flags (docs/forge-categories-2026-12-19.md).
+- Tests: kernel ut_forge_categories (6, two new), stream_b_candidates; day_zero_chains with both
+  flags. Waiting on the reviewer.
+
 ## 2026-12-19 (economy thread): Untiered forging by acquisition category (ECON-BASE-17, D-BASE-3)
 
 - Austin answered D-BASE-3 at 00:16 UTC (word for word in docs/forge-categories-2026-12-19.md).

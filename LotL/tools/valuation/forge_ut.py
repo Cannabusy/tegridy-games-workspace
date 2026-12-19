@@ -118,21 +118,21 @@ def main():
         fh = [r["cand_forge_vs_drop"] for r in g]
         md.append(f"| {NAMES[c]} | | | **Rare to Divine** | {st.median(now):.2f} ({max(now):.2f}) | {st.median(cd):.2f} ({max(cd):.2f}); forge path {st.median(fh):.0f}x faster than the drop | {sum(x > 1.5 for x in now)} / {sum(x > 1.5 for x in cd)} |")
     # Tiered: the same steps (tiered rows are the same in both runs).
-    md += ["\n# Tiered forge steps (unchanged by the candidate)\n",
-           "| Tier | Step | Catalysts | Materials | Premium median | Catalyst price that breaks even |", "|---|---|---|---|---|---|"]
+    md += ["\n# Tiered forge steps (now / candidate; `--forge-low-steps` changes only Common to Rare)\n",
+           "| Tier | Step | Catalysts | Materials now | Premium now | Materials cand | Premium cand | Catalyst price that breaks even |", "|---|---|---|---|---|---|---|---|"]
     by = collections.defaultdict(list)
     for (k, to), (tier, mat, c) in live.items():
         if tier != "UT":
-            by[(int(tier[1:]), to)].append((k, mat, c))
+            by[(int(tier[1:]), to)].append((k, mat, c, cand[(k, to)][1]))
     for (t, to) in sorted(by):
-        if t < 4:
-            continue
         v = by[(t, to)]
-        pm = st.median(premium(price, k, to, m, c, P) for k, m, c in v)
-        mat = st.median(m for _, m, _ in v)
+        pm = st.median(premium(price, k, to, m, c, P) for k, m, c, _ in v)
+        pc = st.median(premium(price, k, to, m2, c, P) for k, _, c, m2 in v)
+        mat = st.median(x[1] for x in v)
+        mat2 = st.median(x[3] for x in v)
         c = v[0][2]
-        be = st.median((price[(k, to)] - price[(k, to - 1)] - m) / c for k, m, c in v) if c else None
-        md.append(f"| T{t} | {R[to-1]} to {R[to]} | {c} | {mat/1e6:.2f}M | {pm:.2f} | {'' if be is None else ('none (materials alone exceed it)' if be <= 0 else f'{be/1e6:.2f}M')} |")
+        be = st.median((price[(k, to)] - price[(k, to - 1)] - m) / c for k, m, c, _ in v) if c else None
+        md.append(f"| T{t} | {R[to-1]} to {R[to]} | {c} | {mat/1e6:.3f}M | {pm:.2f} | {mat2/1e6:.3f}M | {pc:.2f} | {'' if be is None else ('none (materials alone exceed it)' if be <= 0 else f'{be/1e6:.2f}M')} |")
     open(os.path.join(a.out, "forge_ut.md"), "w").write("\n".join(md) + "\n")
     print("\n".join(md))
 

@@ -117,3 +117,58 @@ fn scrap_follows_the_category_materials() {
     assert!(bars(b_on) < bars(b_off), "{b_on:?} vs {b_off:?}");
     let _ = ut(&c, "greatsword-riftreaver");
 }
+
+/// D-BASE-3 tiered option 3 (`--forge-low-steps`, off; Austin's card 2026-12-19 08:41 UTC):
+/// tiered steps to Uncommon and Rare take `FORGE_LOW_STEP_PCT` of their materials; Legendary
+/// and Divine steps, catalysts and Untiered pieces are unchanged.
+#[test]
+fn low_steps_cut_only_tiered_common_to_rare() {
+    let a = |v: &[&str]| EconConfig::from_args(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    assert!(EconConfig::FLAGS.contains(&"--forge-low-steps") && !EconConfig::LIVE.forge_low_steps);
+    let base = f1();
+    let on = EconConfig { forge_low_steps: true, ..base };
+    assert!(a(&["--forge-low-steps"]).forge_low_steps);
+    assert!(EconConfig::from_craft_bytes(on.craft_bits(), Some(on.craft_bits2())).forge_low_steps);
+    assert!(!EconConfig::from_craft_bytes(on.craft_bits(), None).forge_low_steps);
+    for t in 0..=10u8 {
+        let g = item::weapon(0, t);
+        for r in 0..4u8 {
+            let (lo, hi) = (on.forge_cost(at(&on, g, r), 3).unwrap(), base.forge_cost(at(&base, g, r), 3).unwrap());
+            let p = FORGE_LOW_STEP_PCT[t as usize];
+            if r < 2 {
+                let (b, e) = (upgrade_bars(t, r + 1), upgrade_essence(t, r + 1));
+                assert_eq!(lo.2, Some((upgrade_metal(t), ((b * p + 50) / 100).max(1))), "T{t} to {}", r + 1);
+                assert_eq!(lo.1[2], ((e * p + 50) / 100).max(ESSENCE_MIN));
+                assert!(lo.2.unwrap().1 <= hi.2.unwrap().1);
+            } else {
+                assert_eq!(lo, hi, "T{t} to {}: Legendary and Divine unchanged", r + 1);
+            }
+            assert_eq!(on.forge_catalysts(at(&on, g, r)), base.forge_catalysts(at(&base, g, r)));
+        }
+    }
+    let c = Content::shipped();
+    let ut = item::def_gear(c.items.by_key("greatsword-riftreaver").unwrap().def);
+    for r in 0..4u8 {
+        assert_eq!(on.forge_cost(at(&on, ut, r), 3), base.forge_cost(at(&base, ut, r), 3), "Untiered unchanged");
+    }
+}
+
+/// With `--forge-low-steps`, scrapping a tiered Common-Rare piece gives back the workbench share
+/// at the low steps' percent too (the scrap candidate gave 1-11x the day-zero guide).
+#[test]
+fn low_steps_scrap_follows_the_cheaper_path() {
+    let c = Content::shipped();
+    let base = EconConfig { scrap: true, ..f1() };
+    let on = EconConfig { forge_low_steps: true, ..base };
+    for t in [0u8, 4, 6, 10] {
+        for r in 0..5u8 {
+            let g = at(&on, item::weapon(0, t), r);
+            let (m0, b0) = base.scrap_back(g, &c.blueprints).unwrap();
+            let (m1, b1) = on.scrap_back(g, &c.blueprints).unwrap();
+            let n = |b: [Option<(u8, u32)>; 2]| b.iter().flatten().map(|x| x.1).sum::<u32>();
+            assert!(n(b1) <= n(b0) && m1.iter().zip(m0).all(|(a, b)| *a <= b), "T{t} r{r}");
+        }
+    }
+    let ut = item::def_gear(c.items.by_key("greatsword-riftreaver").unwrap().def);
+    assert_eq!(on.scrap_back(ut, &c.blueprints), base.scrap_back(ut, &c.blueprints), "Untiered unchanged");
+}

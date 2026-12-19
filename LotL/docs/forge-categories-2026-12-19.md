@@ -1,6 +1,6 @@
 # Untiered forging by acquisition category (D-BASE-3, ECON-BASE-17), 2026-12-19
 
-Status: **candidate, off** (`--ut-forge-categories`, protocol 144). Needs the reviewer's pass
+Status: `--ut-forge-categories` (protocol 144) accepted off by REV-108, Austin chose to switch it on 2026-12-19 08:40 UTC; `--forge-low-steps` (protocol 146, his tiered option 3) built off for review. Needs the reviewer's pass
 before anything is switched on (Austin: "Present the combined catalyst and forging results for
 independent review before activation").
 
@@ -72,38 +72,54 @@ Premium = (piece forged from + ingots + essence + catalysts) / piece made, at th
 | Mythical | 2 | 640-1100M | Legendary to Divine | 10, 1.10 (1.21) | 10, 1.10 (1.21) | 0 / 0 |
 | Mythical | | | **Rare to Divine** | 1.02 (1.16) | 1.02 (1.16); forge path 21x faster than the drop | 0 / 0 |
 
-### Tiered forge steps (unchanged by the candidate)
+### Tiered forge steps (now / candidate; `--forge-low-steps` changes only Common to Rare)
 
-| Tier | Step | Catalysts | Materials | Premium median | Catalyst price that breaks even |
-|---|---|---|---|---|---|
-| T4 | Common to Uncommon | 0 | 0.02M | 6.41 |  |
-| T4 | Uncommon to Rare | 0 | 0.04M | 5.23 |  |
-| T4 | Rare to Legendary | 1 | 0.17M | 243.12 | none (materials alone exceed it) |
-| T4 | Legendary to Divine | 2 | 0.48M | 122.09 | none (materials alone exceed it) |
-| T5 | Common to Uncommon | 0 | 0.04M | 7.30 |  |
-| T5 | Uncommon to Rare | 0 | 0.11M | 6.59 |  |
-| T5 | Rare to Legendary | 1 | 0.43M | 147.22 | none (materials alone exceed it) |
-| T5 | Legendary to Divine | 2 | 1.25M | 74.31 | none (materials alone exceed it) |
-| T6 | Common to Uncommon | 0 | 0.07M | 14.39 |  |
-| T6 | Uncommon to Rare | 0 | 0.22M | 13.32 |  |
-| T6 | Rare to Legendary | 1 | 0.90M | 29.92 | 0.08M |
-| T6 | Legendary to Divine | 2 | 2.62M | 10.26 | 1.21M |
-| T7 | Common to Uncommon | 0 | 0.16M | 9.40 |  |
-| T7 | Uncommon to Rare | 0 | 0.50M | 9.03 |  |
-| T7 | Rare to Legendary | 1 | 1.99M | 20.70 | none (materials alone exceed it) |
-| T7 | Legendary to Divine | 2 | 5.79M | 7.25 | 0.86M |
-| T8 | Common to Uncommon | 0 | 0.22M | 6.55 |  |
-| T8 | Uncommon to Rare | 0 | 0.65M | 6.18 |  |
-| T8 | Rare to Legendary | 1 | 2.58M | 12.68 | none (materials alone exceed it) |
-| T8 | Legendary to Divine | 3 | 7.54M | 6.47 | 1.65M |
-| T9 | Common to Uncommon | 0 | 0.48M | 5.57 |  |
-| T9 | Uncommon to Rare | 0 | 1.45M | 5.13 |  |
-| T9 | Rare to Legendary | 2 | 5.75M | 10.67 | none (materials alone exceed it) |
-| T9 | Legendary to Divine | 4 | 16.78M | 3.47 | 4.30M |
-| T10 | Common to Uncommon | 0 | 0.91M | 8.65 |  |
-| T10 | Uncommon to Rare | 0 | 2.69M | 8.25 |  |
-| T10 | Rare to Legendary | 2 | 10.80M | 6.91 | none (materials alone exceed it) |
-| T10 | Legendary to Divine | 4 | 31.49M | 2.10 | 8.38M |
+| Tier | Step | Catalysts | Materials now | Premium now | Materials cand | Premium cand | Catalyst price that breaks even |
+|---|---|---|---|---|---|---|---|
+| T0 | Common to Uncommon | 0 | 0.003M | 6.19 | 0.003M | 4.66 |  |
+| T0 | Uncommon to Rare | 0 | 0.005M | 3.02 | 0.003M | 1.76 |  |
+| T0 | Rare to Legendary | 1 | 0.015M | 1934.45 | 0.015M | 1934.45 | none (materials alone exceed it) |
+| T0 | Legendary to Divine | 2 | 0.041M | 967.60 | 0.041M | 967.60 | 0.00M |
+| T1 | Common to Uncommon | 0 | 0.004M | 3.42 | 0.003M | 2.67 |  |
+| T1 | Uncommon to Rare | 0 | 0.006M | 2.05 | 0.003M | 1.25 |  |
+| T1 | Rare to Legendary | 1 | 0.018M | 1160.86 | 0.018M | 1160.86 | 0.00M |
+| T1 | Legendary to Divine | 2 | 0.051M | 580.76 | 0.051M | 580.76 | 0.01M |
+| T2 | Common to Uncommon | 0 | 0.004M | 4.04 | 0.003M | 2.89 |  |
+| T2 | Uncommon to Rare | 0 | 0.007M | 2.27 | 0.004M | 1.32 |  |
+| T2 | Rare to Legendary | 1 | 0.021M | 725.62 | 0.021M | 725.62 | 0.02M |
+| T2 | Legendary to Divine | 2 | 0.062M | 363.13 | 0.062M | 363.13 | 0.03M |
+| T3 | Common to Uncommon | 0 | 0.006M | 2.79 | 0.004M | 1.79 |  |
+| T3 | Uncommon to Rare | 0 | 0.015M | 2.02 | 0.006M | 1.00 |  |
+| T3 | Rare to Legendary | 1 | 0.053M | 415.16 | 0.053M | 415.16 | 0.01M |
+| T3 | Legendary to Divine | 2 | 0.153M | 207.94 | 0.153M | 207.94 | 0.03M |
+| T4 | Common to Uncommon | 0 | 0.016M | 6.41 | 0.003M | 1.69 |  |
+| T4 | Uncommon to Rare | 0 | 0.043M | 5.23 | 0.007M | 1.07 |  |
+| T4 | Rare to Legendary | 1 | 0.166M | 243.12 | 0.166M | 243.12 | none (materials alone exceed it) |
+| T4 | Legendary to Divine | 2 | 0.484M | 122.09 | 0.484M | 122.09 | none (materials alone exceed it) |
+| T5 | Common to Uncommon | 0 | 0.037M | 7.30 | 0.005M | 1.31 |  |
+| T5 | Uncommon to Rare | 0 | 0.107M | 6.59 | 0.012M | 1.03 |  |
+| T5 | Rare to Legendary | 1 | 0.427M | 147.22 | 0.427M | 147.22 | none (materials alone exceed it) |
+| T5 | Legendary to Divine | 2 | 1.247M | 74.31 | 1.247M | 74.31 | none (materials alone exceed it) |
+| T6 | Common to Uncommon | 0 | 0.073M | 14.39 | 0.010M | 2.37 |  |
+| T6 | Uncommon to Rare | 0 | 0.221M | 13.32 | 0.010M | 0.91 |  |
+| T6 | Rare to Legendary | 1 | 0.901M | 29.92 | 0.901M | 29.92 | 0.08M |
+| T6 | Legendary to Divine | 2 | 2.615M | 10.26 | 2.615M | 10.26 | 1.21M |
+| T7 | Common to Uncommon | 0 | 0.162M | 9.40 | 0.016M | 1.27 |  |
+| T7 | Uncommon to Rare | 0 | 0.497M | 9.03 | 0.042M | 1.06 |  |
+| T7 | Rare to Legendary | 1 | 1.987M | 20.70 | 1.987M | 20.70 | none (materials alone exceed it) |
+| T7 | Legendary to Divine | 2 | 5.786M | 7.25 | 5.786M | 7.25 | 0.86M |
+| T8 | Common to Uncommon | 0 | 0.215M | 6.55 | 0.029M | 1.23 |  |
+| T8 | Uncommon to Rare | 0 | 0.645M | 6.18 | 0.069M | 0.95 |  |
+| T8 | Rare to Legendary | 1 | 2.581M | 12.68 | 2.581M | 12.68 | none (materials alone exceed it) |
+| T8 | Legendary to Divine | 3 | 7.540M | 6.47 | 7.540M | 6.47 | 1.65M |
+| T9 | Common to Uncommon | 0 | 0.475M | 5.57 | 0.070M | 1.16 |  |
+| T9 | Uncommon to Rare | 0 | 1.448M | 5.13 | 0.182M | 0.91 |  |
+| T9 | Rare to Legendary | 2 | 5.746M | 10.67 | 5.746M | 10.67 | none (materials alone exceed it) |
+| T9 | Legendary to Divine | 4 | 16.785M | 3.47 | 16.785M | 3.47 | 4.30M |
+| T10 | Common to Uncommon | 0 | 0.906M | 8.65 | 0.070M | 1.05 |  |
+| T10 | Uncommon to Rare | 0 | 2.694M | 8.25 | 0.182M | 0.86 |  |
+| T10 | Rare to Legendary | 2 | 10.799M | 6.91 | 10.799M | 6.91 | none (materials alone exceed it) |
+| T10 | Legendary to Divine | 4 | 31.492M | 2.10 | 31.492M | 2.10 | 8.38M |
 
 Reading:
 
@@ -120,6 +136,27 @@ Reading:
   unchanged; what limits forged Divines is catalyst supply (below). This is the trade Austin's
   numbers make: the reviewer should weigh it against "preserve the scarcity of naturally
   dropped Legendary and Divine".
+
+## Austin's decisions (2026-12-19, cards)
+
+- 08:40 UTC "Switch on as built" for `--ut-forge-categories` (REV-108 had accepted it off).
+- 08:41 UTC tiered option 3, "Cut Common to Rare materials only". Built as `--forge-low-steps`
+  (off, protocol 146): a tiered piece's steps to Uncommon and Rare take
+  `progression::FORGE_LOW_STEP_PCT` (T0-T10: 15, 25, 25, 30, 10, 9, 4, 7, 10, 12, 7 percent) of
+  their ingots and essence, at least 1 ingot and Austin's 20-essence minimum. Legendary and
+  Divine steps, catalysts and Untiered pieces are unchanged. Premiums (table above): Uncommon to
+  Rare 0.86-1.07 from T3 up (was 5-13x); Common to Uncommon 1.05-1.7 from T7 up and 1.3-2.9 below
+  (one ingot plus 20 essence is already more than those steps add).
+- **Scrap (live defect found).** With the scrap candidate live and the day-zero guides,
+  scrapping a tiered Common, Uncommon or Rare hands back 1-11x the piece's guide (T6 Common
+  11x): 5% of a workbench recipe that costs hundreds of times what a Common is now worth. So a
+  plain piece bought on the Market can be scrapped at a profit, and ingots come from drops for
+  free. Under `--forge-low-steps` a tiered piece's workbench share counts at the same percent,
+  as its forge share already does: scrap of Common-Rare falls to at most 0.63x (median 0.0-0.05x).
+  With both flags the chain walk finds no paying loop (without the scrap fix, the cheap low
+  steps made those scrap gains show as 320 forge-then-scrap cycles).
+- Left as is: the workbench itself (a T6-T10 Common costs ~100-200x its guide to make). Austin
+  chose to cut forge steps only; making a Common at the bench stays pointless next to drops.
 
 ## Is the catalyst acquisition rate right?
 
@@ -200,7 +237,7 @@ Untiered drops in a small sample inflated.
 LOTL_ONLY="convergence hollow-prison" LOTL_CLEARS=3000 LOTL_OUT=/tmp/jackpot_units.tsv \
   cargo test --release -p lw-kernel --test day_zero_loot day_zero_units -- --ignored --nocapture
 LOTL_OUT=/tmp/chains_live.tsv cargo test --release -p lw-kernel --test day_zero_chains -- --ignored --nocapture
-LOTL_EXTRA="--ut-forge-categories" LOTL_OUT=/tmp/chains_cand.tsv \
+LOTL_EXTRA="--ut-forge-categories --forge-low-steps" LOTL_OUT=/tmp/chains_cand.tsv \
   cargo test --release -p lw-kernel --test day_zero_chains -- --ignored --nocapture
 python3 tools/valuation/forge_ut.py --registry <package>/baseline_registry.csv \
   --chains-live /tmp/chains_live.tsv --chains-cand /tmp/chains_cand.tsv \
