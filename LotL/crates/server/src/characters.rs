@@ -27,13 +27,18 @@ pub struct Owners {
     pub kit: HashSet<String>,
     /// Where `daily` is kept: one `account<TAB>day` line each.
     pub daily_file: PathBuf,
-    /// The shared accounts folder, which holds every account's Graveyard (`graveyard.rs`).
-    pub accounts_dir: PathBuf,
     /// `daily` changed since `daily.tsv` was last handed to the disk thread.
     pub daily_dirty: bool,
     /// Writes for the disk thread (SEC-08: the tick never writes these files itself).
     pub writes: Vec<crate::sidedisk::Job>,
+    /// Each account's newest fallen as the claims thread last read them (`claims::Job::Roster`),
+    /// kept up to date as characters fall here: the roster never reads the Graveyard on the
+    /// tick (wave 2 finding). At most `FALLEN_CACHED` accounts; past that it starts over.
+    pub fallen: HashMap<String, Vec<FallenEntry>>,
 }
+
+/// Accounts whose Graveyard the roster cache keeps at most.
+pub const FALLEN_CACHED: usize = 4096;
 
 impl Owners {
     /// Reads who has had today's login gold.
@@ -82,6 +87,26 @@ pub fn name_of(key: &str) -> &str {
 }
 
 impl Owners {
+    /// The Graveyard as the claims thread read it, for an account's roster.
+    pub fn set_fallen(&mut self, account: &str, fallen: Vec<FallenEntry>) {
+        if self.fallen.len() >= FALLEN_CACHED && !self.fallen.contains_key(account) {
+            self.fallen.clear();
+        }
+        self.fallen.insert(account.to_string(), fallen);
+    }
+
+    /// A character fell here: newest first in the cached Graveyard, as the file will have it.
+    pub fn fell(&mut self, account: &str, entry: FallenEntry) {
+        if let Some(v) = self.fallen.get_mut(account) {
+            v.insert(0, entry);
+            v.truncate(crate::graveyard::SHOWN);
+        }
+    }
+
+    fn fallen_of(&self, account: &str) -> Vec<FallenEntry> {
+        self.fallen.get(account).cloned().unwrap_or_default()
+    }
+
     /// The account's characters here, oldest first.
     pub fn mine(&self, accounts: &HashMap<String, u32>, account: &str) -> Vec<(u32, String)> {
         let mut v: Vec<(u32, String)> = accounts.iter().filter(|(_, ch)| self.of.get(ch).is_some_and(|a| a == account)).map(|(k, &ch)| (ch, name_of(k).to_string())).collect();
@@ -109,7 +134,7 @@ impl Owners {
                 CharEntry { name, class: c.class, level: c.level.min(255) as u8, weapon: lw_kernel::item::plain_gear(c.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32, mode: c.soft as u8 | (c.converted as u8) << 1, gear: c.equip }
             })
             .collect();
-        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: crate::graveyard::read(&self.accounts_dir, account) };
+        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: self.fallen_of(account) };
         let mut out = vec![S_ACCOUNT, code];
         r.encode(&mut out);
         out
@@ -122,7 +147,7 @@ impl Owners {
             .iter()
             .map(|s| CharEntry { name: s.name.clone(), class: s.class, level: s.level.min(255) as u8, weapon: lw_kernel::item::plain_gear(s.equip[0]), gold: purse.clamp(0, u32::MAX as i64) as u32, mode: if s.extra.contains("soft=2") { 3 } else if s.extra.contains("soft=1") { 1 } else { 0 }, gear: s.equip })
             .collect();
-        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: crate::graveyard::read(&self.accounts_dir, account) };
+        let r = Roster { account: self.display.get(account).cloned().unwrap_or_else(|| account.to_string()), here: self.here, worlds: self.worlds.clone(), chars, slots: SLOTS as u8, fallen: self.fallen_of(account) };
         let mut out = vec![S_ACCOUNT, code];
         r.encode(&mut out);
         out

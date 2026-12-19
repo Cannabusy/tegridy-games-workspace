@@ -1072,7 +1072,9 @@ death above is now only the residents':
 - What it was goes to `World::fallen`; the server writes it to the account's **Graveyard**
   (`server/src/graveyard.rs`: `<accounts dir>/graveyard/<account>.tsv`, one line each: time,
   class, level, prestige picks, elixirs, kills, place) and tells the player in chat.
-- The roster (`S_ACCOUNT`) carries the newest 30 (`FallenEntry`); the character screen has a
+- The roster (`S_ACCOUNT`) carries the newest 30 (`FallenEntry`), read by the claims thread
+  with the roster request and kept by the tick (`Owners::fallen`, updated as characters fall),
+  so building a roster reads no file on the tick (2026-12-19); the character screen has a
   **Graveyard** button listing them (headless `--stop graveyard`). The death screen reads
   "FALLEN FOR GOOD" and "Your gear is destroyed"; the chat notice and the new-character mode
   line ("Death destroys all gear and resets to level 1") say the same. The Stats tab

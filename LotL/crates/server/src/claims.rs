@@ -37,7 +37,8 @@ pub enum Job {
     /// List every request for an account (`characters/wants`), each with whether this world
     /// is named the account's holder (only those can be handed over from here).
     Wants,
-    /// Read an account's file to show its characters (the roster of an account held elsewhere).
+    /// Read an account's file to show its characters (the roster of an account held elsewhere),
+    /// and its Graveyard (every roster shows it: read here, never on the tick).
     Roster { account: String, tag: u64 },
     /// Read every account this world holds again after its lease lapsed (SEC-03, `lease.rs`):
     /// answers with those whose file names another world now.
@@ -77,7 +78,7 @@ pub enum News {
     Acquired { account: String, got: Got },
     /// (account, the world asking, whether this world holds it).
     Wants(Vec<(String, String, bool)>),
-    Roster { account: String, tag: u64, saved: Option<Account> },
+    Roster { account: String, tag: u64, saved: Option<Account>, fallen: Vec<lw_protocol::auth::FallenEntry> },
     /// `tuning`: the live tuning file's text when its date changed since the last read (""
     /// if it is gone); `lists`: each list file's text (None: missing), in the order asked.
     Files { restart: Option<String>, soon: Option<String>, tuning: Option<String>, lists: Vec<Option<String>> },
@@ -142,7 +143,7 @@ fn work(store: Store, jobs: Receiver<Job>, news: Sender<News>) {
                 });
                 news.send(News::Wants(wants.collect())).is_ok()
             }
-            Job::Roster { account, tag } => news.send(News::Roster { saved: store.read(&account), account, tag }).is_ok(),
+            Job::Roster { account, tag } => news.send(News::Roster { saved: store.read(&account), fallen: crate::graveyard::read(&store.accounts_dir(), &account), account, tag }).is_ok(),
             Job::Files { restart, soon, tuning, lists } => {
                 let stamp = std::fs::metadata(&tuning).and_then(|m| m.modified()).ok();
                 let tuning = (tuning_stamp != Some(stamp)).then(|| {
@@ -393,6 +394,27 @@ mod tests {
         }
         // Twice a second on each side, as before, was up to 15 + 15 ticks.
         assert!(worst <= 8, "took {worst} ticks");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Wave 2 finding: the roster's Graveyard is read here, never on the tick; the tick keeps
+    /// it (`Owners::set_fallen`) and adds a character that falls meanwhile (`Owners::fell`).
+    #[test]
+    fn the_roster_graveyard_is_read_off_the_tick() {
+        let dir = root("graveyard");
+        let entry = |level: u8| lw_protocol::auth::FallenEntry { when: 1, class: 0, level, prestige: 0, elixirs: 0, kills: 3, place: "Realm".into() };
+        crate::graveyard::bury(&dir, "ann", &entry(7));
+        let mut c = Claims::start(Store::new(&dir, "w1"));
+        c.roster("ann", 5);
+        let news = wait_news(&mut c);
+        let Some(News::Roster { account, tag: 5, fallen, .. }) = news.into_iter().next() else { panic!("no roster") };
+        assert_eq!((account.as_str(), fallen.len(), fallen[0].level), ("ann", 1, 7));
+        let mut owners = crate::characters::Owners::default();
+        owners.set_fallen("ann", fallen);
+        owners.fell("ann", entry(9));
+        let out = owners.roster_saved("ann", &[], lw_protocol::auth::ACC_OK);
+        let r = lw_protocol::auth::Roster::decode(&out[2..]).expect("a roster");
+        assert_eq!(r.fallen.iter().map(|f| f.level).collect::<Vec<_>>(), vec![9, 7], "newest first, no file read");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

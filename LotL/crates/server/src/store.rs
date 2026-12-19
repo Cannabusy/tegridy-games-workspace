@@ -149,6 +149,11 @@ impl Store {
         Store { dir, presence: accounts_dir.join("presence"), me: me.to_string(), lock: Arc::new(Mutex::new(())) }
     }
 
+    /// The accounts folder (the store's `characters/` is in it).
+    pub fn accounts_dir(&self) -> PathBuf {
+        self.dir.parent().map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+    }
+
     /// Take the store's lock across processes (`LOCK_FILE`), held until the file is dropped.
     /// None if it cannot be had (a file system without locks): the write goes ahead as before.
     fn store_lock(&self) -> Option<std::fs::File> {

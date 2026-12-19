@@ -325,7 +325,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // When each character may next teleport to a friend.
     // The last minimap list of friends and clan members sent to each player (S_MATES).
     let mut last_mates: HashMap<u32, Vec<u8>> = HashMap::new();
-    let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), accounts_dir: cfg.accounts_dir.clone(), ..Owners::default() };
+    let mut owners = Owners { worlds: cfg.worlds.clone(), here: cfg.here, graveyard: cfg.data.join("deleted.tsv"), ..Owners::default() };
     owners.load_daily(cfg.data.join("daily.tsv"));
     // Set when characters are made or deleted, so the change is on disk at once.
     let mut save_now = false;
@@ -658,7 +658,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         }
                     }
                 }
-                crate::claims::News::Roster { account, tag, saved } => {
+                crate::claims::News::Roster { account, tag, saved, fallen } => {
+                    owners.set_fallen(&account, fallen);
                     let Some((worker, conn)) = rosters.remove(&tag) else { continue };
                     // Characters another world holds are shown from their save.
                     let payload = match saved {
@@ -732,11 +733,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             match cmd {
                 Cmd::Roster { account, display, worker, conn } => {
                     owners.display.insert(account.clone(), display);
-                    if holds(&owners, &account) || !crate::store::file_safe(&account) {
+                    if !crate::store::file_safe(&account) {
                         let payload = owners.roster(&h, &accounts, &account, ACC_OK);
                         let _ = replies[worker].send(Reply::Account { conn, account: Some(account), payload });
                     } else {
-                        // Read on the claims thread; answered when it comes (`News::Roster`).
+                        // Read on the claims thread (the file of an account held elsewhere, and
+                        // the Graveyard either way); answered when it comes (`News::Roster`),
+                        // from this world's characters when it holds them.
                         roster_tag += 1;
                         rosters.insert(roster_tag, (worker, conn));
                         claims.roster(&account, roster_tag);
@@ -1129,6 +1132,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             };
             // On the disk thread: the tick never waits on a file (STAB-012 finding 2).
             social.bury(&cfg.accounts_dir, &account, entry.clone());
+            owners.fell(&account, entry.clone());
             let class = lw_kernel::class::class(f.class).name;
             println!("  {account}'s {class} died for good (level {}, {} prestige, {} elixirs) in {}", entry.level, entry.prestige, entry.elixirs, entry.place);
             // What `World::fall_for_good` does: everything worn and carried is destroyed (NPE-02).
