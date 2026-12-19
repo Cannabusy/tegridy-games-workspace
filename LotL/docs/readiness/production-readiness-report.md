@@ -180,8 +180,10 @@ Baseline: section 1.
 
 ## 9. Deployment and rollback status
 
-Nothing from this phase is deployed. Live stays 59817a6. Batches 1-3 are handed to the standing
-reviewer (REVIEW-CHARTER.md) as one release candidate; UI parts need the UI OK (PROC-015). Ops notes
+Nothing from this phase is deployed. Live stays 59817a6. Batches 1-3 were approved by the standing
+reviewer as REV-111 (2026-12-19 22:16 UTC, UI OK included); the private release waits only on the
+GitHub soak run 50530069752 passing. Reviewer note: D-PRR-15 (UI scale setting) is the real fix for
+small windows at 2560x1080 and stays high on the list. Ops notes
 for that release: a fresh admins.txt names nobody (live file unaffected); `deploy/backup.sh` joins
 the crontab, the old root `/etc/cron.d/lotl-backup` tar keeps running until root removes it;
 connection limits `--conns-per-ip 16`, `--max-conns 4096`. Releases of this phase's fixes follow
