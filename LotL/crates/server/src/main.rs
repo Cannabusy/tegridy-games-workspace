@@ -153,6 +153,8 @@ fn main() {
         chat: Mutex::new(game::ChatLog::default()),
     });
 
+    // Connection caps (SEC-04): per address (loopback exempt, for local bots) and in all.
+    let limits = Arc::new(net::Limits::new(number("--conns-per-ip", 16) as u32, number("--max-conns", 4096) as usize));
     let (cmd_tx, cmd_rx) = channel();
     let (auth_tx, auth_rx) = channel();
     let (mut socket_txs, mut reply_txs) = (Vec::new(), Vec::new());
@@ -161,10 +163,10 @@ fn main() {
         let (reply_tx, reply_rx) = channel();
         socket_txs.push(socket_tx);
         reply_txs.push(reply_tx);
-        let (cmd, auth, shared, web) = (cmd_tx.clone(), auth_tx.clone(), shared.clone(), web.clone());
+        let (cmd, auth, shared, web, limits) = (cmd_tx.clone(), auth_tx.clone(), shared.clone(), web.clone(), limits.clone());
         std::thread::Builder::new()
             .name(format!("net-{idx}"))
-            .spawn(move || net::worker(idx, socket_rx, reply_rx, cmd, auth, shared, web))
+            .spawn(move || net::worker(idx, socket_rx, reply_rx, cmd, auth, shared, web, limits))
             .expect("spawn network worker");
     }
     // Accounts: shared by every world on this machine, checked on their own thread.
@@ -195,7 +197,7 @@ fn main() {
             let mut c = std::process::Command::new(&me);
             c.args(["--child", "--port", &p.to_string(), "--seats", &w.seats_spec, "--world", &w.entry.name]);
             c.arg("--worlds").arg(&worlds_path).arg("--users").arg(&users_path).arg("--data").arg(data.join(worlds::slug(&w.entry.name)));
-            for flag in ["--content", "--web", "--workers"] {
+            for flag in ["--content", "--web", "--workers", "--conns-per-ip", "--max-conns"] {
                 if let Some(v) = value(flag) {
                     c.args([flag, &v]);
                 }
@@ -239,7 +241,10 @@ fn main() {
     }
     let world_list: Vec<_> = list.into_iter().map(|w| w.entry).collect();
 
-    std::thread::Builder::new().name("accept".into()).spawn(move || net::acceptor(listener, socket_txs)).expect("spawn acceptor");
+    {
+        let shared = shared.clone();
+        std::thread::Builder::new().name("accept".into()).spawn(move || net::acceptor(listener, socket_txs, limits, shared)).expect("spawn acceptor");
+    }
 
     println!("LotL server: {seats_lo}-{seats_hi} seats, {workers} network workers");
     if cfg!(debug_assertions) {

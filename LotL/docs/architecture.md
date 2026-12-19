@@ -202,6 +202,11 @@ on threads (`Terrain::generate_with`).
   every 2 s for 10 s ("Connection lost, Reconnecting" card), then the login screen. Not after a
   planned restart or an admin kick. Events go to `lag.log`.
 - Flood limit 300 messages per real second; slow clients skipped at 256 KB queued, closed at 4 MB.
+- Connection caps (SEC-04, `net::Limits`): 16 open connections per address (loopback exempt) and
+  4,096 in all, enforced at accept (`net.refused` in /status). Deadlines close sockets that
+  never finish an HTTP request (10 s), never sign in (30 s), sit signed in with no character and
+  silent (60 min), or do not read before a close (5 s) (`net.expired`). When `accept` fails (out
+  of file descriptors) the acceptor waits 50 ms instead of spinning.
 - Cheat checks: a per-player time credit (`Pilot`) so fast input senders gain at most 1% speed;
   Shop gold packs only with `--free-gold`; the kernel fuzz test fires 60k garbage commands.
 

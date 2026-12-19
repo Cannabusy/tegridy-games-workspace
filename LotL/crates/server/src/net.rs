@@ -14,12 +14,14 @@ use crate::users::AuthReq;
 use lw_protocol::auth::{self, C_DELETE, C_LOGIN, C_PLAY, S_ACCOUNT};
 use lw_protocol::ws::{self, Parsed};
 use lw_protocol::*;
+use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A client this far behind has its snapshots skipped until it catches up.
@@ -41,6 +43,84 @@ const SILENT_DROP: Duration = Duration::from_secs(20);
 /// nobody's silence during it counts against them.
 const STALL: Duration = Duration::from_secs(1);
 
+/// Connection limits and deadlines (SEC-04). A socket costs a read call per worker pass, so
+/// sockets that never sign in, or never finish a request, must not pile up.
+pub struct Limits {
+    /// Open connections from one address at most (loopback is exempt when `exempt_loopback`,
+    /// so local bots and tools are not capped).
+    pub per_ip: u32,
+    /// Open connections in all at most.
+    pub total: usize,
+    pub exempt_loopback: bool,
+    /// An HTTP request (or the WebSocket upgrade) not finished this long after connecting.
+    pub http: Duration,
+    /// A WebSocket that has not signed in this long after connecting (the client signs in at
+    /// once: it connects when the player presses Log in).
+    pub sign_in: Duration,
+    /// A signed-in connection with no character (character select, the dev client) that has
+    /// sent nothing for this long.
+    pub idle_account: Duration,
+    /// A connection told to close whose last bytes the client does not read.
+    pub closing: Duration,
+    open: Mutex<HashMap<IpAddr, u32>>,
+    count: AtomicUsize,
+}
+
+impl Limits {
+    pub fn new(per_ip: u32, total: usize) -> Limits {
+        Limits {
+            per_ip,
+            total,
+            exempt_loopback: true,
+            http: Duration::from_secs(10),
+            sign_in: Duration::from_secs(30),
+            idle_account: Duration::from_secs(60 * 60),
+            closing: Duration::from_secs(5),
+            open: Mutex::new(HashMap::new()),
+            count: AtomicUsize::new(0),
+        }
+    }
+
+    /// A place for a new connection from `ip`, or `None` when it would pass a cap.
+    fn take(self: &Arc<Self>, ip: Option<IpAddr>) -> Option<Slot> {
+        if self.count.load(Ordering::Relaxed) >= self.total {
+            return None;
+        }
+        let ip = ip.filter(|ip| !(self.exempt_loopback && ip.is_loopback()));
+        if let Some(ip) = ip {
+            let mut open = self.open.lock().unwrap();
+            let n = open.entry(ip).or_insert(0);
+            if *n >= self.per_ip {
+                return None;
+            }
+            *n += 1;
+        }
+        self.count.fetch_add(1, Ordering::Relaxed);
+        Some(Slot { limits: self.clone(), ip })
+    }
+}
+
+/// One connection's place under `Limits`, given back when the connection is dropped.
+pub struct Slot {
+    limits: Arc<Limits>,
+    ip: Option<IpAddr>,
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.limits.count.fetch_sub(1, Ordering::Relaxed);
+        if let Some(ip) = self.ip {
+            let mut open = self.limits.open.lock().unwrap();
+            if let Some(n) = open.get_mut(&ip) {
+                *n -= 1;
+                if *n == 0 {
+                    open.remove(&ip);
+                }
+            }
+        }
+    }
+}
+
 #[derive(PartialEq)]
 enum State {
     Http,
@@ -52,6 +132,12 @@ enum State {
 struct Conn {
     id: u64,
     sock: TcpStream,
+    /// Its place under the connection caps, given back when the connection goes.
+    _slot: Slot,
+    /// When it connected (deadlines before signing in).
+    born: Instant,
+    /// When it was told to close (`State::Closing`).
+    closing_since: Option<Instant>,
     inb: Vec<u8>,
     out: Vec<u8>,
     out_pos: usize,
@@ -106,16 +192,53 @@ struct Conn {
     heard: Instant,
 }
 
-pub fn acceptor(listener: TcpListener, workers: Vec<Sender<TcpStream>>) {
-    for (n, sock) in listener.incoming().flatten().enumerate() {
+/// Takes new connections and deals them to the workers. A connection past a cap is closed at
+/// once (`net.refused` in /status). When `accept` fails (out of file descriptors, say) it waits
+/// 50 ms before trying again instead of spinning a core.
+pub fn acceptor(listener: TcpListener, workers: Vec<Sender<(TcpStream, Slot)>>, limits: Arc<Limits>, shared: Arc<Shared>) {
+    let mut n = 0usize;
+    let mut told: Option<Instant> = None;
+    loop {
+        let sock = match listener.accept() {
+            Ok((sock, _)) => sock,
+            Err(e) => {
+                if told.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {
+                    eprintln!("  accept failed: {e} (trying again every 50 ms)");
+                    told = Some(Instant::now());
+                }
+                std::thread::sleep(Duration::from_millis(50));
+                continue;
+            }
+        };
+        let Some(slot) = limits.take(sock.peer_addr().ok().map(|a| a.ip())) else {
+            shared.net.refused.fetch_add(1, Relaxed);
+            let _ = sock.shutdown(std::net::Shutdown::Both);
+            continue;
+        };
         if sock.set_nonblocking(true).is_ok() {
             let _ = sock.set_nodelay(true);
-            let _ = workers[n % workers.len()].send(sock);
+            let _ = workers[n % workers.len()].send((sock, slot));
+            n += 1;
         }
     }
 }
 
-pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>, cmd: Sender<Cmd>, auth: Sender<AuthReq>, shared: Arc<Shared>, web: PathBuf) {
+impl Conn {
+    /// Past a deadline for its state: never finished its request, never signed in, idle at
+    /// character select, or not reading what it was told before closing.
+    fn expired(&mut self, now: Instant, limits: &Limits) -> bool {
+        match self.state {
+            State::Http => now.duration_since(self.born) > limits.http,
+            State::Ws if self.account.is_none() && self.ch.is_none() => now.duration_since(self.born) > limits.sign_in,
+            State::Ws if self.ch.is_none() && !self.joining => now.duration_since(self.heard) > limits.idle_account,
+            State::Ws => false,
+            State::Closing => now.duration_since(*self.closing_since.get_or_insert(now)) > limits.closing,
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn worker(idx: usize, new_rx: Receiver<(TcpStream, Slot)>, reply_rx: Receiver<Reply>, cmd: Sender<Cmd>, auth: Sender<AuthReq>, shared: Arc<Shared>, web: PathBuf, limits: Arc<Limits>) {
     let mut conns: Vec<Conn> = Vec::new();
     let mut serial = 0u64;
     let mut seen = 0u32;
@@ -143,15 +266,21 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
         let gap = now - last_pass;
         last_pass = now;
         if gap > STALL {
-            conns.iter_mut().for_each(|c| c.heard += gap);
+            conns.iter_mut().for_each(|c| {
+                c.heard += gap;
+                c.born += gap;
+            });
         }
 
-        while let Ok(sock) = new_rx.try_recv() {
+        while let Ok((sock, slot)) = new_rx.try_recv() {
             serial += 1;
             shared.net.conns.fetch_add(1, Relaxed);
             conns.push(Conn {
                 id: (idx as u64) << 48 | serial,
                 sock,
+                _slot: slot,
+                born: now,
+                closing_since: None,
                 inb: Vec::new(),
                 out: Vec::new(),
                 out_pos: 0,
@@ -252,6 +381,10 @@ pub fn worker(idx: usize, new_rx: Receiver<TcpStream>, reply_rx: Receiver<Reply>
             c.read(&shared);
             if c.ch.is_some() && c.state == State::Ws && now.duration_since(c.heard) > SILENT_DROP {
                 shared.net.silent.fetch_add(1, Relaxed);
+                c.dead = true;
+            }
+            if !c.dead && c.expired(now, &limits) {
+                shared.net.expired.fetch_add(1, Relaxed);
                 c.dead = true;
             }
             c.process(idx, &cmd, &auth, &shared, &web, &mut inputs);
@@ -668,5 +801,73 @@ impl Conn {
             }
         }
         self.inb.drain(..pos);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Condvar;
+
+    /// Bytes the server sent before closing, or how the socket ended: true once it is closed.
+    fn closed(s: &mut TcpStream) -> bool {
+        let mut buf = [0u8; 256];
+        loop {
+            match s.read(&mut buf) {
+                Ok(0) => return true,
+                Ok(_) => continue,
+                Err(e) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => return false,
+                Err(_) => return true,
+            }
+        }
+    }
+
+    /// SEC-04: a socket that never sends a request is closed after the HTTP deadline, one
+    /// past the per-address cap is closed at once, and the places come back when they close
+    /// (`net.conns` back to 0). Before, every socket lived forever with no cap.
+    #[test]
+    fn idle_and_excess_sockets_are_closed_and_their_places_given_back() {
+        let shared = Arc::new(Shared { frame: Mutex::new(Arc::new(TickFrame::empty())), fresh: Condvar::new(), status: Mutex::new("{}".into()), net: Default::default(), chat: Mutex::new(Default::default()) });
+        let mut limits = Limits::new(2, 100);
+        limits.exempt_loopback = false;
+        limits.http = Duration::from_millis(400);
+        let limits = Arc::new(limits);
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (sock_tx, sock_rx) = std::sync::mpsc::channel();
+        let (_reply_tx, reply_rx) = std::sync::mpsc::channel();
+        let (cmd_tx, _cmd_rx) = std::sync::mpsc::channel();
+        let (auth_tx, _auth_rx) = std::sync::mpsc::channel();
+        {
+            let (shared, limits) = (shared.clone(), limits.clone());
+            std::thread::spawn(move || acceptor(listener, vec![sock_tx], limits, shared));
+        }
+        {
+            let (shared, limits) = (shared.clone(), limits.clone());
+            std::thread::spawn(move || worker(0, sock_rx, reply_rx, cmd_tx, auth_tx, shared, PathBuf::from("."), limits));
+        }
+        let open = || {
+            let s = TcpStream::connect(addr).unwrap();
+            s.set_read_timeout(Some(Duration::from_millis(150))).unwrap();
+            s
+        };
+        let (mut a, mut b) = (open(), open());
+        std::thread::sleep(Duration::from_millis(100));
+        let mut c = open();
+        assert!(closed(&mut c), "the third socket from one address is closed at once");
+        assert!(!closed(&mut a) && !closed(&mut b), "the first two stay open for now");
+        std::thread::sleep(Duration::from_millis(600));
+        assert!(closed(&mut a) && closed(&mut b), "sockets that never send a request are closed after the deadline");
+        let t0 = Instant::now();
+        while (shared.net.conns.load(Relaxed) != 0 || limits.count.load(Ordering::Relaxed) != 0) && t0.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!((shared.net.conns.load(Relaxed), limits.count.load(Ordering::Relaxed)), (0, 0), "their places are given back");
+        assert!(limits.open.lock().unwrap().is_empty());
+        assert_eq!(shared.net.refused.load(Relaxed), 1);
+        assert!(shared.net.expired.load(Relaxed) >= 2);
+        // A new socket from the same address is let in again.
+        let mut d = open();
+        assert!(!closed(&mut d), "room again after the others closed");
     }
 }

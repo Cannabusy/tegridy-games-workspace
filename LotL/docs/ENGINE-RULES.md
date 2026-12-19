@@ -55,6 +55,8 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 | An instance's map is a seed | each opening carves a new cave; the portal carries the slot and seed, and the client carves the same cave on arrival | `terrain.rs` `carve`, `protocol` `PORTAL_BYTES` |
 | Instance caps | dungeon 50, Abyss 200, realm 200, world 1,000; the portal turns the next away (Pocket Dim: counted only) | `shared/dungeon.rs` `PLAYER_CAP`/`ABYSS_CAP`, `kernel/config.rs` `REALM_CAP`/`WORLD_CAP`, pinned by test |
 | Flood kick | 300 messages a second | `server/net.rs` |
+| Connection caps (SEC-04) | 16 open per address (loopback exempt, for local bots), 4,096 in all (`--conns-per-ip`, `--max-conns`); past either the socket is closed at accept | `server/net.rs` `Limits` |
+| Connection deadlines (SEC-04) | HTTP request 10 s after connecting; sign-in 30 s; signed in with no character, 60 min of silence; a closing socket 5 s; `accept` errors wait 50 ms | `server/net.rs` `Limits`, `acceptor` |
 | Slow client | skipped at 256 KB queued, closed at 4 MB | `server/net.rs` |
 | Login refusal | p99 of the world's own work (sim + brains + frame, not the input phase where joins run) over 10 s above 90% of budget (`login_load_pct`) | `server/game.rs` |
 | Visitor cap | 70% of seats | `kernel/config.rs` |
@@ -90,6 +92,7 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 - The crowd cap, with far cells taking turns.
 - Slow-client skip, then kick.
 - Input caps and the flood kick.
+- Connection caps and deadlines, and the acceptor's back-off.
 - Logins refused before the players already online feel lag.
 
 ## Measured

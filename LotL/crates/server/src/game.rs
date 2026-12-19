@@ -72,6 +72,11 @@ pub struct NetStats {
     /// Connections closed because their client went silent (a dropped network).
     pub silent: AtomicU64,
     pub trimmed: AtomicU64,
+    /// Connections closed at accept: past the per-address or total cap (SEC-04).
+    pub refused: AtomicU64,
+    /// Connections closed past a deadline: no request, no sign-in, idle with no character,
+    /// or not reading before a close (SEC-04).
+    pub expired: AtomicU64,
 }
 
 pub struct Shared {
@@ -1067,7 +1072,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     "\"phaseMs\":{{\"sim\":{:.3},\"brains\":{:.3},\"frame\":{:.3}}},",
                     "\"budgetMs\":{:.2},\"loadPct\":{:.1},\"lateTicks\":{},",
                     "\"world\":{{\"monsters\":{},\"engaged\":{},\"bullets\":{},\"volleys\":{}}},",
-                    "\"net\":{{\"conns\":{},\"outKBps\":{:.1},\"inKBps\":{:.1},\"snapsPerSec\":{},\"skipped\":{},\"kicked\":{},\"silent\":{},\"trimmed\":{}}}}}"
+                    "\"net\":{{\"conns\":{},\"outKBps\":{:.1},\"inKBps\":{:.1},\"snapsPerSec\":{},\"skipped\":{},\"kicked\":{},\"silent\":{},\"trimmed\":{},\"refused\":{},\"expired\":{}}}}}"
                 ),
                 h.world.tick,
                 h.seats.cap,
@@ -1099,6 +1104,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 shared.net.kicked.load(Relaxed),
                 shared.net.silent.load(Relaxed),
                 shared.net.trimmed.load(Relaxed),
+                shared.net.refused.load(Relaxed),
+                shared.net.expired.load(Relaxed),
             );
             (last_out, last_in, last_snaps) = (out, inn, snaps);
             // STAB-015: whole-tick and gap percentiles since the start, and the last five
