@@ -66,9 +66,12 @@ ufw allow 7777/tcp
 ufw allow 7778/tcp
 ufw --force enable
 
-# Daily save backup at 05:00, last 14 kept.
+# Daily save backup: installed by every release in the lotl crontab (05:05, LotL/deploy/backup.sh:
+# the account store copied under its lock, restore-checked, the 2 newest kept; SEC-13). Until the
+# first release has put backup.sh in place this plain tar runs instead; once it is there the tar
+# steps aside, so there is one backup a day either way.
 cat > /etc/cron.d/lotl-backup <<'CRON'
-0 5 * * * lotl tar czf /home/lotl/backups/data-$(date +\%F).tgz -C /home/lotl/live data && (ls -1t /home/lotl/backups/data-*.tgz | tail -n +3 | xargs -r rm -f --)
+0 5 * * * lotl [ -x /home/lotl/live/backup.sh ] || (tar czf /home/lotl/backups/data-$(date +\%F).tgz -C /home/lotl/live data && (ls -1t /home/lotl/backups/data-*.tgz | tail -n +3 | xargs -r rm -f --))
 CRON
 
 KEY=/home/lotl/.ssh/github_deploy

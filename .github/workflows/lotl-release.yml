@@ -375,8 +375,12 @@ jobs:
             # Remove the binary first so systemd can't restart the old server mid-wipe.
             ssh lotl@"$HOST" 'rm -f ~/live/server; pkill -x server; sleep 3; pkill -9 -x server; rm -rf ~/live/data/* ~/backups/*; ls -la ~/live/data ~/backups'
           fi
-          # Keep only the 2 newest daily backups (runs after the 05:00 backup).
-          ssh lotl@"$HOST" "echo '10 5 * * * ls -1t /home/lotl/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --' | crontab - && ls -1t ~/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --; ls ~/backups"
+          # Daily save backup (SEC-13): deploy/backup.sh at 05:05 copies the account store under
+          # its lock (never half a batch), checks the archive restores and that the server reads
+          # every save in it, and replaces the day's file the old 05:00 tar of /etc/cron.d made.
+          # Keep only the 2 newest daily backups (the script prunes too; 05:10 is the backstop).
+          rsync -az LotL/deploy/backup.sh lotl@"$HOST":live/backup.sh
+          ssh lotl@"$HOST" "chmod +x ~/live/backup.sh && printf '%s\n' '5 5 * * * /home/lotl/live/backup.sh >/dev/null 2>&1' '10 5 * * * ls -1t /home/lotl/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --' | crontab - && crontab -l && ls -1t ~/backups/data-*.tgz 2>/dev/null | tail -n +3 | xargs -r rm -f --; ls ~/backups"
           # Wait out the warning (plus a moment for the last save), then restart.
           WAIT=$(( RESTART_AT + 2 - $(date +%s) ))
           if [ "$WAIT" -gt 0 ]; then echo "Waiting $WAIT s for the restart warning"; sleep "$WAIT"; fi

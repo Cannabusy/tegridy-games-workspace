@@ -198,6 +198,9 @@ on threads (`Terrain::generate_with`).
   ones default, so adding a feature never breaks saves. Item ids are **never renumbered**.
 - Account-wide/world files: `data/<world>/daily.tsv` (daily gold), `guides.tsv` (Market guide
   prices), `deleted.tsv` (deleted characters' last state).
+- **Store lock** (SEC-13): `characters/.lock`, taken (`File::lock`) by every world while it
+  writes a batch of two or more account files or finishes a journal, and by the daily backup
+  (`deploy/backup.sh`, `flock`) while it copies `characters/`: a backup is always between batches.
 - **No file work on the tick** (SEC-08, 2026-12-19): `daily.tsv` (whole, sorted, at most once a
   second), `deleted.tsv` (appended), `admins.txt`, `bans.txt`, `mutes.tsv` and `tuning.cfg` are
   written by the "admin disk" thread (`sidedisk.rs`); the lists and the tuning file are read by

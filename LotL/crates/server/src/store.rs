@@ -32,6 +32,12 @@ use std::time::Duration;
 /// (SEC-03; it was 12 s, as long as a stall of the friends' disk queue could last).
 pub const TAKEOVER_AFTER: Duration = Duration::from_secs(60);
 
+/// The account store's lock across processes (SEC-13), in `characters/`: every world holds it
+/// while it writes a batch of account files (`commit`, `recover_as`), and the daily backup
+/// holds it while it copies `characters/` (`deploy/backup.sh`, with `flock`), so a backup is
+/// always taken between two batches: never one side of a trade without the other.
+pub const LOCK_FILE: &str = ".lock";
+
 /// One account's file.
 #[derive(Debug, Default, Clone)]
 pub struct Account {
@@ -115,6 +121,14 @@ impl Store {
         let dir = accounts_dir.join("characters");
         let _ = std::fs::create_dir_all(dir.join("wants"));
         Store { dir, presence: accounts_dir.join("presence"), me: me.to_string(), lock: Arc::new(Mutex::new(())) }
+    }
+
+    /// Take the store's lock across processes (`LOCK_FILE`), held until the file is dropped.
+    /// None if it cannot be had (a file system without locks): the write goes ahead as before.
+    fn store_lock(&self) -> Option<std::fs::File> {
+        let f = std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(self.dir.join(LOCK_FILE)).ok()?;
+        f.lock().ok()?;
+        Some(f)
     }
 
     fn file(&self, account: &str) -> PathBuf {
@@ -265,6 +279,7 @@ impl Store {
     /// out because another world holds them now.
     fn commit(&self, batch: &[(String, String)]) -> (Vec<String>, Vec<String>) {
         let _held = self.lock.lock().unwrap();
+        let _store = if batch.len() > 1 { self.store_lock() } else { None };
         let mut lost = Vec::new();
         let mine: Vec<&(String, String)> = batch
             .iter()
@@ -343,6 +358,7 @@ impl Store {
         let mut n = 0;
         if complete {
             let _held = self.lock.lock().unwrap();
+            let _store = self.store_lock();
             for (account, body) in &batch {
                 let holder = std::fs::read_to_string(self.file(account)).ok().map(|t| parse(&t).holder);
                 if file_safe(account) && !holder.is_some_and(|h| h != world) && write_whole(&self.file(account), body) {
@@ -675,6 +691,41 @@ mod tests {
         assert_eq!(store.wants(), vec![("austin".to_string(), "us-north-east-2".to_string())]);
         store.unwant("austin");
         assert!(store.wants().is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// SEC-13: the daily backup copies `characters/` holding the store's lock, as `flock` does in
+    /// `deploy/backup.sh`. While the saver streams batches that move gold between two accounts,
+    /// every copy taken under the lock holds exactly one batch: the total never changes. Without
+    /// the lock a copy could catch one file of a batch new and the other old.
+    #[test]
+    fn a_backup_under_the_store_lock_holds_whole_batches() {
+        let root = std::env::temp_dir().join(format!("lotl-backup-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Store::new(&root, "w1");
+        let text = |account: &str, bank: i64| header("w1", 0) + &persist::line(&Saved { name: account.to_uppercase(), account: account.into(), class: 1, level: 5, bank, ..Saved::default() });
+        let tx = store.saver();
+        let writer = std::thread::spawn(move || {
+            for i in 0..400i64 {
+                let (tx2, rx) = channel();
+                tx.send(SaveJob { batch: vec![("ann".into(), text("ann", 1_000 - i)), ("bo".into(), text("bo", i))], ack: Some(tx2), hand: None, epoch: None }).unwrap();
+                rx.recv().unwrap();
+            }
+        });
+        let dir = root.join("characters");
+        let mut copies = 0;
+        while !writer.is_finished() {
+            let lock = std::fs::OpenOptions::new().create(true).truncate(false).read(true).write(true).open(dir.join(LOCK_FILE)).unwrap();
+            lock.lock().unwrap();
+            let bank = |a: &str| std::fs::read_to_string(dir.join(format!("{a}.tsv"))).ok().map(|t| parse(&t).chars.iter().map(|c| c.bank).sum::<i64>());
+            if let (Some(a), Some(b)) = (bank("ann"), bank("bo")) {
+                assert_eq!(a + b, 1_000, "copy {copies}: half a batch");
+                copies += 1;
+            }
+            drop(lock);
+        }
+        writer.join().unwrap();
+        assert!(copies > 10, "{copies} copies taken");
         let _ = std::fs::remove_dir_all(&root);
     }
 

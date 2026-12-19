@@ -43,6 +43,25 @@ linked by `crates/winres.rs`.
 - The live server runs **without** `--free-gold` (no free gold packs).
 - Backups: the `lotl` crontab keeps only the 2 newest daily backups (prunes at 05:10; installed
   by each release). Austin wants file cleanliness.
+- **Daily backup** (SEC-13, 2026-12-19; takes effect at the next release): `deploy/backup.sh`,
+  copied to `~/live/backup.sh` and run by the `lotl` crontab at 05:05. It copies `data/characters`
+  while holding `characters/.lock` (`flock`), the lock every world holds while it writes a batch
+  of account files, so the backup never holds one side of a trade without the other (a plain
+  `tar` of the live folder could). Everything else in `data/` is copied too, except the analysis
+  logs (`market-*`, `economy*`, `coins-by-danger`, `currency`, `abuse`, `tickstats`, `slow`: up
+  to about 240 MB a world) and `presence/`; `items.log`, `admin.log`, `reports.log` and
+  `crash.log` stay in. Then it unpacks the archive into a scratch folder, counts the account files
+  against the copy and runs `server --scan-items` on it; only a backup that passes replaces
+  `~/backups/data-<date>.tgz`. One line per run in `~/backups/backup.log` (size, accounts, seconds
+  under the lock, scan result; last 400 lines). The 2 newest daily backups are kept.
+  The machine's old `/etc/cron.d/lotl-backup` tar (05:00) still runs on the existing VPS until
+  someone with root reruns `setup-vps.sh` or deletes that file; the 05:05 run replaces its file
+  the same day. The pre-release backup in the release workflow is still a plain `tar` of the live
+  folder (taken during the restart warning).
+- **Restore from a daily backup**: stop the service (`sudo systemctl stop lotl`), move
+  `~/live/data` aside, `tar -xzf ~/backups/data-<date>.tgz -C ~/live`, run
+  `~/live/server --scan-items --data ~/live/data` (exit 0), start the service. A journal under
+  `characters/journal/` in the backup is finished at start, as after a crash.
 - **Admins**: `admins.txt` beside `users.tsv` (the owner account is listed there; its name is not published here).
   A server that finds no `admins.txt` (a fresh data folder, a new machine, a packaged server)
   writes one naming **nobody** and prints `admins: none. To make an account an admin, add its
@@ -183,7 +202,7 @@ reads them like the live file).
 | `crash.log` (SEC-07, written at once by the panic hook) | 256 KB | 1 | 512 KB |
 
 All together at most about 258 MB per world (admin.log now keeps 16 MB, crash.log 0.5 MB). Saves and backups are not logs and are not
-rotated (2 local daily backups, see above).
+rotated (2 local daily backups, see above; the daily backup leaves the analysis logs out, SEC-13).
 
 ## Known operational gaps
 
