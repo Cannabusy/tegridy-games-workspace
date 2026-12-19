@@ -2093,7 +2093,8 @@ impl Item {
             POTION => format!("Armored for {} s: Defence counts half again", crate::class::TINCTURE_SECS),
             ELIXIR if self.kind == FORTUNE_KIND => format!("+{LOOT_BOOST_PCT}% loot for {} min", LOOT_BOOST_SECS / 60),
             ELIXIR => format!("+{} {} for good, up to your class's cap", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
-            MATERIAL if self.kind == 0 => "Crafting material".to_string(),
+            // NPE-10: Iron Ore is the one iron ore there is (`ore(1)`); it reads like the others.
+            MATERIAL if self.kind == 1 => "Smelt two into an ingot at the forge".to_string(),
             MATERIAL => "Crafting material".to_string(),
             RESOURCE if self.kind == RES_COAL => "Fuel for smelting the three best metals".to_string(),
             RESOURCE if self.kind < RES_INGOT => "Smelt two into an ingot at the forge".to_string(),
@@ -2796,6 +2797,20 @@ pub fn ability_cost(class_id: u8, worn: Gear) -> (u16, u16) {
 
 #[cfg(test)]
 mod tests {
+
+    /// NPE-10: "Iron Ore" is one item, whether it dropped from a kill or came out of an iron
+    /// vein, and no other stackable shares a material's or resource's name.
+    #[test]
+    fn iron_ore_is_one_item_with_one_name() {
+        assert_eq!(ore(1, 1), material(1, 1));
+        assert_eq!(item(ore(1, 1)).unwrap().name(), "Iron Ore");
+        let mut names: Vec<String> = (0..3u8).map(|k| item(material(k, 1)).unwrap().name()).chain((0..RESOURCES as u8).map(|k| item(resource(k, 1)).unwrap().name())).collect();
+        let n = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), n, "two stackables share a name");
+        assert_eq!(item(ore(1, 1)).unwrap().describe(), item(ore(0, 1)).unwrap().describe(), "iron ore reads like copper ore");
+    }
     use super::*;
 
     /// Every Untiered item's tooltip stat line is its own (stability pass: it showed the first
