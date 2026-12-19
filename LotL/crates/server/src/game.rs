@@ -16,7 +16,7 @@ use lw_kernel::class::CLASS_COUNT;
 use lw_kernel::terrain::walk_step;
 use lw_kernel::world::{Command, Input, Kind, Volley, V_EVENT};
 use lw_protocol::*;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
@@ -342,6 +342,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // Characters that went to another world: their empty places here, to fill if they return.
     let mut parked: HashMap<String, u32> = HashMap::new();
     let mut waiting: Vec<Waiting> = Vec::new();
+    // Accounts refused for a name clash while a player waits on them (SEC-02).
+    let mut clashed: HashSet<String> = HashSet::new();
     let mut ready: VecDeque<Cmd> = VecDeque::new();
     // A batch of saves a crash cut short is finished first; then every save is read for
     // instance ids that more than one of them claims (`copies::Instances::suspect`).
@@ -360,7 +362,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         let orphan = a.holder != me;
         // A world gone from the list may have crashed mid-save: finish its batch first.
         let a = if orphan { store.take_over_read(&account).unwrap_or(a) } else { a };
-        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a);
+        if !import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a) {
+            // A name clash (SEC-02): not held here, its file left exactly as it is.
+            continue;
+        }
         if orphan {
             // Its world is gone from the list: this one has it now.
             store.write(&account, &account_text(&h, &accounts, &owners, &extras, &account, &me));
@@ -509,18 +514,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     use crate::claims::Got;
                     let ok = match got {
                         Got::Claimed => true,
-                        Got::Have(a) => {
-                            if !holds(&owners, &account) {
-                                import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a);
-                            }
-                            true
-                        }
+                        // A clash refuses the account (SEC-02): the player waits and is told it
+                        // is elsewhere, the file stays whole. Refused once per wait, not every
+                        // tick the claim is asked again.
+                        Got::Have(a) => holds(&owners, &account) || (!clashed.contains(&account) && import_or_mark(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &mut clashed, &account, a)),
                         Got::TookOver { from, account: a } => {
                             println!("  took over {account} from {from} (not running)");
-                            if !holds(&owners, &account) {
-                                import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, a);
-                            }
-                            true
+                            holds(&owners, &account) || (!clashed.contains(&account) && import_or_mark(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &mut clashed, &account, a))
                         }
                         Got::Asked(chars) => {
                             seen_saved.insert(account.clone(), chars);
@@ -1360,6 +1360,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 if Instant::now() > waiting[i].until {
                     claims.unwant(&account);
                     let w = waiting.remove(i);
+                    if !waiting.iter().any(|w| w.account == account) {
+                        clashed.remove(&account);
+                    }
                     let (worker, conn) = match w.cmd {
                         Cmd::Join { worker, conn, .. } | Cmd::Delete { worker, conn, .. } => (worker, conn),
                         _ => continue,
@@ -1539,17 +1542,27 @@ fn restore_saved(h: &mut Harness, ch: u32, mut s: persist::Saved, extras: &mut H
     }
 }
 
-/// Bring an account's characters into this world from its file.
+/// Bring an account's characters into this world from its file. All or nothing: if any of
+/// its characters' `name#class` is already here (another account's, or twice in its own
+/// file), none of it is loaded and `false` comes back. The account is then not held here,
+/// so no save ever rewrites its file without that character (SEC-02); the file stays as
+/// it is until an admin renames one of the two.
 #[allow(clippy::too_many_arguments)]
-fn import(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, account: &str, a: crate::store::Account) {
+fn import(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, account: &str, a: crate::store::Account) -> bool {
+    let mut keys: Vec<String> = a.chars.iter().map(|s| account_key(&s.name, s.class)).collect();
+    if let Some(key) = keys.iter().find(|k| accounts.contains_key(k.as_str())) {
+        eprintln!("  REFUSED {account}: its character {key} is already here under another account; nothing of {account} loaded, its file untouched (rename one of them)");
+        return false;
+    }
+    keys.sort_unstable();
+    if let Some(w) = keys.windows(2).find(|w| w[0] == w[1]) {
+        eprintln!("  REFUSED {account}: its file names {} twice; nothing of {account} loaded, its file untouched", w[0]);
+        return false;
+    }
     let day = owners.daily.entry(account.to_string()).or_insert(0);
     *day = (*day).max(a.daily);
     for s in a.chars {
         let key = account_key(&s.name, s.class);
-        if accounts.contains_key(&key) {
-            println!("  {key} of {account} is already here under another account; not loaded");
-            continue;
-        }
         let ch = match parked.remove(&key) {
             Some(ch) => {
                 accounts.insert(key, ch);
@@ -1560,6 +1573,18 @@ fn import(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(
         owners.of.insert(ch, account.to_string());
         restore_saved(h, ch, s, extras);
     }
+    true
+}
+
+/// `import`, remembering a refused account so the claim asked again every tick does not
+/// refuse (and log) it again while its player waits.
+#[allow(clippy::too_many_arguments)]
+fn import_or_mark(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, clashed: &mut HashSet<String>, account: &str, a: crate::store::Account) -> bool {
+    let ok = import(h, accounts, acks, owners, extras, parked, account, a);
+    if !ok {
+        clashed.insert(account.to_string());
+    }
+    ok
 }
 
 /// An account on its way to another world: its file (naming that world) is with the saver,
@@ -1627,7 +1652,7 @@ fn handover_undo(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mu
     if let Some(mut a) = t.back {
         if !holds(owners, account) {
             a.holder = me.to_string();
-            import(h, accounts, acks, owners, extras, parked, account, a);
+            let _ = import(h, accounts, acks, owners, extras, parked, account, a);
         }
     }
 }
@@ -2602,6 +2627,47 @@ mod handover_tests {
         h3.world.step();
         assert!(h3.world.chars[d3 as usize].pack.contains(&rare), "a Rare sword back in the pack");
         h3.world.audit().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// SEC-02 (P0, data loss): two account files holding the same `name#class` came to one
+    /// world; the second skipped that character and its next save rewrote the file without
+    /// it. Now the second account is refused whole: nothing of it is held here and its file
+    /// is never rewritten, so both files keep their character.
+    #[test]
+    fn an_import_name_clash_never_drops_a_character_from_disk() {
+        let root = std::env::temp_dir().join(format!("lotl-clash-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let store = crate::store::Store::new(&root, "w1");
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        for (account, other) in [("amy", "Ann"), ("bob", "Bea")] {
+            let zed = Saved { name: "Zed".into(), account: account.into(), class: 1, level: 3, ..Saved::default() };
+            let mate = Saved { name: other.into(), account: account.into(), class: 2, level: 4, ..Saved::default() };
+            assert!(store.write(account, &(crate::store::header("w1", 0) + &persist::line(&zed) + &persist::line(&mate))));
+        }
+        assert!(import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "amy", store.read("amy").unwrap()));
+        assert!(!import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "bob", store.read("bob").unwrap()), "the clashing account is refused");
+        assert!(!holds(&owners, "bob"), "nothing of the refused account is held here");
+        assert!(!accounts.contains_key("Bea#2"), "not even its characters that did not clash");
+        // The timed save, as the tick builds it: every account this world holds.
+        let mut held: Vec<&String> = owners.of.values().collect();
+        held.sort_unstable();
+        held.dedup();
+        for a in held {
+            assert!(store.write(a, &account_text(&h, &accounts, &owners, &extras, a, "w1")));
+        }
+        for account in ["amy", "bob"] {
+            let names: Vec<String> = store.read(account).unwrap().chars.iter().map(|c| c.name.clone()).collect();
+            assert_eq!(names.len(), 2, "{account} keeps both characters on disk: {names:?}");
+            assert!(names.iter().any(|n| n == "Zed"), "{account} keeps Zed on disk");
+        }
+        // One file naming the same character twice is refused the same way.
+        let zed = Saved { name: "Zed".into(), account: "cat".into(), class: 3, ..Saved::default() };
+        assert!(store.write("cat", &(crate::store::header("w1", 0) + &persist::line(&zed) + &persist::line(&zed))));
+        assert!(!import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "cat", store.read("cat").unwrap()));
+        assert_eq!(store.read("cat").unwrap().chars.len(), 2);
         let _ = std::fs::remove_dir_all(&root);
     }
 

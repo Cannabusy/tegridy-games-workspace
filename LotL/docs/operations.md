@@ -193,3 +193,15 @@ rotated (2 local daily backups, see above).
 - `characters/journal/<world>.batch` exists only while a save is being written. If it is
   there after a crash, the next start finishes that save; do not delete it by hand.
 
+
+## Character name clashes (SEC-02, 2026-12-19)
+
+- Characters are keyed `name#class` on a world. If an account file names a character that is
+  already loaded on this world under another account (or names one twice), the server prints
+  `REFUSED <account>: ...` to its output and loads nothing of that account. Its file is not
+  touched: no save rewrites it, so no character is lost. Before, the clashing character was
+  skipped and the next save wrote the file without it.
+- The player is told the account is elsewhere. On the other world the account loads as
+  usual (hand-over works: the saver writes it from the file). To fix it, rename one of the two
+  characters (admin Rename on the world where it loads, or edit the file with the server
+  stopped), then the account loads here too.
