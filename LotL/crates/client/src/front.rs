@@ -140,6 +140,7 @@ pub struct Front {
 
 impl Front {
     pub fn new(user: String, server: String, last_world: String) -> Front {
+        let user_empty = user.is_empty();
         Front {
             screen: Screen::Login,
             focus: if user.is_empty() { 0 } else { 1 },
@@ -147,7 +148,8 @@ impl Front {
             pass: String::new(),
             confirm: String::new(),
             server,
-            creating: false,
+            // No remembered username is a first launch: open on Create account (NPE-04).
+            creating: user_empty,
             new_account: false,
             key: None,
             error: String::new(),
@@ -1329,5 +1331,22 @@ fn night(c: &mut Canvas, now: f64) {
         let x = x + (t * 0.5 + i as f32).sin() * 6.0;
         let a = 60 + (seed >> 4) % 120;
         c.disc(x, y as f32, 1.0 + (seed % 3) as f32 * 0.5, if i % 3 == 0 { 0x9DFF7A } else { 0x5FD4FF }, a);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// NPE-04: a first launch (no remembered username) opens on Create account; a returning
+    /// player opens on Sign in with the password field focused.
+    #[test]
+    fn first_launch_opens_create_account() {
+        let f = Front::new(String::new(), "127.0.0.1:7777".into(), String::new());
+        assert!(f.creating);
+        assert_eq!(f.focus, 0);
+        let f = Front::new("ann".into(), "127.0.0.1:7777".into(), String::new());
+        assert!(!f.creating);
+        assert_eq!(f.focus, 1);
     }
 }

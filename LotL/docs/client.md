@@ -19,7 +19,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | File | What |
 |---|---|
 | `main.rs` | Main loop, input mapping, aim assist, music scene choice, voice announcer, headless driver |
-| `front.rs` | Sign in / create account, world list, character select, new character |
+| `front.rs` | Sign in / create account (a first launch, with no remembered username, opens on Create account: NPE-04), world list, character select, new character |
 | `space.rs` | Space backdrop of those screens (random nebula, planets, asteroids) |
 | `game.rs` | The client's world state, prediction, netcode, `Game::ally` |
 | `net.rs` | WebSocket connection on its own thread |
