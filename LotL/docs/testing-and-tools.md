@@ -25,6 +25,10 @@ still runs everything except `combat_investigation`.
   Abyss, only selling), gold sources, materials, bank, Market, prestige, shared loot/XP, bag
   colours, Overgrown portals.
 - `crates/kernel/tests/barter.rs`, `pets.rs`, `workshop.rs`: player trades, pets, stations.
+- `crates/kernel/tests/lifecycle.rs` (PRR-003, 2026-12-19): character lifecycles, fast-forwarded:
+  every station, portal and chest walkable; eight stand-in players past level 3 in twenty
+  minutes; the gatherer-crafter chain under the live switches; death and recovery in both modes;
+  ignored `first_pickaxe_from_kill_drops_alone_under_default_rules` repeats finding QA-01.
 - Unit tests in `shared` (content round trip, terrain incl. three realms and Abyss and dens,
   items, statuses, shots, pets, workshop, town, pak), `protocol` (every message size and round
   trip), `server` (persist, store handover, users, admin, reports, frames, worlds), `draw`
@@ -72,6 +76,20 @@ hand-over waves to the second world, a kill -9 crash drill at 33% and a backup-r
 the verdict (RSS slope < 1 MB/h after 25%, tick p99, item scans, panics). The "LotL soak"
 workflow runs it on a GitHub runner (up to 5.5 h, Sundays and on demand; aggregates only, never
 the VPS).
+
+**Gameplay QA agents (PRR-003, 2026-12-19).** `bots --profile mix|beginner,casual,...` plays
+eight player profiles (beginner, casual, experienced, hardcore, gatherer, merchant,
+completionist, adversarial) through real client messages, judges each request by the server's
+answer and writes `--report PATH` (`PATH.md`, `PATH.json`): requests tried / done / refused with
+reasons, deaths by place and enemy, levels per hour, items by tier and rarity, resources,
+stations, dungeons, places not reached, and the adversarial checks (exit 1 on a server that
+stops answering, gold or items from nowhere, speed beyond walking, or a core path that never
+works). Profile bots only connect to 127.x or localhost. `tools/qa-agents.sh OUT [BOTS] [SECONDS]
+[PORT] [PROFILE]` starts an isolated server (live switches; `QA_DEFAULT_RULES=1` for the
+defaults) on a free port, runs them, then scans items and checks for panics. The kernel half is
+`crates/kernel/tests/lifecycle.rs` (reachable stations, bounded progression, the gatherer-crafter
+chain, death and recovery, ledger audited every step). Method, profiles and the measured run:
+[readiness/qa-agents-2026-12-19.md](readiness/qa-agents-2026-12-19.md).
 
 Performance: `cargo run --release --bin worldd -- bench` (kernel tick cost),
 `cargo run --release --bin bots -- --count 500` against a running server (exit 1 on a missed
