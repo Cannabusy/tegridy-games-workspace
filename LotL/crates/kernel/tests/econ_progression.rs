@@ -46,8 +46,13 @@ fn world_hash() -> u64 {
 /// are done and objectives kept out of the hall, which changes where and when residents fight
 /// on purpose (realm and Pocket Dim ground print the same before and after; on its own over
 /// 0xb082_eb1f_1aae_1481 this change hashed 0xbddf_fb25_92b9_ac34; merged with the Hex and ore
-/// change it hashes this). Before: 0x01b6_db46_529d_2b21.
-const LIVE_HASH: u64 = 0x2663_6350_c7e6_b81e;
+/// change it hashes 0x2663_6350_c7e6_b81e). Before: 0x01b6_db46_529d_2b21. Re-pinned for the
+/// readiness audit's GPL-08 (2026-12-19, content only): region, lair, event and season bosses
+/// and the Abyss elites show marks before their heavy attacks, and a marked attack keeps its
+/// aim and its boss stands still while winding up (protocol 73 rule), which changes how
+/// residents' lair fights go on purpose. The GPL-02/03/04 content of the same day alone (with
+/// the new `scorch-mark` row) still hashes 0x2663_6350_c7e6_b81e (checked), so nothing else moved.
+const LIVE_HASH: u64 = 0xf901_b1a4_1162_ecfa;
 
 #[test]
 fn switches_off_are_the_live_game() {

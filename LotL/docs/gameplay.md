@@ -1609,6 +1609,18 @@ delays only: no damage, health, cooldown, drop or reward number changed. Content
   The players' `scorch` is unchanged. Tests: `every_hazard_dropped_on_a_target_warns_before_it_hurts`
   (all 19 targeted hazard rows laid on a player: nothing harms before its 30-45 tick warning),
   and `report::unwarned` flags a boss hazard with no delay.
+- **GPL-08, bosses outside dungeons.** The world event bosses (Rift Titan, Dread Sovereign,
+  Golem Prime), season bosses (Frost Tyrant, Heartrender, Thornmother, Sun Wyrm, Hollow
+  Harvester), region and lair bosses (General Rotgut, Iron Warden, King Grubnak, Old
+  Tuskfrost) and the Abyss elites (Pit Fiend, Brimstone Colossus, Herald of the Void, Cinder
+  Matriarch) had no mark at all. 38 attacks gained one, by the rule their dungeon twins follow
+  (Rimefather, Vaela, Thornmother, Solgarath, Malgrath): every attack of 150% damage or more
+  that fires at most once a second, and the phase-1 opening ring; shape by the volley (one
+  shot `warn-line`, a ring `warn-burst`, a fan up to 70 degrees `warn-cone`, wider
+  `warn-cone-wide`; the Hollow Harvester's three great orbs `warn-cone-wide` as Malgrath's).
+  Fast streams stay unmarked. Heartrender and the Cinder Matriarch hit for at most 100%, so
+  only their opening ring is marked. Test: `bosses_outside_dungeons_telegraph_their_heavy_attacks`
+  (every elite, region, lair, event and season boss row).
 
 ### Dungeon loot tables (protocol 74)
 

@@ -668,6 +668,41 @@ fn a_line_mark_announces_one_shot_and_split_orbs_get_a_cone() {
     println!("telegraph shapes: no line mark on a fan; {wide} cone marks narrower than their fan (outer shots outside the cone; follow-up)");
 }
 
+/// Audit GPL-08 (2026-12-19): the bosses no dungeon standard measured (dungeon elites, region
+/// and lair bosses, world event and season bosses) telegraph like the dungeon bosses they share
+/// attacks with: each shows at least one mark, and none fires a hard-hitting attack (150% of
+/// the tier's damage or more, at most once a second) without one. Fast streams stay unmarked:
+/// they are the bullet field. `docs/content-status.md` lists them ("Bosses outside dungeons").
+#[test]
+fn bosses_outside_dungeons_telegraph_their_heavy_attacks() {
+    use lw_kernel::world::journeys::{EVENT_BOSSES, SEASON_BOSSES};
+    let content = Content::shipped();
+    let kind = |id: &str| content.monsters.iter().position(|m| m.id == id).unwrap_or_else(|| panic!("{id}")) as u16;
+    let mut rows: Vec<u16> = content.dungeons.iter().flat_map(|d| d.elites.iter().copied()).collect();
+    rows.extend(content.regions.iter().filter_map(|r| r.boss));
+    rows.extend(content.lairs.iter().copied());
+    rows.extend(EVENT_BOSSES.iter().chain(SEASON_BOSSES.iter()).filter(|id| !id.is_empty()).map(|id| kind(id)));
+    rows.retain(|&k| content.monster(k).boss && !content.dungeons.iter().any(|d| d.boss == k));
+    rows.sort_unstable();
+    rows.dedup();
+    for id in ["rift-titan", "dread-sovereign", "golem-prime", "frost-tyrant", "heartrender", "bloom-warden", "sun-wyrm", "hollow-harvester", "zombie-general", "iron-warden", "king-grubnak", "old-tuskfrost", "pit-fiend", "brimstone-colossus", "void-herald", "cinder-matriarch"] {
+        assert!(rows.contains(&kind(id)), "{id} is one of them");
+    }
+    let mut bad = Vec::new();
+    for &k in &rows {
+        let m = content.monster(k);
+        let attacks: Vec<&Attack> = m.phases.iter().flat_map(|p| p.attacks.iter()).collect();
+        if attacks.iter().all(|a| a.warn == 0) {
+            bad.push(format!("{}: no telegraph at all", m.id));
+        }
+        for a in attacks.iter().filter(|a| a.warn == 0 && a.dmg_pct >= 150 && a.period >= 30) {
+            bad.push(format!("{}: {} x{} at {}% every {} ticks without a mark", m.id, content.shot(a.shot).id, a.count, a.dmg_pct, a.period));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+    println!("bosses outside dungeons: {} rows, all telegraphed", rows.len());
+}
+
 /// DUNG-007's minibosses (parts 1 and 2) are loot-neutral (reviewer, economy observation 2026-12-17): they
 /// fight as bosses but their death rolls an ordinary kill's rewards, so a clear of an older
 /// dungeon still makes exactly one boss roll, as it did on 64c3e4a. Only those seven rows opt
