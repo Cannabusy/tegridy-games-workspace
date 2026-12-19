@@ -18,6 +18,24 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (economy thread): Untiered forging by acquisition category (ECON-BASE-17, D-BASE-3)
+
+- Austin answered D-BASE-3 at 00:16 UTC (word for word in docs/forge-categories-2026-12-19.md).
+  Built his candidate behind `--ut-forge-categories` (off, needs `--forge-f1`): items.json gives
+  all 174 Untiered rows a `"ut_category"` (SB-01), `progression::UT_FORGE_BY_CATEGORY` sets the
+  Legendary/Divine catalysts (0/0, 0/1, 0/1, 1/1, 1/3, 3/10) and the tier whose ingots and essence
+  every step takes (T5, T8, T9, T10, T10, T10); scrap follows. Protocol 144: `S_WORKSHOP` ends
+  with a second crafting byte so the client shows the same costs.
+- tools/valuation/forge_ut.py prices every step of every Untiered and tier. Candidate
+  Rare-to-Divine premium medians 0.83-1.09 (today up to 87x); Desirable's single catalyst stays
+  at 1.76x. Catalyst acquisition (25-65 endgame hours each) does not support a lower guide; 29M
+  kept. Tiered forging pays at no step at day-zero prices: three options for Austin, not built.
+- Convergence and Hollow Prison measured over 3,000 clears each: long-run 14.5M and 10.0M an
+  hour, typical 4.9M and 4.1M, an Untiered piece every 20 h and 10 h.
+- day_zero_loot takes `LOTL_ONLY` (dungeon ids) and day_zero_chains takes `LOTL_EXTRA`.
+- Tests: kernel ut_forge_categories (4 new), stream_b_candidates, divine_catalyst, item_rows,
+  equipment; shared lib; client workshop message. Waiting on the reviewer; nothing switched on.
+
 ## 2026-12-18 (economy thread): release gate fixes for the stat-elixir rows (ECON-BASE-15)
 
 - The 8b67c08 release gate failed 3 tests on the new elixir rows; nothing went live.

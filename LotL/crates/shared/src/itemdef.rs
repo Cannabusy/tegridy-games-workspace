@@ -67,7 +67,15 @@ pub struct ItemDef {
     /// the guide starts from the base value, as before. Economy Architecture directive,
     /// 2026-12-15, "Item valuation": an individual guide price for every item definition.
     pub guide: Option<i64>,
+    /// An Untiered design's acquisition category (`"ut_category"`, `UT_CATEGORIES` index):
+    /// Austin's six (2026-12-16 SB-01, renamed in his 2026-12-18 valuation correction). Read by
+    /// the forge under `--ut-forge-categories` (D-BASE-3); None on every other row.
+    pub ut_category: Option<u8>,
 }
+
+/// Austin's Untiered acquisition categories (2026-12-18 "Exceptional Equipment Valuation
+/// Correction"), least to most scarce: what an Untiered row's `"ut_category"` may say.
+pub const UT_CATEGORIES: [&str; 6] = ["accessible", "desirable", "rare-endgame", "exceptional", "mega-rare", "mythical"];
 
 /// A weapon's own fire pattern, as its row writes it (`"pattern": {...}`). Every key is
 /// optional; one left out keeps what the wielder's class or the weapon's family does.
@@ -158,6 +166,7 @@ fn from_code(d: DefId) -> Option<ItemDef> {
     Some(ItemDef {
         value: None,
         guide: None,
+        ut_category: None,
         def: d,
         key: item::def_key(d)?,
         name: it.code_name(),
@@ -251,6 +260,11 @@ impl Registry {
                 Some(None) => return Err(at(&format!("guide: a whole number of gold from 1 to {}", crate::town::MAX_PRICE))),
                 None => None,
             };
+            let ut_category = match o.get("ut_category") {
+                None => None,
+                Some(_) if class != UNTIERED => return Err(at("ut_category: only an untiered row has one")),
+                Some(v) => Some(v.str().and_then(|c| UT_CATEGORIES.iter().position(|n| *n == c)).ok_or_else(|| at(&format!("ut_category: one of {UT_CATEGORIES:?}")))? as u8),
+            };
             let pattern = match o.get("pattern") {
                 Some(_) if slot != "weapon" => return Err(at("pattern: only a weapon has one")),
                 Some(p) => Some(read_pattern(p, &at)?),
@@ -259,6 +273,7 @@ impl Registry {
             defs.push(ItemDef {
                 value,
                 guide,
+                ut_category,
                 pattern,
                 power,
                 stats,
@@ -340,6 +355,9 @@ impl Registry {
             if let Some(v) = d.guide {
                 out.push_str(&format!(", \"guide\": {v}"));
             }
+            if let Some(c) = d.ut_category {
+                out.push_str(&format!(", \"ut_category\": {}", esc(UT_CATEGORIES[c as usize % UT_CATEGORIES.len()])));
+            }
             if d.retired {
                 out.push_str(", \"retired\": true");
             }
@@ -411,6 +429,20 @@ pub fn use_guides(r: &Registry) {
 /// The initial guide price a design's row sets, if it sets one.
 pub fn guide_of(d: DefId) -> Option<i64> {
     GUIDES.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(&d).copied()
+}
+
+/// The Untiered categories the loaded pack's rows set (`use_categories`); empty until then.
+static CATEGORIES: RwLock<Option<HashMap<DefId, u8>>> = RwLock::new(None);
+
+/// Make this registry's Untiered categories the ones in force.
+pub fn use_categories(r: &Registry) {
+    let held: HashMap<DefId, u8> = r.defs.iter().filter(|d| !d.retired).filter_map(|d| d.ut_category.map(|c| (d.def, c))).collect();
+    *CATEGORIES.write().unwrap_or_else(|e| e.into_inner()) = (!held.is_empty()).then_some(held);
+}
+
+/// An Untiered design's acquisition category (`UT_CATEGORIES` index), if its row sets one.
+pub fn ut_category_of(d: DefId) -> Option<u8> {
+    CATEGORIES.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(&d).copied()
 }
 
 /// How many rows set a guide price (0 as shipped), for reports.

@@ -158,10 +158,14 @@ fn day_zero_units() {
     let elites = n_env("LOTL_ELITES", 300);
     let clears = n_env("LOTL_CLEARS", 40);
     let events = n_env("LOTL_EVENTS", 400);
+    // `LOTL_ONLY="convergence hollow-prison"`: only those dungeons (no realm, Abyss or events),
+    // for long runs of one dungeon's jackpots.
+    let only: Vec<String> = std::env::var("LOTL_ONLY").unwrap_or_default().split_whitespace().map(String::from).collect();
+    let (trash, elites, events) = if only.is_empty() { (trash, elites, events) } else { (0, 0, 0) };
     let mut out = String::from("activity\tdanger\tunit\tkey\trarity\tcategory\ttier\tqty\tlive_each\n");
 
     // Realm: each ring's ordinary kinds (and the regions' roamers), then its lair elites.
-    for ring in 1..=lw_kernel::config::MAX_TIER {
+    for ring in (1..=lw_kernel::config::MAX_TIER).filter(|_| only.is_empty()) {
         let class = CLASSES[ring as usize % CLASSES.len()];
         let (mut w, id) = world(0xD20 + ring as u64, class, soft);
         let at = V2::new(w.terrain.realm().x - tiles(8), w.terrain.realm().y);
@@ -190,7 +194,7 @@ fn day_zero_units() {
 
     // Dungeons: whole clears of fresh instances (every monster in the pocket, the boss last).
     let content = Arc::new(lw_kernel::content::Content::shipped());
-    for (d, dd) in content.dungeons.iter().enumerate().filter(|(_, dd)| !dd.legendary && !dd.event) {
+    for (d, dd) in content.dungeons.iter().enumerate().filter(|(_, dd)| !dd.legendary && !dd.event && (only.is_empty() || only.contains(&dd.id))) {
         let danger = dd.danger.max(dd.tier);
         let (mut w, id) = world(0xC1EA + d as u64, CLASSES[d % CLASSES.len()], soft);
         let at = V2::new(w.terrain.realm().x, w.terrain.realm().y);
@@ -224,7 +228,7 @@ fn day_zero_units() {
     }
 
     // The Abyss: a realm collapses with the looter in it; every stage cleared, the throne last.
-    for n in 0..n_env("LOTL_ABYSS", 40) {
+    for n in 0..if only.is_empty() { n_env("LOTL_ABYSS", 40) } else { 0 } {
         let (mut w, id) = world(0xAB55 + n as u64, CLASSES[n as usize % CLASSES.len()], soft);
         w.sites.clear();
         let realm_at = w.terrain.realm();

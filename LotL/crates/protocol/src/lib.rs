@@ -63,7 +63,10 @@ pub use trade::*;
 /// Protocol 143 (GATH-011): ore veins and fishing spots are finite and shared; `S_GATHER`'s view
 /// gains what the node has left and held in all (u16 each), and a working goes on a piece at a
 /// time until the node is empty (`DONE`) or the player walks off.
-pub const PROTOCOL: u8 = 143;
+/// Protocol 144 (D-BASE-3, candidate `--ut-forge-categories`, off): `S_WORKSHOP` ends with a
+/// second crafting byte (`EconConfig::craft_bits2`, bit 0 the flag); items.json Untiered rows
+/// carry `"ut_category"`, which the forge reads under the flag.
+pub const PROTOCOL: u8 = 144;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

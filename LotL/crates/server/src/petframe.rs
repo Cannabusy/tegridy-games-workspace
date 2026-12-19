@@ -88,6 +88,9 @@ pub fn build(world: &World) -> PetFrame {
         // Protocol 123: what the Pet Sitter sells and the rarest guaranteed egg
         // (`EggConfig::client_byte`), sent on joining like the craft byte.
         f.bytes.push(world.egg_cfg.client_byte());
+        // D-BASE-3: the second crafting byte (`EconConfig::craft_bits2`); older clients stop
+        // reading before it.
+        f.bytes.push(world.econ_cfg.craft_bits2());
         f.shops[c.id as usize] = (w.rev, from as u32, (f.bytes.len() - from) as u32);
     }
     for (id, book) in world.pets.iter().enumerate() {

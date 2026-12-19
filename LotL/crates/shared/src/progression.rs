@@ -448,6 +448,11 @@ pub struct EconConfig {
     /// Legendary and Divine per kill do not change. Bosses, elites, dungeon tables, the Abyss
     /// stages and the finale are not touched. Docs: economy-baseline-2026-12-18.md.
     pub fewer_drops: bool,
+    /// D-BASE-3 candidate (`--ut-forge-categories`, off; needs `--forge-f1`; Austin 2026-12-19
+    /// 00:16 UTC): an Untiered piece's Legendary and Divine steps take catalysts by its
+    /// acquisition category (`UT_FORGE_BY_CATEGORY`, items.json `"ut_category"`) instead of the
+    /// flat Untiered 3/10, and its forge ingots and essence are those of the category's tier.
+    pub ut_forge_categories: bool,
 }
 
 /// `--fewer-drops`: the percent of today's ordinary pieces and found eggs an open-world
@@ -611,6 +616,17 @@ pub const F1_CATALYSTS: [(u32, u32); 12] = [
     (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 3), (2, 4), (2, 4), (3, 10),
 ];
 
+/// D-BASE-3 candidate (`--ut-forge-categories`; Austin 2026-12-19 00:16 UTC, his "initial
+/// candidate", provisional): by Untiered acquisition category (`itemdef::UT_CATEGORIES` order:
+/// Accessible, Desirable, Rare endgame, Exceptional, Mega-rare, Mythical), the Legendary and
+/// Divine step's catalysts and the item tier whose ingots and essence every forge step takes.
+/// Catalysts are Austin's numbers. The material tiers are Claude's, so that no step costs
+/// several times what it adds at the day-zero valuations (tools/valuation/forge_ut.py,
+/// docs/forge-categories-2026-12-19.md): today every Untiered pays T10 amounts, which alone
+/// exceed what an Accessible or Desirable piece gains. An Untiered row without a category keeps
+/// the flat F1 Untiered rule.
+pub const UT_FORGE_BY_CATEGORY: [(u8, u32, u32); 6] = [(5, 0, 0), (8, 0, 1), (9, 0, 1), (10, 1, 1), (10, 1, 3), (10, 3, 10)];
+
 /// Catalysts the F1 forge takes to raise a piece of `tier` to `to`.
 pub const fn catalysts_for_f1(tier: u8, to: u8) -> u32 {
     let (l, d) = F1_CATALYSTS[if (tier as usize) < F1_CATALYSTS.len() { tier as usize } else { F1_CATALYSTS.len() - 1 }];
@@ -657,10 +673,10 @@ pub const INSPIRED_DMG_PCT: i32 = 20;
 pub const REGEN_AFTER_HURT_SECS: u32 = 8;
 
 impl EconConfig {
-    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false };
-    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false };
+    pub const LIVE: EconConfig = EconConfig { rarity: None, gather_pct: None, upgrade_bars: false, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false, ut_forge_categories: false };
+    pub const ALL: EconConfig = EconConfig { rarity: Some(&RARITY_P121A), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: None, recipes: false, scrap: false, kill_ore_pct: None, catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false, ut_forge_categories: false };
     /// Everything Austin's 2026-12-16 answer asks for: rarity B, gathering, bars, recipes, scrap.
-    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false };
+    pub const B_ALL: EconConfig = EconConfig { rarity: Some(&RARITY_B), gather_pct: Some(GATHER_P121A), upgrade_bars: true, boss_rarity: Some(&RARITY_B_BOSS), recipes: true, scrap: true, kill_ore_pct: Some(KILL_ORE_PCT), catalyst_x: 0, finale: false, ut_exclusive: false, ut_rare: false, dungeon_coins: false, market_rarity: false, ut_homes: false, boss_redistribution: false, forge_f1: false, bear_daze: false, inspired_dmg: false, druid_wolf_c: false, druid_bear_c: false, regen_after_hurt: false, older_dungeon_loot: false, fewer_drops: false, ut_forge_categories: false };
     /// What the private server runs since REV-010 if the reviewer switches the catalyst on.
     pub const B_CAT: EconConfig = EconConfig { catalyst_x: CATALYST_X, ..EconConfig::B_ALL };
 
@@ -700,6 +716,7 @@ impl EconConfig {
             regen_after_hurt: on("--regen-after-hurt"),
             older_dungeon_loot: on("--older-dungeon-loot"),
             fewer_drops: on("--fewer-drops"),
+            ut_forge_categories: on("--ut-forge-categories") && on("--forge-f1") && on("--divine-catalyst"),
         }
     }
 
@@ -753,6 +770,9 @@ impl EconConfig {
         if self.forge_f1 {
             v.push(format!("forge F1: catalysts by tier (T6-7 1/2, T8 1/3, T9-10 2/4, Untiered 3/10), catalysts x{CATALYST_X_F1} (x2 at danger 10-15)"));
         }
+        if self.ut_forge_categories {
+            v.push("Untiered forge by acquisition category (catalysts 0/0, 0/1, 0/1, 1/1, 1/3, 3/10; T5/T8/T9/T10 materials)".to_string());
+        }
         if self.bear_daze {
             v.push("Bear form claws Daze 1 s".to_string());
         }
@@ -787,6 +807,18 @@ impl EconConfig {
         self.upgrade_bars as u8 | (self.recipes as u8) << 1 | (self.scrap as u8) << 2 | ((self.catalyst_x > 0) as u8) << 3 | (self.ut_rare as u8) << 4 | (self.market_rarity as u8) << 5 | (self.forge_f1 as u8) << 6 | (self.older_dungeon_loot as u8) << 7
     }
 
+    /// The second crafting byte (`S_WORKSHOP`, after the Pet Sitter byte; an older server sends
+    /// none and the client reads it as 0): bit 0 `--ut-forge-categories`.
+    pub fn craft_bits2(&self) -> u8 {
+        self.ut_forge_categories as u8
+    }
+
+    /// `from_craft_bits` with the second byte too.
+    pub fn from_craft_bytes(b: u8, b2: Option<u8>) -> EconConfig {
+        let c = EconConfig::from_craft_bits(b);
+        EconConfig { ut_forge_categories: c.forge_f1 && b2.unwrap_or(0) & 1 != 0, ..c }
+    }
+
     /// The other side of `craft_bits`: a configuration with only those switches (the client
     /// shows costs; it never rolls loot or gathers).
     pub fn from_craft_bits(b: u8) -> EconConfig {
@@ -798,7 +830,7 @@ impl EconConfig {
     pub fn forge_cost(&self, g: crate::item::Gear, tier: u8) -> Result<(u8, crate::workshop::Cost, Option<(u8, u32)>), &'static str> {
         let (to, ore) = crate::workshop::forge_plan(g, tier)?;
         if self.upgrade_bars {
-            let t = item::item(g).map_or(0, |it| it.tier);
+            let t = item::item(g).map_or(0, |it| self.forge_tier(&it));
             Ok((to, [0, 0, upgrade_essence(t, to)], Some((upgrade_metal(t), upgrade_bars(t, to)))))
         } else {
             Ok((to, [0, ore, 0], None))
@@ -839,11 +871,39 @@ impl EconConfig {
         }
     }
 
+    /// The acquisition category the forge prices `it` by: an Untiered piece's, under
+    /// `--ut-forge-categories` (None otherwise, and for a row without one).
+    pub fn ut_category(&self, it: &item::Item) -> Option<u8> {
+        if self.ut_forge_categories && it.untiered() {
+            crate::itemdef::ut_category_of(it.design()).filter(|&c| (c as usize) < UT_FORGE_BY_CATEGORY.len())
+        } else {
+            None
+        }
+    }
+
+    /// The item tier whose forge ingots and essence `it` takes: its own, or under
+    /// `--ut-forge-categories` its Untiered category's (`UT_FORGE_BY_CATEGORY`).
+    pub fn forge_tier(&self, it: &item::Item) -> u8 {
+        self.ut_category(it).map_or(it.tier, |c| UT_FORGE_BY_CATEGORY[c as usize].0)
+    }
+
     /// Divine Catalysts the forge's next step on `g` takes (`--divine-catalyst`).
     pub fn forge_catalysts(&self, g: crate::item::Gear) -> u32 {
         match item::item(g) {
             Some(it) if self.catalyst_x > 0 && it.slot <= item::RING => {
-                if self.forge_f1 { catalysts_for_f1(it.tier, it.mods.rarity + 1) } else { catalysts_for(it.mods.rarity + 1) }
+                let to = it.mods.rarity + 1;
+                match self.ut_category(&it) {
+                    Some(c) => {
+                        let (_, l, d) = UT_FORGE_BY_CATEGORY[c as usize];
+                        match to {
+                            3 => l,
+                            4 => d,
+                            _ => 0,
+                        }
+                    }
+                    None if self.forge_f1 => catalysts_for_f1(it.tier, to),
+                    None => catalysts_for(to),
+                }
             }
             _ => 0,
         }
@@ -895,9 +955,10 @@ impl EconConfig {
             self.bench(it.tier)
         };
         let forge_bars = if self.upgrade_bars {
-            let n: u32 = (1..=it.mods.rarity).map(|to| upgrade_bars(it.tier, to)).sum();
-            m[2] += (1..=it.mods.rarity).map(|to| upgrade_essence(it.tier, to)).sum::<u32>();
-            (n > 0).then_some((upgrade_metal(it.tier), n))
+            let ft = self.forge_tier(&it);
+            let n: u32 = (1..=it.mods.rarity).map(|to| upgrade_bars(ft, to)).sum();
+            m[2] += (1..=it.mods.rarity).map(|to| upgrade_essence(ft, to)).sum::<u32>();
+            (n > 0).then_some((upgrade_metal(ft), n))
         } else {
             m[1] += (1..=it.mods.rarity).map(|r| crate::workshop::forge_ore(it.tier, r)).sum::<u32>();
             None
@@ -927,15 +988,16 @@ impl EconConfig {
             // S59: the forge's share comes back as bars, not as iron ore.
             let pct = |n: u32| (n * crate::workshop::SCRAP_PCT + 50) / 100;
             back[1] = pct(crate::workshop::bench_cost(it.tier)[1]).max(1);
-            let n = pct((1..=it.mods.rarity).map(|to| upgrade_bars(it.tier, to)).sum());
-            Some((back, [(n > 0).then_some((upgrade_metal(it.tier), n)), None]))
+            let ft = self.forge_tier(&it);
+            let n = pct((1..=it.mods.rarity).map(|to| upgrade_bars(ft, to)).sum());
+            Some((back, [(n > 0).then_some((upgrade_metal(ft), n)), None]))
         } else {
             Some((back, [None, None]))
         }
     }
 
     /// The flags that select this configuration, for a world server's children.
-    pub const FLAGS: [&'static str; 23] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze", "--inspired-dmg", "--druid-wolf-c", "--druid-bear-c", "--regen-after-hurt", "--older-dungeon-loot", "--fewer-drops"];
+    pub const FLAGS: [&'static str; 24] = ["--rarity-candidate", "--gather-candidate", "--upgrade-candidate", "--rarity-b", "--recipe-candidate", "--scrap-candidate", "--kill-ore-candidate", "--divine-catalyst", "--abyss-finale", "--ut-exclusive", "--ut-rare", "--dungeon-coins", "--market-rarity", "--ut-homes", "--boss-redistribution", "--forge-f1", "--bear-daze", "--inspired-dmg", "--druid-wolf-c", "--druid-bear-c", "--regen-after-hurt", "--older-dungeon-loot", "--fewer-drops", "--ut-forge-categories"];
 }
 
 #[cfg(test)]

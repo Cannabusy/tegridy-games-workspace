@@ -74,7 +74,7 @@ impl Shop {
     /// when an upgrade has just finished.
     pub fn on_message(&mut self, b: &[u8], now: f64) -> Option<String> {
         let (w, secs) = ws::Workshop::decode(b.get(1..)?)?;
-        self.econ = lw_shared::progression::EconConfig::from_craft_bits(b.get(1 + STATIONS + 5).copied().unwrap_or(0));
+        self.econ = lw_shared::progression::EconConfig::from_craft_bytes(b.get(1 + STATIONS + 5).copied().unwrap_or(0), b.get(1 + STATIONS + 7).copied());
         self.eggs = lw_shared::pet::EggConfig::from_client_byte(b.get(1 + STATIONS + 6).copied());
         let done = (0..STATIONS).find(|&s| self.have && w.tiers[s] > self.state.tiers[s]);
         (self.state, self.secs, self.got_at, self.have) = (w, secs, now, true);

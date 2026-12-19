@@ -44,7 +44,10 @@ use std::sync::Arc;
 
 fn live_args() -> Vec<String> {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../deploy/server.args")).expect("deploy/server.args");
-    text.lines().map(str::trim).filter(|l| l.starts_with("--")).map(String::from).collect()
+    let mut v: Vec<String> = text.lines().map(str::trim).filter(|l| l.starts_with("--")).map(String::from).collect();
+    // Candidates on top of live, e.g. LOTL_EXTRA="--ut-forge-categories".
+    v.extend(std::env::var("LOTL_EXTRA").unwrap_or_default().split_whitespace().map(String::from));
+    v
 }
 
 /// The server's `egg_config` (crates/server/src/main.rs), which the kernel has no copy of: the

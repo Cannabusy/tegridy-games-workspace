@@ -87,6 +87,8 @@ Austin, 2026-12-18 23:29 UTC, word for word:
 
 ## Decision for Austin: D-BASE-3, forging Untiered to Legendary and Divine
 
+**Answered 2026-12-19 00:16 UTC** (approved in principle, catalysts by category, provisional): see [forge-categories-2026-12-19.md](forge-categories-2026-12-19.md) (ECON-BASE-17).
+
 His D1 answer (2026-12-17) set Untiered forging at 3 Divine Catalysts to Legendary and 10 to
 Divine. The Divine Catalyst's baseline is its time value, 29M (about 10 hours at danger 20), and
 the steps also take ingots (Riftsteel, up to 1,391 for a Divine step). Under the 1.2B cap the
