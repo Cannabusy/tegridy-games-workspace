@@ -43,7 +43,8 @@ Keep adding a dated section here for each round of work, and update the matching
   1-11x the day-zero guide. Under the flag the workbench share of scrap scales the same way; 0
   paying loops with both flags (docs/forge-categories-2026-12-19.md).
 - Tests: kernel ut_forge_categories (6, two new), stream_b_candidates; day_zero_chains with both
-  flags. Waiting on the reviewer.
+  flags. LIVE: the reviewer switched on both flags (REV-109/110, build 59817a6, protocol 146,
+  verified 09:05 UTC).
 
 ## 2026-12-19 (economy thread): Untiered forging by acquisition category (ECON-BASE-17, D-BASE-3)
 
