@@ -2473,6 +2473,7 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
         stats.push((lw_shared::pet::FAMILY_HATCHES[item::egg_family(code) as usize].to_string(), SOFT));
     }
     // What it does, from the class that uses it.
+    let mut tier_line = None;
     if let Some(&c0) = who.first() {
         match it.slot {
             item::WEAPON => {
@@ -2508,6 +2509,7 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
                 let inspired = g.game.map_or(0, |gm| gm.inspired_pct());
                 attack.push((format!("{}: {}", a.name, class::ability_text(a, inspired)), FROST));
                 attack.push((format!("Costs {} mana", a.cost), SOFT));
+                tier_line = Some(ability_tier_line(a, it.power()));
             }
             _ => {}
         }
@@ -2515,6 +2517,8 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
     // The base: the tier bonus (its tier is under the name already) or the stats it adds.
     let base = it.describe();
     let base = if matches!(it.slot, item::WEAPON | item::ABILITY) { base.split_once(". ").map_or(String::new(), |(_, rest)| rest.to_string()) } else { base };
+    // An ability's tier adds 20% a tier to damage but 15% to healing (GPL-06).
+    let base = tier_line.unwrap_or(base);
     if !base.is_empty() {
         stats.push((base, if gear_slot { FROST } else { SOFT }));
     }
@@ -2564,11 +2568,12 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
         if let Some(w) = item::item(worn) {
             let mut diffs: Vec<(String, u32)> = Vec::new();
             if matches!(it.slot, item::WEAPON | item::ABILITY) {
-                let per = if it.slot == item::WEAPON { 35 } else { 20 };
-                let d = per * (it.power() as i32 - w.power() as i32);
-                if d != 0 {
-                    let what = if it.slot == item::WEAPON { "damage" } else { "power" };
-                    diffs.push((format!("{d:+}% {what}"), if d > 0 { 0x9DFF7A } else { EMBER }));
+                let pcts = if it.slot == item::WEAPON { vec![("damage", 35)] } else { class::ability_tier_pcts(class::ability_style(g.class, it.mods.variant)) };
+                for (what, per) in pcts {
+                    let d = per * (it.power() as i32 - w.power() as i32);
+                    if d != 0 {
+                        diffs.push((format!("{d:+}% {what}"), if d > 0 { 0x9DFF7A } else { EMBER }));
+                    }
                 }
             }
             let (a, b) = (it.bonus(), w.bonus());
@@ -3404,6 +3409,18 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
     d
 }
 
+/// An ability item's tier bonus in words (GPL-06): "Damage +40%", "Healing +30%", both, or
+/// "Power +40%" for an ability that does neither; empty at tier 0.
+pub fn ability_tier_line(a: &lw_shared::class::Ability, power: u8) -> String {
+    if power == 0 {
+        return String::new();
+    }
+    let parts: Vec<String> = lw_shared::class::ability_tier_pcts(a).into_iter().map(|(w, p)| format!("{w} +{}%", p * power as i32)).collect();
+    let line = parts.join(", ");
+    let mut c = line.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+
 /// The Stats tab's mode label, its colour and its tooltip (NPE-02: what a death really does,
 /// `World::fall_soft` / `World::fall_for_good`; nothing is left on the ground).
 pub fn mode_label(soft: bool) -> (&'static str, u32, &'static str) {
@@ -3465,6 +3482,26 @@ mod tests {
         g.workshop.econ = lw_shared::progression::EconConfig::from_craft_bytes(0, Some(lw_shared::progression::EconConfig { inspired_dmg: true, ..lw_shared::progression::EconConfig::LIVE }.craft_bits2()));
         let on = line(&g);
         assert!(on.ends_with(&format!("hit {}% harder", lw_shared::progression::INSPIRED_DMG_PCT)), "{on}");
+    }
+
+    /// GPL-06: a healing ability's tooltip shows the kernel's 15% a tier, not 20%.
+    #[test]
+    fn heal_tier_figures_match_the_kernel() {
+        use lw_shared::class::{ability_heal, ability_damage, CLASSES, CLASS_COUNT, ABILITY_STYLES, STYLES};
+        for c in 0..CLASS_COUNT {
+            for a in std::iter::once(&CLASSES[c].ability).chain(ABILITY_STYLES[c][..STYLES].iter()) {
+                let line = ability_tier_line(a, 10);
+                if a.heal > 0 {
+                    assert_eq!(ability_heal(a, 0, 10), a.heal * 250 / 100, "{}", a.name);
+                    assert!(line.to_lowercase().contains("healing +150%"), "{}: {line}", a.name);
+                }
+                if a.dmg > 0 {
+                    assert_eq!(ability_damage(a, 0, 0, 10), a.dmg * 3, "{}", a.name);
+                    assert!(line.starts_with("Damage +200%"), "{}: {line}", a.name);
+                }
+            }
+        }
+        assert_eq!(ability_tier_line(&CLASSES[0].ability, 0), "");
     }
 
     /// NPE-07: the Controls page lists every fixed key the game handles (`Keys::reserved`)

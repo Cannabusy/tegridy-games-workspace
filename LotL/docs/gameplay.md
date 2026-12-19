@@ -173,7 +173,9 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   is gone), and so do prestige and elixirs (elixirs have their own caps, `ELIXIR_CAP`).
   Enchantment effects and healing per second keep their soft caps.
 - **Ability heals**: `(heal + WIS) x Wisdom-past-50 x (100 + 15 x tier)%` (was `heal + 3 x WIS`
-  and 20% a tier); Mend every 2 s.
+  and 20% a tier); Mend every 2 s. Ability damage grows 20% a tier (`class::ABILITY_DMG_PER_TIER`,
+  `ABILITY_HEAL_PER_TIER` 15). The item tooltip and comparison say which ("Damage +40%",
+  "Healing +30%", both, or "Power" for an ability that does neither; GPL-06, 2026-12-19).
 
 ## Combat
 

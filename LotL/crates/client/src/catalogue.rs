@@ -162,16 +162,17 @@ fn weapon_lines(it: &Item, wearers: &[u8]) -> Vec<String> {
 
 fn ability_lines(it: &Item, wearers: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
-    let pow = 100 + 20 * it.power() as i32;
+    let t = it.power();
     for &c in wearers {
         for style in 0..=class::STYLES as u8 {
             let a = class::ability_style(c, style);
             let mut bits = vec![format!("{} MP, {:.1} s", a.cost, a.cooldown as f32 / class::TICK_HZ as f32)];
             if a.dmg > 0 {
-                bits.push(format!("{} dmg x{}", a.dmg * pow / 100, a.shots.max(1)));
+                bits.push(format!("{} dmg x{}", class::ability_damage(a, 0, 0, t), a.shots.max(1)));
             }
             if a.heal > 0 {
-                bits.push(format!("heal {}", a.heal * pow / 100));
+                // Before Wisdom (GPL-06: 15% a tier, `class::ability_heal`).
+                bits.push(format!("heal {}", class::ability_heal(a, 0, t)));
             }
             let label = if style == 0 { format!("{} (standard)", a.name) } else { format!("of {}", class::STYLE_NAMES[c as usize][style as usize - 1]) };
             out.push(format!("{}: {label}: {}. {}", class::class(c).name, a.what, bits.join(", ")));

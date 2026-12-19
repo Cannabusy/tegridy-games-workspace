@@ -210,7 +210,8 @@ pub struct Ability {
     pub what: &'static str,
     pub cost: u16,
     pub cooldown: u16,
-    /// Health restored to the caster and to allies within `heal_radius`: `heal + 3 x WIS`.
+    /// Health restored to the caster and to allies within `heal_radius`: `heal + WIS`, then
+    /// `ability_heal`'s scaling.
     pub heal: i32,
     pub heal_radius: Fx,
     /// The volley it fires, if `shots` is not zero.
@@ -925,9 +926,30 @@ pub fn weapon_damage_avg(class_id: u8, tier: u8, att: u16) -> i32 {
     weapon_avg(&class(class_id).weapon, tier, att)
 }
 
+/// What each tier of an ability item adds to its damage and to its healing, in percent.
+pub const ABILITY_DMG_PER_TIER: i32 = 20;
+pub const ABILITY_HEAL_PER_TIER: i32 = 15;
+
+/// What an ability item's tier adds, by what the ability does (GPL-06: heals grow 15% a tier,
+/// damage 20%): ("damage", 20), ("healing", 15), both, or ("power", 20) for one that does
+/// neither.
+pub fn ability_tier_pcts(a: &Ability) -> Vec<(&'static str, i32)> {
+    let mut v = Vec::new();
+    if a.dmg > 0 {
+        v.push(("damage", ABILITY_DMG_PER_TIER));
+    }
+    if a.heal > 0 {
+        v.push(("healing", ABILITY_HEAL_PER_TIER));
+    }
+    if v.is_empty() {
+        v.push(("power", ABILITY_DMG_PER_TIER));
+    }
+    v
+}
+
 /// An ability's damage: its base and level growth, Wisdom past 50, and 20% a tier of the item.
 pub fn ability_damage(a: &Ability, level: u16, wis: u16, tier: u8) -> i32 {
-    (a.dmg + a.dmg_per_level * level as i32) * wis_pct(wis) / 100 * (100 + 20 * tier as i32) / 100
+    (a.dmg + a.dmg_per_level * level as i32) * wis_pct(wis) / 100 * (100 + ABILITY_DMG_PER_TIER * tier as i32) / 100
 }
 
 /// An ability's heal: its base plus Wisdom, Wisdom past 50, and 15% a tier of the item.
@@ -938,7 +960,7 @@ pub fn ability_heal(a: &Ability, wis: u16, tier: u8) -> i32 {
     if a.heal <= 0 {
         return 0;
     }
-    (a.heal + wis as i32) * wis_pct(wis) / 100 * (100 + 15 * tier as i32) / 100
+    (a.heal + wis as i32) * wis_pct(wis) / 100 * (100 + ABILITY_HEAL_PER_TIER * tier as i32) / 100
 }
 
 /// Healing a character can take in a second from everything that heals over time (regeneration,
