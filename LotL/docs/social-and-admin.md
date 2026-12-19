@@ -82,8 +82,8 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
 
 ## Admin panel (`client/src/admin.rs`, `protocol/src/admin.rs`, `server/src/admin.rs`)
 
-- `/admin` in chat. Only accounts in `admins.txt` beside `users.tsv` (auto-written with
-  the owner account) get `S_ADMIN`; every request is re-checked on the kernel
+- `/admin` in chat. Only accounts in `admins.txt` beside `users.tsv` get `S_ADMIN` (a missing
+  file is written naming nobody, OPS-01; add a name by hand, see operations.md "Admins"); every request is re-checked on the kernel
   thread, non-admin requests are dropped silently. The check comes first, from the requesting
   character alone, before any player list is built (SEC-06, `game.rs` `admin_of`).
 - Trade asks (`TR_P_ASK`): one a second per connection (faster ones dropped in `net.rs`), and

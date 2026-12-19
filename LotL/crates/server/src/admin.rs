@@ -2,7 +2,9 @@
 //! world on the machine.
 //!
 //! `admins.txt` holds the accounts that may open the admin panel (one name a line, `#` starts
-//! a comment). A server that finds none writes one naming `DEFAULT_ADMIN`. `bans.txt` holds
+//! a comment). A server that finds none writes it naming nobody, and says how to add one
+//! (OPS-01: it used to name the owner's account, which anyone could then register on a fresh
+//! server). An existing file is never changed at start. `bans.txt` holds
 //! banned accounts; the sign-in thread refuses them. Both are read again whenever the file
 //! changes, and only when someone asks (an admin request, a sign-in), never on a tick.
 //!
@@ -12,9 +14,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-
-/// The account made an admin when no list exists yet (Austin's admin account).
-pub const DEFAULT_ADMIN: &str = "cannabis";
 
 /// A list of lowercase account names in a text file, read again when the file changes.
 pub struct NameList {
@@ -26,6 +25,8 @@ pub struct NameList {
 }
 
 const ADMINS_HEADER: &str = "# Accounts that may open the admin panel (/admin in chat), one a line. Managed from the admin panel.";
+/// Under the heading of a new, empty list: how to name the first admin.
+const ADMINS_HOW: &str = "# Nobody is an admin yet. Add an account name on its own line below (read again when this file changes).";
 const BANS_HEADER: &str = "# Banned accounts, one a line. Managed from the admin panel.";
 
 impl NameList {
@@ -35,14 +36,19 @@ impl NameList {
         l
     }
 
-    /// The admin list, written with the default admin first if there is none.
+    /// The admin list. A missing file is written naming nobody (never a default account);
+    /// with no admin listed the server says how to add one.
     pub fn admins(dir: &Path) -> NameList {
         let path = dir.join("admins.txt");
         if !path.exists() {
             let _ = std::fs::create_dir_all(dir);
-            let _ = std::fs::write(&path, format!("{ADMINS_HEADER}\n{DEFAULT_ADMIN}\n"));
+            let _ = std::fs::write(&path, format!("{ADMINS_HEADER}\n{ADMINS_HOW}\n"));
         }
-        NameList::open(path, ADMINS_HEADER)
+        let mut l = NameList::open(path, ADMINS_HEADER);
+        if l.names().is_empty() {
+            println!("  admins: none. To make an account an admin, add its name on a line of {} (no restart needed)", l.path.display());
+        }
+        l
     }
 
     pub fn bans(dir: &Path) -> NameList {
@@ -196,16 +202,27 @@ mod tests {
     fn lists_default_persist_and_ignore_case() {
         let dir = std::env::temp_dir().join(format!("lotl-admin-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
+        // OPS-01: a fresh folder has no admin at all. Before, `admins.txt` was written naming
+        // the owner's account, so whoever registered that name first on a fresh server was an
+        // admin.
         let mut admins = NameList::admins(&dir);
-        assert!(admins.has("Cannabis") && !admins.has("bob"));
+        assert!(admins.names().is_empty(), "nobody is an admin by default");
+        let text = std::fs::read_to_string(dir.join("admins.txt")).unwrap_or_default();
+        assert!(text.lines().all(|l| l.trim().is_empty() || l.starts_with('#')), "the file names nobody: {text:?}");
+        // An existing list is left exactly as it is.
+        let kept = dir.join("kept");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(kept.join("admins.txt"), "someone\n").unwrap();
+        assert!(NameList::admins(&kept).has("Someone"));
+        assert_eq!(std::fs::read_to_string(kept.join("admins.txt")).unwrap(), "someone\n");
         let mut mutes = MuteList::open(&dir);
         assert_eq!(mutes.left("bob"), None);
-        assert!(mutes.set("Bob", Some(60), "cannabis", "spam"));
+        assert!(mutes.set("Bob", Some(60), "staff", "spam"));
         assert!(mutes.left("BOB").is_some_and(|s| s > 3500 && s <= 3600));
-        assert!(mutes.set("loud", Some(0), "cannabis", ""));
+        assert!(mutes.set("loud", Some(0), "staff", ""));
         assert_eq!(MuteList::open(&dir).left("loud"), Some(lw_protocol::admin::MUTE_FOREVER));
         assert_eq!(mutes.list().len(), 2);
-        assert!(mutes.set("bob", None, "cannabis", ""));
+        assert!(mutes.set("bob", None, "staff", ""));
         assert_eq!(mutes.left("bob"), None);
         assert_eq!(mute_words(3600), "for 1 more hour");
         let mut bans = NameList::bans(&dir);

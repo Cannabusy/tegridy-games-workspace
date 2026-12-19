@@ -332,11 +332,11 @@ mod tests {
 
         let p = Panel {
             me: 3,
-            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "cannabis".into(), place: "Pocket Dim".into(), muted: 0, admin: true, god: true }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into(), muted: 3600, admin: false, god: false }],
+            players: vec![PanelPlayer { ch: 3, class: 2, level: 20, name: "Owner".into(), place: "Pocket Dim".into(), muted: 0, admin: true, god: true }, PanelPlayer { ch: 9, class: 0, level: 4, name: "Bob".into(), place: "Realm 1".into(), muted: 3600, admin: false, god: false }],
             bans: vec!["spammer".into()],
             mutes: vec![("bob".into(), 3600), ("loud".into(), MUTE_FOREVER)],
             reports: vec!["2026-12-11 10:00  bob  Realm 1 (20, 30)  stuck in a wall".into()],
-            admins: vec!["cannabis".into()],
+            admins: vec!["owner".into()],
             here: "Realm 1".into(),
             here_count: 37,
             here_cap: 200,

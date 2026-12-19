@@ -44,6 +44,12 @@ linked by `crates/winres.rs`.
 - Backups: the `lotl` crontab keeps only the 2 newest daily backups (prunes at 05:10; installed
   by each release). Austin wants file cleanliness.
 - **Admins**: `admins.txt` beside `users.tsv` (the owner account is listed there; its name is not published here).
+  A server that finds no `admins.txt` (a fresh data folder, a new machine, a packaged server)
+  writes one naming **nobody** and prints `admins: none. To make an account an admin, add its
+  name on a line of <path>` (OPS-01, 2026-12-19; it used to write the owner's account name, which
+  the first person to register that name on a fresh server would have become). To name the first
+  admin: create the account in game, then add its name on its own line of `admins.txt` (read
+  again when the file changes; no restart). An existing `admins.txt` is never changed at start.
 - **Live tuning**: `tuning.cfg` beside `users.tsv`, written by the dev client (`lotl-dev`, see
   [dev-client.md](dev-client.md)), read by every world on the machine; survives restarts and
   releases. Delete it to go back to the defaults.

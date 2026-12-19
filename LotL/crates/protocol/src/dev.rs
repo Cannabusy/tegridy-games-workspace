@@ -257,7 +257,7 @@ mod tests {
             note: "Set XP to 200%".into(),
             realms: vec![DevRealm { up: true, open: true, players: 40, elites: 12, closing: 0, shut: 0, name: "Emberfall".into() }],
             dungeons: vec![DevDungeon { kind: 3, players: 5, secs_left: 400 }],
-            online: vec![DevPlayer { ch: 4, class: 1, level: 20, muted: true, name: "Austin".into(), account: "cannabis".into(), place: "Pocket Dim".into() }],
+            online: vec![DevPlayer { ch: 4, class: 1, level: 20, muted: true, name: "Austin".into(), account: "owner".into(), place: "Pocket Dim".into() }],
             live: "xp = 200\n".into(),
         };
         assert_eq!(DevState::decode(&st.encode()), Some(st));

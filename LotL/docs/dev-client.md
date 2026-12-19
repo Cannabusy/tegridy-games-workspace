@@ -9,7 +9,8 @@ weapons, abilities, items/loot, economy, server modifiers and boosts, realm and 
 - `crates/dev` (bin `lotl-dev`, `dev.bat`). A separate program, like the editor; players never
   get it. Shares the editor's widget kit (`editor/src/kit.rs`) and the client's WebSocket code
   (`client/src/net.rs`) by `#[path]`, so there is one copy of each.
-- Signs in with an **admin account** (`admins.txt` beside `users.tsv` on the server). It sends
+- Signs in with an **admin account** (`admins.txt` beside `users.tsv` on the server; a fresh
+  server has none: add your account's name to that file, operations.md "Admins"). It sends
   `auth::DEV_BUILD` ("dev") as its build, so a released server lets it in whatever build it is;
   such a connection can only send `C_DEV`, never play or delete (`Conn::dev_only`).
 - Non-admins get no answer at all; the dev client says "not on the server's admin list" after 4 s.
