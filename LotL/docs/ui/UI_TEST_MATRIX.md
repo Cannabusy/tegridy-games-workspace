@@ -14,11 +14,13 @@ puts the mouse at canvas pixels (hover states). Unit tests:
 | Window | Canvas | Status |
 |---|---|---|
 | 1024x768 | 1024x768 | minimum checked (new character) |
-| 1280x720 | 1280x720 | new character |
+| 1280x720 | 1280x720 | gallery + stress (PRR-005) |
 | 1366x768 | 1366x768 | layout test only |
-| 1920x1080 | 1920x1080 | not yet |
+| 1920x1080 | 1920x1080 | gallery + stress (PRR-005, 2026-12-19) |
 | 2560x1369 (Austin) | 1280x684 | baseline for every screen |
-| 2560x1440, 3440x1440, 3840x2160 | halved | not yet |
+| 2560x1080 | 2560x1080 at 1x since UIA-11 (was 1280x540) | HUD, Bank, Pets (PRR-005) |
+| 3440x1440 | 1720x720 | gallery + stress (PRR-005) |
+| 2560x1440, 3840x2160 | halved | not yet |
 
 The client has no UI scale setting; its only scale step is 2x (canvas halved) when the window is wider than 2048 px and at least 1200 px tall (PRR-005 UIA-11; before, any width over 2048 halved, so 2560x1080 drew a 540-row canvas).
 Windowed only on Windows; headless elsewhere. Controllers: not supported by the client.
@@ -34,3 +36,4 @@ Empty, one item, full (20-slot pack, 999 stacks), long names, every rarity, larg
 |---|---|---|---|
 | 2026-12-16 | this batch | `cargo test --release -p lw-client` | 33 passed, 2 ignored (adds `class_screen_fits_every_supported_width`, `requirement_rows`) |
 | 2026-12-16 | this batch | Renders: create at 1024x768, 1280x720, 2560x1369 (classes 5, 15); forge, bench, enchant, alchemy, scrap at 2560x1369 | as described in UI_BACKLOG |
+| 2026-12-19 | prr-ui | PRR-005 readiness audit: gallery + stress set at 1024x768, 1280x720, 1920x1080, 2560x1369, 3440x1440; 2560x1080 spot set; `cargo test -p lw-client`, `-p lw-shared` | 16 defects, 13 fixed ([readiness-audit-2026-12-19.md](readiness-audit-2026-12-19.md)) |

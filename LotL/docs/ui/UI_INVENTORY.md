@@ -90,3 +90,9 @@ phase (no claim about it). Headless flags are in [../testing-and-tools.md](../te
 ## Coverage
 
 Baseline 2026-12-16: about 60 screens/states listed, 19 rendered, 6 changed and re-rendered.
+
+PRR-005 readiness audit 2026-12-19: 47 screens/states rendered at up to six sizes with stress
+fixtures (largest gold, full pack and 420-slot bank, longest names, empty states, refusals,
+reconnect, trade window). See [readiness-audit-2026-12-19.md](readiness-audit-2026-12-19.md).
+Still unrendered: Admin with a staff account, Record pages, Graveyard with entries,
+layout editor, Waystone hover, boss bar and restart countdown.
