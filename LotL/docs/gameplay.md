@@ -1070,7 +1070,11 @@ death above is now only the residents':
   class, level, prestige picks, elixirs, kills, place) and tells the player in chat.
 - The roster (`S_ACCOUNT`) carries the newest 30 (`FallenEntry`); the character screen has a
   **Graveyard** button listing them (headless `--stop graveyard`). The death screen reads
-  "FALLEN FOR GOOD" and the Stats tab always shows "Permadeath".
+  "FALLEN FOR GOOD" and "Your gear is destroyed"; the chat notice says the same. The Stats tab
+  shows the character's mode (NPE-01/02, 2026-12-19).
+- **Softcore** (`World::fall_soft`): worn gear, level, XP, elixirs and prestige stay; the pack,
+  its coins and the quick slots are destroyed in the step of the death. The death screen reads
+  "YOU FELL" and "Your pack is lost. Worn gear and level stay".
 - Residents (bots) never permadie. Test: `elixirs_and_max_level_permadeath` (kernel; it now
   kills a level 3 character).
 - **Insurance was removed** (Austin 2026-12-14, stability pass: Softcore already protects worn

@@ -1634,11 +1634,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 c.text(small, tx, ly + 78, &pre, 0xC89AFF);
                 // The character's real mode (Austin 2026-12-18: a converted character still read
                 // Permadeath here; the label was fixed text).
-                let (mode, col, tip) = if g.soft {
-                    ("Softcore", 0x9AD8FF, "Death keeps worn gear, level, elixirs and prestige; carried items are lost")
-                } else {
-                    ("Permadeath", EMBER, "Death is for good: gear drops for anyone, prestige and elixirs are lost")
-                };
+                let (mode, col, tip) = mode_label(g.soft);
                 c.text(small, tx + small.width(&pre), ly + 78, mode, col);
                 if inside(ev, tx, ly + 76, w - 104, 18) {
                     st.tip = Some(tip);
@@ -3396,11 +3392,21 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
     d
 }
 
+/// The Stats tab's mode label, its colour and its tooltip (NPE-02: what a death really does,
+/// `World::fall_soft` / `World::fall_for_good`; nothing is left on the ground).
+pub fn mode_label(soft: bool) -> (&'static str, u32, &'static str) {
+    if soft {
+        ("Softcore", 0x9AD8FF, "Death keeps worn gear, level, elixirs and prestige; carried items are lost")
+    } else {
+        ("Permadeath", EMBER, "Death is for good: all gear is destroyed, prestige and elixirs are lost")
+    }
+}
+
 /// The death screen's heading and lines (NPE-01): a Permadeath death is for good, a Softcore
 /// one loses only what was carried (`World::fall_soft`).
 pub fn death_text(for_good: bool) -> (&'static str, [&'static str; 2]) {
     if for_good {
-        ("FALLEN FOR GOOD", ["Your gear lies where you fell. Prestige and elixirs are lost", "Waking in Pocket Dim at level 1..."])
+        ("FALLEN FOR GOOD", ["Your gear is destroyed. Prestige and elixirs are lost", "Waking in Pocket Dim at level 1..."])
     } else {
         ("YOU FELL", ["Your pack is lost. Worn gear and level stay", "Waking in Pocket Dim..."])
     }
@@ -3420,6 +3426,19 @@ mod tests {
         let (head, lines) = death_text(true);
         assert_eq!(head, "FALLEN FOR GOOD");
         assert!(lines.iter().any(|l| l.contains("level 1")));
+    }
+
+    /// NPE-02: the kernel destroys a permadeath's gear (`World::fall_for_good`), so no death
+    /// text says it is left on the ground.
+    #[test]
+    fn death_texts_say_gear_is_destroyed() {
+        let (_, lines) = death_text(true);
+        assert!(lines[0].contains("gear is destroyed"));
+        let texts = [lines[0], lines[1], mode_label(false).2, mode_label(true).2, death_text(false).1[0]];
+        for t in texts {
+            assert!(!t.contains("where you fell") && !t.contains("drops for anyone"), "{t}");
+        }
+        assert!(mode_label(false).2.contains("destroyed"));
     }
 
     /// UI-007: a window that was not drawn last frame fades in once; one drawn every frame
