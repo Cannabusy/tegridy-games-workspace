@@ -438,13 +438,45 @@ pub fn motion_flush(c: &mut Canvas) {
 }
 
 /// A soft shadow under a raised surface (UI-007 surface hierarchy): it lifts a window or a
-/// tooltip off the world without an outline or glow. Four see-through steps down and right.
+/// tooltip off the world without an outline or glow. Five see-through steps down and right
+/// that follow the frame's rounded corners (Austin 2026-12-19: square strips showed past the
+/// rounded corners of Settings).
 pub fn drop_shadow(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
-    for (i, a) in [160u32, 110, 70, 40, 18].into_iter().enumerate() {
-        let i = i as i32;
-        c.shade(x + 4 + i, y + h + i, w - 4, 1, 0x000000, a);
-        c.shade(x + w + i, y + 4 + i, 1, h - 4 + i, 0x000000, a);
+    drop_shadow_r(c, x, y, w, h, 6);
+}
+
+/// `drop_shadow` for a frame whose corners round with radius `r` (windows 6, boxes 3).
+pub fn drop_shadow_r(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, r: i32) {
+    for (k, a) in [160u32, 110, 70, 40, 18].into_iter().enumerate() {
+        let i = k as i32 + 1;
+        let mut put = |px: i32, py: i32| {
+            if round_in(px, py, x + i, y + i, w, h, r) && !round_in(px, py, x + i - 1, y + i - 1, w, h, r) && !round_in(px, py, x, y, w, h, r) {
+                c.shade(px, py, 1, 1, 0x000000, a);
+            }
+        };
+        for py in y + h - r - 1..y + h + i {
+            for px in x..x + w + i {
+                put(px, py);
+            }
+        }
+        for py in y..y + h - r - 1 {
+            for px in x + w - r - 1..x + w + i {
+                put(px, py);
+            }
+        }
     }
+}
+
+/// Is (px, py) inside the w x h frame at (x, y) whose corners round with radius `r` (the same
+/// shape `tools/make_ui_skin.py` draws)?
+fn round_in(px: i32, py: i32, x: i32, y: i32, w: i32, h: i32, r: i32) -> bool {
+    if px < x || py < y || px >= x + w || py >= y + h {
+        return false;
+    }
+    let cx = px.clamp(x + r, x + w - 1 - r);
+    let cy = py.clamp(y + r, y + h - 1 - r);
+    let (dx, dy) = ((px - cx) as f32, (py - cy) as f32);
+    dx * dx + dy * dy <= (r as f32 + 0.35).powi(2)
 }
 
 /// A right-aligned note on a window's title bar (a balance, "3 / 20"), left of the close button.
@@ -487,7 +519,7 @@ pub fn lines_tip(c: &mut Canvas, art: &Art, x: i32, y: i32, lines: &[(String, u3
     let th = rows.len() as i32 * font.line + SP_M;
     let x = x.min(c.w as i32 - tw - SP_XS).max(SP_XS);
     let y = y.min(c.h as i32 - th - SP_XS).max(SP_XS);
-    drop_shadow(c, x, y, tw, th);
+    drop_shadow_r(c, x, y, tw, th, 3);
     skin::boxed(c, x, y, tw, th);
     for (k, (l, col, i)) in rows.iter().enumerate() {
         c.text(font, x + SP_M + i, y + SP_XS + k as i32 * font.line, l, *col);
@@ -2598,7 +2630,7 @@ pub fn draw_tip_at(c: &mut Canvas, art: &Art, t: &Tip, mouse: (i32, i32)) {
     // always inside the window.
     let tx = if mouse.0 - tw - 14 >= 4 { mouse.0 - tw - 14 } else { (mouse.0 + 18).min(w - tw - 4) }.max(4);
     let ty = (mouse.1 - 20).clamp(4, (h - th - 4).max(4));
-    drop_shadow(c, tx, ty, tw, th);
+    drop_shadow_r(c, tx, ty, tw, th, 3);
     skin::boxed(c, tx, ty, tw, th);
     if let Some(col) = t.band {
         c.fill(tx + 5, ty + 3, tw - 10, 2, col);
