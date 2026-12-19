@@ -1366,7 +1366,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let mut held: Vec<String> = owners.of.values().cloned().chain(emptied.drain(..)).collect();
             held.sort_unstable();
             held.dedup();
-            let batch: Vec<_> = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, &a, &me))).collect();
+            let batch = account_texts(&h, &accounts, &owners, &extras, held, &me);
             acts.saved = batch.len() as u32;
             // A saver that is gone can save nothing: playing on would lose every trade from
             // here (SEC-07). Its panic has ended the process already; this is the backstop.
@@ -1560,6 +1560,32 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
 }
 
 /// An account's whole file in the shared store: who holds it, then its characters.
+/// `account_text` for many accounts at once (the 20-second save, a hand-over's batch): the
+/// characters are grouped by account in one pass. `account_text` for each in turn walked every
+/// character loaded here for every account, so the save grew with the square of the accounts
+/// held (SEC-11: 73 ms of tick at 1,000 accounts, 294 ms at 2,000, 986 ms at 4,000).
+fn account_texts(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners, extras: &HashMap<u32, String>, wanted: Vec<String>, holder: &str) -> Vec<(String, String)> {
+    let mut by: HashMap<&str, Vec<(u32, String)>> = HashMap::new();
+    for (key, &ch) in accounts {
+        if let Some(a) = owners.of.get(&ch) {
+            by.entry(a.as_str()).or_default().push((ch, crate::characters::name_of(key).to_string()));
+        }
+    }
+    wanted
+        .into_iter()
+        .map(|account| {
+            let mut text = crate::store::header_kit(holder, owners.daily.get(&account).copied().unwrap_or(0), owners.kit.contains(&account));
+            if let Some(mine) = by.get_mut(account.as_str()) {
+                mine.sort_unstable();
+                for (ch, name) in mine.iter() {
+                    text += &save_line(h, *ch, name, &account, extras);
+                }
+            }
+            (account, text)
+        })
+        .collect()
+}
+
 fn account_text(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners, extras: &HashMap<u32, String>, account: &str, holder: &str) -> String {
     let mut text = crate::store::header_kit(holder, owners.daily.get(account).copied().unwrap_or(0), owners.kit.contains(account));
     for (ch, name) in owners.mine(accounts, account) {
@@ -1757,7 +1783,7 @@ fn handover_start(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: 
     let mut others: Vec<&String> = owners.of.values().filter(|o| o.as_str() != account).collect();
     others.sort_unstable();
     others.dedup();
-    let mut batch: Vec<(String, String)> = others.into_iter().map(|o| (o.clone(), account_text(h, accounts, owners, extras, o, me))).collect();
+    let mut batch = account_texts(h, accounts, owners, extras, others.into_iter().cloned().collect(), me);
     let back = if mine.is_empty() {
         // Nothing of it loaded here: the saver makes its text from the file.
         None
@@ -4222,5 +4248,83 @@ mod catch_up_tests {
         let c = &b.world.chars[ch as usize];
         let old = lw_kernel::terrain::walk_step(start, mv, c.speed(), &b.world.terrain);
         assert_ne!(old, ticked);
+    }
+}
+
+#[cfg(test)]
+mod save_cost {
+    use super::*;
+    use crate::persist::Saved;
+
+    /// SEC-11: the grouped build gives every account exactly the text `account_text` gives it.
+    #[test]
+    fn grouped_save_texts_match_one_by_one() {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content, 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        for i in 0..60 {
+            let account = format!("acct{i}");
+            let classes: &[u8] = if i % 3 == 0 { &[lw_kernel::class::KNIGHT] } else { &[lw_kernel::class::WIZARD, lw_kernel::class::KNIGHT] };
+            let chars = classes.iter().map(|&class| Saved { name: format!("P{i}"), account: account.clone(), class, level: 3 + i as u16, bank: i as i64, ..Saved::default() }).collect();
+            assert!(import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, crate::store::Account { holder: "w1".into(), daily: i as u64, kit: i % 2 == 0, chars }));
+        }
+        // An account held with no character loaded (all deleted) and one unknown here.
+        let wanted: Vec<String> = (0..60).map(|i| format!("acct{i}")).chain(["nobody".to_string()]).collect();
+        let norm = |t: &str| t.split('\t').filter(|f| !f.starts_with("market=")).collect::<Vec<_>>().join("\t");
+        for (a, text) in account_texts(&h, &accounts, &owners, &extras, wanted, "w1") {
+            assert_eq!(norm(&text), norm(&account_text(&h, &accounts, &owners, &extras, &a, "w1")), "{a}");
+        }
+    }
+
+    /// SEC-11 measurement: what the 20-second save costs the tick (building every held
+    /// account's text) and the saver (comparing, keeping the last text), by accounts held.
+    /// Run: `cargo test --profile ci-test -p lw-server save_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn save_cost_by_accounts_held() {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        println!("accounts\tcharacters\tbefore ms (tick)\tafter ms (tick)\tbytes\tsaver ms (nothing changed)");
+        for n in [250usize, 500, 1_000, 2_000, 4_000] {
+            let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+            let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+            let gear = lw_kernel::item::weapon(lw_kernel::class::KNIGHT, 3);
+            for i in 0..n {
+                let account = format!("acct{i}");
+                let chars = [lw_kernel::class::KNIGHT, lw_kernel::class::WIZARD]
+                    .iter()
+                    .map(|&class| Saved { name: format!("P{i}"), account: account.clone(), class, level: 20, bank: 50_000, vault: vec![gear; 120], pack: [gear; lw_kernel::item::PACK_SLOTS], ..Saved::default() })
+                    .collect();
+                assert!(import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, &account, crate::store::Account { holder: "w1".into(), daily: 0, kit: true, chars }));
+            }
+            let build = || {
+                let mut held: Vec<String> = owners.of.values().cloned().collect();
+                held.sort_unstable();
+                held.dedup();
+                held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, &a, "w1"))).collect::<Vec<_>>()
+            };
+            let held = || {
+                let mut held: Vec<String> = owners.of.values().cloned().collect();
+                held.sort_unstable();
+                held.dedup();
+                held
+            };
+            let t = Instant::now();
+            let old = build();
+            let old_ms = t.elapsed().as_secs_f64() * 1000.0;
+            let t = Instant::now();
+            let batch = account_texts(&h, &accounts, &owners, &extras, held(), "w1");
+            let build_ms = t.elapsed().as_secs_f64() * 1000.0;
+            // The same texts (but for `market=`, which carries the clock's second).
+            let norm = |t: &str| t.split('\t').filter(|f| !f.starts_with("market=")).collect::<Vec<_>>().join("\t");
+            assert!(old.iter().zip(&batch).all(|(a, b)| a.0 == b.0 && norm(&a.1) == norm(&b.1)), "the same texts");
+            assert_eq!(old.len(), batch.len());
+            let bytes: usize = batch.iter().map(|(_, t)| t.len()).sum();
+            let last: HashMap<String, String> = batch.iter().cloned().collect();
+            let t = Instant::now();
+            let changed = batch.into_iter().filter(|(a, text)| last.get(a) != Some(text)).count();
+            let saver_ms = t.elapsed().as_secs_f64() * 1000.0;
+            assert_eq!(changed, 0);
+            println!("{n}\t{}\t{old_ms:.1}\t{build_ms:.1}\t{bytes}\t{saver_ms:.1}", accounts.len());
+        }
     }
 }

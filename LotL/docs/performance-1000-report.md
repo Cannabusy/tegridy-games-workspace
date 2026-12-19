@@ -188,3 +188,35 @@ target/release/bots --host 127.0.0.1:7801 --count 1000 --seconds 120 --ramp 50 -
 
 `bots` prints PASS or FAIL against each budget and exits 1 on a FAIL. The kernel profile:
 `cargo test --release -p lw-kernel --features profile --test stress profile_phases -- --ignored --nocapture`.
+
+## 7. Save cost by accounts held (SEC-11, 2026-12-19)
+
+Every 20 s the tick builds the save text of every account the world holds, and a world never
+lets go of an account it has held (only a hand-over moves one), so the count grows with every
+player who ever played there. Measured with `save_cost_by_accounts_held` (server, ignored;
+`cargo test --profile ci-test -p lw-server save_cost -- --ignored --nocapture`): two characters
+an account, each with a full pack and 120 bank items (about 2.4 KB a character). This 4-core box
+was shared with two other builds and a soak (load about 8), so the times are high, but the
+shape is what matters:
+
+| Accounts held | Characters | Tick before (ms) | Tick after (ms) | Text (MB) | Saver compare (ms) |
+|---|---|---|---|---|---|
+| 250 | 500 | 9.5 | 8.8 | 1.2 | 0.1 |
+| 500 | 1,000 | 24.3 | 16.8 | 2.4 | 0.4 |
+| 1,000 | 2,000 | 61.6 | 33.2 | 4.8 | 0.7 |
+| 2,000 | 4,000 | 214.5 | 71.4 | 9.7 | 2.2 |
+| 4,000 | 8,000 | 1,156.6 | 153.1 | 19.4 | 5.2 |
+
+- **Before**: `account_text` was called for each account, and each call walked every character
+  loaded here (`Owners::mine`): the save grew with the square of the accounts held, about 1.2 s
+  of one tick every 20 s at 4,000 accounts. Fixed: `account_texts` groups the characters by
+  account in one pass (same texts, test `grouped_save_texts_match_one_by_one`); also used by a
+  hand-over's batch.
+- **Left, linear**: about 17 us a character (building and formatting its line), every 20 s: one
+  tick of about 33 ms per 1,000 accounts on this loaded box. With a few hundred accounts (today)
+  it is under one tick budget. The next step when a world holds thousands, measured first on the
+  VPS: rebuild only the accounts whose characters changed since the last save (per-character
+  revisions), or let go of accounts idle for days. Not done now: missing one source of change
+  would lose a save, so it needs its own review.
+- **Memory**: the saver keeps the last text of every account it wrote (`last`), the same size as
+  the text column (about 4.8 MB per 1,000 such accounts), plus one batch in flight.
