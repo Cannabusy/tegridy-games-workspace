@@ -1074,7 +1074,8 @@ death above is now only the residents':
   class, level, prestige picks, elixirs, kills, place) and tells the player in chat.
 - The roster (`S_ACCOUNT`) carries the newest 30 (`FallenEntry`); the character screen has a
   **Graveyard** button listing them (headless `--stop graveyard`). The death screen reads
-  "FALLEN FOR GOOD" and "Your gear is destroyed"; the chat notice says the same. The Stats tab
+  "FALLEN FOR GOOD" and "Your gear is destroyed"; the chat notice and the new-character mode
+  line ("Death destroys all gear and resets to level 1") say the same. The Stats tab
   shows the character's mode (NPE-01/02, 2026-12-19).
 - **Softcore** (`World::fall_soft`): worn gear, level, XP, elixirs and prestige stay; the pack,
   its coins and the quick slots are destroyed in the step of the death. The death screen reads

@@ -1185,7 +1185,7 @@ impl Front {
                 self.new_soft = soft;
             }
         }
-        let what = if self.new_soft { "Death keeps worn gear, loses the pack. Half XP, rare loot 1 in 4." } else { "Death drops everything and ends the character. Full loot and XP." };
+        let what = mode_line(self.new_soft);
         // A dark plate behind it: the backdrop is busy (checklist 3.5).
         let ww = art.small.width(what) + 20;
         c.shade(w / 2 - ww / 2, my + 31, ww, art.small.line + 6, 0x000000, 150);
@@ -1337,6 +1337,16 @@ fn night(c: &mut Canvas, now: f64) {
     }
 }
 
+/// The new-character screen's line under the mode toggle. A permadeath destroys the gear and
+/// starts the character again at level 1 (`World::fall_for_good`; NPE-02): nothing drops.
+fn mode_line(soft: bool) -> &'static str {
+    if soft {
+        "Death keeps worn gear, loses the pack. Half XP, rare loot 1 in 4."
+    } else {
+        "Death destroys all gear and resets to level 1. Full loot and XP."
+    }
+}
+
 /// The create-account screen's two hint lines, from the server's own rule (NPE-05).
 fn create_notes() -> [String; 2] {
     [format!("Name: {NAME_RULE}"), format!("Password: {MIN_PASSWORD} or more characters")]
@@ -1345,6 +1355,13 @@ fn create_notes() -> [String; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// NPE-02: the new-character mode line never says a permadeath drops the gear.
+    #[test]
+    fn mode_line_says_gear_is_destroyed() {
+        assert!(mode_line(false).contains("destroys all gear") && !mode_line(false).contains("drops"));
+        assert!(mode_line(true).contains("keeps worn gear"));
+    }
 
     /// NPE-05: the hint says what `valid_name` checks (a name starting with a digit is refused).
     #[test]
