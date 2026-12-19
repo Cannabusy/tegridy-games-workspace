@@ -438,7 +438,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Death Knight",
-        blurb: "Cleaves at close range and drains life from enemies to heal self and allies.",
+        blurb: "Cleaves at close range and drains life from enemies to heal self.",
         base: [170, 80, 14, 7, 10, 8, 13, 8],
         gain: [(24, 32), (2, 6), (1, 2), (0, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Greatsword", shot: GREAT_CLEAVE, shots: 3, spread: deg(16), dmg: (22, 32), rate_pct: 75 },
@@ -508,7 +508,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Warrior",
-        blurb: "Wears strong armour and wears a magic helmet that inspires allies in battle.",
+        blurb: "Wears strong armour; a war cry makes allies hit harder.",
         base: [165, 80, 14, 6, 10, 10, 14, 8],
         gain: [(24, 32), (2, 6), (1, 3), (0, 2), (0, 2), (0, 2), (1, 3), (0, 2)],
         weapon: Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
@@ -663,7 +663,7 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     [
         Ability { name: "Taser", item: "Riot Shield", what: "One shot that stuns long", cost: 30, cooldown: 75, shot: PISTOL_ROUND, shots: 1, dmg: 40, dmg_per_level: 4, stun: 150, ..NO_ABILITY },
         Ability { name: "Hold the Line", item: "Riot Shield", what: "All nearby are Armored", cost: 35, cooldown: 90, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
-        Ability { name: "Tear Gas", item: "Riot Shield", what: "A ring that Slows and Weakens", cost: 35, cooldown: 75, shot: SHIELD_WAVE, shots: 10, spread: 0, dmg: 25, dmg_per_level: 3, on_hit: (SLOWED, 40), ..NO_ABILITY },
+        Ability { name: "Tear Gas", item: "Riot Shield", what: "A ring that Slows", cost: 35, cooldown: 75, shot: SHIELD_WAVE, shots: 10, spread: 0, dmg: 25, dmg_per_level: 3, on_hit: (SLOWED, 40), ..NO_ABILITY },
     ],
     // Wizard.
     [
@@ -679,7 +679,7 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Bard.
     [
-        Ability { name: "Song of Vigor", item: "Lute", what: "Hold: a song that keeps mending all nearby", cost: 12, cooldown: 90, heal: 10, heal_radius: tiles(5), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
+        Ability { name: "Song of Vigor", item: "Lute", what: "Hold: a song that keeps mending all nearby; you are Slowed", cost: 12, cooldown: 90, heal: 10, heal_radius: tiles(5), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
         Ability { name: "War Song", item: "Lute", what: "All nearby go Berserk", cost: 40, cooldown: 90, heal_radius: tiles(5), on_allies: (BERSERK, 30), ..NO_ABILITY },
         Ability { name: "Discord", item: "Lute", what: "A ring of sour notes; leaves enemies Weak", cost: 35, cooldown: 50, shot: LUTE_NOTE, shots: 10, spread: 0, dmg: 40, dmg_per_level: 4, on_hit: (WEAK, 40), ..NO_ABILITY },
     ],
@@ -723,11 +723,11 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     [
         Ability { name: "Shadow Step", item: "Prism", what: "Step to where you aim, Damaging; press again to step back", cost: 35, cooldown: 75, on_self: (DAMAGING, 30), blink: tiles(7), recall: 40, ..NO_ABILITY },
         Ability { name: "Flight", item: "Prism", what: "A long step; you go Speedy", cost: 30, cooldown: 60, on_self: (SPEEDY, 30), blink: tiles(10), ..NO_ABILITY },
-        Ability { name: "Trick", item: "Prism", what: "Step away and leave a ring of blades that Slows", cost: 35, cooldown: 60, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (SLOWED, 30), blink: tiles(6), ..NO_ABILITY },
+        Ability { name: "Trick", item: "Prism", what: "Step toward your aim and burst into a ring of blades that Slows", cost: 35, cooldown: 60, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (SLOWED, 30), blink: tiles(6), ..NO_ABILITY },
     ],
     // Sorcerer.
     [
-        Ability { name: "Storm", item: "Scepter", what: "Hold: lightning keeps striking where you aim", cost: 14, cooldown: 50, shot: WAND_BOLT, shots: 8, spread: 0, dmg: 18, dmg_per_level: 2, reach: tiles(7), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
+        Ability { name: "Storm", item: "Scepter", what: "Hold: lightning keeps striking where you aim; you are Slowed", cost: 14, cooldown: 50, shot: WAND_BOLT, shots: 8, spread: 0, dmg: 18, dmg_per_level: 2, reach: tiles(7), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
         Ability { name: "Spark", item: "Scepter", what: "One heavy bolt that stuns", cost: 30, cooldown: 45, shot: WAND_BOLT, shots: 1, dmg: 110, dmg_per_level: 11, stun: 45, ..NO_ABILITY },
         Ability { name: "Ruin", item: "Scepter", what: "Five bolts in a fan that leave enemies Exposed", cost: 35, cooldown: 60, shot: WAND_BOLT, shots: 5, spread: deg(6), dmg: 46, dmg_per_level: 5, on_hit: (EXPOSED, 40), ..NO_ABILITY },
     ],
@@ -1000,6 +1000,27 @@ pub fn ability_origin(a: &Ability, pos: V2, aim: Angle, reach_q: u8) -> V2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GPL-09: an ability that puts a harmful status on its caster while held says so, and no
+    /// ability text names a status it never gives.
+    #[test]
+    fn ability_text_names_what_it_does() {
+        use crate::status::NAMES;
+        for c in 0..CLASS_COUNT {
+            for a in std::iter::once(&CLASSES[c].ability).chain(ABILITY_STYLES[c][..STYLES].iter()) {
+                // A harmful one: the player must be told (Star Throw's Speedy reads "run fast").
+                if a.on_hold != NO_STATUS && !crate::status::positive(a.on_hold) {
+                    assert!(a.what.contains(NAMES[a.on_hold as usize]), "{}: {}", a.name, a.what);
+                }
+                let gives = [a.on_hit.0, a.on_self.0, a.on_allies.0, a.on_hold];
+                if a.what.contains("Weakens") {
+                    assert!(gives.contains(&crate::status::WEAK), "{}: {}", a.name, a.what);
+                }
+            }
+        }
+        assert!(!CLASSES[DEATH_KNIGHT as usize].blurb.contains("allies"));
+        assert!(!CLASSES[WARRIOR as usize].blurb.contains("inspires"));
+    }
 
     #[test]
     fn stat_formulas_match_the_reference() {
