@@ -219,6 +219,9 @@ Each line needs a person; automated agents cannot judge fun, readability or fair
    scorch readable? Is anything still unavoidable? (D-PRR-10)
 4. **Refusals**: try a forge step without materials, a full pack, a busy station: is the toast
    clear and short?
+4b. **Mouse actions without hints** (UIA-13 removed "Right-click to ..." from tooltips): did you
+   find right-click use, double-click equip and drag on your own? They are now taught only on the
+   Esc > Controls page (NPE-07).
 5. **Gathering to crafting chain**: copper and iron near the start, smelting, first bench weapon;
    how long did it take (D-PRR-11)?
 6. **Group dungeon** with 2-4 people at danger 6+: loot bags, shared XP, boss phases, leaving.
