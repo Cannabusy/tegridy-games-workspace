@@ -119,6 +119,12 @@ fn stock(w: &mut World, id: u32, k: usize, n: u32) {
     w.ledger.minted[k] += given as u64;
 }
 
+/// The live server's economy switches (`deploy/server.args`), as the server reads them.
+fn live_args() -> Vec<String> {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../deploy/server.args")).expect("deploy/server.args");
+    text.lines().map(str::trim).filter(|l| l.starts_with("--")).map(String::from).collect()
+}
+
 fn steps(w: &mut World, n: u32) {
     for _ in 0..n {
         w.step();
@@ -129,19 +135,24 @@ fn pack_has(w: &World, id: u32, f: impl Fn(item::Item) -> bool) -> Option<usize>
     w.chars[id as usize].pack.iter().position(|&g| g != 0 && item::item(g).is_some_and(&f))
 }
 
-/// The gatherer's and crafter's chain, one step at a time, audited after each.
+/// The gatherer's and crafter's chain with the live server's rules, one step at a time,
+/// audited after each.
 #[test]
 fn a_gatherer_crafter_lifecycle_never_strands_the_player() {
     let mut w = World::new(WorldConfig::for_seats(13, 16), content());
+    w.econ_cfg = lw_kernel::progression::EconConfig::from_args(&live_args());
     let id = w.add_character(Kind::Visitor, 77, KNIGHT);
     w.set_online(id, true);
     w.chars[id as usize].soft = true;
+    // Seasoned enough to stand at veins further out (combat is the bots' and the progression
+    // test's part; this one is about the chain).
+    w.grant_maturity(id, 20, 3);
     steps(&mut w, 2);
     sound(&w, "a new character");
-    // Materials as kills drop them (herb and ore), through the ledger.
+    // Materials as kills drop them (herb and essence; kills drop no ore, GATH-010), through
+    // the ledger.
     stock(&mut w, id, HERB, 40);
-    stock(&mut w, id, ORE, 80);
-    stock(&mut w, id, ESSENCE, 40);
+    stock(&mut w, id, ESSENCE, 400);
     // 1. The first pickaxe at the workbench.
     w.chars[id as usize].pos = ws::spot(&w.terrain, BENCH);
     w.command(id, Command::Workshop { op: ws::OP_TOOL, a: item::PICKAXE, b: 0 });
@@ -154,29 +165,46 @@ fn a_gatherer_crafter_lifecycle_never_strands_the_player() {
     w.step();
     let at = w.chars[id as usize].pos;
     assert!(w.terrain.realm_of(at).is_some(), "the realm portal took the character in");
+    // Mine the copper veins of rings 1-3 (where a fresh character can stand), nearest first,
+    // until there is ore for a tier 0 weapon's ingots, and as far toward tier 1 as they go:
+    // QA-03, a fresh realm's rings 1-3 hold too little copper for a tier 1 workbench piece.
     let (tx, ty) = (at.x.div_euclid(ONE), at.y.div_euclid(ONE));
-    let node = (1..120)
-        .flat_map(|r| (-r..=r).flat_map(move |d| [(tx + d, ty - r), (tx + d, ty + r), (tx - r, ty + d), (tx + r, ty + d)]))
-        .find_map(|(x, y)| ga::node_at(&w.terrain, x, y).filter(|n| n.kind != ga::FISHING_SPOT && n.tool() == (item::PICKAXE, 0) && w.node_left(n).1 > 0))
-        .expect("a copper vein within 120 tiles of the landing");
-    w.chars[id as usize].pos = node.pos();
-    let ore_before = w.chars[id as usize].pack.iter().filter(|&&g| item::item(g).is_some_and(|i| i.slot == item::RESOURCE)).map(|&g| item::stack_count(g)).sum::<u32>();
-    let mut worked = 0;
-    for _ in 0..6 {
-        w.command(id, Command::Gather);
-        for _ in 0..secs(120) {
-            w.step();
-            if w.gather_view(id).1.state != ga::WORKING {
+    let mut veins: Vec<ga::Node> = (ty - 400..=ty + 400).flat_map(|y| (tx - 400..=tx + 400).map(move |x| (x, y))).filter_map(|(x, y)| ga::node_at(&w.terrain, x, y)).filter(|n| n.kind != ga::FISHING_SPOT && n.tool() == (item::PICKAXE, 0)).collect();
+    let safe_ore: u32 = veins.iter().filter(|n| w.terrain.ring(n.pos()) <= 3).map(|n| w.node_left(n).1).sum();
+    veins.sort_by_key(|n| (n.pos().dist2(at), n.x, n.y));
+    assert!(!veins.is_empty(), "copper veins near the landing");
+    let need = w.econ_cfg.bench(0).1.map_or(0, |(_, n)| n);
+    let metal = w.econ_cfg.bench(0).1.map_or(0, |(m, _)| m);
+    let need_t1 = w.econ_cfg.bench(1).1.map_or(0, |(_, n)| n);
+    let (t0, mut workings, mut node_kind) = (w.tick, 0u32, 0u8);
+    'mine: for node in &veins {
+        w.chars[id as usize].pos = node.pos();
+        loop {
+            w.command(id, Command::Gather);
+            for _ in 0..secs(120) {
+                // The gatherer fights off what comes (a stand-in: kept at full health).
+                let full = w.chars[id as usize].max_hp();
+                w.chars[id as usize].hp = full;
+                w.step();
+                if w.gather_view(id).1.state != ga::WORKING {
+                    break;
+                }
+            }
+            if w.gather_view(id).1.state != ga::DONE {
                 break;
             }
+            (workings, node_kind) = (workings + 1, node.kind);
+            if ws::smelt_most(&w.chars[id as usize].pack, metal) >= need_t1 {
+                break 'mine;
+            }
         }
-        worked += 1;
-        if w.gather_view(id).1.state != ga::DONE {
-            break;
-        }
+        assert!(w.tick - t0 < secs(3600), "ore for {need} ingots within an hour of mining ({workings} workings so far)");
     }
-    let ore_after = w.chars[id as usize].pack.iter().filter(|&&g| item::item(g).is_some_and(|i| i.slot == item::RESOURCE)).map(|&g| item::stack_count(g)).sum::<u32>();
-    assert!(ore_after > ore_before, "gathering at a vein gives ore ({worked} workings, state {})", w.gather_view(id).1.state);
+    let mined_min = (w.tick - t0) as f64 / secs(60) as f64;
+    let ore: u32 = w.chars[id as usize].pack.iter().filter(|&&g| item::item(g).is_some_and(|i| i.slot == item::RESOURCE)).map(|&g| item::stack_count(g)).sum();
+    eprintln!("gatherer: {} copper veins within 400 tiles ({safe_ore} pieces in rings 1-3), {workings} workings, {mined_min:.1} min of mining, {ore} pieces, ingots for {} (tier 0 weapon {need}, tier 1 {need_t1}) of metal {metal} (node kind {node_kind})", veins.len(), ws::smelt_most(&w.chars[id as usize].pack, metal));
+    assert!(ws::smelt_most(&w.chars[id as usize].pack, metal) >= need, "enough ore mined for a tier 0 weapon");
+    let node = ga::Node { kind: metal, ..veins[0] };
     sound(&w, "after gathering");
     // 3. Home, the hideout's forge: smelt what was mined.
     w.chars[id as usize].pos = ws::spot(&w.terrain, FORGE);
@@ -184,17 +212,20 @@ fn a_gatherer_crafter_lifecycle_never_strands_the_player() {
     w.step();
     assert!(pack_has(&w, id, |i| i.slot == item::RESOURCE && i.name().contains("Ingot") || i.name().contains("Bar")).is_some(), "smelting turns ore into ingots");
     sound(&w, "after smelting");
-    // 4. A tier 1 weapon at the workbench, then the forge raises a worn item's rarity.
+    // 4. A tier 0 weapon at the workbench, then the forge raises a worn item's rarity.
     w.chars[id as usize].pos = ws::spot(&w.terrain, BENCH);
     let held = w.chars[id as usize].pack.iter().filter(|&&g| g != 0).count();
-    w.command(id, Command::Workshop { op: ws::OP_CRAFT, a: item::WEAPON, b: 1 });
+    w.command(id, Command::Workshop { op: ws::OP_CRAFT, a: item::WEAPON, b: 0 });
     w.step();
-    assert!(w.chars[id as usize].pack.iter().filter(|&&g| g != 0).count() > held || pack_has(&w, id, |i| i.slot == item::WEAPON).is_some(), "the workbench makes a tier 1 weapon");
+    assert!(w.chars[id as usize].pack.iter().filter(|&&g| g != 0).count() >= held && pack_has(&w, id, |i| i.slot == item::WEAPON).is_some(), "the workbench makes a tier 0 weapon");
     sound(&w, "after crafting");
+    // The forge's first step takes iron ingots: smelt the iron ore mined on the way.
+    w.chars[id as usize].pos = ws::spot(&w.terrain, FORGE);
+    w.command(id, Command::Workshop { op: ws::OP_SMELT, a: 1, b: 255 });
+    w.step();
+    sound(&w, "after smelting iron");
     w.chars[id as usize].pos = ws::anvil(&w.terrain);
     let worn = w.chars[id as usize].equip[2];
-    stock(&mut w, id, ORE, 400);
-    stock(&mut w, id, ESSENCE, 200);
     w.command(id, Command::Workshop { op: ws::OP_FORGE, a: 2, b: 0 });
     w.step();
     assert_ne!(w.chars[id as usize].equip[2], worn, "the forge raised the armour's rarity");
@@ -275,4 +306,26 @@ fn death_and_recovery_leave_a_sound_ledger_and_a_playable_character() {
         assert!(w.terrain.realm_of(w.chars[id as usize].pos).is_some(), "soft {soft}: out in a realm again after the death");
         sound(&w, "playing again");
     }
+}
+
+/// QA-01 repro (2026-12-19): with the default rules (no `deploy/server.args` switches, as
+/// tests, local servers and the QA bots' default server run) the first pickaxe costs 5 herb
+/// and 5 Iron Ore (`workshop::tool_cost`), kills drop no ore (`loot::RINGS`, GATH-010) and the
+/// shop sells no tools, so a new account can never make its first pickaxe and never mine.
+/// Live is not affected: `--recipe-candidate` makes it 20 herb (`progression::tool_cost`).
+/// Ignored until the economy owner settles the default; run it to check a fix.
+#[test]
+#[ignore = "QA-01: default rules deadlock the first pickaxe"]
+fn first_pickaxe_from_kill_drops_alone_under_default_rules() {
+    let mut w = World::new(WorldConfig::for_seats(13, 16), content());
+    let id = w.add_character(Kind::Visitor, 78, KNIGHT);
+    w.set_online(id, true);
+    // Every kill material ring 1-20 can drop, plenty of it.
+    let ore_drops = lw_kernel::loot::RINGS.iter().any(|r| r.ore_pct > 0);
+    stock(&mut w, id, HERB, 40);
+    stock(&mut w, id, ESSENCE, 40);
+    w.chars[id as usize].pos = ws::spot(&w.terrain, BENCH);
+    w.command(id, Command::Workshop { op: ws::OP_TOOL, a: item::PICKAXE, b: 0 });
+    w.step();
+    assert!(ore_drops || pack_has(&w, id, |i| i.slot == item::TOOL).is_some(), "no ore from kills, so the first pickaxe must not need ore");
 }
