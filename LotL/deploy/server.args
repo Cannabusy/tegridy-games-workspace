@@ -88,3 +88,9 @@
 # The baseline price table is the default in every build since e9113fe, so --baseline-prices is not
 # needed. Delete the line to turn the drop cut off (the one-time guide reset stays).
 --fewer-drops
+#
+# REV-109 (2026-12-19): ECON-BASE-17 / D-BASE-3. Austin chose "Switch on as built" at 08:40 UTC after
+# REV-108. Untiered forging to Legendary/Divine costs catalysts by acquisition category (0/0, 0/1,
+# 0/1, 1/1, 1/3, 3/10) with T5/T8/T9/T10 materials. Needs --forge-f1 and --divine-catalyst above.
+# Delete the line to turn it off.
+--ut-forge-categories
