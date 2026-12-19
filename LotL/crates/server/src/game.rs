@@ -334,7 +334,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // Read here once; then the claims thread reads them and their writes go to `admin_disk`
     // (SEC-08), as do `daily.tsv`, `deleted.tsv` and `tuning.cfg`.
     let mut admins = crate::admin::NameList::admins(&cfg.accounts_dir).fed();
-    let mut bans = crate::admin::NameList::bans(&cfg.accounts_dir).fed();
+    let mut bans = crate::admin::BanList::open(&cfg.accounts_dir).fed();
     let mut mutes = crate::admin::MuteList::open(&cfg.accounts_dir).fed();
     let admin_disk = crate::sidedisk::SideDisk::start("admin");
     let mut links: HashMap<u32, (usize, u64)> = HashMap::new();
@@ -669,7 +669,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     tuning_text = tuning;
                     let mut lists = lists.into_iter();
                     admins.feed(lists.next().flatten());
-                    bans.feed(lists.next().flatten());
+                    let ban_names = lists.next().flatten();
+                    bans.feed(ban_names, lists.next().flatten());
                     mutes.feed(lists.next().flatten());
                 }
                 // A read for a lapse that is over (`lease::Fence`).
@@ -1321,7 +1322,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             use lw_protocol::restart::*;
             let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
             // The files are read on the claims thread; what it read last time is used now.
-            claims.read_files(restart_file.clone(), soon_file.clone(), tuning_file.clone(), vec![admins.path().to_path_buf(), bans.path().to_path_buf(), mutes.path().to_path_buf()]);
+            claims.read_files(restart_file.clone(), soon_file.clone(), tuning_file.clone(), {
+                let [ban_names, ban_details] = bans.paths();
+                vec![admins.path().to_path_buf(), ban_names, ban_details, mutes.path().to_path_buf()]
+            });
             let (restart_text, soon_text) = match files_read.take() {
                 Some(f) => (f.0, Some(f.1)),
                 None => (restart_at.map(|t| t.to_string()), None),
@@ -2009,7 +2013,7 @@ fn place(w: &lw_kernel::world::World, p: lw_kernel::fx::V2) -> String {
 }
 
 /// The admin panel for character `me`: who is on, who is banned, the newest bug reports.
-fn admin_panel(h: &Harness, me: u32, online: &[crate::social::Online], bans: &mut crate::admin::NameList, mutes: &mut crate::admin::MuteList, admins: &mut crate::admin::NameList, desk: &crate::reports::Desk) -> Vec<u8> {
+fn admin_panel(h: &Harness, me: u32, online: &[crate::social::Online], bans: &mut crate::admin::BanList, mutes: &mut crate::admin::MuteList, admins: &mut crate::admin::NameList, desk: &crate::reports::Desk) -> Vec<u8> {
     use lw_protocol::admin::{Panel, PanelPlayer};
     let mut players: Vec<PanelPlayer> = online
         .iter()
@@ -2059,7 +2063,7 @@ fn admin_request(
     me: &crate::social::Online,
     req: &lw_protocol::admin::AdminReq,
     online: &[crate::social::Online],
-    bans: &mut crate::admin::NameList,
+    bans: &mut crate::admin::BanList,
     mutes: &mut crate::admin::MuteList,
     admins: &mut crate::admin::NameList,
     links: &HashMap<u32, (usize, u64)>,
@@ -2086,31 +2090,44 @@ fn admin_request(
             format!("Kicked {}.", t.name)
         }
         AD_BAN => {
-            // An online player, or an account named in the text.
-            let account = if target.is_some() && target.map(|o| o.ch) != Some(me.ch) { t.account.clone() } else { req.text.trim().to_ascii_lowercase() };
+            // An online player, or an account named in the text. The text may add a length
+            // and a reason (OPS-10): `[account] [30m|12h|7d|perm] [reason...]`; no length is
+            // until lifted (or `arg` minutes, when a client sends them).
+            let picked = target.is_some() && target.map(|o| o.ch) != Some(me.ch);
+            let (named, minutes, reason) = crate::admin::parse_sanction(&req.text, !picked);
+            let account = if picked { t.account.clone() } else { named };
             if account.is_empty() {
                 return "Pick a player, or type an account name.".into();
             }
             if account == me.account || admins.has(&account) {
                 return "Admins can't be banned from the panel.".into();
             }
-            bans.set(&account, true);
+            if !crate::store::file_safe(&account) {
+                return format!("{account} is not an account name.");
+            }
+            let minutes = minutes.unwrap_or(req.arg.min(60 * 24 * 365));
+            bans.ban(&account, minutes, &me.account, &reason);
             for o in online.iter().filter(|o| o.account == account) {
                 kick(o.ch, "This account has been banned.");
             }
-            format!("Banned {account}.")
+            let how = if minutes == 0 { "until lifted".to_string() } else { crate::admin::mute_words(minutes * 60).replace(" more", "") };
+            let why = if reason.is_empty() { String::new() } else { format!(": {reason}") };
+            format!("Banned {account} {how}{why}.")
         }
         AD_MUTE => {
-            // An online player, or an account named in the text.
-            let account = if target.is_some() && target.map(|o| o.ch) != Some(me.ch) { t.account.clone() } else { req.text.trim().to_ascii_lowercase() };
+            // An online player, or an account named in the text; the text may add a length
+            // (over the button's) and a reason (OPS-10), as for a ban.
+            let picked = target.is_some() && target.map(|o| o.ch) != Some(me.ch);
+            let (named, length, reason) = crate::admin::parse_sanction(&req.text, !picked);
+            let account = if picked { t.account.clone() } else { named };
             if account.is_empty() || account == me.account {
                 return "Pick another player to mute.".into();
             }
             if admins.has(&account) {
                 return "Admins can't be muted.".into();
             }
-            let minutes = req.arg.min(60 * 24 * 365);
-            mutes.set(&account, Some(minutes), &me.account, "");
+            let minutes = length.unwrap_or(req.arg).min(60 * 24 * 365);
+            mutes.set(&account, Some(minutes), &me.account, &reason);
             let how = crate::admin::mute_words(if minutes == 0 { MUTE_FOREVER } else { minutes * 60 });
             let mut log = shared.chat.lock().unwrap();
             for o in online.iter().filter(|o| o.account == account) {
@@ -2119,7 +2136,7 @@ fn admin_request(
             format!("Muted {account} {}.", how.replace(" more", ""))
         }
         AD_UNMUTE => {
-            let account = if req.text.trim().is_empty() { t.account.clone() } else { req.text.trim().to_ascii_lowercase() };
+            let account = if req.text.trim().is_empty() { t.account.clone() } else { crate::admin::parse_sanction(&req.text, true).0 };
             if !mutes.set(&account, None, &me.account, "") {
                 return format!("{account} was not muted.");
             }
@@ -2130,8 +2147,8 @@ fn admin_request(
             format!("Unmuted {account}.")
         }
         AD_UNBAN => {
-            let account = req.text.trim().to_ascii_lowercase();
-            if bans.set(&account, false) { format!("Unbanned {account}.") } else { format!("{account} was not banned.") }
+            let account = crate::admin::parse_sanction(&req.text, true).0;
+            if bans.unban(&account) { format!("Unbanned {account}.") } else { format!("{account} was not banned.") }
         }
         AD_GOTO | AD_BRING => {
             let (from, to) = if req.op == AD_GOTO { (me_ch, t_ch) } else { (t_ch, me_ch) };
@@ -2270,7 +2287,7 @@ fn dev_request(
     account: &str,
     req: &lw_protocol::dev::DevReq,
     online: &[crate::social::Online],
-    bans: &mut crate::admin::NameList,
+    bans: &mut crate::admin::BanList,
     mutes: &mut crate::admin::MuteList,
     admins: &mut crate::admin::NameList,
     links: &HashMap<u32, (usize, u64)>,
@@ -4166,6 +4183,7 @@ mod disk_tests {
         owners.load_daily(dir.join("daily.tsv"));
         let mut admins = crate::admin::NameList::admins(&dir).fed();
         let mut mutes = crate::admin::MuteList::open(&dir).fed();
+        let mut bans = crate::admin::BanList::open(&dir).fed();
         let mut live = crate::dev::LiveStore::open(&dir, std::sync::Arc::new(lw_kernel::content::Content::shipped())).fed();
         let mut w = lw_kernel::world::World::new(lw_kernel::config::WorldConfig::for_seats(5, 8), live.base.clone());
         let disk = crate::sidedisk::SideDisk::start("test admin");
@@ -4188,9 +4206,11 @@ mod disk_tests {
         owners.daily_write();
         assert!(admins.set("helper", true));
         assert!(mutes.set("loud", Some(0), "boss", ""));
+        // OPS-10: a ban with its length and reason, kept the same way.
+        assert!(bans.ban("cheat", 60, "boss", "speed hack") && bans.has("cheat"));
         live.handle(&mut w, &lw_protocol::dev::DevReq::new(lw_protocol::dev::DV_KNOB, lw_kernel::tune::XP as u16, 300, ""));
         assert!(admins.has("helper") && mutes.left("loud").is_some(), "the change holds at once in memory");
-        for job in owners.writes.drain(..).chain(admins.take_writes()).chain(mutes.take_writes()).chain(live.take_writes()) {
+        for job in owners.writes.drain(..).chain(admins.take_writes()).chain(mutes.take_writes()).chain(bans.take_writes()).chain(live.take_writes()) {
             disk.send(job);
         }
         let ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -4206,6 +4226,8 @@ mod disk_tests {
         assert_eq!(std::fs::read_to_string(dir.join("deleted.tsv")).unwrap().lines().count(), 50);
         assert!(crate::admin::NameList::admins(&dir).has("helper"));
         assert!(crate::admin::MuteList::open(&dir).left("loud").is_some());
+        let mut read = crate::admin::BanList::open(&dir);
+        assert!(read.has("cheat") && read.words("cheat", crate::admin::unix_now()).contains("by boss, reason: speed hack"));
         assert!(std::fs::read_to_string(dir.join(crate::dev::FILE)).unwrap().contains("300"));
         // Another world's change arrives through the claims thread's read.
         admins.feed(Some("boss\nhelper\nnewbie\n".into()));

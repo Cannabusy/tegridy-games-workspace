@@ -121,6 +121,19 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
   "Live editing"). Layout ops 27-30 answer with a chat note and the map itself, not a fresh
   panel, and a panel that arrives while the editor is on does not pop the window open.
 - `bans.txt` beside `users.tsv`; the sign-in thread refuses banned accounts (`ACC_BANNED`).
+- **Ban and mute reasons and lengths** (OPS-10, 2026-12-19; no protocol change): the ban-by-name
+  and mute-by-name fields read `account [length] [reason]`, a length being `30m`, `12h`, `7d`
+  or `perm` (`admin::parse_sanction`; account names have no spaces, so a plain name reads as
+  before). A ban with no length lasts until lifted; a mute with none takes the button's length.
+  A ban of a picked player (Players tab) has no text, so it lasts until lifted with no reason.
+  `bans.tsv` beside `bans.txt` keeps each ban's end (0: until lifted), the admin and the reason;
+  `bans.txt` still names every banned account, so a build from before still refuses them all
+  (temporary ones as lasting). A ban whose end has passed no longer counts at sign-in or in the
+  panel's list, and leaves both files at the next ban or unban. Mutes keep their reason in
+  `mutes.tsv` (the column was always there, written empty). The result line in `admin.log`
+  says the length and the reason ("Banned x for 7 days: botting."); `server --inspect` shows a
+  ban's end, admin and reason. The panel's lists still show names and time left only (showing
+  reasons there is a client change).
 - **Staff mute** (`AD_MUTE` arg = minutes, 0 = until lifted; `AD_UNMUTE`): an admin-only
   punishment. A muted account can play and trade but its world chat, whispers and clan chat
   are refused with "You are muted for N more hours". Players tab: Mute 1 hour / 1 day / no end

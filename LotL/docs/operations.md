@@ -70,6 +70,10 @@ linked by `crates/winres.rs`.
   admin: create the account in game, then add its name on its own line of `admins.txt` (read
   again within a second of the file changing, by each world's claims thread; no restart; SEC-08:
   the tick no longer checks the file's date on every admin request and chat line). An existing `admins.txt` is never changed at start.
+- **Bans** (OPS-10): `bans.txt` (names) and `bans.tsv` (end, admin, reason) beside
+  `users.tsv`. Ban by name in the admin panel as `account 7d reason` (`30m`, `12h`, `7d`,
+  `perm`); a temporary ban ends by itself. To lift one by hand, delete its line from both files
+  (read again within a second).
 - **Live tuning**: `tuning.cfg` beside `users.tsv`, written by the dev client (`lotl-dev`, see
   [dev-client.md](dev-client.md)), read by every world on the machine; survives restarts and
   releases. Delete it to go back to the defaults.

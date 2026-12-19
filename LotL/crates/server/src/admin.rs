@@ -159,6 +159,8 @@ fn parse_names(text: &str) -> BTreeSet<String> {
 /// Read again when the file changes; ended mutes drop out on the next write.
 pub struct MuteList {
     path: PathBuf,
+    /// The comment line the file starts with when written.
+    header: &'static str,
     /// Account (lowercase) to (until, by, reason).
     mutes: std::collections::BTreeMap<String, (u64, String, String)>,
     stamp: Option<SystemTime>,
@@ -171,9 +173,26 @@ pub fn unix_now() -> u64 {
 
 impl MuteList {
     pub fn open(dir: &Path) -> MuteList {
-        let mut l = MuteList { path: dir.join("mutes.tsv"), mutes: Default::default(), stamp: None, fed: None };
+        MuteList::open_at(dir.join("mutes.tsv"), MUTES_HEADER)
+    }
+
+    /// The same layout in another file (`bans.tsv`, OPS-10).
+    fn open_at(path: PathBuf, header: &'static str) -> MuteList {
+        let mut l = MuteList { path, header, mutes: Default::default(), stamp: None, fed: None };
         l.refresh();
         l
+    }
+
+    /// The account's entry has an end, and it has passed.
+    fn ended(&mut self, account: &str, now: u64) -> bool {
+        self.refresh();
+        self.mutes.get(&account.to_ascii_lowercase()).is_some_and(|m| m.0 != 0 && m.0 <= now)
+    }
+
+    /// The account's entry: (until, by, reason).
+    fn entry(&mut self, account: &str) -> Option<(u64, String, String)> {
+        self.refresh();
+        self.mutes.get(&account.to_ascii_lowercase()).cloned()
     }
 
     /// For the game thread, as `NameList::fed`.
@@ -253,7 +272,7 @@ impl MuteList {
             }
             None => self.mutes.remove(&name).is_some(),
         };
-        let mut text = String::from("# Muted accounts: account, until (unix seconds, 0 = until lifted), by, reason. Managed from the admin panel.\n");
+        let mut text = format!("{}\n", self.header);
         for (n, (until, by, why)) in &self.mutes {
             text += &format!("{n}\t{until}\t{by}\t{why}\n");
         }
@@ -270,8 +289,134 @@ impl MuteList {
 }
 
 /// An account's ban, in words, for the offline tools (`opstools::inspect`).
-pub fn ban_words(dir: &Path, account: &str, _now: u64) -> String {
-    if NameList::bans(dir).has(account) { "banned".into() } else { "none".into() }
+pub fn ban_words(dir: &Path, account: &str, now: u64) -> String {
+    BanList::open(dir).words(account, now)
+}
+
+const MUTES_HEADER: &str = "# Muted accounts: account, until (unix seconds, 0 = until lifted), by, reason. Managed from the admin panel.";
+const BAN_DETAILS_HEADER: &str = "# Bans' details (OPS-10): account, until (unix seconds, 0 = until lifted), by, reason. Who is banned is bans.txt; an ended ban is lifted at the next change.";
+
+/// Bans (OPS-10): `bans.txt` names the banned accounts, as before (so a build from before reads
+/// every ban, temporary ones as lasting); `bans.tsv` beside it holds each one's end (0: until
+/// lifted), who banned and why. A ban whose end has passed no longer counts, at sign-in or in
+/// the panel, and is taken out of both files at the next ban or unban.
+pub struct BanList {
+    names: NameList,
+    details: MuteList,
+}
+
+impl BanList {
+    pub fn open(dir: &Path) -> BanList {
+        BanList { names: NameList::bans(dir), details: MuteList::open_at(dir.join("bans.tsv"), BAN_DETAILS_HEADER) }
+    }
+
+    /// For the game thread, as `NameList::fed`.
+    pub fn fed(self) -> BanList {
+        BanList { names: self.names.fed(), details: self.details.fed() }
+    }
+
+    /// `bans.txt`, then `bans.tsv`: the files the claims thread reads for `feed`.
+    pub fn paths(&self) -> [PathBuf; 2] {
+        [self.names.path().to_path_buf(), self.details.path().to_path_buf()]
+    }
+
+    pub fn feed(&mut self, names: Option<String>, details: Option<String>) {
+        self.names.feed(names);
+        self.details.feed(details);
+    }
+
+    pub fn take_writes(&mut self) -> Vec<crate::sidedisk::Job> {
+        let mut w = self.details.take_writes();
+        w.extend(self.names.take_writes());
+        w
+    }
+
+    /// Banned now: listed, and its end (if any) still ahead.
+    pub fn has(&mut self, account: &str) -> bool {
+        self.names.has(account) && !self.details.ended(account, unix_now())
+    }
+
+    /// Every account banned now.
+    pub fn names(&mut self) -> Vec<String> {
+        let now = unix_now();
+        let all = self.names.names();
+        all.into_iter().filter(|n| !self.details.ended(n, now)).collect()
+    }
+
+    /// Ended bans out of both files, before a write.
+    fn prune(&mut self) {
+        let now = unix_now();
+        for n in self.names.names() {
+            if self.details.ended(&n, now) {
+                self.names.set(&n, false);
+                self.details.set(&n, None, "", "");
+            }
+        }
+    }
+
+    /// Ban for `minutes` (0: until lifted), by `by`, for `reason`. True if it was news (not
+    /// banned before, or banned for another length).
+    pub fn ban(&mut self, account: &str, minutes: u32, by: &str, reason: &str) -> bool {
+        self.prune();
+        let was = self.has(account);
+        let changed = self.details.set(account, Some(minutes), by, reason);
+        self.names.set(account, true) || changed || !was
+    }
+
+    /// Lift a ban. True if there was one.
+    pub fn unban(&mut self, account: &str) -> bool {
+        self.prune();
+        let had = self.names.set(account, false);
+        self.details.set(account, None, "", "");
+        had
+    }
+
+    /// The ban in words: none, or until when (or until lifted), by whom, why.
+    pub fn words(&mut self, account: &str, now: u64) -> String {
+        if !self.names.has(account) {
+            return "none".into();
+        }
+        let Some((until, by, why)) = self.details.entry(account) else { return "banned (until lifted; no details: banned before OPS-10)".into() };
+        let why = if why.is_empty() { String::new() } else { format!(", reason: {why}") };
+        let by = if by.is_empty() { String::new() } else { format!(" by {by}") };
+        match until {
+            0 => format!("banned until lifted{by}{why}"),
+            u if u <= now => format!("ended {} UTC (lifted at the next ban change){by}{why}", crate::reports::stamp_at(u as i64)),
+            u => format!("banned until {} UTC ({} left){by}{why}", crate::reports::stamp_at(u as i64), mute_words((u - now).min(MUTE_FOREVER_SECS) as u32).trim_start_matches("for ").replace(" more", "")),
+        }
+    }
+}
+
+const MUTE_FOREVER_SECS: u64 = lw_protocol::admin::MUTE_FOREVER as u64 - 1;
+
+/// An admin's text for a ban or mute by name (OPS-10): `account [length] [reason...]`, where
+/// a length is minutes, hours or days (`30m`, `12h`, `7d`) or `perm`. Account names have no
+/// spaces, so an old client's plain name reads as before. (account, minutes if given, reason).
+pub fn parse_sanction(text: &str, with_account: bool) -> (String, Option<u32>, String) {
+    let mut words = text.split_whitespace().peekable();
+    let account = if with_account { words.next().unwrap_or("").to_ascii_lowercase() } else { String::new() };
+    let minutes = words.peek().and_then(|w| length_minutes(w));
+    if minutes.is_some() {
+        words.next();
+    }
+    let reason: String = words.collect::<Vec<_>>().join(" ").chars().take(120).collect();
+    (account, minutes, reason)
+}
+
+/// `30m`, `12h`, `7d` in minutes (at most a year); `perm` is 0 (until lifted).
+fn length_minutes(w: &str) -> Option<u32> {
+    let w = w.to_ascii_lowercase();
+    if w == "perm" || w == "permanent" {
+        return Some(0);
+    }
+    let unit = match w.chars().last()? {
+        'm' => 1u64,
+        'h' => 60,
+        'd' => 1440,
+        _ => return None,
+    };
+    let n: u64 = w[..w.len() - 1].parse().ok().filter(|&n| n > 0)?;
+    Some((n * unit).min(60 * 24 * 365) as u32)
 }
 
 /// How long a mute has left, in words.
@@ -317,6 +462,7 @@ mod tests {
         assert_eq!(mute_words(3600), "for 1 more hour");
         let mut bans = NameList::bans(&dir);
         assert!(!bans.has("bob"));
+        let _ = std::fs::remove_file(dir.join("bans.tsv"));
         assert!(bans.set("Bob", true) && !bans.set("bob", true));
         // Another reader (the sign-in thread) sees the change.
         assert!(NameList::bans(&dir).has("BOB"));
@@ -327,6 +473,45 @@ mod tests {
         assert!(NameList::admins(&dir).has("helper"));
         assert!(std::fs::read_to_string(dir.join("admins.txt")).unwrap().starts_with("# Accounts that may open"));
         assert!(admins.set("helper", false) && !NameList::admins(&dir).has("helper"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// OPS-10: a ban carries its length, who and why; a temporary one ends by itself (at
+    /// sign-in and in the panel), and ended ones leave both files at the next change. An old
+    /// plain-name ban still holds. The text an admin types reads as `account [length] reason`.
+    #[test]
+    fn bans_carry_a_reason_and_temporary_ones_end() {
+        let dir = std::env::temp_dir().join(format!("lotl-bans-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // A ban from before: a name in bans.txt and nothing else.
+        std::fs::write(dir.join("bans.txt"), "# Banned accounts\nold\n").unwrap();
+        let mut b = BanList::open(&dir);
+        assert!(b.has("OLD"));
+        assert!(b.words("old", unix_now()).starts_with("banned (until lifted"));
+        assert!(b.ban("cheat", 0, "staff", "speed hack"));
+        assert!(b.ban("spam", 60, "staff", "ads"));
+        let mut again = BanList::open(&dir);
+        assert!(again.has("cheat") && again.has("spam") && again.has("old"));
+        assert!(again.words("cheat", unix_now()).contains("until lifted by staff, reason: speed hack"));
+        assert!(again.words("spam", unix_now()).contains("1 hour left"), "{}", again.words("spam", unix_now()));
+        // An hour later (its end written as past): not banned, at sign-in or in the panel.
+        let text: String = std::fs::read_to_string(dir.join("bans.tsv")).unwrap().lines().map(|l| if l.starts_with("spam\t") { "spam\t5\tstaff\tads\n".to_string() } else { format!("{l}\n") }).collect();
+        std::fs::write(dir.join("bans.tsv"), text).unwrap();
+        let mut later = BanList::open(&dir);
+        assert!(!later.has("spam"), "the ban ended");
+        assert!(!later.names().contains(&"spam".to_string()));
+        assert!(NameList::bans(&dir).has("spam"), "still listed until the next change");
+        // The next change takes it out of both files; the rest stand.
+        assert!(later.unban("old"));
+        assert!(!NameList::bans(&dir).has("spam") && !std::fs::read_to_string(dir.join("bans.tsv")).unwrap().contains("spam"));
+        assert!(BanList::open(&dir).has("cheat") && !BanList::open(&dir).has("old"));
+        // What an admin types.
+        assert_eq!(parse_sanction("Bob 7d botting in the realm", true), ("bob".into(), Some(7 * 1440), "botting in the realm".into()));
+        assert_eq!(parse_sanction("bob", true), ("bob".into(), None, String::new()));
+        assert_eq!(parse_sanction("bob perm", true), ("bob".into(), Some(0), String::new()));
+        assert_eq!(parse_sanction("12h spam", false), (String::new(), Some(720), "spam".into()));
+        assert_eq!(parse_sanction("hmm spam", false), (String::new(), None, "hmm spam".into()));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

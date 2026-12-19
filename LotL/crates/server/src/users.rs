@@ -59,8 +59,9 @@ pub struct Users {
     made_all: (u32, Instant),
     pub create_per_ip_hour: u32,
     pub create_per_minute: u32,
-    /// Banned accounts (`bans.txt` beside the accounts file), refused at sign-in.
-    bans: crate::admin::NameList,
+    /// Banned accounts (`bans.txt` and `bans.tsv` beside the accounts file), refused at
+    /// sign-in while their ban lasts (OPS-10).
+    bans: crate::admin::BanList,
 }
 
 fn parse(line: &str) -> Option<User> {
@@ -98,7 +99,7 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
 
 impl Users {
     pub fn open(path: &Path) -> Users {
-        let bans = crate::admin::NameList::bans(path.parent().unwrap_or(Path::new(".")));
+        let bans = crate::admin::BanList::open(path.parent().unwrap_or(Path::new(".")));
         let mut u = Users { path: path.to_path_buf(), map: BTreeMap::new(), stamp: None, read_len: 0, full_reads: 0, lines_read: 0, fails: HashMap::new(), made_by: HashMap::new(), made_all: (0, Instant::now()), create_per_ip_hour: CREATE_PER_IP_HOUR, create_per_minute: CREATE_PER_MINUTE, bans };
         u.refresh();
         u
