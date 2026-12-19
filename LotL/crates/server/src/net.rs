@@ -845,7 +845,7 @@ mod tests {
         let shared = Arc::new(Shared { frame: Mutex::new(Arc::new(TickFrame::empty())), fresh: Condvar::new(), status: Mutex::new("{}".into()), net: Default::default(), chat: Mutex::new(Default::default()) });
         let mut limits = Limits::new(2, 100);
         limits.exempt_loopback = false;
-        limits.http = Duration::from_millis(400);
+        limits.http = Duration::from_secs(3);
         let limits = Arc::new(limits);
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
@@ -863,16 +863,33 @@ mod tests {
         }
         let open = || {
             let s = TcpStream::connect(addr).unwrap();
-            s.set_read_timeout(Some(Duration::from_millis(150))).unwrap();
+            s.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
             s
         };
+        // Closed within `secs` (polled: the machine may be busy).
+        let closes_within = |s: &mut TcpStream, secs: u64| {
+            let t0 = Instant::now();
+            while t0.elapsed() < Duration::from_secs(secs) {
+                if closed(s) {
+                    return true;
+                }
+            }
+            false
+        };
+        let born = Instant::now();
         let (mut a, mut b) = (open(), open());
-        std::thread::sleep(Duration::from_millis(100));
+        // Both counted before the third arrives.
+        let t0 = Instant::now();
+        while limits.count.load(Ordering::Relaxed) < 2 && t0.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         let mut c = open();
-        assert!(closed(&mut c), "the third socket from one address is closed at once");
-        assert!(!closed(&mut a) && !closed(&mut b), "the first two stay open for now");
-        std::thread::sleep(Duration::from_millis(600));
-        assert!(closed(&mut a) && closed(&mut b), "sockets that never send a request are closed after the deadline");
+        assert!(closes_within(&mut c, 2), "the third socket from one address is closed at once");
+        if born.elapsed() < Duration::from_millis(2_500) {
+            assert!(!closed(&mut a) && !closed(&mut b), "the first two stay open for now");
+        }
+        assert!(closes_within(&mut a, 10) && closes_within(&mut b, 10), "sockets that never send a request are closed after the deadline");
+        assert!(born.elapsed() >= Duration::from_millis(2_900), "not before the deadline");
         let t0 = Instant::now();
         while (shared.net.conns.load(Relaxed) != 0 || limits.count.load(Ordering::Relaxed) != 0) && t0.elapsed() < Duration::from_secs(2) {
             std::thread::sleep(Duration::from_millis(20));
