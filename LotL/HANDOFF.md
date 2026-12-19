@@ -18,6 +18,21 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (readiness lead): batch 1 of the readiness phase (SEC, OPS, NPE, DIST-02, GPL)
+
+- 26 commits from three role agents, merged to main; full list with tests in
+  docs/readiness/production-readiness-report.md section 4. No protocol bump, no number changed.
+- Server: starter key/start gold once per account (`kit=1`), import name clash never loses a
+  character, panic = crash.log + abort (systemd restarts), connection/sign-in/creation limits,
+  admin requests authorised before work, fresh admins.txt names nobody, readable admin.log.
+- Client: Softcore death screen, gear-destroyed death texts, first launch on Create account,
+  server name rule, Controls page, crash.log, five tooltip fixes (Ballad reads `--inspired-dmg`
+  from bit 2 of the second crafting byte).
+- Content: telegraphs for split orbs, hard CC and the 16 bosses outside dungeons; delayed
+  `scorch-mark` device (row 108). Overgrown Crypt bot clear rate 99% -> 92% (D-PRR-10).
+- Gate after merge: 724 passed, 0 failed, 64 ignored. Not deployed (live stays 59817a6); needs
+  the reviewer.
+
 ## 2026-12-19 (readiness lead): pre-alpha production readiness phase starts (PRR-001..012)
 
 - Austin 18:08 UTC: autonomous production readiness and polish phase (word for word in
