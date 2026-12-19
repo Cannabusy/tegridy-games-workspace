@@ -86,9 +86,21 @@ pub const HARD_CC: [u8; 10] = [
     crate::status::HEXED,
 ];
 
+/// A ground hazard: a device that hurts or hinders whoever stands in it (a pulse with damage
+/// or a status for its enemies, or a trap that goes off).
+pub fn is_ground_hazard(d: &crate::device::DeviceDef) -> bool {
+    d.pulse.is_some_and(|p| p.dmg_pct > 0 || p.enemy.0 != u8::MAX || p.enemy2.0 != u8::MAX) || d.trigger.is_some() || d.burst.is_some()
+}
+
+/// Ticks between a device being laid and its first harm: its `delay_ticks`, or a trap's arming.
+pub fn warning_ticks(d: &crate::device::DeviceDef) -> u16 {
+    d.delay.max(d.trigger.map_or(0, |t| t.0))
+}
+
 /// What a boss row does that a player is given no warning of (audit GPL-12, 2026-12-19):
-/// an attack giving hard crowd control (`HARD_CC`) without a mark. In words, one a line;
-/// empty: everything it does is telegraphed.
+/// an attack giving hard crowd control (`HARD_CC`) without a mark, or a phase's ground hazard
+/// that hurts from the moment it is laid (`warning_ticks` 0). In words, one a line; empty:
+/// everything it does is telegraphed.
 pub fn unwarned(content: &Content, kind: u16) -> Vec<String> {
     let def = content.monster(kind);
     let mut out = Vec::new();
@@ -96,6 +108,12 @@ pub fn unwarned(content: &Content, kind: u16) -> Vec<String> {
         for (k, a) in ph.attacks.iter().enumerate() {
             if a.warn == 0 && HARD_CC.contains(&a.inflict) {
                 out.push(format!("phase {} attack {}: {} without a mark", p + 1, k + 1, crate::status::NAMES[a.inflict as usize]));
+            }
+        }
+        if let Some(h) = ph.hazard {
+            let d = content.device(h.device);
+            if is_ground_hazard(d) && warning_ticks(d) == 0 {
+                out.push(format!("phase {} hazard {}: harms with no delay", p + 1, d.id));
             }
         }
     }

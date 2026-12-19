@@ -1600,6 +1600,15 @@ delays only: no damage, health, cooldown, drop or reward number changed. Content
   the same. Test: `a_line_mark_announces_one_shot_and_split_orbs_get_a_cone` (no line mark on
   a volley of more than one shot). Follow-up, not changed: 26 older cone marks are narrower
   than the fan they announce (the test prints the count).
+- **GPL-03, scorch on the target.** Golem Prime (Heart of the Forge) and Solgarath (Last Noon)
+  dropped the Incendiary's `scorch` on their target, which burns the tick it lands. New device
+  row `scorch-mark` (appended, row 108; ids never renumbered): `scorch` with `delay_ticks` 30
+  like the other boss hazards, `life_ticks` 150 so it still burns 120 ticks (8 pulses, as
+  before), `limit` 6 so three old ones are not culled while three new ones arm. Same name,
+  colour and art (`dv-scorch-mark` in `sprites/props/index.json` points at `dv-scorch.png`).
+  The players' `scorch` is unchanged. Tests: `every_hazard_dropped_on_a_target_warns_before_it_hurts`
+  (all 19 targeted hazard rows laid on a player: nothing harms before its 30-45 tick warning),
+  and `report::unwarned` flags a boss hazard with no delay.
 
 ### Dungeon loot tables (protocol 74)
 

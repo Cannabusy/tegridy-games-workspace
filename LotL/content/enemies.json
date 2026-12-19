@@ -3856,7 +3856,7 @@
         "distance": 0,
         "speed": 0,
         "adds": {"enemy": "foundry-sentinel", "count": 3, "radius": 6, "guarded": true},
-        "hazard": {"device": "scorch", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "hazard": {"device": "scorch-mark", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
         "attacks": [
           {"shot": "star-orbit", "count": 6, "spread": 0, "every_ticks": 70, "delay_ticks": 0, "aim": "spin", "angle": 20, "damage": 95},
           {"shot": "heavy-arrow", "count": 3, "spread": 16, "every_ticks": 36, "delay_ticks": 18, "aim": "target", "angle": 0, "damage": 140, "warn": "warn-cone"}
@@ -4515,7 +4515,7 @@
         "distance": 0,
         "speed": 0,
         "adds": {"enemy": "spitfang", "count": 3, "radius": 6, "guarded": true},
-        "hazard": {"device": "scorch", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
+        "hazard": {"device": "scorch-mark", "count": 3, "radius": 4, "every_ticks": 120, "damage": 70, "on_target": true},
         "attacks": [
           {"shot": "ember-star", "count": 3, "spread": 0, "every_ticks": 7, "delay_ticks": 0, "aim": "spin", "angle": 16, "damage": 85},
           {"shot": "ember-arrow", "count": 3, "spread": 18, "every_ticks": 40, "delay_ticks": 20, "aim": "target", "angle": 0, "damage": 130, "warn": "warn-cone"}

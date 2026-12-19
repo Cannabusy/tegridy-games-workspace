@@ -1374,7 +1374,8 @@
     {"id": "arms-rack", "name": "Arms Rack", "color": "#A8B4C8", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "hellfire-idol", "name": "Hellfire Idol", "color": "#FF6A4A", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
     {"id": "grave-shrine", "name": "Mossy Grave Shrine", "color": "#B8D890", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
-    {"id": "rift-bloom", "name": "Riftbloom", "color": "#80F0C8", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3}
+    {"id": "rift-bloom", "name": "Riftbloom", "color": "#80F0C8", "life_ticks": 18000, "limit": 6, "radius": 0.5, "objective_secs": 3},
+    {"id": "scorch-mark", "name": "Scorched Ground", "color": "#FF7030", "life_ticks": 150, "delay_ticks": 30, "limit": 6, "keeps": true, "pulse": {"every_ticks": 15, "radius": 1.8, "damage_pct": 12}}
   ],
   "forms": [
     {"id": "wolf", "name": "Wolf", "skin": "form-wolf", "speed_pct": 130, "fire_rate_pct": 125, "damage_pct": 90, "weapon": {"shot": "claw", "shots": 1}},

@@ -559,9 +559,61 @@ fn a_delayed_hazard_warns_before_it_hurts() {
     assert!(first_hurt > delay, "nothing before the warning is over");
 }
 
+/// Audit GPL-03 (2026-12-19): every ground hazard an enemy drops on its target waits before it
+/// harms, as the infection pool does: the shipped rows each wait 30-45 ticks (a trap arms in
+/// 30). Each is laid on a player who then stands in it; nothing harms them (health or a
+/// status) before the row's warning is over. The bosses' scorch is `scorch-mark`, a copy of
+/// the Incendiary's `scorch` that waits 30 ticks; the players' `scorch` is unchanged.
+#[test]
+fn every_hazard_dropped_on_a_target_warns_before_it_hurts() {
+    use lw_kernel::report;
+    let content = Content::shipped();
+    let mut kinds: Vec<u16> = content.monsters.iter().flat_map(|m| m.phases.iter()).filter_map(|p| p.hazard).filter(|h| h.on_target).map(|h| h.device).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    assert!(kinds.len() >= 10, "the pack's targeted hazards: {kinds:?}");
+    for (id, m) in [("golem-prime-forge", 1), ("solgarath-last-noon", 1)] {
+        let k = content.monsters.iter().position(|x| x.id == id).unwrap();
+        assert_eq!(content.devices[content.monsters[k].phases[m].hazard.unwrap().device as usize].id, "scorch-mark", "{id}");
+    }
+    assert_eq!(content.device(content.device_id("scorch").unwrap()).delay, 0, "the players' own scorch burns at once");
+    let mut seen = Vec::new();
+    for kind in kinds {
+        let def = content.device(kind).clone();
+        let warn = report::warning_ticks(&def) as u32;
+        assert!(report::is_ground_hazard(&def) && warn >= 20, "{}: harms after {warn} ticks", def.id);
+        let mut f = fight(5, |d, _| {
+            d.phases[0].hazard = Some(Hazard { device: kind, count: 1, radius_x10: 0, period: 0, on_target: true, dmg_pct: 100 });
+        });
+        let d = *f.w.devices.iter().find(|d| d.live && d.kind == kind).unwrap();
+        let age = f.w.tick - d.born;
+        // A fresh start: whole, nothing on, standing in it.
+        let c = &mut f.w.chars[f.id as usize];
+        c.hp = c.max_hp();
+        c.status = [0; status::COUNT];
+        let (full, clean) = (c.hp, c.status);
+        let mut first = 0;
+        for t in age..warn + 40 {
+            f.w.chars[f.id as usize].pos = d.pos;
+            f.w.step();
+            let c = &f.w.chars[f.id as usize];
+            if first == 0 && (c.hp < full || c.status != clean) {
+                first = t + 1;
+            }
+        }
+        // A pulse harms whoever stands in it; a trap's burst flies outward and may miss the
+        // one standing on it, so for a trap only "not early" is checked.
+        assert!(first > 0 || def.pulse.is_none(), "{}: never harmed whoever stood in it", def.id);
+        assert!(first == 0 || first > warn, "{}: harmed at its tick {first}, warning {warn}", def.id);
+        seen.push(format!("{} {warn}/{first}", def.id));
+    }
+    println!("targeted hazards (warning ticks / first harm): {}", seen.join(", "));
+}
+
 /// Audit GPL-04/GPL-12 (2026-12-19): no boss row, in a dungeon or out of one, gives hard crowd
 /// control (stun, paralysis, silence and the like: `report::HARD_CC`) without a mark first,
-/// as Malgrath's paralysing cleave always did. Taking a mark off one is caught.
+/// as Malgrath's paralysing cleave always did, or lays a ground hazard that harms without a
+/// delay (GPL-03). Taking a mark or a delay off one is caught.
 #[test]
 fn every_boss_attack_with_hard_cc_is_telegraphed() {
     use lw_kernel::report;
@@ -577,6 +629,10 @@ fn every_boss_attack_with_hard_cc_is_telegraphed() {
     let k = bare.monsters.iter().position(|m| m.id == "malgrath").unwrap();
     bare.monsters[k].phases.iter_mut().flat_map(|p| p.attacks.iter_mut()).for_each(|a| a.warn = 0);
     assert_eq!(report::unwarned(&bare, k as u16), vec!["phase 4 attack 2: Paralyzed without a mark".to_string()]);
+    // GPL-03: a boss hazard that harms the moment it lands (the players' own scorch) is caught too.
+    let k = bare.monsters.iter().position(|m| m.id == "golem-prime-forge").unwrap();
+    bare.monsters[k].phases[1].hazard.as_mut().unwrap().device = bare.device_id("scorch").unwrap();
+    assert_eq!(report::unwarned(&bare, k as u16), vec!["phase 2 hazard scorch: harms with no delay".to_string()]);
 }
 
 /// Audit GPL-02 (2026-12-19): a mark's shape fits the volley it announces. A line is one shot
