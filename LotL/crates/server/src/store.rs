@@ -38,6 +38,27 @@ pub const TAKEOVER_AFTER: Duration = Duration::from_secs(60);
 /// always taken between two batches: never one side of a trade without the other.
 pub const LOCK_FILE: &str = ".lock";
 
+/// Every instance id in one account file's text, with where it is
+/// (`account/character/ids|vids|bags`).
+pub fn account_ids(account: &str, text: &str) -> Vec<(u64, String)> {
+    let mut out = Vec::new();
+    for c in parse(text).chars {
+        let mut extra = c.extra.clone();
+        for key in ["ids", "vids"] {
+            for id in persist::take_field(&mut extra, key).unwrap_or_default().split(',').filter_map(|x| u64::from_str_radix(x, 16).ok()).filter(|&i| i != 0) {
+                out.push((id, format!("{account}/{}/{key}", c.name)));
+            }
+        }
+        // Gear waiting in its saved loot bags (D4).
+        for bag in lw_kernel::world::bag_store::parse_bags(&persist::take_field(&mut extra, "bags").unwrap_or_default()) {
+            for id in bag.ids.into_iter().filter(|&i| i != 0) {
+                out.push((id, format!("{account}/{}/bags", c.name)));
+            }
+        }
+    }
+    out
+}
+
 /// A presence file touched within `TAKEOVER_AFTER` (one dated in the future counts as fresh).
 fn fresh(path: &Path) -> bool {
     std::fs::metadata(path).and_then(|m| m.modified()).ok().is_some_and(|t| t.elapsed().unwrap_or_default() < TAKEOVER_AFTER)
@@ -154,6 +175,31 @@ impl Store {
         }
         let _held = self.lock.lock().unwrap();
         write_whole(&self.file(account), text)
+    }
+
+    /// The offline restore (OPS-13, every world stopped): under the store's lock across
+    /// processes, keep the account's file as `<account>.tsv.bak` (replacing an older one) and
+    /// write `text` whole in its place. Err: what failed.
+    pub fn replace_offline(&self, account: &str, text: &str) -> Result<(), String> {
+        if !file_safe(account) {
+            return Err("not an account name".into());
+        }
+        let _held = self.lock.lock().unwrap();
+        let _store = self.store_lock();
+        let path = self.file(account);
+        if path.exists() {
+            let bak = self.dir.join(format!("{account}.tsv.bak"));
+            std::fs::copy(&path, &bak).map_err(|e| format!("could not keep {}: {e}", bak.display()))?;
+        }
+        if write_whole(&path, text) { Ok(()) } else { Err(format!("could not write {}", path.display())) }
+    }
+
+    /// Whether any world's unfinished save batch (`characters/journal/`) names the account:
+    /// the next start would write that batch over a restored file.
+    pub fn in_a_journal(&self, account: &str) -> bool {
+        let Ok(dir) = std::fs::read_dir(self.dir.join("journal")) else { return false };
+        let head = format!("@@account\t{account}\t");
+        dir.flatten().any(|e| std::fs::read_to_string(e.path()).is_ok_and(|t| t.contains(&head)))
     }
 
     /// Claim an account no world holds yet. False if its file appeared meanwhile. The file is
@@ -392,20 +438,7 @@ impl Store {
                 continue;
             }
             let (Some(account), Ok(text)) = (path.file_stem().and_then(|s| s.to_str()), std::fs::read_to_string(&path)) else { continue };
-            for c in parse(&text).chars {
-                let mut extra = c.extra.clone();
-                for key in ["ids", "vids"] {
-                    for id in persist::take_field(&mut extra, key).unwrap_or_default().split(',').filter_map(|x| u64::from_str_radix(x, 16).ok()).filter(|&i| i != 0) {
-                        out.push((id, format!("{account}/{}/{key}", c.name)));
-                    }
-                }
-                // Gear waiting in its saved loot bags (D4).
-                for bag in lw_kernel::world::bag_store::parse_bags(&persist::take_field(&mut extra, "bags").unwrap_or_default()) {
-                    for id in bag.ids.into_iter().filter(|&i| i != 0) {
-                        out.push((id, format!("{account}/{}/bags", c.name)));
-                    }
-                }
-            }
+            out.extend(account_ids(account, &text));
         }
         out.sort();
         out

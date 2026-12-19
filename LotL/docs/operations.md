@@ -223,7 +223,8 @@ rotated (2 local daily backups, see above; the daily backup leaves the analysis 
 
 - No TLS on game traffic (login key in the clear); updates are HTTPS + signed.
 - No save on an unplanned shutdown (20 s save cadence; planned restarts save).
-- Off-site backups: none (only 2 local daily backups).
+- Off-site backups: none (only 2 local daily backups). Per-account restore from those exists
+  (OPS-13, "Incident recovery runbook").
 - Real payments: none (`TR_BUY_GOLD` is a placeholder).
 - Accounts are per machine (`users.tsv`); worlds on different machines share nothing.
 
@@ -264,6 +265,51 @@ listed piece loses its identity: the tool lists that listing's fills from `marke
 and the copies each buyer then collected under the same code, as candidates); and the
 `admin.log` lines that name one of the ids. Read-only, safe beside a running server. Its output
 names accounts: keep it off the repo and workflow logs.
+
+## Incident recovery runbook (OPS-13, 2026-12-19)
+
+Pick the smallest tool that fixes it. Every step below is on the VPS as `lotl`, in `~/live`.
+Output of these tools names accounts: never paste it into the repo, an issue or a workflow log.
+
+1. **Look first, change nothing.** `./server --inspect <account> --data data` (characters,
+   gear and ids, gold, holder, ban) and `./server --item-history <id> --data data` (where a
+   copy came from and went, with causes, across the Market as far as possible). `./server
+   --scan-items --data data` for duplicate ids anywhere. Read `data/trades.tsv`,
+   `data/admin.log` and `data/market-trades.tsv` for that account's trades, admin actions and
+   Market fills around the time.
+2. **Keep players out if needed.** `touch data/maintenance` (only admins can sign in; logged).
+   Fix a single item in game where you can: the admin panel's quarantine Release/Discard,
+   give, rename.
+3. **One account lost or broke something** (a bad hand-over, a bug that ate a bank): restore
+   only that account from the newest good backup.
+   - Unpack the backup to a scratch folder: `mkdir -p ~/restore && tar -xzf
+     ~/backups/data-<date>.tgz -C ~/restore` (gives `~/restore/data/`). Pre-release backups
+     (`pre-release-*.tgz`) unpack the same way.
+   - `./server --inspect <account> --data ~/restore/data` and compare with the live one.
+   - Stop the server: `sudo systemctl stop lotl` (every world on the machine stops; their
+     leases go stale within 60 s, and the tool refuses until they have).
+   - `./server --restore-account <account> --from ~/restore/data --data data`. It refuses,
+     changing nothing, if a world is still running, if the backup's file does not read whole
+     as characters this build plays, if it holds a gear id twice, if another account holds one
+     of its gear ids now (that item moved on since the backup: restoring would duplicate it;
+     decide by hand from `--item-history`), or if an unfinished save batch names the account
+     (start and stop the server once first). Otherwise it keeps the live file as
+     `data/characters/<account>.tsv.bak` (replacing an older one), writes the backup's
+     characters with the world that holds the account now and the later login-gold day, and
+     adds a `restore-account` line to `data/admin.log`.
+   - Start the server: `sudo systemctl start lotl`. Check with `--inspect` or in game.
+   - What it cannot check: coins and stackables traded or sold since the backup (no ids). A
+     restore gives back gold spent since; read `trades.tsv` and `market-trades.tsv` first and
+     prefer an in-game admin grant for small losses.
+   - Undo: stop the server, `cp data/characters/<account>.tsv.bak
+     data/characters/<account>.tsv`, start it.
+   - Delete `~/restore` afterwards (file cleanliness).
+4. **Many accounts or the whole world are wrong:** restore the whole data folder from a daily
+   backup (see "Restore from a daily backup" above), which loses everyone's play since then.
+   That is a rollback of every player's progress: it needs Austin's word (charter section 2).
+5. `rm data/maintenance` to open sign-ins. Note what happened and what was restored in the
+   admin log's own lines (they are already there) and tell the lead; never in the public repo
+   with names.
 
 ## Item duplicates (protocol 88)
 

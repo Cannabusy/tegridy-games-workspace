@@ -111,6 +111,24 @@ fn main() {
                 }
             }
         }
+        // `--restore-account ACCOUNT --from BACKUP_DATA` (OPS-13): one account's file back
+        // from a backup, every world stopped (refused otherwise).
+        if let Some(account) = value("--restore-account") {
+            let Some(from) = value("--from") else {
+                eprintln!("--restore-account: give the backup's data folder with --from");
+                std::process::exit(2);
+            };
+            match opstools::restore_account(&data, &accounts_dir, Path::new(&from), &account) {
+                Ok(done) => {
+                    println!("{done}");
+                    std::process::exit(0);
+                }
+                Err(e) => {
+                    eprintln!("--restore-account: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         // `--item-history ID` (OPS-07): one gear instance id through every world's items.log.
         if let Some(id) = value("--item-history") {
             let Ok(id) = u64::from_str_radix(id.trim().trim_start_matches("0x"), 16) else {
