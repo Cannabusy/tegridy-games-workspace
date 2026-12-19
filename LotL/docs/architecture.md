@@ -67,7 +67,9 @@ world on this machine listed in `worlds.cfg` as a `--child` process, each saving
   (`rng.rs`), no hash maps with random order, no clocks. Same inputs give the same world.
 - **Prediction**: the client numbers each input, moves with the same `terrain::walk_step`
   as the server, and replays unacknowledged inputs when a snapshot arrives. Other players are
-  drawn 0.1 s in the past, interpolated.
+  drawn 0.1 s in the past, interpolated. Every server step of a character, the catch-up input
+  included (a second queued input applied in one tick), goes through the kernel's one `walk`
+  (Confused steering, form speed, the live move-speed knob; SEC-09, 2026-12-19).
 - **Bullets are maths**: a volley is sent once; each bullet's position is
   `shot_pos(shot, origin, angle, index, age)`. Clients draw thousands of bullets for free.
 - **The map is a seed**: the welcome carries the seed; both sides generate the same terrain.

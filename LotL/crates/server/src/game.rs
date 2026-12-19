@@ -13,7 +13,6 @@ use lw_kernel::fx::FX_SHIFT;
 use lw_kernel::harness::Harness;
 use lw_kernel::rng::mix;
 use lw_kernel::class::CLASS_COUNT;
-use lw_kernel::terrain::walk_step;
 use lw_kernel::world::{Command, Input, Kind, Volley, V_EVENT};
 use lw_protocol::*;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -1055,10 +1054,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         h.world.command(ch, Command::UseQuick(q as u8));
                     }
                 }
-                let (c, map) = (&mut h.world.chars[ch as usize], &h.world.terrain);
-                if k + 1 < take && !p.queue.is_empty() && c.alive() {
-                    // The extra input of a catch-up tick walks here; the tick walks the next.
-                    c.pos = walk_step(c.pos, input.mv, c.speed(), map);
+                if k + 1 < take && !p.queue.is_empty() {
+                    // The extra input of a catch-up tick walks here, by the tick's own rules
+                    // (SEC-09); the tick walks the next.
+                    h.world.extra_step(ch, input.mv);
                 }
                 h.world.set_input(ch, input);
                 p.held = Input { mv: None, ability: false, ..input };
@@ -4178,5 +4177,50 @@ mod disk_tests {
         again.load_daily(dir.join("daily.tsv"));
         assert!(!again.claim_daily("p7", 20_000));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod catch_up_tests {
+    use super::*;
+
+    /// SEC-09: the extra input of a catch-up tick walks by the tick's own rules. A Confused
+    /// character in Wolf form, with the live move-speed knob at 150%, takes the same step there
+    /// as the tick takes for the same input. Before, the catch-up step used the bare speed and
+    /// the unsteered direction: a step the client could not predict.
+    #[test]
+    fn the_catch_up_step_follows_confusion_form_and_the_speed_knob() {
+        let content = std::sync::Arc::new(lw_kernel::content::Content::shipped());
+        let make = || {
+            let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), content.clone(), 0);
+            let (mut accounts, mut acks) = (HashMap::new(), Vec::new());
+            let ch = new_visitor(&mut h, &mut accounts, &mut acks, "Zed", lw_kernel::class::KNIGHT);
+            h.seats.visitor_login(&mut h.world, &mut h.director, ch);
+            h.world.tune.set(lw_kernel::tune::SPEED, 150);
+            h.world.step();
+            let c = &mut h.world.chars[ch as usize];
+            c.pos = h.world.town;
+            c.form = 1;
+            c.form_until = u32::MAX;
+            lw_kernel::status::give(&mut c.status, lw_kernel::status::CONFUSED, 300);
+            (h, ch)
+        };
+        let mv = Some(0u16);
+        // The tick's step.
+        let (mut a, ch) = make();
+        let start = a.world.chars[ch as usize].pos;
+        a.world.set_input(ch, Input { mv, ..Input::default() });
+        a.world.step();
+        let ticked = a.world.chars[ch as usize].pos;
+        assert_ne!(ticked, start);
+        // The catch-up step, from the same place.
+        let (mut b, ch) = make();
+        assert_eq!(b.world.chars[ch as usize].pos, start);
+        b.world.extra_step(ch, mv);
+        assert_eq!(b.world.chars[ch as usize].pos, ticked, "the catch-up step is the tick's step");
+        // What the old catch-up step did: another place.
+        let c = &b.world.chars[ch as usize];
+        let old = lw_kernel::terrain::walk_step(start, mv, c.speed(), &b.world.terrain);
+        assert_ne!(old, ticked);
     }
 }

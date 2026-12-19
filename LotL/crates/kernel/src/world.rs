@@ -2412,6 +2412,19 @@ impl World {
         }
     }
 
+    /// One walking step for an online, living character outside the tick, by the tick's own
+    /// rules (`walk`): the server's catch-up input, a second queued input applied in one tick,
+    /// walks through this (SEC-09: it used the bare speed, so Confused steering, form speed
+    /// and the live move-speed knob did not apply to it).
+    pub fn extra_step(&mut self, id: u32, mv: Option<Angle>) {
+        let Some(c) = self.chars.get(id as usize) else { return };
+        if !c.online || c.dead_until != 0 {
+            return;
+        }
+        let pos = walk(c, mv, &self.tune, &self.content, &self.terrain);
+        self.chars[id as usize].pos = pos;
+    }
+
     pub fn set_input(&mut self, id: u32, input: Input) {
         self.chars[id as usize].input = input;
     }
@@ -2796,7 +2809,7 @@ impl World {
                 (c.form, c.form_hexed) = (0, false);
             }
             let form = content.form(c.form);
-            c.pos = walk_step(c.pos, status::steer(c.input.mv, c.smask()), crate::form::speed(tune.move_speed(c.speed()), form), &self.terrain);
+            c.pos = walk(&c, c.input.mv, &tune, &content, &self.terrain);
             c.last_pos = c.pos;
             let safe = in_safe(town, c.pos);
             // Waystones walked up to work for this character in this realm until it closes.
@@ -7535,4 +7548,11 @@ fn keep_untiered(cfg: &crate::progression::EconConfig, cache: &mut Option<std::s
     }
     let blank = cache.get_or_insert_with(|| std::sync::Arc::new(crate::sources::exclusive_candidates(content)));
     if blank.contains(&item::def_id(g)) { 0 } else { g }
+}
+
+/// Where one step of `mv` takes character `c`: Confused steering, the form's speed and the live
+/// move-speed knob over the shared `walk_step`. The one rule for every character step on the
+/// server (the tick and `World::extra_step`).
+fn walk(c: &Character, mv: Option<Angle>, tune: &crate::tune::Tune, content: &crate::content::Content, map: &Terrain) -> V2 {
+    walk_step(c.pos, status::steer(mv, c.smask()), crate::form::speed(tune.move_speed(c.speed()), content.form(c.form)), map)
 }

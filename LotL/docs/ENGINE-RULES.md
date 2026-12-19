@@ -35,7 +35,7 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 | Entity record | 9 bytes (protocol 72) | `protocol` `ENTITY_BYTES`, pinned by test |
 | Volley event | 13 bytes: it names a shot type instead of describing one; monsters' volleys and abilities only (ordinary attacks ride on a 2-bit counter in the entity record) | `protocol` `VOLLEY_BYTES`, pinned by test |
 | Input | 9 bytes, one sent per tick; at most 4 accepted per tick; each worker forwards a pass's inputs as one batch | `protocol`, `server/net.rs` |
-| Input queue | one input applied per player per tick, in order; 6 waiting at most, then the oldest is dropped; one extra a second if lag piled them up | `server/game.rs` `Pilot` |
+| Input queue | one input applied per player per tick, in order; 6 waiting at most, then the oldest is dropped; one extra a second if lag piled them up, walked by the tick's own rules (`World::extra_step`, SEC-09) | `server/game.rs` `Pilot` |
 | Shared rules | movement, stat formulas and class data are compiled into both server and client from one crate; the client never has its own copy | `crates/shared` |
 | Content is files | shots, enemies and their phases, skins, rigs and dungeons are the `content/` folder, read by one module that the server, client and editor share; the kernel has no case for any one of them, and no table of them is compiled in | `shared/content.rs`, round trip pinned by test |
 | A pack is checked whole | ids unique, every reference resolves, phases descend, limits hold; a broken pack names its file and entry, and a server does not start on one | `Content::parse`, `Content::link`, pinned by test |
