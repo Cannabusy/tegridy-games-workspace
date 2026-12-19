@@ -10,7 +10,7 @@ out=${1:?outdir}; size=${2:-2560x1369}; mkdir -p "$out"
 bin=${BIN:-./target/release/lotl}
 srv=(); [ -n "${SERVER:-}" ] && srv=(--server "$SERVER")
 run() { local name=$1; shift; timeout 90 nice $bin --headless "${srv[@]}" --user "${USERNAME_QA:-uiqa}" --pass secret1 --size "$size" --class 2 --frames "${FR:-600}" "$@" --shot "$out/$name.png" >/dev/null 2>&1 || echo "FAIL $name"; }
-w=${size%x*}; h=${size#*x}; [ "$w" -gt 2048 ] && { w=$((w / 2)); h=$((h / 2)); }
+w=${size%x*}; h=${size#*x}; [ "$w" -gt 2048 ] && [ "$h" -ge 1200 ] && { w=$((w / 2)); h=$((h / 2)); }
 if [ "${ONLY:-}" != stress ]; then
 FR=40 run 01-login --stop login
 FR=40 run 02-worlds --stop worlds

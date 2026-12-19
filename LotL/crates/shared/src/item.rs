@@ -390,14 +390,17 @@ pub fn short_gold_u(a: u64) -> String {
 
 /// A coin amount as Old School RuneScape writes it on a stack (Austin): under 100,000 as it
 /// is, in yellow; up to 9,999,999 in thousands ("250K"), white; from 10 million in millions
-/// ("12M"), green. Returns the text and its colour (0xRRGGBB).
+/// ("12M"), green; from a billion in billions ("2.1B"). Returns the text and its colour (0xRRGGBB).
 pub fn coin_label(n: i64) -> (String, u32) {
     if n < 100_000 {
         (n.to_string(), 0xFFFF00)
     } else if n < 10_000_000 {
         (format!("{}K", n / 1_000), 0xFFFFFF)
-    } else {
+    } else if n < 1_000_000_000 {
         (format!("{}M", n / 1_000_000), 0x00FF80)
+    } else {
+        // PRR-005 UIA-10: "2147M" ran past a compact slot; from a billion it is "2.1B".
+        (format!("{}.{}B", n / 1_000_000_000, n / 100_000_000 % 10).replace(".0B", "B"), 0x00FF80)
     }
 }
 
@@ -2829,6 +2832,9 @@ mod tests {
         assert_eq!(coin_label(100_000), ("100K".to_string(), 0xFFFFFF));
         assert_eq!(coin_label(9_999_999), ("9999K".to_string(), 0xFFFFFF));
         assert_eq!(coin_label(12_345_678), ("12M".to_string(), 0x00FF80));
+        assert_eq!(coin_label(999_999_999), ("999M".to_string(), 0x00FF80));
+        assert_eq!(coin_label(COIN_MAX), ("2.1B".to_string(), 0x00FF80));
+        assert_eq!(coin_label(1_000_000_000), ("1B".to_string(), 0x00FF80));
         assert_eq!([1, 100, 10_000, 100_000, 1_000_001].map(coin_look), [0, 1, 2, 3, 4]);
         assert_eq!(group(1_234_567), "1,234,567");
         // PRR-005 UIA-04: short labels up to the largest gold the UI can see.

@@ -593,7 +593,7 @@ fn main() {
             if done >= total || now > 30.0 {
                 break;
             }
-            let shrink = if ev.size.0 > 2048 { 2 } else { 1 };
+            let shrink = canvas_shrink(ev.size);
             canvas.resize((ev.size.0 / shrink).max(640), (ev.size.1 / shrink).max(360));
             front::loading_screen(&mut canvas, &art, now, done, total, &format!("Preparing heroes and keepers  {done} / {total}"));
             window.present(&canvas);
@@ -740,7 +740,7 @@ fn main() {
         }
 
         // The picture is drawn at the window's size, or at half of it on very large screens.
-        let shrink = if ev.size.0 > 2048 { 2 } else { 1 };
+        let shrink = canvas_shrink(ev.size);
         canvas.resize((ev.size.0 / shrink).max(640), (ev.size.1 / shrink).max(360));
         let mouse = ev.mouse;
         ev.mouse = (mouse.0 / shrink as i32, mouse.1 / shrink as i32);
@@ -1749,7 +1749,7 @@ fn main() {
 /// the gold carried and banked; `fullpack` and `fullbank` fill the pack and a 420-slot bank
 /// with the longest-named gear of every rarity; `longnames` gives the character, friends,
 /// clan and ignored list the longest names the rules allow; `offers` fills the 12 Market
-/// slots; `empty` clears friends, clan, bank and offers.
+/// slots; `refuse=N` shows refusal N; `empty` clears friends, clan, bank and offers.
 fn stress_fixture(g: &mut game::Game, fixture: &str) {
     let fx = |n: &str| fixture.split(',').any(|f| f == n);
     if let Some(v) = fixture.split(',').find_map(|f| f.strip_prefix("gold=")) {
@@ -1802,6 +1802,12 @@ fn stress_fixture(g: &mut game::Game, fixture: &str) {
         g.clan.members = (0..lw_protocol::chat::CLAN_MAX).map(|i| (Friend { name: name(i), state: [FRIEND_HERE, FRIEND_AWAY, FRIEND_OFF][i % 3], world: world.clone() }, (i % 3) as u8 + RANK_MEMBER)).collect();
         g.ignored = (0..30).map(name).collect();
     }
+    // `refuse=N`: the server's refusal `town::REFUSE_*` N, as a new one every frame (the toast).
+    if let Some(why) = fixture.split(',').find_map(|f| f.strip_prefix("refuse=")?.parse::<u8>().ok()) {
+        if let Some(t) = g.trade.as_mut() {
+            t.refused = (why, t.refused.1.wrapping_add(1));
+        }
+    }
     if fx("empty") {
         g.friends.clear();
         g.clan = Default::default();
@@ -1812,5 +1818,28 @@ fn stress_fixture(g: &mut game::Game, fixture: &str) {
             t.bank = 0;
             t.offers.iter_mut().for_each(|o| *o = Default::default());
         }
+    }
+}
+
+/// How many window pixels a canvas pixel covers: 2 on very large screens (wider than 2048),
+/// 1 otherwise. Halving needs 1200 rows (a 600-row canvas, the tallest window's room):
+/// before (PRR-005 UIA-11) a 2560x1080 ultrawide drew a 540-row canvas and the Bank, Pets and
+/// Settings windows ran off its bottom.
+fn canvas_shrink(size: (usize, usize)) -> usize {
+    if size.0 > 2048 && size.1 >= 1200 { 2 } else { 1 }
+}
+
+#[cfg(test)]
+mod scale_tests {
+    /// PRR-005 UIA-11: every common desktop size gets a canvas at least 600 rows tall, and the
+    /// big screens (Austin's 2560x1369, 2560x1440, 3440x1440, 4K) stay at 2x.
+    #[test]
+    fn canvas_is_tall_enough_at_every_size() {
+        for (w, h) in [(1024, 768), (1280, 720), (1366, 768), (1920, 1080), (2560, 1080), (3440, 1440), (2560, 1369), (2560, 1440), (3840, 1600), (3840, 2160), (5120, 1440)] {
+            let k = super::canvas_shrink((w, h));
+            assert!(h / k >= 600 || h < 1200 && k == 1, "{w}x{h}: {k}");
+        }
+        assert_eq!([(2560, 1369), (3440, 1440), (3840, 2160)].map(super::canvas_shrink), [2, 2, 2]);
+        assert_eq!(super::canvas_shrink((2560, 1080)), 1);
     }
 }

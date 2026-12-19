@@ -20,7 +20,7 @@ puts the mouse at canvas pixels (hover states). Unit tests:
 | 2560x1369 (Austin) | 1280x684 | baseline for every screen |
 | 2560x1440, 3440x1440, 3840x2160 | halved | not yet |
 
-The client has no UI scale setting; the halving above 2048 px is its only scale step.
+The client has no UI scale setting; its only scale step is 2x (canvas halved) when the window is wider than 2048 px and at least 1200 px tall (PRR-005 UIA-11; before, any width over 2048 halved, so 2560x1080 drew a 540-row canvas).
 Windowed only on Windows; headless elsewhere. Controllers: not supported by the client.
 
 ## States to cover per screen
