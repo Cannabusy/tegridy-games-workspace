@@ -94,3 +94,10 @@
 # 0/1, 1/1, 1/3, 3/10) with T5/T8/T9/T10 materials. Needs --forge-f1 and --divine-catalyst above.
 # Delete the line to turn it off.
 --ut-forge-categories
+#
+# REV-110 (2026-12-19): ECON-BASE-18. Austin chose "Cut Common to Rare materials only" at 08:41 UTC.
+# Tiered forge steps to Uncommon and Rare take FORGE_LOW_STEP_PCT of their ingots and essence (at
+# least 1 ingot, 20 essence); Legendary/Divine steps, catalysts and Untiered unchanged. Also scales
+# the workbench share of scrap, which closes the live scrap-for-profit loop on plain tiered pieces.
+# Delete the line to turn it off.
+--forge-low-steps
