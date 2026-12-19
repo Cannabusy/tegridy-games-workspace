@@ -595,6 +595,13 @@ impl Game {
         })
     }
 
+    /// The account's gold for comparisons with prices (`i64`): the wire's `u64` capped, so an
+    /// amount past `i64::MAX` never reads as negative (PRR-005 UIA-03: it showed -1 and every
+    /// price as unaffordable).
+    pub fn gold(&self) -> i64 {
+        self.me.gold.min(i64::MAX as u64) as i64
+    }
+
     pub fn alive(&self) -> bool {
         self.me.flags & SELF_DEAD == 0
     }

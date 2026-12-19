@@ -225,7 +225,7 @@ pub fn station(g: &Game) -> Option<Station> {
 
 /// Gold as a short label (2.5K, 160K, 1.25M): Austin wants no long numbers on show.
 pub fn gold_text(n: u64) -> String {
-    item::short_gold(n.min(i64::MAX as u64) as i64)
+    item::short_gold_u(n)
 }
 
 /// What a trade code is called.
@@ -612,8 +612,8 @@ impl Trade {
         // The account's gold, short and coloured as a coin stack is (Austin): 99,999 yellow,
         // 250K white, 12M green.
         // Austin (2026-12-13): gold always as a short label (15K, 500K, 10M), never a long number.
-        let (_, color) = item::coin_label(gold as i64);
-        let text = item::short_gold(gold as i64);
+        let (_, color) = item::coin_label(gold.min(i64::MAX as u64) as i64);
+        let text = item::short_gold_u(gold);
         // The number's middle level with the coin's (Austin).
         coin_at(c, art, 14, 12, 0.55);
         c.outlined(&art.small, 26, 12 - art.small.line / 2, &text, color);
@@ -938,7 +938,7 @@ impl Trade {
         let (aw, ah) = (crate::ui::ACTION_W, crate::ui::ACTION_H);
         let mid = fy + (ah - art.small.line) / 2;
         if size < town::VAULT_MAX {
-            let afford = g.me.gold as i64 >= town::VAULT_UPGRADE_PRICE;
+            let afford = g.gold() >= town::VAULT_UPGRADE_PRICE;
             let what = format!("+{} slots for {} gold", (town::VAULT_MAX - size).min(town::VAULT_STEP), gold_text(town::VAULT_UPGRADE_PRICE as u64));
             c.text(&art.small, x + PAD, mid, &what, SOFT);
             if !afford {
@@ -1012,7 +1012,7 @@ impl Trade {
         let gold = format!("{} gold", gold_text(g.me.gold));
         coin(c, art, x + w - 44 - small.width(&gold) - 14, y + 14 + small.line / 2);
         crate::ui::title_note(c, art, x, y, w, &gold, RESIN);
-        let bank = g.me.gold as i64;
+        let bank = g.gold();
         let tab_of = |code: u64| -> u8 {
             match item::item(code).map(|it| it.slot) {
                 _ if code & STACKABLE != 0 => 0,
@@ -1364,11 +1364,10 @@ impl Trade {
                 (false, k) => (item::RARITY_NAMES[k as usize], item::RARITY_COLORS[k as usize]),
             };
             let cx = x + i * (cw + 6);
-            if crate::ui::toggle(c, small, ev, cx, y, cw, 26, label, on == i as u8, true) {
+            // The rarity's colour as a small pip before the label (no underline, UX-123).
+            if crate::ui::toggle_pip(c, small, ev, cx, y, cw, 26, label, Some(col), on == i as u8, true) {
                 hit = Some(i as u8);
             }
-            // The rarity's colour as a small pip at the chip's left (no underline, UX-123).
-            c.fill(cx + 7, y + 10, 6, 6, col);
         }
         hit
     }
@@ -1530,13 +1529,12 @@ impl Trade {
         };
         if let Some(r) = kept {
             for k in 0..5u8 {
-                let cx = x + w - PAD - (5 - k as i32) * 82;
+                let cx = x + w - PAD - (5 - k as i32) * 92 + 4;
                 let label = item::RARITY_NAMES[k as usize];
                 let col = item::RARITY_COLORS[k as usize];
                 let can = buy || held_of(g, at_rarity(code, k)) > 0;
                 // The shared toggle with a rarity pip (UX-123: no square outline, no underline).
-                let clicked = crate::ui::toggle(c, small, ev, cx, top + 28, 78, 24, label, k == r, can || k == r);
-                c.fill(cx + 6, top + 28 + 9, 5, 5, col);
+                let clicked = crate::ui::toggle_pip(c, small, ev, cx, top + 28, 88, 24, label, Some(col), k == r, can || k == r);
                 if clicked && k != r {
                     pick_rarity(self, k, out);
                     return;
@@ -1667,9 +1665,9 @@ impl Trade {
             line(c, &mut ty, "You get", format!("{} gold", gold_text((total - tax) as u64)), RESIN);
             line(c, &mut ty, "You hold", format!("{held}"), SOFT);
         }
-        let ok = self.ex.qty > 0 && self.ex.price > 0 && (!buy || total <= g.me.gold as i64);
+        let ok = self.ex.qty > 0 && self.ex.price > 0 && (!buy || total <= g.gold());
         // Why the primary action is off, or a warning, in the footer beside it.
-        let why = if buy && total > g.me.gold as i64 {
+        let why = if buy && total > g.gold() {
             Some(("Not enough gold", EMBER))
         } else if self.ex.qty == 0 {
             Some(("Set a quantity", MUTE))

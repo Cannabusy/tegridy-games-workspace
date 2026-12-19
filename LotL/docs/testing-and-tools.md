@@ -105,7 +105,7 @@ See [dev-client.md](dev-client.md).
 
 ## Headless client
 
-UI gallery: `tools/ui-gallery.sh OUTDIR [WxH]` shoots the standard set of screens and windows (36 shots, about 8 minutes; local server with `deploy/server.args`, account `uiqa`). Use it for UI-007 before/after sets and regression checks.
+UI gallery: `tools/ui-gallery.sh OUTDIR [WxH]` shoots the standard set of screens and windows (36 shots, about 8 minutes; local server with `deploy/server.args`, account `uiqa`). Use it for UI-007 before/after sets and regression checks. `SERVER=host:port` picks the server, `STRESS=1` adds the readiness stress set and `ONLY=stress` shoots only that (PRR-005): `--fixture gold=N|imax|max` (gold carried and banked), `fullpack`, `fullbank` (420 slots), `offers` (12 Market offers), `longnames` (16-letter names on the HUD, Social lists, character cards and a 48-letter world name), `empty` (no friends, clan, bank or offers). Fixtures are display only and never sent.
 
 The client runs without a window on any OS, plays itself and saves a screenshot. This is how
 Claude checks UI and features on Linux. Start a server first (use `--seats 20` for quick shots;

@@ -296,7 +296,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let over = inside(ev, x, y, w, h);
     let tier = g.workshop.state.tier(st);
     let have = carried(g);
-    let gold = g.me.gold as i64;
+    let gold = g.gold();
     let accent = crate::ui::STATION_ACCENTS[st as usize];
     let closed = crate::ui::window(c, art, ev, x, y, w, h, ws::NAMES[st as usize], accent);
     // Title bar: the tier, and the toggle that shows the station's own upgrade.
@@ -493,7 +493,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     c.fill(x + crate::ui::PAD, wy, w - 2 * crate::ui::PAD, wh, 0x0A1219);
     c.outline(x + crate::ui::PAD, wy, w - 2 * crate::ui::PAD, wh, LINE);
     if sel == 0 {
-        let t = "Pick gear from your pack.";
+        let t = "No gear chosen";
         c.text(small, x + (w - small.width(t)) / 2, wy + (wh - small.line) / 2, t, MUTE);
         return None;
     }

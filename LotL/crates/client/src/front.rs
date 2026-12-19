@@ -136,6 +136,9 @@ pub struct Front {
     /// The last answer was one that trying again cannot change (a wrong key, another
     /// version, a kick): reconnecting stops.
     fatal: bool,
+    /// Headless shots only (`--fixture longnames`): rosters get the longest names the rules
+    /// allow on every character, a full set of slots and the longest world names.
+    pub fixture: String,
 }
 
 impl Front {
@@ -166,6 +169,7 @@ impl Front {
             delete_armed: None,
             fallen: Vec::new(),
             graveyard_open: false,
+            fixture: String::new(),
             new_class: lw_shared::class::KNIGHT,
             new_soft: false,
             link: None,
@@ -458,7 +462,14 @@ impl Front {
         self.roster.as_ref().map_or_else(|| self.user.clone(), |r| r.account.clone())
     }
 
-    fn take_roster(&mut self, r: Roster) {
+    fn take_roster(&mut self, mut r: Roster) {
+        if self.fixture.split(',').any(|f| f == "longnames") {
+            let c = r.chars.first().cloned().unwrap_or_default();
+            r.chars = (0..r.slots as usize).map(|i| CharEntry { name: format!("W{}{:02}", "W".repeat(13), i), class: (i * 5 % lw_shared::class::CLASS_COUNT) as u8, level: 20, gold: u32::MAX, ..c.clone() }).collect();
+            for w in &mut r.worlds {
+                w.name = format!("{}{}", w.name, "W".repeat(48usize.saturating_sub(w.name.len())));
+            }
+        }
         self.chars = r.chars.clone();
         self.fallen = r.fallen.clone();
         self.slots = r.slots as usize;
@@ -910,8 +921,12 @@ impl Front {
                 None => MUTE,
             };
             c.disc((lx + 30) as f32, (y + 22) as f32, 5.0, light, 256);
-            let nw = c.text(&art.body, lx + 44, y + 12, &wd.name, if chosen { FROST } else { SOFT });
-            if wd.name == self.last_world {
+            // The name stops short of the Players column (PRR-005 UIA-01: a long name ran
+            // under the bar and the ping and out of the row).
+            let last = wd.name == self.last_world;
+            let room = lw - 286 - 44 - 16 - if last { art.small.width("last played") + 12 } else { 0 };
+            let nw = c.text(&art.body, lx + 44, y + 12, &crate::ui::clip_text(&art.body, &wd.name, room), if chosen { FROST } else { SOFT });
+            if last {
                 c.text(&art.small, lx + 56 + nw, y + 15, "last played", MUTE);
             }
             // Everyone in the world (players and residents) against what it holds, as a bar.
@@ -1018,7 +1033,11 @@ impl Front {
                     let cname = class(ce.class).name;
                     c.text(&art.body, x + (cw - art.body.width(cname)) / 2, y + 140, cname, col);
                     let mode = if ce.mode & 1 != 0 { "Softcore" } else { "Permadeath" };
-                    let what = if ce.name.eq_ignore_ascii_case(&self.account()) { format!("Level {}  -  {mode}", ce.level) } else { format!("Level {}  -  {}  -  {mode}", ce.level, ce.name) };
+                    let what = if ce.name.eq_ignore_ascii_case(&self.account()) { format!("Level {}  -  {mode}", ce.level) } else {
+                        // The name gives way so the line stays inside its card (PRR-005 UIA-02).
+                        let rest = art.small.width(&format!("Level {}  -    -  {mode}", ce.level));
+                        format!("Level {}  -  {}  -  {mode}", ce.level, ui::clip_text(&art.small, &ce.name, cw - 16 - rest))
+                    };
                     c.text(&art.small, x + (cw - art.small.width(&what)) / 2, y + 164, &what, SOFT);
                     // Everything it wears, one icon a slot side by side (weapon, ability, armour,
                     // ring); the mouse over one shows its tooltip (UX-124, Austin 2026-12-18).
@@ -1069,7 +1088,7 @@ impl Front {
             }
         }
         if self.chars.is_empty() {
-            let t = "No characters yet. Make one to begin.";
+            let t = "No characters yet";
             c.text(&art.body, (w - art.body.width(t)) / 2, y0 - 30, t, SOFT);
         }
         let some = !self.chars.is_empty() && self.waiting.is_none();
@@ -1170,7 +1189,10 @@ impl Front {
             self.error.clear();
             return;
         }
-        let top = 110;
+        // Centred in the room under the header like the character grid (PRR-005 UIA-12: on
+        // tall 1x screens it hung from the top with half the screen empty under it). The block
+        // is the 400-row grid, the mode toggle and line, the button and its note: 546 rows.
+        let top = 110 + ((h - 30 - 110 - 546) / 2).max(0);
         ui::class_cards(c, art, ev, &mut self.new_class, top, now);
         // One character of each class per world: they all go by the account's name.
         let owned = self.chars.iter().any(|ch| ch.class == self.new_class);

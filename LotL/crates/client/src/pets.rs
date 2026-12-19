@@ -788,7 +788,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
         return (None, false);
     }
     let (small, body) = (&art.small, &art.body);
-    let (at_sitter, gold, level) = (g.at_sitter(), g.me.gold as i64, g.me.level as u16);
+    let (at_sitter, gold, level) = (g.at_sitter(), g.gold(), g.me.level as u16);
     let pack_room = g.pack.iter().any(|&p| p == 0);
     let st = &mut g.pets;
     // As tall as its content: pets, incubator and eggs, the egg shop, a line for notes.

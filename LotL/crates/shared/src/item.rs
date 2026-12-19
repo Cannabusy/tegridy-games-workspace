@@ -359,15 +359,17 @@ pub fn group(n: i64) -> String {
 }
 
 /// A gold amount in a few letters, up to three significant digits (Austin: never a long
-/// number): 950, 2.5K, 16K, 160K, 1.25M, 10M, 418M, 1.2B.
+/// number): 950, 2.5K, 16K, 160K, 1.25M, 10M, 418M, 1.2B, 3.5T, 9.22Qi. Every amount an `i64`
+/// or `u64` can hold stays at most six characters (PRR-005, UIA-04: 9223372036B before).
 pub fn short_gold(n: i64) -> String {
-    let a = n.unsigned_abs();
-    let (d, u) = match a {
-        0..=999 => return n.to_string(),
-        1_000..=999_999 => (1_000u64, "K"),
-        1_000_000..=999_999_999 => (1_000_000, "M"),
-        _ => (1_000_000_000, "B"),
-    };
+    let sign = if n < 0 { "-" } else { "" };
+    format!("{sign}{}", short_gold_u(n.unsigned_abs()))
+}
+
+/// `short_gold` for an unsigned amount (the account's gold is a `u64` on the wire).
+pub fn short_gold_u(a: u64) -> String {
+    const UNITS: [(u64, &str); 6] = [(1_000, "K"), (1_000_000, "M"), (1_000_000_000, "B"), (1_000_000_000_000, "T"), (1_000_000_000_000_000, "Q"), (1_000_000_000_000_000_000, "Qi")];
+    let Some(&(d, u)) = UNITS.iter().rev().find(|(d, _)| a >= *d) else { return a.to_string() };
     let whole = a / d;
     let decimals = match whole {
         0..=9 => 2,
@@ -377,25 +379,28 @@ pub fn short_gold(n: i64) -> String {
     let mut frac = String::new();
     let mut rest = a % d;
     for _ in 0..decimals {
-        rest *= 10;
-        frac.push(char::from(b'0' + (rest / d) as u8));
-        rest %= d;
+        // `rest < d <= 1e18`, so `rest * 10` fits a u64 only through u128.
+        let r = rest as u128 * 10;
+        frac.push(char::from(b'0' + (r / d as u128) as u8));
+        rest = (r % d as u128) as u64;
     }
     let frac = frac.trim_end_matches('0');
-    let sign = if n < 0 { "-" } else { "" };
-    if frac.is_empty() { format!("{sign}{whole}{u}") } else { format!("{sign}{whole}.{frac}{u}") }
+    if frac.is_empty() { format!("{whole}{u}") } else { format!("{whole}.{frac}{u}") }
 }
 
 /// A coin amount as Old School RuneScape writes it on a stack (Austin): under 100,000 as it
 /// is, in yellow; up to 9,999,999 in thousands ("250K"), white; from 10 million in millions
-/// ("12M"), green. Returns the text and its colour (0xRRGGBB).
+/// ("12M"), green; from a billion in billions ("2.1B"). Returns the text and its colour (0xRRGGBB).
 pub fn coin_label(n: i64) -> (String, u32) {
     if n < 100_000 {
         (n.to_string(), 0xFFFF00)
     } else if n < 10_000_000 {
         (format!("{}K", n / 1_000), 0xFFFFFF)
-    } else {
+    } else if n < 1_000_000_000 {
         (format!("{}M", n / 1_000_000), 0x00FF80)
+    } else {
+        // PRR-005 UIA-10: "2147M" ran past a compact slot; from a billion it is "2.1B".
+        (format!("{}.{}B", n / 1_000_000_000, n / 100_000_000 % 10).replace(".0B", "B"), 0x00FF80)
     }
 }
 
@@ -2067,7 +2072,8 @@ impl Item {
         b
     }
 
-    /// What its base does, for a tooltip's first line.
+    /// What its base does, for a tooltip's first line: what it is or does, never which button
+    /// to press (Austin's no-hint rule; the Controls page lists the mouse actions, PRR-005 UIA-13).
     pub fn describe(&self) -> String {
         match self.slot {
             // A zero bonus is left out ("Damage +0%" reads as a defect).
@@ -2076,26 +2082,26 @@ impl Item {
                 let (what, pct) = if self.slot == WEAPON { ("Damage", 35 * self.power() as u32) } else { ("Power", 20 * self.power() as u32) };
                 if pct == 0 { head } else { format!("{head}. {what} +{pct}%") }
             }
-            KEY => "Double-click to open a portal".to_string(),
-            TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
+            KEY => "Opens its dungeon's portal".to_string(),
+            TOKEN if self.kind == 1 => format!("Holds {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
             COIN => "Gold".to_string(),
-            TOKEN if self.kind >= 2 => "Pet egg. Double-click to add it to your egg basket".to_string(),
-            TOKEN => "Double-click: eight more bank slots".to_string(),
+            TOKEN if self.kind >= 2 => "Pet egg for your egg basket".to_string(),
+            TOKEN => "Eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health", crate::class::POTION_HEAL_PCT),
             POTION if self.kind == 1 => format!("Restores {}% mana", crate::class::POTION_MANA_PCT),
             POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%", crate::class::TINCTURE_SECS),
             POTION => format!("Armored for {} s: Defence counts half again", crate::class::TINCTURE_SECS),
-            ELIXIR if self.kind == FORTUNE_KIND => format!("Double-click: +{LOOT_BOOST_PCT}% loot for {} min", LOOT_BOOST_SECS / 60),
-            ELIXIR => format!("Double-click: +{} {} for good, up to your class's cap", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
+            ELIXIR if self.kind == FORTUNE_KIND => format!("+{LOOT_BOOST_PCT}% loot for {} min", LOOT_BOOST_SECS / 60),
+            ELIXIR => format!("+{} {} for good, up to your class's cap", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
             MATERIAL if self.kind == 0 => "Crafting material".to_string(),
             MATERIAL => "Crafting material".to_string(),
             RESOURCE if self.kind == RES_COAL => "Fuel for smelting the three best metals".to_string(),
             RESOURCE if self.kind < RES_INGOT => "Smelt two into an ingot at the forge".to_string(),
             RESOURCE if self.kind < RES_FISH => "Metal for the workbench".to_string(),
             RESOURCE => "A catch".to_string(),
-            FOOD => format!("Double-click: {}", FOODS[self.kind as usize % FOOD_KINDS].label()),
-            PLAN => "Double-click to learn".to_string(),
-            RECALL => "Double-click: return to where you last were".to_string(),
+            FOOD => FOODS[self.kind as usize % FOOD_KINDS].label(),
+            PLAN => "Teaches its blueprint at the forge".to_string(),
+            RECALL => "Returns you to where you last were".to_string(),
             TOOL if self.kind == ROD => "Fishing rod".to_string(),
             TOOL => format!("Mines up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {
@@ -2827,8 +2833,21 @@ mod tests {
         assert_eq!(coin_label(100_000), ("100K".to_string(), 0xFFFFFF));
         assert_eq!(coin_label(9_999_999), ("9999K".to_string(), 0xFFFFFF));
         assert_eq!(coin_label(12_345_678), ("12M".to_string(), 0x00FF80));
+        assert_eq!(coin_label(999_999_999), ("999M".to_string(), 0x00FF80));
+        assert_eq!(coin_label(COIN_MAX), ("2.1B".to_string(), 0x00FF80));
+        assert_eq!(coin_label(1_000_000_000), ("1B".to_string(), 0x00FF80));
         assert_eq!([1, 100, 10_000, 100_000, 1_000_001].map(coin_look), [0, 1, 2, 3, 4]);
         assert_eq!(group(1_234_567), "1,234,567");
+        // PRR-005 UIA-04: short labels up to the largest gold the UI can see.
+        assert_eq!(short_gold(950), "950");
+        assert_eq!(short_gold(1_250_000), "1.25M");
+        assert_eq!(short_gold(999_000_000_000), "999B");
+        assert_eq!(short_gold(3_500_000_000_000), "3.5T");
+        assert_eq!(short_gold(-2_500), "-2.5K");
+        assert_eq!(short_gold(i64::MAX), "9.22Qi");
+        assert_eq!(short_gold(i64::MIN), "-9.22Qi");
+        assert_eq!(short_gold_u(u64::MAX), "18.4Qi");
+        assert!([1u64, 999, 1_000, 999_999, 1 << 40, 1 << 50, 1 << 60, u64::MAX].iter().all(|&n| short_gold_u(n).len() <= 6));
         assert!(!crate::town::tradeable(coins(10)), "gold is never a Market listing");
         assert_eq!(crate::town::default_price(coins(10)), 0);
     }
