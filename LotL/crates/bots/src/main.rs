@@ -24,6 +24,8 @@
 //! Run it on a second machine for numbers you can trust: on one machine the bots compete with
 //! the server for CPU.
 
+mod profiles;
+
 use lw_protocol::ws::{self, Parsed};
 use lw_protocol::*;
 use lw_protocol::auth;
@@ -160,6 +162,14 @@ struct Bot {
     cuts: u64,
     /// Reconnects the server turned away (the old connection not yet gone).
     rejoin_refused: u64,
+    soft_made: bool,
+    /// QA profile (`--profile`), its record and plan, and what it needs to steer.
+    profile: Option<profiles::Profile>,
+    qa: Box<profiles::Qa>,
+    all_camps: Vec<(f64, f64, u8)>,
+    camp_cap: u8,
+    known_kinds: HashMap<u16, u16>,
+    last_out: (f64, f64),
 }
 
 fn rand(state: &mut u64) -> u64 {
@@ -170,7 +180,7 @@ fn rand(state: &mut u64) -> u64 {
 }
 
 /// Fold a snapshot's records into the bot's picture of nearby monsters. Returns the record count.
-fn for_each_entity_count(snap: &[u8], me: (i32, i32), known: &mut HashMap<u16, (f64, f64)>) -> u64 {
+fn for_each_entity_count(snap: &[u8], me: (i32, i32), known: &mut HashMap<u16, (f64, f64)>, kinds: &mut HashMap<u16, u16>) -> u64 {
     let mut n = 0;
     for_each_entity(snap, |e| {
         n += 1;
@@ -178,6 +188,7 @@ fn for_each_entity_count(snap: &[u8], me: (i32, i32), known: &mut HashMap<u16, (
             if e.hp31() == 0 {
                 known.remove(&e.id);
             } else {
+                kinds.insert(e.id, e.kind());
                 known.insert(e.id, (near16(e.x, me.0) as f64 / 16.0, near16(e.y, me.1) as f64 / 16.0));
             }
         }
@@ -190,6 +201,14 @@ fn angle(dy: f64, dx: f64) -> u16 {
 }
 
 impl Bot {
+    /// The account (and character) name: `bot7`, or `qa_mer7` for a profile bot.
+    fn account(&self) -> String {
+        match self.profile {
+            Some(p) => format!("qa_{}{}", &p.name()[..3], self.n),
+            None => format!("bot{}", self.n),
+        }
+    }
+
     fn step(&mut self, now: Instant, host: &str) {
         match self.phase {
             Phase::Waiting if now >= self.start_at => match TcpStream::connect(host) {
@@ -205,6 +224,15 @@ impl Bot {
                 }
                 Err(_) => self.phase = Phase::Dropped,
             },
+            // A profile bot whose connection was closed under it (kicked, or the server gave up
+            // on it) counts it and signs in again, as a player would.
+            Phase::Dropped if self.profile.is_some() => {
+                self.qa_closed();
+                self.cut(now);
+                self.cuts -= 1;
+                self.start_at = now + Duration::from_secs(3);
+                return;
+            }
             Phase::Waiting | Phase::Dropped => return,
             // Turned away on a reconnect (the server has not let go of the cut one yet): try
             // again shortly, as a player would.
@@ -212,6 +240,17 @@ impl Bot {
                 self.rejoin_refused += 1;
                 self.sock = None;
                 (self.phase, self.start_at) = (Phase::Waiting, now + Duration::from_secs(2));
+                return;
+            }
+            // Turned away for load (the server's login gate) or after a kick: try again in 5 s.
+            Phase::Refused if self.profile.is_some() && (self.qa.logins > 0 || self.refused_why == REFUSED_BUSY) && self.qa.kicked < 50 => {
+                if self.refused_why == REFUSED_BUSY {
+                    self.qa_busy();
+                }
+                self.sock = None;
+                (self.phase, self.start_at) = (Phase::Waiting, now + Duration::from_secs(5));
+                self.inb.clear();
+                self.out.clear();
                 return;
             }
             Phase::Refused => return,
@@ -232,7 +271,7 @@ impl Bot {
                 self.inb.drain(..end + 4);
                 // Sign in (the account is made on first use), then play the bot's character.
                 let mut login = Vec::new();
-                let name = format!("bot{}", self.n);
+                let name = self.account();
                 auth::encode_login(&mut login, auth::LOGIN_ANY, &name, &auth::login_key(&name, "bot-password"));
                 self.send(&login);
                 self.phase = Phase::Joining;
@@ -360,6 +399,11 @@ impl Bot {
             if opcode != ws::OP_BINARY || b.is_empty() {
                 continue;
             }
+            if self.profile.is_some() {
+                let b = b.to_vec();
+                self.qa_observe(&b, now);
+            }
+            let b = &self.inb[pos - used + start..pos - used + start + len];
             match b[0] {
                 S_WELCOME if b.len() >= WELCOME_HEAD => {
                     let u16at = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]) as f64;
@@ -390,7 +434,16 @@ impl Bot {
                 S_REFUSED => (self.phase, self.refused_why) = (Phase::Refused, b.get(1).copied().unwrap_or(0)),
                 auth::S_ACCOUNT if b.get(1) == Some(&auth::ACC_OK) => {
                     let mut play = Vec::new();
-                    auth::encode_play(&mut play, auth::PLAY_ANY, [1u8, 3][self.n as usize % 2] /* Knight, Archer: the playable classes */, &format!("bot{}", self.n));
+                    // Softcore profiles make a softcore character, then play it from then on.
+                    let mode = if self.profile.is_some_and(|p| p.soft()) && self.qa.logins == 0 && !self.soft_made { auth::PLAY_NEW_SOFT } else { auth::PLAY_ANY };
+                    auth::encode_play(&mut play, mode, [1u8, 3][self.n as usize % 2] /* Knight, Archer: the playable classes */, &self.account());
+                    self.send(&play);
+                }
+                auth::S_ACCOUNT if b.get(1) == Some(&auth::ACC_CHAR_TAKEN) && self.profile.is_some() && !self.soft_made => {
+                    // The softcore character exists already (an earlier run): play it.
+                    self.soft_made = true;
+                    let mut play = Vec::new();
+                    auth::encode_play(&mut play, auth::PLAY_ANY, [1u8, 3][self.n as usize % 2], &self.account());
                     self.send(&play);
                 }
                 auth::S_ACCOUNT => (self.phase, self.refused_why) = (Phase::Refused, 100u8.saturating_add(b.get(1).copied().unwrap_or(0))),
@@ -438,7 +491,10 @@ impl Bot {
                     // Remember the monsters in view (a snapshot only lists what changed), and aim
                     // at the nearest.
                     let known = &mut self.known;
-                    self.entities += for_each_entity_count(b, (me.x, me.y), known);
+                    self.entities += for_each_entity_count(b, (me.x, me.y), known, &mut self.known_kinds);
+                    if self.known_kinds.len() > 4096 {
+                        self.known_kinds.clear();
+                    }
                     let (mx, my) = (me.x as f64 / UNITS, me.y as f64 / UNITS);
                     known.retain(|_, m| (m.0 - mx).hypot(m.1 - my) < 24.0);
                     self.nearest = known.values().copied().min_by(|a, b| (a.0 - mx).hypot(a.1 - my).total_cmp(&(b.0 - mx).hypot(b.1 - my)));
@@ -520,7 +576,7 @@ impl Bot {
                 self.delve_until = Some(now + Duration::from_secs(120));
             }
         }
-        let lobby = self.chores(now);
+        let lobby = self.profile.is_none() && self.chores(now);
         let mut msg = InputMsg { seq: self.seq, ..Default::default() };
         {
             self.unacked.push_back((self.seq, now));
@@ -534,6 +590,19 @@ impl Bot {
             msg.encode(&mut b);
             self.send(&b);
             return;
+        }
+        if self.profile.is_some() {
+            let dead = self.me.flags & SELF_DEAD != 0;
+            if dead && !self.dead {
+                self.deaths += 1;
+            }
+            self.dead = dead;
+            if self.profile_step(now, &mut msg) {
+                let mut b = Vec::with_capacity(INPUT_BYTES);
+                msg.encode(&mut b);
+                self.send(&b);
+                return;
+            }
         }
         if self.me.flags & SELF_DEAD == 0 && !self.camps.is_empty() {
             let mut camp = self.camps[self.camp];
@@ -596,7 +665,7 @@ impl Bot {
         msg.encode(&mut b);
         self.send(&b);
         // In the lobby (at login, and after every death): step through the portal.
-        if self.me.flags & SELF_SAFE != 0 && self.me.flags & SELF_DEAD == 0 && self.seq % 30 == 0 {
+        if self.profile.is_none() && self.me.flags & SELF_SAFE != 0 && self.me.flags & SELF_DEAD == 0 && self.seq % 30 == 0 {
             self.send(&[C_ACTION, ACT_ENTER, 0, 0, 0]);
         }
     }
@@ -631,6 +700,15 @@ fn main() {
     let threads = number("--threads", 2).max(1) as usize;
     let host = value("--host").unwrap_or_else(|| "127.0.0.1:7777".into());
     let pack = args.iter().any(|a| a == "--pack");
+    // QA profiles (PRR-003): `--profile mix` or a comma list; bot n plays profile n % count.
+    let profiles: Vec<profiles::Profile> = match value("--profile") {
+        Some(v) => profiles::Profile::parse(&v).unwrap_or_else(|| {
+            eprintln!("--profile: one of beginner, casual, experienced, hardcore, gatherer, merchant, completionist, adversarial, mix (or a comma list)");
+            std::process::exit(2)
+        }),
+        None => Vec::new(),
+    };
+    let report = value("--report");
     let link = Link {
         rtt_ms: number("--rtt", 0),
         jitter_ms: number("--jitter", 0),
@@ -641,6 +719,11 @@ fn main() {
         println!("Network: {} ms round trip, up to {} ms jitter each way, {:.2}% segment loss, {} cuts a bot an hour.", link.rtt_ms, link.jitter_ms, link.loss_ppm as f64 / 10_000.0, link.drops_per_hour);
     }
 
+    // QA profiles make accounts, trade and send hostile messages: this machine's own servers only.
+    if !profiles.is_empty() && !(host.starts_with("127.") || host.starts_with("localhost:")) && !args.iter().any(|a| a == "--not-live-i-checked") {
+        eprintln!("--profile runs only against a server on this machine (127.x or localhost); never the live server");
+        std::process::exit(2);
+    }
     if status(&host).is_none() {
         eprintln!("no server at {host}: start one with `cargo run --release --bin server`");
         std::process::exit(2);
@@ -654,6 +737,7 @@ fn main() {
     let handles: Vec<_> = (0..threads)
         .map(|t| {
             let host = host.clone();
+            let profiles = profiles.clone();
             std::thread::spawn(move || {
                 let shop = std::sync::Arc::new(lw_shared::town::shop_catalogue(&[]));
                 let mut bots: Vec<Bot> = (0..count)
@@ -707,6 +791,13 @@ fn main() {
                         felt: Default::default(),
                         cuts: 0,
                         rejoin_refused: 0,
+                        soft_made: false,
+                        profile: (!profiles.is_empty()).then(|| profiles[n % profiles.len()]),
+                        qa: Default::default(),
+                        all_camps: Vec::new(),
+                        camp_cap: 0,
+                        known_kinds: HashMap::new(),
+                        last_out: (0.0, 0.0),
                     })
                     .collect();
                 let mut measuring = false;
@@ -737,12 +828,18 @@ fn main() {
 
     // Meanwhile, sample the server's own view once it is in steady state.
     let mut samples: Vec<String> = Vec::new();
+    // Polls of /status that failed in a row (the worst run): a server that died or hung.
+    let (mut down_run, mut server_down) = (0u64, 0u64);
     while Instant::now() < end {
         std::thread::sleep(Duration::from_secs(2));
+        let s = status(&host);
+        down_run = if s.is_some() { 0 } else { down_run + 1 };
+        server_down = server_down.max(down_run);
         if Instant::now() >= measure_from + Duration::from_secs(8) {
-            samples.extend(status(&host));
+            samples.extend(s);
         }
     }
+    let server_down = if server_down >= 3 { server_down } else { 0 };
     let bots: Vec<Bot> = handles.into_iter().flat_map(|h| h.join().unwrap()).collect();
 
     let playing = bots.iter().filter(|b| b.phase == Phase::Playing).count();
@@ -879,6 +976,26 @@ fn main() {
         let _ = f.write_all(line.as_bytes());
     }
 
+    let mut qa_failed = false;
+    if !profiles.is_empty() {
+        let sums = profiles::summarise(&bots, (Instant::now() - begin).as_secs_f64());
+        let legit = sums.iter().filter(|(p, _)| **p != profiles::Profile::Adversarial).map(|(_, s)| s.max_speed).fold(0.0, f64::max);
+        let problems = profiles::adversarial_problems(&sums, server_down, legit);
+        let header = format!("{count} bots ({}) against {host}, {} s ramp and {seconds} s, network rtt {} ms jitter {} ms loss {:.2}% drops {}/h", profiles.iter().map(|p| p.name()).collect::<Vec<_>>().join(", "), ramp_secs + 3, link.rtt_ms, link.jitter_ms, link.loss_ppm as f64 / 10_000.0, link.drops_per_hour);
+        let path = report.clone().unwrap_or_else(|| "qa-report".into());
+        profiles::write_report(&path, &sums, &header, &problems, server_down);
+        println!("\nQA:     report written to {path}.md and {path}.json");
+        for (p, s) in &sums {
+            let tried: u64 = s.actions.values().map(|t| t.tried).sum();
+            let ok: u64 = s.actions.values().map(|t| t.ok).sum();
+            println!("        {:<13} {} bots, {tried} requests, {ok} went through, {} deaths, highest level {}", p.name(), s.bots, s.deaths_at.values().sum::<u64>(), s.level_max);
+        }
+        for p in &problems {
+            println!("  FAIL qa: {p}");
+        }
+        qa_failed = !problems.is_empty();
+    }
+
     let checks = [
         ("tick mean", tick_mean <= TICK_MEAN_MS, format!("{tick_mean:.2} ms of {TICK_MEAN_MS} ms")),
         ("tick p95", p95 <= TICK_P95_MS, format!("{p95:.2} ms of {TICK_P95_MS} ms")),
@@ -892,7 +1009,7 @@ fn main() {
     for (name, ok, detail) in &checks {
         println!("  {} {name}: {detail}", if *ok { "PASS" } else { "FAIL" });
     }
-    if checks.iter().any(|c| !c.1) {
+    if checks.iter().any(|c| !c.1) || qa_failed {
         std::process::exit(1);
     }
 }
