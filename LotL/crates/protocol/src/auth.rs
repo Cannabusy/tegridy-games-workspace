@@ -163,6 +163,9 @@ pub fn login_key(username: &str, password: &str) -> [u8; 32] {
     sha256(format!("lotl-login:{}:{}", username.to_ascii_lowercase(), password).as_bytes())
 }
 
+/// `valid_name` in words, for the create-account screen (NPE-05: one rule, one text).
+pub const NAME_RULE: &str = "3-16 letters, digits, _ or -, starting with a letter";
+
 /// Usernames and character names: 3 to 16 letters, digits, `_` or `-`, starting with a letter.
 pub fn valid_name(name: &str) -> bool {
     (3..=16).contains(&name.len()) && name.starts_with(|c: char| c.is_ascii_alphabetic()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')

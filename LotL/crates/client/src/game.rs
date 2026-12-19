@@ -1295,9 +1295,9 @@ impl Game {
             let (x, y) = (tiles_f(self.pos.x), tiles_f(self.pos.y));
             let delta = me.hp as i32 - before.hp as i32;
             if dead && !self.was_dead {
-                // Every player death is for good (Austin, 2026-12-13): the server starts the
-                // character again at level 1.
-                self.fell_for_good = true;
+                // A Permadeath character's death is for good (Austin, 2026-12-13): the server
+                // starts it again at level 1. A Softcore one keeps worn gear and level (NPE-01).
+                self.fell_for_good = !self.soft;
                 self.corpses.push(Corpse { x, y, skin: self.content.class_skins[self.class as usize % lw_shared::class::CLASS_COUNT] as usize, heading: self.heading, at: now });
             } else if delta < 0 && !dead {
                 self.hurt_at = now;
@@ -1765,6 +1765,14 @@ fn u32_at(r: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([r[at], r[at + 1], r[at + 2], r[at + 3]])
 }
 
+impl Game {
+    /// How much harder Inspired shots hit in this world (GPL-05): the server's `--inspired-dmg`
+    /// from the second crafting byte, else the live knob; the kernel's own rule.
+    pub fn inspired_pct(&self) -> i32 {
+        self.workshop.econ.inspired_pct(self.tune.get(lw_shared::tune::INSPIRED_DMG))
+    }
+}
+
 #[cfg(test)]
 impl Game {
     /// A game as a small test server's welcome starts it, with nothing heard since.
@@ -1781,6 +1789,30 @@ impl Game {
         w.extend_from_slice(&content.hash.to_le_bytes());
         assert_eq!(w.len(), WELCOME_HEAD);
         Game::new(&w, "test", content).expect("a test game")
+    }
+}
+
+#[cfg(test)]
+mod death_tests {
+    use super::*;
+
+    /// NPE-01: only a Permadeath character's death is "for good"; a Softcore death shows the
+    /// Softcore screen.
+    fn dies(soft: bool) -> bool {
+        let mut g = Game::for_test(2);
+        g.soft = soft;
+        let mut me = SelfState { hp: 100, max_hp: 100, level: 5, class: 2, ..Default::default() };
+        g.reconcile(&me, 0.0);
+        me.flags |= SELF_DEAD;
+        me.hp = 0;
+        g.reconcile(&me, 1.0);
+        g.fell_for_good
+    }
+
+    #[test]
+    fn softcore_death_is_not_for_good() {
+        assert!(!dies(true));
+        assert!(dies(false));
     }
 }
 

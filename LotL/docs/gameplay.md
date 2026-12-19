@@ -18,6 +18,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | Right-click an item | What a double-click does (equip, swap, take off, take loot) |
 | Drag an item | It lifts once the mouse moves 5 pixels or the button is held 0.25 s (`ui::Grab`); a quick second click on the same slot is a double-click |
 | Right-click a player | Trade (in Pocket Dim) |
+| Right-click carried coins | Split them, or offer them on a trade |
+| `/dps` | Damage meter at the hideout's training dummies |
 | Enter | Chat |
 | Q / E, Z, wheel | Turn camera, straighten, zoom (wheel over the minimap zooms it) |
 | F3 | Performance panel |
@@ -171,7 +173,9 @@ the last boss standing still), but lucky rolls should still make strong builds. 
   is gone), and so do prestige and elixirs (elixirs have their own caps, `ELIXIR_CAP`).
   Enchantment effects and healing per second keep their soft caps.
 - **Ability heals**: `(heal + WIS) x Wisdom-past-50 x (100 + 15 x tier)%` (was `heal + 3 x WIS`
-  and 20% a tier); Mend every 2 s.
+  and 20% a tier); Mend every 2 s. Ability damage grows 20% a tier (`class::ABILITY_DMG_PER_TIER`,
+  `ABILITY_HEAL_PER_TIER` 15). The item tooltip and comparison say which ("Damage +40%",
+  "Healing +30%", both, or "Power" for an ability that does neither; GPL-06, 2026-12-19).
 
 ## Combat
 
@@ -301,7 +305,7 @@ row (`class::Ability`) or of an item's effect row, never as code for one class:
 | Primitive | Field | Rule | First user | Recorded in tests |
 |---|---|---|---|---|
 | Absorb shield | `ward` (tenths of a second) | The heal number is not healed: it stands in front of the health of everyone the ability reaches, as the effect Warded (id 35). Damage empties the shield first; the effect ends with the shield or its time. Shields do not add up, the larger stays. Shielding someone else earns support points. | Knight, Bulwark | shield of 100 + Wisdom on all within 4 tiles for 6 s |
-| Hold to channel | `channel` (ticks between casts) | While the key stays down it casts again on that beat, paying each time; the cooldown starts when the key is let go; out of mana it stops. `on_hold` is given while it runs. | Sorcerer, Storm; Bard, Song of Vigor | Storm: 64 for a tap, 576 over three seconds held for 126 mana, Slowed meanwhile; Song: 73 health over three seconds |
+| Hold to channel | `channel` (ticks between casts) | While the key stays down it casts again on that beat, paying each time; the cooldown starts when the key is let go; out of mana it stops. `on_hold` is given while it runs, and a harmful one is named in the ability's text ("you are Slowed"; GPL-09, test `ability_text_names_what_it_does`). | Sorcerer, Storm; Bard, Song of Vigor | Storm: 64 for a tap, 576 over three seconds held for 126 mana, Slowed meanwhile; Song: 73 health over three seconds |
 | Mark and return | `recall` (tenths of a second) | A step (`blink`) leaves a mark where the caster stood. A fresh press while it lasts steps back, free, even during the cooldown; holding the key does not. Only within 14 tiles of the mark. | Witch, Shadow Step (4 s); Samurai, Gale (3 s) | both return to the exact tile |
 | Secondary attack | set proc `"on": "attack"` | Every so many weapon volleys the item leaves its device where the wearer stands, at a share of the weapon's average hit. | Moonless Blade (a ring of six cuts every 5th cut, 60%), Thunderstrike (four jumping bolts every 6th, 60%), Frontier Justice (a ring of eight rounds every 6th shot, 50%); devices `secondary-*` | each fires on exactly the volley it names |
 
@@ -1070,7 +1074,12 @@ death above is now only the residents':
   class, level, prestige picks, elixirs, kills, place) and tells the player in chat.
 - The roster (`S_ACCOUNT`) carries the newest 30 (`FallenEntry`); the character screen has a
   **Graveyard** button listing them (headless `--stop graveyard`). The death screen reads
-  "FALLEN FOR GOOD" and the Stats tab always shows "Permadeath".
+  "FALLEN FOR GOOD" and "Your gear is destroyed"; the chat notice and the new-character mode
+  line ("Death destroys all gear and resets to level 1") say the same. The Stats tab
+  shows the character's mode (NPE-01/02, 2026-12-19).
+- **Softcore** (`World::fall_soft`): worn gear, level, XP, elixirs and prestige stay; the pack,
+  its coins and the quick slots are destroyed in the step of the death. The death screen reads
+  "YOU FELL" and "Your pack is lost. Worn gear and level stay".
 - Residents (bots) never permadie. Test: `elixirs_and_max_level_permadeath` (kernel; it now
   kills a level 3 character).
 - **Insurance was removed** (Austin 2026-12-14, stability pass: Softcore already protects worn
@@ -1899,4 +1908,4 @@ objectives of other kinds (escort, survive, collect). Not seen in a running game
 
 ### Inspired weapon damage (`--inspired-dmg`, CLASS-002, off by default)
 
-With the server switch on, an Inspired character's weapon hits 20% harder (`progression::INSPIRED_DMG_PCT`); the dev knob `inspired_dmg` sets any percent when the switch is off. Ballad (the Bard's style 0) is the only source of Inspired, and it reaches everyone within 5 tiles, the Bard included, so it raises party damage too. Inspired is one status bit, so several Bards never stack it; it multiplies with Damaging (1.25 x 1.2 = 1.5 on weapon damage). The Ballad text says shots fly farther "and, if enabled, hit harder" (REV-085). Measurements: [class-builds-dr12-2026-12-16.md](class-builds-dr12-2026-12-16.md), last section.
+With the server switch on, an Inspired character's weapon hits 20% harder (`progression::INSPIRED_DMG_PCT`); the dev knob `inspired_dmg` sets any percent when the switch is off. Ballad (the Bard's style 0) is the only source of Inspired, and it reaches everyone within 5 tiles, the Bard included, so it raises party damage too. Inspired is one status bit, so several Bards never stack it; it multiplies with Damaging (1.25 x 1.2 = 1.5 on weapon damage). The Ballad text reads "All nearby are Inspired: their shots fly farther", and adds "and hit 20% harder" when the client learns the switch (second crafting byte bit 2) or the knob is above 0 (`class::ability_text`, `EconConfig::inspired_pct`, which the kernel reads too; GPL-05 2026-12-19, replacing REV-085's "if enabled", which players cannot do). Character select, before any world is joined, shows the range part only. Measurements: [class-builds-dr12-2026-12-16.md](class-builds-dr12-2026-12-16.md), last section.

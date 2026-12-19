@@ -19,7 +19,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | File | What |
 |---|---|
 | `main.rs` | Main loop, input mapping, aim assist, music scene choice, voice announcer, headless driver |
-| `front.rs` | Sign in / create account, world list, character select, new character |
+| `front.rs` | Sign in / create account (a first launch, with no remembered username, opens on Create account: NPE-04; its name hint is `auth::NAME_RULE`, the words of the server's `valid_name`: NPE-05), world list, character select, new character |
+| `crash.rs` | Panic hook and start failures into `crash.log` beside the game (64 KB, one `crash.old.log`); `lag.log` kept as `lag.old.log` at start (DIST-02) |
 | `space.rs` | Space backdrop of those screens (random nebula, planets, asteroids) |
 | `game.rs` | The client's world state, prediction, netcode, `Game::ally` |
 | `net.rs` | WebSocket connection on its own thread |
@@ -61,8 +62,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - Loot underfoot opens in a panel beside the sidebar (just "Loot", no control hints).
 - **Space prompts** (portals, stations, NPCs) sit at the bottom middle, 10 px from the bottom
   like the chat box (`chat::prompt_at`; beside the open chat when the middle would cover it).
-  Status chips just above them. No on-screen control hints anywhere (loot, bank, chat): they
-  live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13).
+  Status chips just above them; hovering one shows its name and one line on what it does
+  (`status::ABOUT`, `ui::status_about`; GPL-07). No on-screen control hints anywhere (loot, bank, chat): they
+  live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13). That page lists
+  every fixed key and mouse action (`ui::FIXED_KEYS`; a test checks it against `Keys::reserved`).
 - **Top of the view**: one thing at a time. A server announcement (6 s) beats the restart
   countdown, which beats the boss bar and event banner; with a boss bar up the countdown shows
   6 s, steps aside, and returns for its last 10 s.
@@ -72,6 +75,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   name and "Danger N", then "Click to teleport", "Teleport in N s" or "Not reached yet". A
   click sends `ACT_WAYSTONE`.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
+- Weapon and ability tooltips (`ui::item_tip_in`) describe the viewer's own class where it can
+  use the item (GPL-01: the Skull is the Death Knight's and the Necromancer's, with different
+  abilities), otherwise the first class that can.
 - **Danger note** (2026-12-13): crossing a danger edge shows a short note ("Danger 5") in the
   edge's colour at y 74 (under any boss bar) for 2.6 s. The **teleport cooldown** ("Teleport
   7 s" and a draining bar, protocol 102, 2026-12-14; was the Wilderness combat timer) is a small
@@ -89,6 +95,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   trade closes them all. Window text stays short; gold in tight spots reads 25K / 10M
   (`item::short_gold`).
 - Character screen has a **Graveyard** button (the account's permadeath memorial).
+- **Death screen** (`ui::death_text`, NPE-01 2026-12-19): by the character's mode. Permadeath:
+  "FALLEN FOR GOOD" and level 1; Softcore: "YOU FELL", the pack is lost, worn gear and level
+  stay. Headless `--fixture fallen` / `--fixture dead` shows each.
 - Always check UI at `--size 2560x1369` (Austin's view is 1280x684 at 2x).
 
 ## Settings (`settings.cfg` beside the game)

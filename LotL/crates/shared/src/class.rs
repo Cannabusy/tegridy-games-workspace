@@ -210,7 +210,8 @@ pub struct Ability {
     pub what: &'static str,
     pub cost: u16,
     pub cooldown: u16,
-    /// Health restored to the caster and to allies within `heal_radius`: `heal + 3 x WIS`.
+    /// Health restored to the caster and to allies within `heal_radius`: `heal + WIS`, then
+    /// `ability_heal`'s scaling.
     pub heal: i32,
     pub heal_radius: Fx,
     /// The volley it fires, if `shots` is not zero.
@@ -437,7 +438,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Death Knight",
-        blurb: "Cleaves at close range and drains life from enemies to heal self and allies.",
+        blurb: "Cleaves at close range and drains life from enemies to heal self.",
         base: [170, 80, 14, 7, 10, 8, 13, 8],
         gain: [(24, 32), (2, 6), (1, 2), (0, 2), (0, 2), (0, 2), (1, 3), (0, 1)],
         weapon: Weapon { name: "Greatsword", shot: GREAT_CLEAVE, shots: 3, spread: deg(16), dmg: (22, 32), rate_pct: 75 },
@@ -485,7 +486,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [120, 120, 12, 2, 13, 10, 8, 14],
         gain: [(21, 28), (5, 10), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 2, spread: deg(5), dmg: (10, 15), rate_pct: 100 },
-        ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: shots fly farther and, if enabled, hit harder", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
+        ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: their shots fly farther", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
     },
     ClassDef {
         name: "Rogue",
@@ -507,7 +508,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
     },
     ClassDef {
         name: "Warrior",
-        blurb: "Wears strong armour and wears a magic helmet that inspires allies in battle.",
+        blurb: "Wears strong armour; a war cry makes allies hit harder.",
         base: [165, 80, 14, 6, 10, 10, 14, 8],
         gain: [(24, 32), (2, 6), (1, 3), (0, 2), (0, 2), (0, 2), (1, 3), (0, 2)],
         weapon: Weapon { name: "Sword", shot: SWORD_SLASH, shots: 1, spread: 0, dmg: (38, 56), rate_pct: 100 },
@@ -662,7 +663,7 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     [
         Ability { name: "Taser", item: "Riot Shield", what: "One shot that stuns long", cost: 30, cooldown: 75, shot: PISTOL_ROUND, shots: 1, dmg: 40, dmg_per_level: 4, stun: 150, ..NO_ABILITY },
         Ability { name: "Hold the Line", item: "Riot Shield", what: "All nearby are Armored", cost: 35, cooldown: 90, heal_radius: tiles(5), on_allies: (ARMORED, 40), ..NO_ABILITY },
-        Ability { name: "Tear Gas", item: "Riot Shield", what: "A ring that Slows and Weakens", cost: 35, cooldown: 75, shot: SHIELD_WAVE, shots: 10, spread: 0, dmg: 25, dmg_per_level: 3, on_hit: (SLOWED, 40), ..NO_ABILITY },
+        Ability { name: "Tear Gas", item: "Riot Shield", what: "A ring that Slows", cost: 35, cooldown: 75, shot: SHIELD_WAVE, shots: 10, spread: 0, dmg: 25, dmg_per_level: 3, on_hit: (SLOWED, 40), ..NO_ABILITY },
     ],
     // Wizard.
     [
@@ -678,7 +679,7 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     ],
     // Bard.
     [
-        Ability { name: "Song of Vigor", item: "Lute", what: "Hold: a song that keeps mending all nearby", cost: 12, cooldown: 90, heal: 10, heal_radius: tiles(5), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
+        Ability { name: "Song of Vigor", item: "Lute", what: "Hold: a song that keeps mending all nearby; you are Slowed", cost: 12, cooldown: 90, heal: 10, heal_radius: tiles(5), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
         Ability { name: "War Song", item: "Lute", what: "All nearby go Berserk", cost: 40, cooldown: 90, heal_radius: tiles(5), on_allies: (BERSERK, 30), ..NO_ABILITY },
         Ability { name: "Discord", item: "Lute", what: "A ring of sour notes; leaves enemies Weak", cost: 35, cooldown: 50, shot: LUTE_NOTE, shots: 10, spread: 0, dmg: 40, dmg_per_level: 4, on_hit: (WEAK, 40), ..NO_ABILITY },
     ],
@@ -722,11 +723,11 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
     [
         Ability { name: "Shadow Step", item: "Prism", what: "Step to where you aim, Damaging; press again to step back", cost: 35, cooldown: 75, on_self: (DAMAGING, 30), blink: tiles(7), recall: 40, ..NO_ABILITY },
         Ability { name: "Flight", item: "Prism", what: "A long step; you go Speedy", cost: 30, cooldown: 60, on_self: (SPEEDY, 30), blink: tiles(10), ..NO_ABILITY },
-        Ability { name: "Trick", item: "Prism", what: "Step away and leave a ring of blades that Slows", cost: 35, cooldown: 60, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (SLOWED, 30), blink: tiles(6), ..NO_ABILITY },
+        Ability { name: "Trick", item: "Prism", what: "Step toward your aim and burst into a ring of blades that Slows", cost: 35, cooldown: 60, shot: DAGGER_STAB, shots: 10, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (SLOWED, 30), blink: tiles(6), ..NO_ABILITY },
     ],
     // Sorcerer.
     [
-        Ability { name: "Storm", item: "Scepter", what: "Hold: lightning keeps striking where you aim", cost: 14, cooldown: 50, shot: WAND_BOLT, shots: 8, spread: 0, dmg: 18, dmg_per_level: 2, reach: tiles(7), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
+        Ability { name: "Storm", item: "Scepter", what: "Hold: lightning keeps striking where you aim; you are Slowed", cost: 14, cooldown: 50, shot: WAND_BOLT, shots: 8, spread: 0, dmg: 18, dmg_per_level: 2, reach: tiles(7), channel: 10, on_hold: SLOWED, ..NO_ABILITY },
         Ability { name: "Spark", item: "Scepter", what: "One heavy bolt that stuns", cost: 30, cooldown: 45, shot: WAND_BOLT, shots: 1, dmg: 110, dmg_per_level: 11, stun: 45, ..NO_ABILITY },
         Ability { name: "Ruin", item: "Scepter", what: "Five bolts in a fan that leave enemies Exposed", cost: 35, cooldown: 60, shot: WAND_BOLT, shots: 5, spread: deg(6), dmg: 46, dmg_per_level: 5, on_hit: (EXPOSED, 40), ..NO_ABILITY },
     ],
@@ -749,6 +750,17 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
         Ability { name: "Serpent Form", item: "Charm", what: "A ring of venom; leaves enemies Poisoned", cost: 35, cooldown: 50, shot: FRAG_SHARD, shots: 12, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (POISONED, 50), ..NO_ABILITY },
     ],
 ];
+
+/// An ability's text as the player reads it: an ability that Inspires allies adds how much
+/// harder Inspired shots hit when the world turns that on (`EconConfig::inspired_pct`, GPL-05;
+/// 0 when off or not known, as on character select).
+pub fn ability_text(a: &Ability, inspired_pct: i32) -> String {
+    if a.on_allies.0 == INSPIRED && inspired_pct > 0 {
+        format!("{} and hit {inspired_pct}% harder", a.what)
+    } else {
+        a.what.to_string()
+    }
+}
 
 /// A class's ability in style `style` (0 the standard one).
 pub fn ability_style(class_id: u8, style: u8) -> &'static Ability {
@@ -914,9 +926,30 @@ pub fn weapon_damage_avg(class_id: u8, tier: u8, att: u16) -> i32 {
     weapon_avg(&class(class_id).weapon, tier, att)
 }
 
+/// What each tier of an ability item adds to its damage and to its healing, in percent.
+pub const ABILITY_DMG_PER_TIER: i32 = 20;
+pub const ABILITY_HEAL_PER_TIER: i32 = 15;
+
+/// What an ability item's tier adds, by what the ability does (GPL-06: heals grow 15% a tier,
+/// damage 20%): ("damage", 20), ("healing", 15), both, or ("power", 20) for one that does
+/// neither.
+pub fn ability_tier_pcts(a: &Ability) -> Vec<(&'static str, i32)> {
+    let mut v = Vec::new();
+    if a.dmg > 0 {
+        v.push(("damage", ABILITY_DMG_PER_TIER));
+    }
+    if a.heal > 0 {
+        v.push(("healing", ABILITY_HEAL_PER_TIER));
+    }
+    if v.is_empty() {
+        v.push(("power", ABILITY_DMG_PER_TIER));
+    }
+    v
+}
+
 /// An ability's damage: its base and level growth, Wisdom past 50, and 20% a tier of the item.
 pub fn ability_damage(a: &Ability, level: u16, wis: u16, tier: u8) -> i32 {
-    (a.dmg + a.dmg_per_level * level as i32) * wis_pct(wis) / 100 * (100 + 20 * tier as i32) / 100
+    (a.dmg + a.dmg_per_level * level as i32) * wis_pct(wis) / 100 * (100 + ABILITY_DMG_PER_TIER * tier as i32) / 100
 }
 
 /// An ability's heal: its base plus Wisdom, Wisdom past 50, and 15% a tier of the item.
@@ -927,7 +960,7 @@ pub fn ability_heal(a: &Ability, wis: u16, tier: u8) -> i32 {
     if a.heal <= 0 {
         return 0;
     }
-    (a.heal + wis as i32) * wis_pct(wis) / 100 * (100 + 15 * tier as i32) / 100
+    (a.heal + wis as i32) * wis_pct(wis) / 100 * (100 + ABILITY_HEAL_PER_TIER * tier as i32) / 100
 }
 
 /// Healing a character can take in a second from everything that heals over time (regeneration,
@@ -967,6 +1000,27 @@ pub fn ability_origin(a: &Ability, pos: V2, aim: Angle, reach_q: u8) -> V2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GPL-09: an ability that puts a harmful status on its caster while held says so, and no
+    /// ability text names a status it never gives.
+    #[test]
+    fn ability_text_names_what_it_does() {
+        use crate::status::NAMES;
+        for c in 0..CLASS_COUNT {
+            for a in std::iter::once(&CLASSES[c].ability).chain(ABILITY_STYLES[c][..STYLES].iter()) {
+                // A harmful one: the player must be told (Star Throw's Speedy reads "run fast").
+                if a.on_hold != NO_STATUS && !crate::status::positive(a.on_hold) {
+                    assert!(a.what.contains(NAMES[a.on_hold as usize]), "{}: {}", a.name, a.what);
+                }
+                let gives = [a.on_hit.0, a.on_self.0, a.on_allies.0, a.on_hold];
+                if a.what.contains("Weakens") {
+                    assert!(gives.contains(&crate::status::WEAK), "{}: {}", a.name, a.what);
+                }
+            }
+        }
+        assert!(!CLASSES[DEATH_KNIGHT as usize].blurb.contains("allies"));
+        assert!(!CLASSES[WARRIOR as usize].blurb.contains("inspires"));
+    }
 
     #[test]
     fn stat_formulas_match_the_reference() {

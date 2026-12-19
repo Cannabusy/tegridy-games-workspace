@@ -98,6 +98,47 @@ pub const POISONED: u8 = 34;
 pub const WARDED: u8 = 35;
 pub const MONSTER_DOT: (i32, i32) = (15, 25);
 
+/// What each effect does, in one short line for the status hover (GPL-07). From the rules
+/// above, as they act on a player.
+pub const ABOUT: [&str; COUNT] = [
+    "Defence counts half again",
+    "Attacks a quarter faster",
+    "Weapon hits a quarter harder",
+    "+10 mana a second",
+    "+20 health a second",
+    "Moves half again as fast",
+    "Weapon shots fly a fifth farther",
+    "Shots pass through you",
+    "Defence counts for nothing",
+    "Loses 20 health a second, no regeneration",
+    "Takes a quarter more damage",
+    "Dexterity counts for nothing",
+    "20 less Defence",
+    "No mana comes back",
+    "No health comes back",
+    "No ability",
+    "Speed counts for nothing",
+    "No weapon",
+    "Attack counts for nothing",
+    "Cannot move",
+    "Enemies cannot see you; bosses can",
+    "Cannot move, attack or be hurt",
+    "Takes no damage",
+    "Cannot act; takes a tenth less damage",
+    "Weapon shots fly off at an angle",
+    "You see only a small circle around you",
+    "Movement turns a quarter off course",
+    "You see almost nothing around you",
+    "The view sways",
+    "Enemies look like other enemies",
+    "Cannot move, attack or cast",
+    "Moves and attacks at 60%",
+    "Cannot act or be hurt",
+    "Turned into another creature",
+    "Loses 10 health a second",
+    "A shield takes damage first",
+];
+
 pub const NAMES: [&str; COUNT] = [
     "Armored", "Berserk", "Damaging", "Energized", "Healing", "Speedy", "Inspired", "Invincible", "Armor Broken", "Bleeding", "Cursed", "Dazed", "Exposed", "Quiet", "Sick", "Silenced", "Slowed",
     "Stunned", "Weak", "Paralyzed", "Invisible", "Stasis", "Invulnerable", "Petrified", "Unstable", "Darkness", "Confused", "Blind", "Drunk", "Hallucinating", "Time Locked", "Temporal Slow", "Banished", "Hexed", "Poisoned", "Warded",

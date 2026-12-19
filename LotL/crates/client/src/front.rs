@@ -140,6 +140,7 @@ pub struct Front {
 
 impl Front {
     pub fn new(user: String, server: String, last_world: String) -> Front {
+        let user_empty = user.is_empty();
         Front {
             screen: Screen::Login,
             focus: if user.is_empty() { 0 } else { 1 },
@@ -147,7 +148,8 @@ impl Front {
             pass: String::new(),
             confirm: String::new(),
             server,
-            creating: false,
+            // No remembered username is a first launch: open on Create account (NPE-04).
+            creating: user_empty,
             new_account: false,
             key: None,
             error: String::new(),
@@ -856,8 +858,11 @@ impl Front {
         if self.cta(c, art, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
             self.submit_login(now);
         }
-        let note = if self.creating { "Name: 3-16 letters or digits. Password: 6 or more characters." } else { "" };
-        c.text(&art.small, px + (pw - art.small.width(note)) / 2, y + 60, note, MUTE);
+        if self.creating {
+            for (k, note) in create_notes().iter().enumerate() {
+                c.text(&art.small, px + (pw - art.small.width(note)) / 2, y + 60 + k as i32 * (art.small.line + 2), note, MUTE);
+            }
+        }
         message(c, art, w / 2, py + ph + 16, &self.error, &self.notice);
     }
 
@@ -1180,7 +1185,7 @@ impl Front {
                 self.new_soft = soft;
             }
         }
-        let what = if self.new_soft { "Death keeps worn gear, loses the pack. Half XP, rare loot 1 in 4." } else { "Death drops everything and ends the character. Full loot and XP." };
+        let what = mode_line(self.new_soft);
         // A dark plate behind it: the backdrop is busy (checklist 3.5).
         let ww = art.small.width(what) + 20;
         c.shade(w / 2 - ww / 2, my + 31, ww, art.small.line + 6, 0x000000, 150);
@@ -1329,5 +1334,53 @@ fn night(c: &mut Canvas, now: f64) {
         let x = x + (t * 0.5 + i as f32).sin() * 6.0;
         let a = 60 + (seed >> 4) % 120;
         c.disc(x, y as f32, 1.0 + (seed % 3) as f32 * 0.5, if i % 3 == 0 { 0x9DFF7A } else { 0x5FD4FF }, a);
+    }
+}
+
+/// The new-character screen's line under the mode toggle. A permadeath destroys the gear and
+/// starts the character again at level 1 (`World::fall_for_good`; NPE-02): nothing drops.
+fn mode_line(soft: bool) -> &'static str {
+    if soft {
+        "Death keeps worn gear, loses the pack. Half XP, rare loot 1 in 4."
+    } else {
+        "Death destroys all gear and resets to level 1. Full loot and XP."
+    }
+}
+
+/// The create-account screen's two hint lines, from the server's own rule (NPE-05).
+fn create_notes() -> [String; 2] {
+    [format!("Name: {NAME_RULE}"), format!("Password: {MIN_PASSWORD} or more characters")]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// NPE-02: the new-character mode line never says a permadeath drops the gear.
+    #[test]
+    fn mode_line_says_gear_is_destroyed() {
+        assert!(mode_line(false).contains("destroys all gear") && !mode_line(false).contains("drops"));
+        assert!(mode_line(true).contains("keeps worn gear"));
+    }
+
+    /// NPE-05: the hint says what `valid_name` checks (a name starting with a digit is refused).
+    #[test]
+    fn name_hint_matches_the_server_rule() {
+        let [name, pass] = create_notes();
+        assert!(name.contains("3-16") && name.contains("_ or -") && name.contains("starting with a letter"));
+        assert!(pass.contains(&MIN_PASSWORD.to_string()));
+        assert!(!valid_name("1abc") && valid_name("a_b-1") && !valid_name("ab") && valid_name(&"a".repeat(16)) && !valid_name(&"a".repeat(17)));
+    }
+
+    /// NPE-04: a first launch (no remembered username) opens on Create account; a returning
+    /// player opens on Sign in with the password field focused.
+    #[test]
+    fn first_launch_opens_create_account() {
+        let f = Front::new(String::new(), "127.0.0.1:7777".into(), String::new());
+        assert!(f.creating);
+        assert_eq!(f.focus, 0);
+        let f = Front::new("ann".into(), "127.0.0.1:7777".into(), String::new());
+        assert!(!f.creating);
+        assert_eq!(f.focus, 1);
     }
 }

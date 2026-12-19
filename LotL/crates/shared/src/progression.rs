@@ -682,6 +682,19 @@ pub fn catalyst_chance(danger: u8, boss: bool, gear_per_10000: u32, x: u32) -> u
 /// `--inspired-dmg`: how much harder an Inspired character's weapon hits (percent).
 pub const INSPIRED_DMG_PCT: i32 = 20;
 
+impl EconConfig {
+    /// How much harder an Inspired character's weapon hits (percent): `INSPIRED_DMG_PCT` under
+    /// `--inspired-dmg`, else the dev knob `tune::INSPIRED_DMG` (`knob`). The kernel's rule and
+    /// the Ballad's tooltip both read it (GPL-05).
+    pub fn inspired_pct(&self, knob: i32) -> i32 {
+        if self.inspired_dmg {
+            INSPIRED_DMG_PCT
+        } else {
+            knob
+        }
+    }
+}
+
 /// `--regen-after-hurt`: seconds an ordinary monster must go unhurt before it heals.
 pub const REGEN_AFTER_HURT_SECS: u32 = 8;
 
@@ -825,16 +838,17 @@ impl EconConfig {
     }
 
     /// The second crafting byte (`S_WORKSHOP`, after the Pet Sitter byte; an older server sends
-    /// none and the client reads it as 0): bit 0 `--ut-forge-categories`, bit 1 `--forge-low-steps`.
+    /// none and the client reads it as 0): bit 0 `--ut-forge-categories`, bit 1 `--forge-low-steps`,
+    /// bit 2 `--inspired-dmg` (GPL-05: the Ballad's tooltip; an older client ignores the bit).
     pub fn craft_bits2(&self) -> u8 {
-        self.ut_forge_categories as u8 | (self.forge_low_steps as u8) << 1
+        self.ut_forge_categories as u8 | (self.forge_low_steps as u8) << 1 | (self.inspired_dmg as u8) << 2
     }
 
     /// `from_craft_bits` with the second byte too.
     pub fn from_craft_bytes(b: u8, b2: Option<u8>) -> EconConfig {
         let c = EconConfig::from_craft_bits(b);
         let b2 = b2.unwrap_or(0);
-        EconConfig { ut_forge_categories: c.forge_f1 && b2 & 1 != 0, forge_low_steps: b2 & 2 != 0, ..c }
+        EconConfig { ut_forge_categories: c.forge_f1 && b2 & 1 != 0, forge_low_steps: b2 & 2 != 0, inspired_dmg: b2 & 4 != 0, ..c }
     }
 
     /// The other side of `craft_bits`: a configuration with only those switches (the client
@@ -1091,6 +1105,22 @@ mod tests {
         // Danger 20, endgame 2,600 kills/h at 11% gear: a Divine takes ~35 active hours.
         let per_h = 2_600.0 * 0.11 * RARITY_B.row(20)[4] as f64 / 1e6;
         assert!((25.0..50.0).contains(&(1.0 / per_h)), "{:.1} h", 1.0 / per_h);
+    }
+
+    /// GPL-05: `--inspired-dmg` reaches the client in the second crafting byte, and the
+    /// Ballad's text and the kernel read the same number.
+    #[test]
+    fn inspired_damage_rides_the_second_craft_byte() {
+        let on = EconConfig { inspired_dmg: true, ..EconConfig::LIVE };
+        assert_eq!(on.craft_bits2(), 4);
+        assert!(EconConfig::from_craft_bytes(0, Some(on.craft_bits2())).inspired_dmg);
+        assert!(!EconConfig::from_craft_bytes(0, None).inspired_dmg);
+        assert_eq!(on.inspired_pct(0), INSPIRED_DMG_PCT);
+        assert_eq!(EconConfig::LIVE.inspired_pct(7), 7);
+        let ballad = &crate::class::class(crate::class::BARD).ability;
+        assert_eq!(crate::class::ability_text(ballad, 0), ballad.what);
+        assert!(!ballad.what.contains("enabled"));
+        assert!(crate::class::ability_text(ballad, 20).ends_with("and hit 20% harder"));
     }
 
     #[test]

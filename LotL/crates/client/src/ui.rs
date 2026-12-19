@@ -1634,11 +1634,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                 c.text(small, tx, ly + 78, &pre, 0xC89AFF);
                 // The character's real mode (Austin 2026-12-18: a converted character still read
                 // Permadeath here; the label was fixed text).
-                let (mode, col, tip) = if g.soft {
-                    ("Softcore", 0x9AD8FF, "Death keeps worn gear, level, elixirs and prestige; carried items are lost")
-                } else {
-                    ("Permadeath", EMBER, "Death is for good: gear drops for anyone, prestige and elixirs are lost")
-                };
+                let (mode, col, tip) = mode_label(g.soft);
                 c.text(small, tx + small.width(&pre), ly + 78, mode, col);
                 if inside(ev, tx, ly + 76, w - 104, 18) {
                     st.tip = Some(tip);
@@ -2168,16 +2164,10 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if !g.alive() {
         crate::chat::set_buff_row(0);
         c.shade(0, 0, vw, vh, 0x200404, 110);
-        let head = if g.fell_for_good { "FALLEN FOR GOOD" } else { "YOU FELL" };
+        let (head, lines) = death_text(g.fell_for_good);
         c.label(&art.title, (vw - art.title.width(head)) / 2, vh / 2 - 60, head, EMBER);
-        if g.fell_for_good {
-            // A permadeath: the gear is on the ground, the character rests in the Graveyard.
-            for (k, msg) in ["Your gear lies where you fell. Prestige and elixirs are lost", "Waking in Pocket Dim at level 1..."].iter().enumerate() {
-                c.label(body, (vw - body.width(msg)) / 2, vh / 2 + 30 * k as i32, msg, FROST);
-            }
-        } else {
-            let msg = "Waking in Pocket Dim...";
-            c.label(body, (vw - body.width(msg)) / 2, vh / 2, msg, FROST);
+        for (k, msg) in lines.iter().enumerate() {
+            c.label(body, (vw - body.width(msg)) / 2, vh / 2 + 30 * k as i32, msg, FROST);
         }
     } else {
         let prompt = match g.portal_here() {
@@ -2198,8 +2188,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(body, px + 14, py + 6, &text, FROST);
         }
         // Status effects on you (UX-019, Austin 07:11 UTC): icons only, on the chat box's
-        // bottom line in the middle so they never sit in the play area; the name, what it
-        // does and the time left show on hover. Good ones first, debuffs red-edged.
+        // bottom line in the middle so they never sit in the play area; the name and what it
+        // does (`status::ABOUT`, GPL-07) show on hover. Timers are not on the wire. Good ones first, debuffs red-edged.
         // Each: (icon item or none, name, detail, colour, debuff).
         let m = g.smask();
         // The status id rides along for its icon (`Art::status_icons`).
@@ -2207,7 +2197,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             .filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE)
             .map(|s| {
                 let bad = !lw_shared::status::positive(s);
-                (None, Some(s), lw_shared::status::NAMES[s as usize].to_string(), if bad { "Harmful".to_string() } else { "Helpful".to_string() }, lw_shared::status::COLORS[s as usize], bad)
+                (None, Some(s), lw_shared::status::NAMES[s as usize].to_string(), status_about(s, g.inspired_pct()), lw_shared::status::COLORS[s as usize], bad)
             })
             .collect();
         let luck = g.luck_left(now);
@@ -2483,6 +2473,7 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
         stats.push((lw_shared::pet::FAMILY_HATCHES[item::egg_family(code) as usize].to_string(), SOFT));
     }
     // What it does, from the class that uses it.
+    let mut tier_line = None;
     if let Some(&c0) = who.first() {
         match it.slot {
             item::WEAPON => {
@@ -2510,9 +2501,15 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
                 }
             }
             item::ABILITY => {
+                // The viewer's own row where they can wear it (GPL-01: the Skull is the Death
+                // Knight's and the Necromancer's, with different abilities): what the kernel
+                // casts, `item::worn_ability(class, ..)`.
+                let c0 = if it.fits(g.class, item::ABILITY) { g.class } else { c0 };
                 let a = class::ability_style(c0, it.mods.variant);
-                attack.push((format!("{}: {}", a.name, a.what), FROST));
+                let inspired = g.game.map_or(0, |gm| gm.inspired_pct());
+                attack.push((format!("{}: {}", a.name, class::ability_text(a, inspired)), FROST));
                 attack.push((format!("Costs {} mana", a.cost), SOFT));
+                tier_line = Some(ability_tier_line(a, it.power()));
             }
             _ => {}
         }
@@ -2520,6 +2517,8 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
     // The base: the tier bonus (its tier is under the name already) or the stats it adds.
     let base = it.describe();
     let base = if matches!(it.slot, item::WEAPON | item::ABILITY) { base.split_once(". ").map_or(String::new(), |(_, rest)| rest.to_string()) } else { base };
+    // An ability's tier adds 20% a tier to damage but 15% to healing (GPL-06).
+    let base = tier_line.unwrap_or(base);
     if !base.is_empty() {
         stats.push((base, if gear_slot { FROST } else { SOFT }));
     }
@@ -2569,11 +2568,12 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
         if let Some(w) = item::item(worn) {
             let mut diffs: Vec<(String, u32)> = Vec::new();
             if matches!(it.slot, item::WEAPON | item::ABILITY) {
-                let per = if it.slot == item::WEAPON { 35 } else { 20 };
-                let d = per * (it.power() as i32 - w.power() as i32);
-                if d != 0 {
-                    let what = if it.slot == item::WEAPON { "damage" } else { "power" };
-                    diffs.push((format!("{d:+}% {what}"), if d > 0 { 0x9DFF7A } else { EMBER }));
+                let pcts = if it.slot == item::WEAPON { vec![("damage", 35)] } else { class::ability_tier_pcts(class::ability_style(g.class, it.mods.variant)) };
+                for (what, per) in pcts {
+                    let d = per * (it.power() as i32 - w.power() as i32);
+                    if d != 0 {
+                        diffs.push((format!("{d:+}% {what}"), if d > 0 { 0x9DFF7A } else { EMBER }));
+                    }
                 }
             }
             let (a, b) = (it.bonus(), w.bonus());
@@ -3277,10 +3277,16 @@ fn settings_height(cat: u8) -> i32 {
 }
 
 /// The fixed keys the Controls page lists after the rebindable ones.
-const FIXED_KEYS: [(&str, &str); 13] = [
+/// Every key and mouse action the game handles that is not rebindable (NPE-07: Austin's
+/// rule is that controls live only on this page, so it lists them all).
+const FIXED_KEYS: [(&str, &str); 18] = [
     ("Move", "W A S D"),
     ("Attack", "Left mouse"),
     ("Ability", "Space / Right mouse"),
+    ("Use or equip an item", "Double-click / Right-click"),
+    ("Move an item", "Drag"),
+    ("Split coins", "Right-click coins"),
+    ("Trade with a player", "Right-click them"),
     ("Auto-fire", "T"),
     ("Teleport to safety", "R"),
     ("Turn the camera", "Q / E"),
@@ -3289,6 +3295,7 @@ const FIXED_KEYS: [(&str, &str); 13] = [
     ("Use a portal or station", "Space"),
     ("Chat", "Enter"),
     ("Whisper / clan chat", "/w name  /c"),
+    ("Damage meter at the dummies", "/dps"),
     ("Performance panel", "F3"),
     ("Menu", "Esc"),
 ];
@@ -3402,9 +3409,173 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
     d
 }
 
+/// A status's one-line effect for its hover (GPL-07, `status::ABOUT`); Inspired adds its
+/// damage where the world turns that on (GPL-05).
+pub fn status_about(s: u8, inspired_pct: i32) -> String {
+    let about = lw_shared::status::ABOUT[s as usize % lw_shared::status::COUNT];
+    if s == lw_shared::status::INSPIRED && inspired_pct > 0 {
+        format!("{about} and hit {inspired_pct}% harder")
+    } else {
+        about.to_string()
+    }
+}
+
+/// An ability item's tier bonus in words (GPL-06): "Damage +40%", "Healing +30%", both, or
+/// "Power +40%" for an ability that does neither; empty at tier 0.
+pub fn ability_tier_line(a: &lw_shared::class::Ability, power: u8) -> String {
+    if power == 0 {
+        return String::new();
+    }
+    let parts: Vec<String> = lw_shared::class::ability_tier_pcts(a).into_iter().map(|(w, p)| format!("{w} +{}%", p * power as i32)).collect();
+    let line = parts.join(", ");
+    let mut c = line.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+
+/// The Stats tab's mode label, its colour and its tooltip (NPE-02: what a death really does,
+/// `World::fall_soft` / `World::fall_for_good`; nothing is left on the ground).
+pub fn mode_label(soft: bool) -> (&'static str, u32, &'static str) {
+    if soft {
+        ("Softcore", 0x9AD8FF, "Death keeps worn gear, level, elixirs and prestige; carried items are lost")
+    } else {
+        ("Permadeath", EMBER, "Death is for good: all gear is destroyed, prestige and elixirs are lost")
+    }
+}
+
+/// The death screen's heading and lines (NPE-01): a Permadeath death is for good, a Softcore
+/// one loses only what was carried (`World::fall_soft`).
+pub fn death_text(for_good: bool) -> (&'static str, [&'static str; 2]) {
+    if for_good {
+        ("FALLEN FOR GOOD", ["Your gear is destroyed. Prestige and elixirs are lost", "Waking in Pocket Dim at level 1..."])
+    } else {
+        ("YOU FELL", ["Your pack is lost. Worn gear and level stay", "Waking in Pocket Dim..."])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GPL-01: an ability tooltip describes what the viewer's own class casts with it; the
+    /// Skull shows the Necromancer's row to a Necromancer and the Death Knight's to a DK.
+    #[test]
+    fn a_skull_tooltip_follows_the_viewer_class() {
+        use lw_shared::class::{ability_style, DEATH_KNIGHT, NECROMANCER, STYLES};
+        let content = lw_shared::content::Content::shipped();
+        let skull = item::starter(NECROMANCER).into_iter().filter_map(item::item).find(|i| i.slot == item::ABILITY).expect("a Skull");
+        assert!(skull.fits(DEATH_KNIGHT, item::ABILITY), "the Skull is shared");
+        let mut differ = false;
+        for v in 0..STYLES as u8 {
+            let mut it = skull;
+            it.mods.variant = v;
+            for class in [NECROMANCER, DEATH_KNIGHT] {
+                let ctx = TipCtx { game: None, content: &content, class, equip: [0; item::EQUIP_SLOTS], elixirs: None };
+                let tip = item_tip_in(&ctx, it.gear()).expect("a tip");
+                let want = ability_style(class, v);
+                assert!(tip.lines.iter().any(|l| l.0 == format!("{}: {}", want.name, want.what)), "class {class} style {v}: {:?}", tip.lines);
+                assert!(tip.lines.iter().any(|l| l.0 == format!("Costs {} mana", want.cost)));
+            }
+            differ |= ability_style(NECROMANCER, v).what != ability_style(DEATH_KNIGHT, v).what;
+        }
+        assert!(differ);
+    }
+
+    /// GPL-05: the Ballad's tooltip says Inspired shots hit harder only when the world says
+    /// so (`--inspired-dmg`, second crafting byte bit 2), with the kernel's number.
+    #[test]
+    fn the_ballad_tooltip_follows_the_world() {
+        use lw_shared::class::BARD;
+        let mut g = Game::for_test(BARD);
+        let lute = item::starter(BARD).into_iter().filter_map(item::item).find(|i| i.slot == item::ABILITY).expect("a Lute");
+        let line = |g: &Game| item_tip(g, lute.gear()).expect("a tip").lines.into_iter().find(|l| l.0.starts_with("Ballad")).expect("the Ballad").0;
+        let off = line(&g);
+        assert!(off.contains("fly farther") && !off.contains("harder") && !off.contains("enabled"), "{off}");
+        g.workshop.econ = lw_shared::progression::EconConfig::from_craft_bytes(0, Some(lw_shared::progression::EconConfig { inspired_dmg: true, ..lw_shared::progression::EconConfig::LIVE }.craft_bits2()));
+        let on = line(&g);
+        assert!(on.ends_with(&format!("hit {}% harder", lw_shared::progression::INSPIRED_DMG_PCT)), "{on}");
+    }
+
+    /// GPL-06: a healing ability's tooltip shows the kernel's 15% a tier, not 20%.
+    #[test]
+    fn heal_tier_figures_match_the_kernel() {
+        use lw_shared::class::{ability_heal, ability_damage, CLASSES, CLASS_COUNT, ABILITY_STYLES, STYLES};
+        for c in 0..CLASS_COUNT {
+            for a in std::iter::once(&CLASSES[c].ability).chain(ABILITY_STYLES[c][..STYLES].iter()) {
+                let line = ability_tier_line(a, 10);
+                if a.heal > 0 {
+                    assert_eq!(ability_heal(a, 0, 10), a.heal * 250 / 100, "{}", a.name);
+                    assert!(line.to_lowercase().contains("healing +150%"), "{}: {line}", a.name);
+                }
+                if a.dmg > 0 {
+                    assert_eq!(ability_damage(a, 0, 0, 10), a.dmg * 3, "{}", a.name);
+                    assert!(line.starts_with("Damage +200%"), "{}: {line}", a.name);
+                }
+            }
+        }
+        assert_eq!(ability_tier_line(&CLASSES[0].ability, 0), "");
+    }
+
+    /// GPL-07: every status on the hover row says what it does in one short line, not just
+    /// "Helpful" or "Harmful"; Inspired names its damage only when it has some.
+    #[test]
+    fn status_hover_says_what_it_does() {
+        use lw_shared::status::{ABOUT, COUNT, INSPIRED, SHOWN};
+        let small = lw_draw::Fonts::load().small;
+        for s in 0..COUNT as u8 {
+            let t = status_about(s, 0);
+            assert!(!t.is_empty() && t != "Helpful" && t != "Harmful", "{s}");
+            assert!(small.width(&t) <= TIP_TEXT_W, "one line: {t}");
+        }
+        assert!(SHOWN.iter().all(|&s| !ABOUT[s as usize].is_empty()));
+        assert!(!status_about(INSPIRED, 0).contains("harder"));
+        assert!(status_about(INSPIRED, 20).ends_with("hit 20% harder"));
+    }
+
+    /// NPE-07: the Controls page lists every fixed key the game handles (`Keys::reserved`)
+    /// and the mouse actions a new player needs.
+    #[test]
+    fn controls_page_lists_every_fixed_key() {
+        let keys: Vec<&str> = FIXED_KEYS.iter().map(|k| k.1).collect();
+        let has = |w: &str| keys.iter().any(|k| k.split([' ', '/']).any(|p| p == w));
+        for k in (0..=255u8).filter(|&k| Keys::reserved(k)) {
+            let name = match k {
+                KEY_SPACE => "Space".to_string(),
+                KEY_ESC => "Esc".to_string(),
+                KEY_ENTER => "Enter".to_string(),
+                KEY_F3 => "F3".to_string(),
+                _ => (k as char).to_string(),
+            };
+            assert!(has(&name), "{name} is missing from Controls");
+        }
+        for w in ["Double-click", "Right-click", "Drag", "/dps"] {
+            assert!(keys.iter().any(|k| k.contains(w)), "{w} is missing from Controls");
+        }
+    }
+
+    /// NPE-01: the Softcore death screen never says the death is for good or that the level
+    /// is lost; the Permadeath one says both.
+    #[test]
+    fn death_screen_matches_the_mode() {
+        let (head, lines) = death_text(false);
+        assert_eq!(head, "YOU FELL");
+        assert!(lines.iter().all(|l| !l.contains("level 1") && !l.contains("Prestige")));
+        let (head, lines) = death_text(true);
+        assert_eq!(head, "FALLEN FOR GOOD");
+        assert!(lines.iter().any(|l| l.contains("level 1")));
+    }
+
+    /// NPE-02: the kernel destroys a permadeath's gear (`World::fall_for_good`), so no death
+    /// text says it is left on the ground.
+    #[test]
+    fn death_texts_say_gear_is_destroyed() {
+        let (_, lines) = death_text(true);
+        assert!(lines[0].contains("gear is destroyed"));
+        let texts = [lines[0], lines[1], mode_label(false).2, mode_label(true).2, death_text(false).1[0]];
+        for t in texts {
+            assert!(!t.contains("where you fell") && !t.contains("drops for anyone"), "{t}");
+        }
+        assert!(mode_label(false).2.contains("destroyed"));
+    }
 
     /// UI-007: a window that was not drawn last frame fades in once; one drawn every frame
     /// does not; Reduce motion turns the fade off. The fade covers only the content.

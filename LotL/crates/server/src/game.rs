@@ -1039,10 +1039,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             social.bury(&cfg.accounts_dir, &account, entry.clone());
             let class = lw_kernel::class::class(f.class).name;
             println!("  {account}'s {class} died for good (level {}, {} prestige, {} elixirs) in {}", entry.level, entry.prestige, entry.elixirs, entry.place);
-            let note = match f.kept {
-                0 => format!("Your {class} fell for good at level {}. Its items were left where it fell. Back to level 1.", entry.level),
-                n => format!("Your {class} fell for good at level {}. {n} insured item{} kept, the rest left where it fell. Back to level 1.", entry.level, if n == 1 { "" } else { "s" }),
-            };
+            // What `World::fall_for_good` does: everything worn and carried is destroyed (NPE-02).
+            let note = format!("Your {class} fell for good at level {}. Its gear was destroyed. Back to level 1.", entry.level);
             shared.chat.lock().unwrap().push_to(Some(f.id), lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", &note));
             save_now = true;
         }
