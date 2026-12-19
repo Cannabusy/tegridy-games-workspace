@@ -18,6 +18,15 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (readiness lead): batch 3 (ops tools, refusal reasons, new player prompts)
+
+- 15 commits merged (report section 4): `server --inspect`, `--item-history`, `--restore-account`
+  CLI tools; item events with causes; trades.tsv; timed bans/mutes with reasons (bans.tsv);
+  maintenance file; Graveyard off the tick; station/service refusal reasons (new refusal values,
+  no bump); portal "Danger N"; "Needs Copper Pickaxe (Workbench)"; UIA-14..16.
+- Gate after merge: 759 passed, 0 failed, 66 ignored. Not deployed. Interim readiness assessment
+  and the human playtest checklist are in the report (sections 10-11).
+
 ## 2026-12-19 (readiness lead): distribution basics (DIST-03/04/05)
 
 - `.cargo/config.toml` links the MSVC C runtime statically (no VCRUNTIME140.dll needed on a clean

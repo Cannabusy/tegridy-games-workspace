@@ -51,8 +51,8 @@ Status: Open, In progress, Done (commit + test), Decision (in section 5).
 | 13 | UI-AUDIT | Rendered audit at several resolutions and UI scales: long text, large gold, empty states, full packs | Screenshots + ledger rows in docs/ui/ | 5, 6 | Done aff97b9..5330f56 (ui/readiness-audit-2026-12-19.md): 14 of 17 fixed, UIA-14..16 (S4) open |
 | 14 | DIST-03/04/05 | Static CRT on Windows, toolchain pin, `--locked`, visible build string | Release workflow green; exe has no VCRUNTIME import | - | Done: static CRT (.cargo/config.toml), rust-toolchain.toml 1.97.0, --locked release builds with a VCRUNTIME import check, "LotL windows check" workflow, build string on the sign-in screen (debug symbols still open) |
 | 15 | DIST-01 | Protocol byte headroom (146 of 255) | Plan + guard test; wire change scheduled with Austin | Decision D-PRR-05 | Decision |
-| 16 | NPE-04/05/07/08/09 | First launch on Create account, name rule hint, controls page, danger on portal prompts, gathering hint | Client checks | - | Open |
-| 17 | OPS-06/07/08/10/11/13 | Offline account inspection, item log causes, trade log, ban reasons, maintenance mode, per-account restore tool | Server tests + operations.md | - | Open |
+| 16 | NPE-04/05/07/08/09 | First launch on Create account, name rule hint, controls page, danger on portal prompts, gathering hint | Client checks | - | Done (batches 1 and 3): 5b8c9c0, 5282d47, 01a7532 |
+| 17 | OPS-06/07/08/10/11/13 | Offline account inspection, item log causes, trade log, ban reasons, maintenance mode, per-account restore tool | Server tests + operations.md | - | Done e2ff1c0, a8ed821, 9444a34, c5516ff, 6b8f7d3, e06e9d4, d3b9e7a (CLI and files; panel buttons would need a protocol bump) |
 | 18 | SEC-09/10/12/13 | Catch-up movement rules, users.tsv race, dormancy list dedupe, consistent backups + restore drill | Tests | - | Done 7e91d66, e142cbf, 80941e2, 2e9b531; SEC-11 6c0b81d |
 
 ## 4. Fixes implemented
@@ -102,6 +102,22 @@ gameplay change.
 | PRR-003 | `bots --profile` (beginner, casual, experienced, hardcore, gatherer, merchant, completionist, adversarial, mix; localhost only) + `tools/qa-agents.sh`; kernel `lifecycle.rs` (stations reachable, bounded progression, gatherer-to-Market chain, death and recovery both modes) | 887a15d, 9159a5d, a30ce2c | mixed run 40 bots 492 s: PASS, item scan clean, 0 panics, tick mean 4.1 ms p99 11 ms; adversarial 3,536 hostile messages + 5,874 input floods: no gold or items made, speed capped |
 | PRR-005 | Stress fixtures (`gold=`, `fullpack`, `fullbank`, `longnames`, `empty`, `refuse=`); gold past i64 showed -1 (UIA-03); labels K/M/B/T/Q/Qi (UIA-04/10); long names clipped (UIA-01/02/05/17); scrolling social lists (UIA-06/07); chip pips (UIA-08); long chat words (UIA-09); 2560x1080 ran off screen (UIA-11); create screen centred (UIA-12); control hints removed from tooltips and empty states (UIA-13) | aff97b9..5330f56 | 444 shots, 47 screens x 6 sizes; client tests |
 
+**Batch 3 (2026-12-19, merged to main, not deployed).** 15 commits; no protocol bump (new
+refusal values only; unknown values read "That did not go through" on older clients).
+
+| Finding | Fix | Commit | Test |
+|---|---|---|---|
+| OPS-06 | `server --inspect ACCOUNT --data DIR`: offline account view (holder world, last write, ban/mute, characters, gear with instance ids, offers, bags); read-only, never reads passwords | e2ff1c0 | `inspect_shows_an_offline_account_and_never_its_password` |
+| OPS-07 | Every item event has a cause and a link (forge old->new id, Market code); bags destroyed with gear now log it; `server --item-history ID` follows an id across worlds, rotated logs, forge and Market | a8ed821, 9444a34 | `every_event_carries_its_cause`, `item_history_follows_an_id_through_the_forge_and_the_market` |
+| OPS-08 | Player trades in `trades.tsv` (both sides, ids), own thread, 4 MB + 2 old | c5516ff | `player_trades_are_lines_with_both_sides_and_ids` |
+| OPS-10 | Bans/mutes with reason and optional length (`30m/12h/7d/perm`); `bans.tsv` details, `bans.txt` kept for older builds | 6b8f7d3 | `bans_carry_a_reason_and_temporary_ones_end` |
+| OPS-11 | Maintenance mode: a `maintenance` file beside users.tsv lets only admins sign in; logged | e06e9d4 | `maintenance_lets_only_admins_in` |
+| OPS-13 | `server --restore-account NAME --from BACKUP --data DIR` for stopped worlds, with duplicate-id and journal checks, `.bak` kept, runbook in operations.md | d3b9e7a | `restore_account_checks_the_backup_and_keeps_the_old_file` |
+| SEC-08 follow-up | Graveyard read for roster replies moved off the tick | ea9f177 | `the_roster_graveyard_is_read_off_the_tick` |
+| QA-02 | Station and service refusals say why ("Not enough Iron Bars", "Station busy", "Pack full", ...) in the existing toast; checks and costs unchanged | 20dd948 | `a_refused_station_job_says_why` |
+| NPE-08/09/10 | Dungeon portal prompt shows "Danger N" in the minimap colour; a node without a tool says "Needs Copper Pickaxe (Workbench)"; Iron Ore is one item (tooltip aligned) | 5b8c9c0, 5282d47, 01a7532 | ui/gather/item tests |
+| UIA-14/15/16 | Badges inside cells; world list scrolls; Market offer cards "583K/999K" | 9141f89, 4ada715, a9097d2 | client tests + shots |
+
 QA findings (docs/readiness/qa-agents-2026-12-19.md): **QA-01** with default rules (no
 server.args) the first pickaxe needs Iron Ore that nothing gives a new account (live is fine:
 `--recipe-candidate` makes it 20 herbs); **QA-02** failed station/service requests send no
@@ -137,6 +153,8 @@ usually before any dungeon. QA-01/03/04/07 are economy or design questions (sect
 | Date | Commit | Suite | Result |
 |---|---|---|---|
 | 2026-12-19 | 6789171 | ci_tests --full (local) | 702 passed, 0 failed, 107 ignored |
+| 2026-12-19 | batch 3 merge | ci_tests (gate) | 759 passed, 0 failed, 66 ignored |
+| 2026-12-19 | 19a4d7b | LotL windows check (GitHub, run 50540756007) | success: LotL.exe and launcher build with the pinned toolchain, --locked, no VCRUNTIME140 import |
 | 2026-12-19 | batch 2 merge | ci_tests (gate) | 742 passed, 0 failed, 66 ignored |
 | 2026-12-19 | batch 1 merge | ci_tests (gate, benches skipped) | 724 passed, 0 failed, 64 ignored |
 
@@ -161,10 +179,53 @@ Baseline: section 1.
 
 ## 9. Deployment and rollback status
 
-Nothing from this phase is deployed. Live stays 59817a6. Releases of this phase's fixes follow
+Nothing from this phase is deployed. Live stays 59817a6. Batches 1-3 are handed to the standing
+reviewer (REVIEW-CHARTER.md) as one release candidate; UI parts need the UI OK (PROC-015). Ops notes
+for that release: a fresh admins.txt names nobody (live file unaffected); `deploy/backup.sh` joins
+the crontab, the old root `/etc/cron.d/lotl-backup` tar keeps running until root removes it;
+connection limits `--conns-per-ip 16`, `--max-conns 4096`. Releases of this phase's fixes follow
 the standing reviewer process (REVIEW-CHARTER.md); rollback is the release workflow's kept copy
 (DEPLOY-004 rehearsal passed).
 
-## 10. Human playtest checklist
+## 10. Readiness assessment (interim, 2026-12-19 22:30 UTC)
 
-Written at the end of the phase.
+Honest labels: **ready for a closed human playtest on the private server once batches 1-3 pass
+review**; not ready for an open or Steam test.
+
+| Area | State | What still stands between it and wider testing |
+|---|---|---|
+| Server integrity | Strong: 13 audit findings fixed or measured; adversarial bots made no gold or items; item scans clean; lease fences paused worlds | 24 h soak result pending; 72 h soak on production hardware (NET-004) not done; no real multi-machine load test (NET-007) |
+| Persistence and recovery | Crash drill and restore drill pass in the soak tool; consistent backup script with scan; per-account restore tool | Old root backup cron on the VPS; off-site backups (Austin) |
+| Security | Connection and sign-in limits, no default admin, authorise-before-work, logged refusals | Game and admin traffic unencrypted (OPS-14), single admin role (OPS-02), no password change/recovery (OPS-15) |
+| Ops | Inspect, item history, trade log, timed bans, maintenance mode, restore runbook | Chat log/report player (OPS-09), staff event controls (OPS-12), panel buttons for the CLI tools |
+| Gameplay consistency | Telegraph standard enforced by tests for every boss; tooltips match the kernel | Design questions D-PRR-07; Overgrown Crypt bot clear rate 92% (D-PRR-10) needs people |
+| New players | Correct death screens, refusal reasons, portal danger, gathering hint, Create account first | No onboarding path (D-PRR-04); Permadeath default (D-PRR-01); early gathering slow (D-PRR-11) |
+| UI | 47 screens x 6 sizes audited, 17 defects fixed | UI scale setting (D-PRR-15); remaining hints (D-PRR-13) |
+| Distribution | Static runtime, pinned toolchain, locked builds, build string, crash logs | Protocol byte headroom (D-PRR-05), user files beside the exe (DIST-06), code signing and Steam rollout (D-PRR-06), debug symbols storage |
+| Economy | Unchanged by this phase, as directed | Representative human telemetry still missing |
+
+## 11. Human playtest checklist (prioritized)
+
+Each line needs a person; automated agents cannot judge fun, readability or fairness.
+
+1. **New account, first hour** (most important): create an account, pick a class and mode (note
+   whether Permadeath vs Softcore was understood), reach danger 3, make a first tool, use one
+   station, list one item on the Market. Note every moment you did not know what to do.
+2. **Deaths in both modes**: die once in Softcore and once in Permadeath; does the screen say
+   what happened? Was the starter key loss expected (D-PRR-12)?
+3. **Telegraphs**: fight Sir Mordrake (Overgrown Crypt), Golem Prime (Prime Foundry), Solgarath
+   (Last Noon), a world event boss and an Abyss elite. Are the new cone marks and the delayed
+   scorch readable? Is anything still unavoidable? (D-PRR-10)
+4. **Refusals**: try a forge step without materials, a full pack, a busy station: is the toast
+   clear and short?
+5. **Gathering to crafting chain**: copper and iron near the start, smelting, first bench weapon;
+   how long did it take (D-PRR-11)?
+6. **Group dungeon** with 2-4 people at danger 6+: loot bags, shared XP, boss phases, leaving.
+7. **Network**: play from far away or on Wi-Fi for 30 minutes; reconnect after pulling the cable;
+   switch worlds.
+8. **UI at your resolution**: Market, bank (full), trade with another player, Social lists,
+   Settings; anything clipped, overlapping or too small (D-PRR-15)?
+9. **Long session**: 2+ hours; note stutter, memory (Task Manager), and send `crash.log` /
+   `lag.log` if anything goes wrong; quote the build string from the sign-in screen.
+10. **Economy feel** (no tuning yet): did gold feel scarce, did items feel worth picking up, did
+    the Market have what you wanted?
