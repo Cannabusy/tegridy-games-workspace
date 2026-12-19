@@ -559,6 +559,150 @@ fn a_delayed_hazard_warns_before_it_hurts() {
     assert!(first_hurt > delay, "nothing before the warning is over");
 }
 
+/// Audit GPL-03 (2026-12-19): every ground hazard an enemy drops on its target waits before it
+/// harms, as the infection pool does: the shipped rows each wait 30-45 ticks (a trap arms in
+/// 30). Each is laid on a player who then stands in it; nothing harms them (health or a
+/// status) before the row's warning is over. The bosses' scorch is `scorch-mark`, a copy of
+/// the Incendiary's `scorch` that waits 30 ticks; the players' `scorch` is unchanged.
+#[test]
+fn every_hazard_dropped_on_a_target_warns_before_it_hurts() {
+    use lw_kernel::report;
+    let content = Content::shipped();
+    let mut kinds: Vec<u16> = content.monsters.iter().flat_map(|m| m.phases.iter()).filter_map(|p| p.hazard).filter(|h| h.on_target).map(|h| h.device).collect();
+    kinds.sort_unstable();
+    kinds.dedup();
+    assert!(kinds.len() >= 10, "the pack's targeted hazards: {kinds:?}");
+    for (id, m) in [("golem-prime-forge", 1), ("solgarath-last-noon", 1)] {
+        let k = content.monsters.iter().position(|x| x.id == id).unwrap();
+        assert_eq!(content.devices[content.monsters[k].phases[m].hazard.unwrap().device as usize].id, "scorch-mark", "{id}");
+    }
+    assert_eq!(content.device(content.device_id("scorch").unwrap()).delay, 0, "the players' own scorch burns at once");
+    let mut seen = Vec::new();
+    for kind in kinds {
+        let def = content.device(kind).clone();
+        let warn = report::warning_ticks(&def) as u32;
+        assert!(report::is_ground_hazard(&def) && warn >= 20, "{}: harms after {warn} ticks", def.id);
+        let mut f = fight(5, |d, _| {
+            d.phases[0].hazard = Some(Hazard { device: kind, count: 1, radius_x10: 0, period: 0, on_target: true, dmg_pct: 100 });
+        });
+        let d = *f.w.devices.iter().find(|d| d.live && d.kind == kind).unwrap();
+        let age = f.w.tick - d.born;
+        // A fresh start: whole, nothing on, standing in it.
+        let c = &mut f.w.chars[f.id as usize];
+        c.hp = c.max_hp();
+        c.status = [0; status::COUNT];
+        let (full, clean) = (c.hp, c.status);
+        let mut first = 0;
+        for t in age..warn + 40 {
+            f.w.chars[f.id as usize].pos = d.pos;
+            f.w.step();
+            let c = &f.w.chars[f.id as usize];
+            if first == 0 && (c.hp < full || c.status != clean) {
+                first = t + 1;
+            }
+        }
+        // A pulse harms whoever stands in it; a trap's burst flies outward and may miss the
+        // one standing on it, so for a trap only "not early" is checked.
+        assert!(first > 0 || def.pulse.is_none(), "{}: never harmed whoever stood in it", def.id);
+        assert!(first == 0 || first > warn, "{}: harmed at its tick {first}, warning {warn}", def.id);
+        seen.push(format!("{} {warn}/{first}", def.id));
+    }
+    println!("targeted hazards (warning ticks / first harm): {}", seen.join(", "));
+}
+
+/// Audit GPL-04/GPL-12 (2026-12-19): no boss row, in a dungeon or out of one, gives hard crowd
+/// control (stun, paralysis, silence and the like: `report::HARD_CC`) without a mark first,
+/// as Malgrath's paralysing cleave always did, or lays a ground hazard that harms without a
+/// delay (GPL-03). Taking a mark or a delay off one is caught.
+#[test]
+fn every_boss_attack_with_hard_cc_is_telegraphed() {
+    use lw_kernel::report;
+    let content = Content::shipped();
+    let mut bad = Vec::new();
+    for (k, m) in content.monsters.iter().enumerate().filter(|(_, m)| m.boss) {
+        for what in report::unwarned(&content, k as u16) {
+            bad.push(format!("{}: {what}", m.id));
+        }
+    }
+    assert!(bad.is_empty(), "boss attacks with no warning: {bad:#?}");
+    let mut bare = content.clone();
+    let k = bare.monsters.iter().position(|m| m.id == "malgrath").unwrap();
+    bare.monsters[k].phases.iter_mut().flat_map(|p| p.attacks.iter_mut()).for_each(|a| a.warn = 0);
+    assert_eq!(report::unwarned(&bare, k as u16), vec!["phase 4 attack 2: Paralyzed without a mark".to_string()]);
+    // GPL-03: a boss hazard that harms the moment it lands (the players' own scorch) is caught too.
+    let k = bare.monsters.iter().position(|m| m.id == "golem-prime-forge").unwrap();
+    bare.monsters[k].phases[1].hazard.as_mut().unwrap().device = bare.device_id("scorch").unwrap();
+    assert_eq!(report::unwarned(&bare, k as u16), vec!["phase 2 hazard scorch: harms with no delay".to_string()]);
+}
+
+/// Audit GPL-02 (2026-12-19): a mark's shape fits the volley it announces. A line is one shot
+/// down the aim, never a fan whose shots part either side of it (the marked lane was the safe
+/// one); a fan marked with a cone covers the four split great orbs that had a line.
+#[test]
+fn a_line_mark_announces_one_shot_and_split_orbs_get_a_cone() {
+    use lw_kernel::device::{MARK_CONE, MARK_LINE};
+    let content = Content::shipped();
+    let mut bad = Vec::new();
+    let mut wide = 0;
+    for m in &content.monsters {
+        for (p, a) in m.phases.iter().enumerate().flat_map(|(p, ph)| ph.attacks.iter().map(move |a| (p, a))) {
+            let Some(mark) = (a.warn > 0).then(|| content.device(a.warn - 1).mark.unwrap()) else { continue };
+            if mark.shape == MARK_LINE && a.count != 1 {
+                bad.push(format!("{} phase {}: a line mark on {} shots", m.id, p + 1, a.count));
+            }
+            // A fan's whole spread (tenths of a degree) against the cone's arc (degrees).
+            if mark.shape == MARK_CONE && a.count > 1 && a.spread_x10 > 0 && a.spread_x10 * (a.count as i32 - 1) > mark.width as i32 * 10 {
+                wide += 1;
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+    for id in ["sir-mordrake", "drakhar", "tomb-king", "the-gatekeeper"] {
+        let m = &content.monsters[content.monsters.iter().position(|m| m.id == id).unwrap()];
+        let split: Vec<_> = m.phases.iter().flat_map(|p| p.attacks.iter()).filter(|a| a.count == 2 && a.spread_x10 >= 300 && a.warn > 0).collect();
+        assert!(!split.is_empty() && split.iter().all(|a| {
+            let mark = content.device(a.warn - 1).mark.unwrap();
+            mark.shape == MARK_CONE && a.spread_x10 <= mark.width as i32 * 10
+        }), "{id}: its two parting great orbs are marked with a cone that covers both");
+    }
+    println!("telegraph shapes: no line mark on a fan; {wide} cone marks narrower than their fan (outer shots outside the cone; follow-up)");
+}
+
+/// Audit GPL-08 (2026-12-19): the bosses no dungeon standard measured (dungeon elites, region
+/// and lair bosses, world event and season bosses) telegraph like the dungeon bosses they share
+/// attacks with: each shows at least one mark, and none fires a hard-hitting attack (150% of
+/// the tier's damage or more, at most once a second) without one. Fast streams stay unmarked:
+/// they are the bullet field. `docs/content-status.md` lists them ("Bosses outside dungeons").
+#[test]
+fn bosses_outside_dungeons_telegraph_their_heavy_attacks() {
+    use lw_kernel::world::journeys::{EVENT_BOSSES, SEASON_BOSSES};
+    let content = Content::shipped();
+    let kind = |id: &str| content.monsters.iter().position(|m| m.id == id).unwrap_or_else(|| panic!("{id}")) as u16;
+    let mut rows: Vec<u16> = content.dungeons.iter().flat_map(|d| d.elites.iter().copied()).collect();
+    rows.extend(content.regions.iter().filter_map(|r| r.boss));
+    rows.extend(content.lairs.iter().copied());
+    rows.extend(EVENT_BOSSES.iter().chain(SEASON_BOSSES.iter()).filter(|id| !id.is_empty()).map(|id| kind(id)));
+    rows.retain(|&k| content.monster(k).boss && !content.dungeons.iter().any(|d| d.boss == k));
+    rows.sort_unstable();
+    rows.dedup();
+    for id in ["rift-titan", "dread-sovereign", "golem-prime", "frost-tyrant", "heartrender", "bloom-warden", "sun-wyrm", "hollow-harvester", "zombie-general", "iron-warden", "king-grubnak", "old-tuskfrost", "pit-fiend", "brimstone-colossus", "void-herald", "cinder-matriarch"] {
+        assert!(rows.contains(&kind(id)), "{id} is one of them");
+    }
+    let mut bad = Vec::new();
+    for &k in &rows {
+        let m = content.monster(k);
+        let attacks: Vec<&Attack> = m.phases.iter().flat_map(|p| p.attacks.iter()).collect();
+        if attacks.iter().all(|a| a.warn == 0) {
+            bad.push(format!("{}: no telegraph at all", m.id));
+        }
+        for a in attacks.iter().filter(|a| a.warn == 0 && a.dmg_pct >= 150 && a.period >= 30) {
+            bad.push(format!("{}: {} x{} at {}% every {} ticks without a mark", m.id, content.shot(a.shot).id, a.count, a.dmg_pct, a.period));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+    println!("bosses outside dungeons: {} rows, all telegraphed", rows.len());
+}
+
 /// DUNG-007's minibosses (parts 1 and 2) are loot-neutral (reviewer, economy observation 2026-12-17): they
 /// fight as bosses but their death rolls an ordinary kill's rewards, so a clear of an older
 /// dungeon still makes exactly one boss roll, as it did on 64c3e4a. Only those seven rows opt
@@ -1082,6 +1226,9 @@ fn the_content_report_is_current_and_the_slice_meets_the_standard() {
     let elite = bare.dungeons.iter().find(|d| d.id == "wolf-den").unwrap().elites[0] as usize;
     bare.monsters[elite].phases.iter_mut().flat_map(|p| p.attacks.iter_mut()).for_each(|a| a.warn = 0);
     assert!(report::check(&bare, bare.dungeons.iter().position(|d| d.id == "wolf-den").unwrap()).missing().contains(&"a telegraphed attack"));
+    // GPL-12 (2026-12-19): the bosses outside dungeons are listed too, and no boss is unwarned.
+    assert!(written.contains("## Bosses outside dungeons") && written.contains("| The Rift Titan | event, season or unspawned |"));
+    assert!(written.contains("Dungeon bosses with an unwarned attack or hazard: none."));
     // A status is only what a person wrote: the ladder's ids, and the default.
     assert_eq!(report::STATUS.len(), report::STATUS_IDS.len());
     assert!(content.dungeons.iter().all(|d| (d.status as usize) < report::STATUS.len()));

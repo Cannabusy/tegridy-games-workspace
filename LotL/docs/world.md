@@ -71,6 +71,10 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | dune-sea | Sunscorch Dunes | Tomb King |
 | frostlands | Frostfang Reach | Old Tuskfrost |
 
+Lair, region, world event and season bosses and the Abyss elites telegraph their heavy
+attacks and opening rings like their dungeon twins (readiness audit GPL-08, 2026-12-19;
+`docs/gameplay.md` "Telegraph consistency"; listed in `docs/content-status.md`).
+
 - **Monsters** (89 kinds in `content/enemies.json` incl. 8 world-event bosses, max 250): mostly **roamers** spread over
   their ring, respawning at a random open spot never within 18 tiles of a real player; kind
   picked from the region's list at the ring's tier. ~4,100 monsters at 150 seats

@@ -71,6 +71,55 @@ pub fn check(content: &Content, k: usize) -> Check {
     }
 }
 
+/// Hard crowd control: a hit that takes away moving, shooting, casting or the player's own
+/// controls. A boss attack that gives one shows a mark first (audit GPL-04, 2026-12-19).
+pub const HARD_CC: [u8; 10] = [
+    crate::status::DAZED,
+    crate::status::SILENCED,
+    crate::status::STUNNED,
+    crate::status::PARALYZED,
+    crate::status::PETRIFIED,
+    crate::status::STASIS,
+    crate::status::CONFUSED,
+    crate::status::TIME_LOCKED,
+    crate::status::BANISHED,
+    crate::status::HEXED,
+];
+
+/// A ground hazard: a device that hurts or hinders whoever stands in it (a pulse with damage
+/// or a status for its enemies, or a trap that goes off).
+pub fn is_ground_hazard(d: &crate::device::DeviceDef) -> bool {
+    d.pulse.is_some_and(|p| p.dmg_pct > 0 || p.enemy.0 != u8::MAX || p.enemy2.0 != u8::MAX) || d.trigger.is_some() || d.burst.is_some()
+}
+
+/// Ticks between a device being laid and its first harm: its `delay_ticks`, or a trap's arming.
+pub fn warning_ticks(d: &crate::device::DeviceDef) -> u16 {
+    d.delay.max(d.trigger.map_or(0, |t| t.0))
+}
+
+/// What a boss row does that a player is given no warning of (audit GPL-12, 2026-12-19):
+/// an attack giving hard crowd control (`HARD_CC`) without a mark, or a phase's ground hazard
+/// that hurts from the moment it is laid (`warning_ticks` 0). In words, one a line; empty:
+/// everything it does is telegraphed.
+pub fn unwarned(content: &Content, kind: u16) -> Vec<String> {
+    let def = content.monster(kind);
+    let mut out = Vec::new();
+    for (p, ph) in def.phases.iter().enumerate() {
+        for (k, a) in ph.attacks.iter().enumerate() {
+            if a.warn == 0 && HARD_CC.contains(&a.inflict) {
+                out.push(format!("phase {} attack {}: {} without a mark", p + 1, k + 1, crate::status::NAMES[a.inflict as usize]));
+            }
+        }
+        if let Some(h) = ph.hazard {
+            let d = content.device(h.device);
+            if is_ground_hazard(d) && warning_ticks(d) == 0 {
+                out.push(format!("phase {} hazard {}: harms with no delay", p + 1, d.id));
+            }
+        }
+    }
+    out
+}
+
 impl Check {
     /// What the phase 8 standard asks for that this dungeon lacks, in words. Empty: it meets it.
     pub fn missing(&self) -> Vec<&'static str> {
@@ -148,6 +197,30 @@ pub fn markdown(content: &Content) -> String {
         let names: Vec<&str> = content.dungeons.iter().filter(|d| d.danger == danger).map(|d| d.name.as_str()).collect();
         out.push_str(&format!("| {danger} | {} |\n", if names.is_empty() { "none".to_string() } else { names.join(", ") }));
     }
+    // Audit GPL-08/GPL-12 (2026-12-19): the bosses no dungeon's standard measures.
+    out.push_str("\n## Bosses outside dungeons\n\nEvery boss row that is not a dungeon's own boss: dungeon elites, region and lair bosses, and the rest (world event and season bosses, which the kernel names in `journeys.rs`, and rows nothing spawns). \"Unwarned\" lists hard crowd control without a mark and ground hazards with no delay (`report::unwarned`, for dungeon bosses too).\n\n| Boss | Where | Phases | Telegraphed | Unwarned |\n|---|---|---|---|---|\n");
+    for (k, m) in content.monsters.iter().enumerate().filter(|(k, m)| m.boss && !content.dungeons.iter().any(|d| d.boss as usize == *k)) {
+        let k16 = k as u16;
+        let mut at: Vec<String> = content.dungeons.iter().filter(|d| d.elites.contains(&k16)).map(|d| format!("{} elite", d.name)).collect();
+        at.extend(content.regions.iter().enumerate().filter(|(_, r)| r.boss == Some(k16)).map(|(t, _)| format!("{} region", crate::zones::THEME_NAMES.get(t).copied().unwrap_or("?"))));
+        if content.lairs.contains(&k16) {
+            at.push("realm lair".to_string());
+        }
+        at.extend(content.monsters.iter().filter(|o| o.phases.iter().any(|p| p.becomes == Some(k16))).map(|o| format!("a form of {}", o.name)));
+        let attacks: Vec<&crate::monster::Attack> = m.phases.iter().flat_map(|p| p.attacks.iter()).collect();
+        let bad = unwarned(content, k16);
+        out.push_str(&format!(
+            "| {} | {} | {} | {} of {} | {} |\n",
+            m.name,
+            if at.is_empty() { "event, season or unspawned".to_string() } else { at.join(", ") },
+            m.phases.len(),
+            attacks.iter().filter(|a| a.warn != 0).count(),
+            attacks.len(),
+            if bad.is_empty() { "nothing".to_string() } else { bad.join("; ") }
+        ));
+    }
+    let dungeon_bad: Vec<String> = content.dungeons.iter().flat_map(|d| unwarned(content, d.boss).into_iter().map(move |w| format!("{}: {w}", d.name))).collect();
+    out.push_str(&format!("\nDungeon bosses with an unwarned attack or hazard: {}.\n", if dungeon_bad.is_empty() { "none".to_string() } else { dungeon_bad.join("; ") }));
     let meets = order.iter().filter(|&&k| check(content, k).missing().is_empty()).count();
     let empty = (1..=crate::dungeon::MAX_DANGER).filter(|&x| content.dungeons.iter().all(|d| d.danger != x)).count();
     out.push_str(&format!("\n{} dungeons; {meets} meet the phase 8 standard; {empty} of {} danger levels have no dungeon.\n", content.dungeons.len(), crate::dungeon::MAX_DANGER));

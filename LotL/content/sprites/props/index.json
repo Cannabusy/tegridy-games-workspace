@@ -1185,6 +1185,19 @@
   "tiles": 1.0,
   "fit": true
  },
+ "dv-scorch-mark": {
+  "file": "props/dv-scorch.png",
+  "frames": 16,
+  "w": 59,
+  "h": 39,
+  "anchor": [
+   29,
+   19
+  ],
+  "fps": 13,
+  "tiles": 1.0,
+  "fit": true
+ },
  "dv-fire-pool": {
   "file": "props/dv-fire-pool.png",
   "frames": 16,

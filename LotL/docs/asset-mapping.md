@@ -306,7 +306,7 @@ device's reach. Claude's picks, Austin swaps any he dislikes.
 | mending-totem, mending-shrine | holy/regen-aura |
 | war-banner | status/power-up-aura |
 | cleansing-beacon | ui/waypoint-beacon |
-| scorch, fire-pool | fire/ground-flames (fit) |
+| scorch, scorch-mark, fire-pool | fire/ground-flames (fit; `scorch-mark` reuses `dv-scorch.png`) |
 | wisp-minion | shadow/ghost-wisp |
 | valor-aura, set-sanctuary | holy/sanctuary (fit) |
 | warding-aura | arcane/mana-shield (fit) |

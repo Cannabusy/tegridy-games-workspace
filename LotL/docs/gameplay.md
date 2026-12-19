@@ -1221,6 +1221,16 @@ telegraphed attack, a boss mechanic, an objective, its own loot table, a forge p
 a portal source), then the dungeons at each danger level 1 to 20. A test fails when the file
 and the pack disagree, so it is rewritten with every content change.
 
+Since 2026-12-19 (readiness audit GPL-12) it also has **Bosses outside dungeons**: every boss
+row that is not a dungeon's own boss (dungeon elites, region and lair bosses, forms, world
+event and season bosses, unspawned rows), with its phases, telegraphed attacks and
+`report::unwarned` (hard crowd control without a mark, a ground hazard with no delay), and one
+line saying which dungeon bosses have an unwarned attack or hazard (none). Tests that keep it
+so: `encounters.rs` `every_boss_attack_with_hard_cc_is_telegraphed`,
+`every_hazard_dropped_on_a_target_warns_before_it_hurts`,
+`bosses_outside_dungeons_telegraph_their_heavy_attacks`,
+`a_line_mark_announces_one_shot_and_split_orbs_get_a_cone`.
+
 A dungeon row's `status` is the one thing a person sets: an id from Austin's ladder
 (`not-implemented` ... `production-ready`; absent = `content-configured`). It is raised only
 with evidence: the five dungeons with real-damage bot runs say `automated-tests-passed`; the
@@ -1576,6 +1586,51 @@ Two kinds of warning, both data. Tests: `encounters.rs`
   tiles; an infection pool first hurt at its tick 33 with a 30-tick warning.
 - Seen on screen: the cone (one headless screenshot on a test pack). Not seen: ring, line, the
   hazard outline; nothing played by a person. No sound cue yet. No other boss has marks.
+
+#### Telegraph consistency (readiness audit, 2026-12-19)
+
+Fixes from `docs/readiness/audit-gameplay-consistency-2026-12-19.md`. Marks and hazard
+delays only: no damage, health, cooldown, drop or reward number changed. Content only, no
+`PROTOCOL` bump (the content hash refuses a client with another pack).
+
+- **GPL-04, hard crowd control.** Every boss attack that stuns, paralyses, silences, dazes,
+  confuses, hexes, petrifies, holds in stasis, time-locks or banishes (`report::HARD_CC`) now
+  shows a mark first, as Malgrath's paralysing cleave always did: `warn-cone` on the stunning
+  heavy arrows of the Iron Warden, Golem Prime and Vorthak and on the Hollow Harvester's
+  paralysing cleave, `warn-burst` on Drakhar's paralysing great-orb ring, `warn-cone-wide` on
+  the Herald of the Void's silencing wisps (72 degrees; the audit missed this one). Test:
+  `encounters.rs` `every_boss_attack_with_hard_cc_is_telegraphed` (`report::unwarned`).
+  What a mark changes besides the picture (the protocol 73 rule): the aim is fixed when the
+  mark appears, the boss stands still while winding up, and the first beat of a phase entered
+  mid-beat does not fire.
+- **GPL-02, split orbs.** Sir Mordrake, Drakhar, the Tomb King and the Gatekeeper fire two
+  great orbs that part about 16 degrees either side of the aim; their `warn-line` marked the
+  safe lane between them. They now show `warn-cone` (70 degrees covers both lanes). The cone
+  is 20 ticks (0.67 s) where the line was 24, so the aim is fixed 4 ticks later; the period is
+  the same. Test: `a_line_mark_announces_one_shot_and_split_orbs_get_a_cone` (no line mark on
+  a volley of more than one shot). Follow-up, not changed: 26 older cone marks are narrower
+  than the fan they announce (the test prints the count).
+- **GPL-03, scorch on the target.** Golem Prime (Heart of the Forge) and Solgarath (Last Noon)
+  dropped the Incendiary's `scorch` on their target, which burns the tick it lands. New device
+  row `scorch-mark` (appended, row 108; ids never renumbered): `scorch` with `delay_ticks` 30
+  like the other boss hazards, `life_ticks` 150 so it still burns 120 ticks (8 pulses, as
+  before), `limit` 6 so three old ones are not culled while three new ones arm. Same name,
+  colour and art (`dv-scorch-mark` in `sprites/props/index.json` points at `dv-scorch.png`).
+  The players' `scorch` is unchanged. Tests: `every_hazard_dropped_on_a_target_warns_before_it_hurts`
+  (all 19 targeted hazard rows laid on a player: nothing harms before its 30-45 tick warning),
+  and `report::unwarned` flags a boss hazard with no delay.
+- **GPL-08, bosses outside dungeons.** The world event bosses (Rift Titan, Dread Sovereign,
+  Golem Prime), season bosses (Frost Tyrant, Heartrender, Thornmother, Sun Wyrm, Hollow
+  Harvester), region and lair bosses (General Rotgut, Iron Warden, King Grubnak, Old
+  Tuskfrost) and the Abyss elites (Pit Fiend, Brimstone Colossus, Herald of the Void, Cinder
+  Matriarch) had no mark at all. 38 attacks gained one, by the rule their dungeon twins follow
+  (Rimefather, Vaela, Thornmother, Solgarath, Malgrath): every attack of 150% damage or more
+  that fires at most once a second, and the phase-1 opening ring; shape by the volley (one
+  shot `warn-line`, a ring `warn-burst`, a fan up to 70 degrees `warn-cone`, wider
+  `warn-cone-wide`; the Hollow Harvester's three great orbs `warn-cone-wide` as Malgrath's).
+  Fast streams stay unmarked. Heartrender and the Cinder Matriarch hit for at most 100%, so
+  only their opening ring is marked. Test: `bosses_outside_dungeons_telegraph_their_heavy_attacks`
+  (every elite, region, lair, event and season boss row).
 
 ### Dungeon loot tables (protocol 74)
 
