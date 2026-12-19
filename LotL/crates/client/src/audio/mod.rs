@@ -104,6 +104,8 @@ pub(crate) enum Cmd {
 pub struct Track {
     pub path: PathBuf,
     pub gain: f32,
+    /// The playlist behind this track: each starts when the one before ends. None: it loops.
+    pub then: Vec<Track>,
 }
 
 static OUT: OnceLock<Sender<Cmd>> = OnceLock::new();
@@ -278,7 +280,7 @@ impl MusicMap {
     }
 
     fn track(&self, file: &str) -> Track {
-        Track { path: self.dir.join(file), gain: self.gains.get(file).copied().unwrap_or(1.0) }
+        Track { path: self.dir.join(file), gain: self.gains.get(file).copied().unwrap_or(1.0), then: Vec::new() }
     }
 }
 
@@ -290,29 +292,43 @@ pub enum Scene {
     Hideout,
     /// A region of a realm, by its id.
     Realm(String),
-    /// Inside a dungeon, by its id: its boss music plays the whole way through.
+    /// Inside a dungeon, by its id: a playlist of dungeon tracks for the whole visit.
     Dungeon(String),
-    /// A realm elite (a lair's boss or a region boss), by its monster id.
-    Elite(String),
-    /// The world event's boss, by its monster id.
+    /// Near the world event's boss, by its monster id: event boss music, nothing else uses it.
     Event(String),
 }
 
 impl Scene {
     pub fn places(&self) -> Vec<String> {
         match self {
-            Scene::Menu => vec!["menu".into(), "lobby".into()],
-            Scene::Lobby => vec!["lobby".into()],
-            Scene::Hideout => vec!["hideout".into(), "lobby".into()],
-            Scene::Realm(r) => vec![format!("realm.{r}"), "realm".into()],
-            Scene::Dungeon(d) => vec![format!("dungeon.{d}"), "dungeon".into(), "boss".into(), "realm".into()],
-            Scene::Elite(m) => vec![format!("elite.{m}"), "elite".into(), "realm".into()],
-            Scene::Event(m) => vec![format!("event.{m}"), "event".into(), "elite".into(), "realm".into()],
+            Scene::Menu => vec!["menu".into(), "loop".into()],
+            Scene::Lobby => vec!["lobby".into(), "loop".into()],
+            Scene::Hideout => vec!["hideout".into(), "loop".into()],
+            Scene::Realm(r) => vec![format!("realm.{r}"), "realm".into(), "loop".into()],
+            Scene::Dungeon(d) => vec![format!("dungeon.{d}"), "dungeon".into()],
+            Scene::Event(m) => vec![format!("event.{m}"), "event".into()],
         }
     }
 
+    /// A new category picks a new track; moving between regions of a realm does not.
+    fn category(&self) -> String {
+        match self {
+            Scene::Menu => "menu".into(),
+            Scene::Lobby => "lobby".into(),
+            Scene::Hideout => "hideout".into(),
+            Scene::Realm(_) => "realm".into(),
+            Scene::Dungeon(d) => format!("dungeon.{d}"),
+            Scene::Event(_) => "event".into(),
+        }
+    }
+
+    /// Dungeon and event music play through a playlist; everything else loops one track.
+    fn playlist(&self) -> bool {
+        matches!(self, Scene::Dungeon(..) | Scene::Event(..))
+    }
+
     fn is_boss(&self) -> bool {
-        matches!(self, Scene::Elite(..) | Scene::Event(..))
+        matches!(self, Scene::Event(..))
     }
 }
 
@@ -320,11 +336,10 @@ impl Scene {
 #[derive(Default)]
 pub struct Director {
     map: MusicMap,
-    /// The place whose tracks are playing, and the track.
-    place: Option<String>,
-    playing: Option<String>,
+    /// The category (menu, lobby, realm, dungeon.x, event) now playing.
+    cat: Option<String>,
     boss: bool,
-    /// The track each place played last, so a place with several does not repeat one.
+    /// The track each category played last, so it does not repeat one.
     last: HashMap<String, String>,
     seed: u64,
 }
@@ -335,39 +350,54 @@ impl Director {
         Director { map, seed, ..Director::default() }
     }
 
+    fn rand(&mut self) -> u64 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        self.seed
+    }
+
     /// Tell the music where you are. Returns the change, if the track changes: the new track
-    /// (none: silence) and the seconds to crossfade over.
+    /// (with its playlist behind it for dungeons and events; none: silence) and the seconds
+    /// to crossfade over.
     pub fn update(&mut self, scene: &Scene) -> Option<(Option<Track>, f32)> {
-        let place = scene.places().into_iter().find(|p| self.map.places.get(p).is_some_and(|t| !t.is_empty()));
-        if place == self.place {
+        let cat = scene.category();
+        if self.cat.as_ref() == Some(&cat) {
             return None;
         }
+        let tracks: Vec<String> = scene.places().into_iter().find_map(|p| self.map.places.get(&p).filter(|t| !t.is_empty()).cloned()).unwrap_or_default();
         let boss_before = std::mem::replace(&mut self.boss, scene.is_boss());
-        let file = place.as_ref().map(|p| {
-            let tracks = &self.map.places[p];
-            // Still among this place's tracks (realm to dungeon, say): keep it going.
-            if let Some(now) = self.playing.as_ref().filter(|now| tracks.contains(now)) {
-                // Counts as this place's last track too, so coming back picks the other one.
-                self.last.insert(p.clone(), now.clone());
-                return now.clone();
-            }
-            // A random one of them, never the one this place played last time.
-            let fresh: Vec<&String> = tracks.iter().filter(|t| tracks.len() == 1 || self.last.get(p) != Some(*t)).collect();
-            self.seed ^= self.seed << 13;
-            self.seed ^= self.seed >> 7;
-            self.seed ^= self.seed << 17;
-            let pick = fresh[(self.seed % fresh.len() as u64) as usize].clone();
-            self.last.insert(p.clone(), pick.clone());
-            pick
-        });
-        self.place = place;
-        if file == self.playing {
-            return None;
-        }
-        self.playing = file.clone();
-        // Into a fight quickly; out of one, and everywhere else, slowly.
+        self.cat = Some(cat.clone());
         let fade = if self.boss { 1.2 } else if boss_before { 3.5 } else { 2.5 };
-        Some((file.map(|f| self.map.track(&f)), fade))
+        if tracks.is_empty() {
+            return Some((None, fade));
+        }
+        // A random order (Fisher-Yates); the first is never the one this category played last.
+        let mut order = tracks;
+        for i in (1..order.len()).rev() {
+            let j = (self.rand() % (i as u64 + 1)) as usize;
+            order.swap(i, j);
+        }
+        if order.len() > 1 && self.last.get(&cat) == Some(&order[0]) {
+            let n = order.len();
+            order.swap(0, n - 1);
+        }
+        self.last.insert(cat, order[0].clone());
+        let mut first = self.map.track(&order[0]);
+        if scene.playlist() {
+            // The whole playlist through, then round again, in a fresh random order each time.
+            let mut queue: Vec<Track> = order[1..].iter().map(|f| self.map.track(f)).collect();
+            for _ in 0..4 {
+                let mut again = order.clone();
+                for i in (1..again.len()).rev() {
+                    let j = (self.rand() % (i as u64 + 1)) as usize;
+                    again.swap(i, j);
+                }
+                queue.extend(again.iter().map(|f| self.map.track(f)));
+            }
+            first.then = queue;
+        }
+        Some((Some(first), fade))
     }
 
     /// Update and send any change to the player.
@@ -382,83 +412,71 @@ impl Director {
     }
 }
 
-/// How long boss music outlasts the boss being in sight, in seconds.
+/// How long event boss music outlasts the boss being in range, in seconds.
 pub const BOSS_LINGER: f64 = 6.0;
-/// How near a boss must be for its music, in tiles.
-pub const BOSS_NEAR: f32 = 16.0;
-/// How far outside an elite lair's walls its music starts, in tiles (Austin, 2026-12-13: 6).
-pub const ELITE_MARGIN: f32 = 6.0;
+/// How near the world event's boss must be for its music, in tiles (Austin, 2026-12-18: ~25).
+pub const BOSS_NEAR: f32 = 25.0;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const CFG: &str = "menu = Lobby1.mp3, Lobby2.mp3\nlobby = Lobby1.mp3, Lobby2.mp3\nrealm = Loop1.mp3\nrealm.frostlands = Frost.mp3 # cold\nelite = E1.mp3, E2.mp3\nboss = B1.mp3, B2.mp3, B3.mp3\ngain.Loop1.mp3 = 80\n";
+    const CFG: &str = "loop = L1.mp3, L2.mp3, L3.mp3\nrealm.frostlands = Frost.mp3 # cold\ndungeon = D1.mp3, D2.mp3, D3.mp3\nevent = E1.mp3, E2.mp3\ngain.L1.mp3 = 80\n";
 
     fn name(t: &Option<(Option<Track>, f32)>) -> Option<String> {
         t.as_ref().and_then(|(t, _)| t.as_ref()).map(|t| t.path.file_name().unwrap().to_string_lossy().into_owned())
     }
 
     #[test]
-    fn places_fall_back_and_tracks_carry_on() {
+    fn loop_tracks_serve_every_non_dungeon_place_and_loop_alone() {
         let mut d = Director::new(MusicMap::parse(Path::new("m"), CFG));
-        let first = name(&d.update(&Scene::Menu)).unwrap();
-        assert!(first.starts_with("Lobby"));
-        // Pocket Dim plays the same tracks as the menu: no restart.
-        assert!(d.update(&Scene::Lobby).is_none());
-        // The hideout has no place of its own: the lobby's.
-        assert!(d.update(&Scene::Hideout).is_none());
-        let r = d.update(&Scene::Realm("wilds".into()));
-        assert_eq!(name(&r).as_deref(), Some("Loop1.mp3"));
-        assert!((r.unwrap().0.unwrap().gain - 0.8).abs() < 1e-6);
-        assert!(d.update(&Scene::Realm("hellscape".into())).is_none());
-        assert_eq!(name(&d.update(&Scene::Realm("frostlands".into()))).as_deref(), Some("Frost.mp3"));
-        assert_eq!(name(&d.update(&Scene::Realm("wilds".into()))).as_deref(), Some("Loop1.mp3"));
-        // Into a dungeon: boss music, kept the whole way through.
-        assert!(name(&d.update(&Scene::Dungeon("wolf-den".into()))).unwrap().starts_with('B'));
-        assert!(d.update(&Scene::Dungeon("wolf-den".into())).is_none());
-        // Back to Pocket Dim: the other lobby track this time.
-        let again = name(&d.update(&Scene::Lobby)).unwrap();
-        assert!(again.starts_with("Lobby") && again != first);
+        let first = d.update(&Scene::Menu).unwrap().0.unwrap();
+        assert!(first.path.to_string_lossy().contains('L') && first.then.is_empty(), "a loop track has no playlist: it repeats");
+        // Same category: no restart. A new one (Pocket Dim, hideout, realm): a fresh pick.
+        assert!(d.update(&Scene::Menu).is_none());
+        for s in [Scene::Lobby, Scene::Hideout, Scene::Realm("wilds".into())] {
+            let t = d.update(&s).unwrap().0.unwrap();
+            assert!(t.then.is_empty() && t.path.to_string_lossy().contains('L'));
+        }
+        assert!(d.update(&Scene::Realm("hellscape".into())).is_none(), "regions of a realm keep the track");
+        assert_eq!(name(&d.update(&Scene::Realm("frostlands".into()))), None, "same category");
     }
 
     #[test]
-    fn elites_and_bosses_pick_at_random_without_repeats_and_fade_fast() {
+    fn dungeons_play_a_random_playlist_and_events_are_their_own() {
         let mut d = Director::new(MusicMap::parse(Path::new("m"), CFG));
-        let mut last_boss = String::new();
-        let mut seen = std::collections::HashSet::new();
+        let mut firsts = std::collections::HashSet::new();
+        let mut last = String::new();
         for _ in 0..30 {
-            d.update(&Scene::Realm("wilds".into()));
-            let b = d.update(&Scene::Dungeon("demon-pit".into()));
-            let n = name(&b).unwrap();
-            assert!(n.starts_with('B') && n != last_boss, "{n} after {last_boss}");
-            seen.insert(n.clone());
-            last_boss = n;
+            d.update(&Scene::Lobby);
+            let t = d.update(&Scene::Dungeon("demon-pit".into())).unwrap().0.unwrap();
+            let n = t.path.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(n.starts_with('D') && n != last, "{n} after {last}");
+            assert!(t.then.len() >= 2 && t.then.iter().all(|x| x.path.to_string_lossy().contains('D')), "the rest of the playlist follows");
+            firsts.insert(n.clone());
+            last = n;
         }
-        assert_eq!(seen.len(), 3, "all boss tracks come up");
+        assert_eq!(firsts.len(), 3, "every dungeon track comes up first sometimes");
         d.update(&Scene::Realm("wilds".into()));
-        let e = d.update(&Scene::Elite("old-grizzly".into()));
+        let e = d.update(&Scene::Event("boss".into()));
         assert!(name(&e).unwrap().starts_with('E'));
         assert!(e.unwrap().1 < 2.0);
-        let back = d.update(&Scene::Realm("wilds".into()));
-        assert_eq!(name(&back).as_deref(), Some("Loop1.mp3"));
-        assert!(back.unwrap().1 > 3.0);
+        let back = d.update(&Scene::Realm("wilds".into())).unwrap();
+        assert!(back.1 > 3.0);
     }
 
     #[test]
     fn nothing_mapped_is_silence() {
-        let mut d = Director::new(MusicMap::parse(Path::new("m"), "realm = Loop1.mp3"));
-        assert!(d.update(&Scene::Menu).is_none());
-        assert!(d.update(&Scene::Realm("x".into())).is_some());
-        let off = d.update(&Scene::Lobby).unwrap();
-        assert!(off.0.is_none());
+        let mut d = Director::new(MusicMap::parse(Path::new("m"), "dungeon = D1.mp3"));
+        assert!(d.update(&Scene::Menu).unwrap().0.is_none());
+        assert!(d.update(&Scene::Dungeon("x".into())).unwrap().0.is_some());
     }
 
     #[test]
     fn the_shipped_music_cfg_names_files_that_exist() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
         let m = MusicMap::load(&dir);
-        for place in ["menu", "lobby", "realm", "elite", "event", "boss"] {
+        for place in ["loop", "dungeon", "event"] {
             assert!(m.places.contains_key(place), "music.cfg has no {place}");
         }
         for (place, tracks) in &m.places {
@@ -473,12 +491,11 @@ mod tests {
                 assert!(m.places.values().any(|t| t.contains(&f)), "{f} is in content/music but music.cfg never plays it");
             }
         }
-        // Dungeons play boss music the whole way through.
         let mut d = Director::new(m);
-        let first = name(&d.update(&Scene::Dungeon("wolf-den".into()))).unwrap();
-        assert!(first.starts_with("Boss"), "{first}");
+        let first = d.update(&Scene::Dungeon("wolf-den".into())).unwrap().0.unwrap();
+        assert!(first.path.file_name().unwrap().to_string_lossy().starts_with("Dungeon") && !first.then.is_empty());
         assert!(name(&d.update(&Scene::Event("x".into()))).unwrap().starts_with("EventBoss"));
-        assert_eq!(name(&d.update(&Scene::Menu)).as_deref(), Some("MainMenuLoop.mp3"));
+        assert!(name(&d.update(&Scene::Menu)).unwrap().starts_with("Loop"));
     }
 
     #[test]

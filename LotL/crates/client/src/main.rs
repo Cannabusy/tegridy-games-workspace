@@ -340,11 +340,10 @@ impl Announcer {
     }
 }
 
-/// Where you are, for the music. Inside a dungeon its boss music plays the whole way through
-/// (Austin, 2026-12-13: no switching at every small boss area). Out in a realm, elite music
-/// starts within `audio::ELITE_MARGIN` tiles of a live elite lair's walls, or with a boss (or
-/// the world event's boss) within `audio::BOSS_NEAR` tiles, and lasts until that has been gone
-/// `audio::BOSS_LINGER` seconds (`heard` keeps it: the monster id, and whether it is the event's).
+/// Where you are, for the music. Menus, Pocket Dim, the hideout and realms loop a track; a
+/// dungeon plays a random playlist for the whole visit; event boss music starts with the world
+/// event's boss within `audio::BOSS_NEAR` tiles and lasts until it has been out of range
+/// `audio::BOSS_LINGER` seconds (`heard` keeps it: the monster id, whether event, and when).
 fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, bool, f64)>) -> audio::Scene {
     if g.map.in_hideout(g.pos) {
         *heard = None;
@@ -359,24 +358,18 @@ fn music_scene(g: &Game, now: f64, heard: &mut Option<(String, bool, f64)>) -> a
         return audio::Scene::Dungeon(d);
     }
     let (past, me) = (g.past_tick(now), g.me_at(1.0));
-    let event = g.journal.event.active.then_some(g.journal.event.boss);
-    let bosses = || {
-        g.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).filter_map(|(_, e)| {
-            let def = g.content.monster(e.kind());
+    if g.journal.event.active {
+        let boss = g.journal.event.boss;
+        let near = g.ents.iter().filter(|(id, _)| **id & MONSTER_BIT != 0).filter(|(_, e)| e.kind() == boss).any(|(_, e)| {
             let p = e.at(past);
-            def.boss.then(|| (def.id.clone(), event == Some(e.kind()), (p.0 - me.0).hypot(p.1 - me.1)))
-        })
-    };
-    let near = bosses().filter(|b| b.2 < audio::BOSS_NEAR).min_by(|a, b| a.2.total_cmp(&b.2));
-    // Near a lair whose elite is alive: its walls plus a margin, so the change is not abrupt.
-    let reach = (lw_shared::terrain::LAIR_SIDE as f32) / 2.0 + audio::ELITE_MARGIN;
-    let lair = g.camps.iter().enumerate().any(|(k, c)| c.2 == LAIR_MARK && g.lair_alive(k) && (c.0 + 0.5 - me.0).abs() <= reach && (c.1 + 0.5 - me.1).abs() <= reach);
-    let found = near.or_else(|| lair.then(|| bosses().filter(|b| !b.1).min_by(|a, b| a.2.total_cmp(&b.2)).unwrap_or(("lair".into(), false, 0.0))));
-    if let Some((id, ev, _)) = found {
-        *heard = Some((id, ev, now));
+            (p.0 - me.0).hypot(p.1 - me.1) < audio::BOSS_NEAR
+        });
+        if near {
+            *heard = Some((g.content.monster(boss).id.clone(), true, now));
+        }
     }
     match heard.clone() {
-        Some((id, ev, seen)) if now - seen < audio::BOSS_LINGER => return if ev { audio::Scene::Event(id) } else { audio::Scene::Elite(id) },
+        Some((id, _, seen)) if now - seen < audio::BOSS_LINGER => return audio::Scene::Event(id),
         _ => *heard = None,
     }
     audio::Scene::Realm(lw_shared::zones::THEME_IDS[g.map.zone(g.pos) as usize % lw_shared::zones::THEMES].to_string())
