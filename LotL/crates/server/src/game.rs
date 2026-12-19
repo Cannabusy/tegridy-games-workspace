@@ -718,9 +718,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     // A trade ask: the other player hears of it (a line they can click, and a
                     // card), unless they ignore the asker; the asker hears why not, if not.
                     use lw_protocol::chat::{encode_line, KIND_NOTICE, KIND_TRADE, NOBODY};
-                    let online = online_players(&h, &accounts, &owners);
                     let target = req.code as u32;
-                    let (Some(me), Some(them)) = (online.iter().find(|o| o.ch == ch), online.iter().find(|o| o.ch == target)) else {
+                    let Some((me, them)) = trade_pair(&h, &accounts, &owners, ch, target) else {
                         let note = encode_line(KIND_NOTICE, 0, NOBODY, "", "They are not taking trades.");
                         shared.chat.lock().unwrap().push_to(Some(ch), note);
                         continue;
@@ -815,11 +814,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 }
                 Cmd::Admin { ch, req } => {
                     use lw_protocol::admin::*;
-                    let online = online_players(&h, &accounts, &owners);
-                    let Some(me) = online.iter().find(|o| o.ch == ch) else { continue };
-                    if !admins.has(&me.account) {
+                    // Authorised first, from the character alone: a refused request builds
+                    // nothing (SEC-06: it listed every character held here first).
+                    if admin_of(&h, &owners, &mut admins, ch).is_none() {
                         continue;
                     }
+                    let online = online_players(&h, &accounts, &owners);
+                    let Some(me) = online.iter().find(|o| o.ch == ch) else { continue };
                     let note = match req.op {
                         AD_RENAME => match online.iter().find(|o| o.ch == req.target as u32) {
                             Some(t) => match rename_character(&mut accounts, &owners, t, req.text.trim()) {
@@ -2306,6 +2307,8 @@ fn mates_out(h: &Harness, online: &[crate::social::Online], social: &mut crate::
 }
 
 fn online_players(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners) -> Vec<crate::social::Online> {
+    #[cfg(test)]
+    SCANS.with(|n| n.set(n.get() + 1));
     accounts
         .iter()
         .filter(|(_, &ch)| h.world.chars[ch as usize].online)
@@ -2314,6 +2317,42 @@ fn online_players(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners)
             Some(crate::social::Online { name: crate::characters::name_of(key).to_string(), class: h.world.chars[ch as usize].class, ch, account })
         })
         .collect()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Lists of everyone built by `online_players` on this thread (SEC-06 tests).
+    static SCANS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// The account of `ch` if it is online here and an admin; `None` otherwise. Decided before any
+/// list of players is built (SEC-06).
+fn admin_of(h: &Harness, owners: &Owners, admins: &mut crate::admin::NameList, ch: u32) -> Option<String> {
+    let account = owners.of.get(&ch)?;
+    (h.world.chars.get(ch as usize)?.online && admins.has(account)).then(|| account.clone())
+}
+
+/// The asker and the target of a trade ask, if both are players online here. Cheap checks
+/// first; then one pass that copies only their two names, never a list of everyone (SEC-06).
+fn trade_pair(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners, ch: u32, target: u32) -> Option<(crate::social::Online, crate::social::Online)> {
+    let on = |c: u32| h.world.chars.get(c as usize).is_some_and(|c| c.online) && owners.of.contains_key(&c);
+    if !on(ch) || !on(target) {
+        return None;
+    }
+    let one = |c: u32, key: &str| crate::social::Online { name: crate::characters::name_of(key).to_string(), class: h.world.chars[c as usize].class, ch: c, account: owners.of[&c].clone() };
+    let (mut me, mut them) = (None, None);
+    for (key, &c) in accounts {
+        if c == ch {
+            me = Some(one(c, key));
+        }
+        if c == target {
+            them = Some(one(c, key));
+        }
+        if me.is_some() && them.is_some() {
+            break;
+        }
+    }
+    Some((me?, them?))
 }
 
 fn new_visitor(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, name: &str, class: u8) -> u32 {
@@ -2659,6 +2698,45 @@ mod handover_tests {
         assert!(h3.world.chars[d3 as usize].pack.contains(&rare), "a Rare sword back in the pack");
         h3.world.audit().unwrap();
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// SEC-06: a non-admin's admin request and a trade ask build no list of every character
+    /// held here (any signed-in player could send either 4 times a tick, each one listing
+    /// every character ever loaded). The admin check comes first, from the character alone;
+    /// a trade ask looks up its two players only.
+    #[test]
+    fn unauthorised_requests_build_no_list_of_everyone() {
+        let dir = std::env::temp_dir().join(format!("lotl-sec06-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("admins.txt"), "boss\n").unwrap();
+        let mut admins = crate::admin::NameList::open(dir.join("admins.txt"), "#");
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts, mut acks, mut owners) = (HashMap::new(), Vec::new(), Owners::default());
+        let mut held = Vec::new();
+        for i in 0..300u32 {
+            let ch = new_visitor(&mut h, &mut accounts, &mut acks, &format!("P{i}"), lw_kernel::class::KNIGHT);
+            owners.of.insert(ch, if i == 0 { "boss".into() } else { format!("p{i}") });
+            held.push(ch);
+        }
+        for &ch in &held[..3] {
+            h.world.set_online(ch, true);
+        }
+        let scans = || SCANS.with(|n| n.get());
+        let before = scans();
+        for _ in 0..120 {
+            assert!(admin_of(&h, &owners, &mut admins, held[1]).is_none(), "not an admin");
+            assert!(admin_of(&h, &owners, &mut admins, held[200]).is_none(), "offline");
+        }
+        assert_eq!(admin_of(&h, &owners, &mut admins, held[0]).as_deref(), Some("boss"));
+        let (me, them) = trade_pair(&h, &accounts, &owners, held[1], held[2]).expect("both online");
+        assert_eq!((me.name.as_str(), them.name.as_str(), them.account.as_str()), ("P1", "P2", "p2"));
+        for _ in 0..120 {
+            assert!(trade_pair(&h, &accounts, &owners, held[1], held[250]).is_none(), "an offline target");
+            assert!(trade_pair(&h, &accounts, &owners, held[1], 1_000_000).is_none(), "no such character");
+        }
+        assert_eq!(scans(), before, "no list of everyone was built");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// SEC-01 (P0, mint; D-PRR-08): the starting key and start gold are the account's, once.

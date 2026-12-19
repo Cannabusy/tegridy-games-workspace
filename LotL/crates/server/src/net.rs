@@ -34,6 +34,9 @@ const MAX_MESSAGE: usize = 256;
 const INPUTS_PER_TICK: u32 = 4;
 const FLOOD_PER_SECOND: u32 = 300;
 const MAX_LOGINS: u32 = 8;
+/// Trade asks (`TR_P_ASK`) one a second per connection at most (SEC-06); faster ones are
+/// dropped here. A player clicks them; nothing legitimate asks faster.
+const ASK_GAP: Duration = Duration::from_secs(1);
 /// A player whose client has sent nothing for this long is gone (its network dropped without
 /// the connection closing): the connection is closed and the character leaves the world.
 /// A playing client sends 30 inputs a second, so this is never a quiet player. Signing in
@@ -190,6 +193,8 @@ struct Conn {
     chat_at: Option<std::time::Instant>,
     /// When this connection last sent a bug report.
     report_at: Option<std::time::Instant>,
+    /// When this connection last asked someone to trade.
+    ask_at: Option<Instant>,
     /// When anything last arrived from this client.
     heard: Instant,
 }
@@ -317,6 +322,7 @@ pub fn worker(idx: usize, new_rx: Receiver<(TcpStream, Slot)>, reply_rx: Receive
                 chat_mine_after: 0,
                 chat_at: None,
                 report_at: None,
+                ask_at: None,
                 heard: now,
             });
         }
@@ -744,7 +750,12 @@ impl Conn {
                         (ws::OP_BINARY, Some(C_TRADE)) => {
                             if let (Some(ch), Some(req)) = (self.ch, TradeReq::decode(payload)) {
                                 self.inputs += 1;
-                                if self.inputs <= INPUTS_PER_TICK {
+                                let now = Instant::now();
+                                let ask_ok = req.op != TR_P_ASK || self.ask_at.is_none_or(|t| now.duration_since(t) >= ASK_GAP);
+                                if req.op == TR_P_ASK && ask_ok {
+                                    self.ask_at = Some(now);
+                                }
+                                if self.inputs <= INPUTS_PER_TICK && ask_ok {
                                     let _ = cmd.send(Cmd::Trade { ch, req });
                                 }
                             }

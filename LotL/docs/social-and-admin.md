@@ -84,7 +84,10 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
 
 - `/admin` in chat. Only accounts in `admins.txt` beside `users.tsv` (auto-written with
   the owner account) get `S_ADMIN`; every request is re-checked on the kernel
-  thread, non-admin requests are dropped silently.
+  thread, non-admin requests are dropped silently. The check comes first, from the requesting
+  character alone, before any player list is built (SEC-06, `game.rs` `admin_of`).
+- Trade asks (`TR_P_ASK`): one a second per connection (faster ones dropped in `net.rs`), and
+  the server looks up only the two players (`trade_pair`), never a list of everyone (SEC-06).
 - Actions: go to, bring, heal, kick, ban / unban (online player or any account name), gold to
   a player's bank (ledgered, max 1M at a time), give an item by base id, spawn an enemy beside
   you (not in safe places), announce to the world (shown across the top, not in chat).
