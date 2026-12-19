@@ -2,9 +2,10 @@
 //! fixed size.
 //!
 //! A report is one line in `reports.log` in the world's data folder; admin actions are lines
-//! in `admin.log`. When a log passes `LOG_MAX` bytes it becomes `<name>.old.log` (replacing the
-//! previous old one) and a new log starts, so each kind takes at most two files and
-//! `2 * LOG_MAX` bytes on disk. The writing happens on its own thread: the kernel thread only
+//! in `admin.log`. When `reports.log` passes `LOG_MAX` bytes it becomes `reports.old.log`
+//! (replacing the previous old one) and a new log starts: at most `2 * LOG_MAX` bytes. The
+//! audit trail lives longer (OPS-04): `admin.log` rotates at `ADMIN_MAX` into `admin.log.1` ..
+//! `admin.log.<ADMIN_KEEP>`. Every line starts with the time to the second. The writing happens on its own thread: the kernel thread only
 //! hands it a line.
 //!
 //! Limits, so reports cannot be used to flood the server or its disk: the network worker lets
@@ -19,6 +20,11 @@ use std::time::{Duration, Instant};
 
 /// A log this big is rotated.
 pub const LOG_MAX: u64 = 512 * 1024;
+/// `admin.log` is rotated at this size, `ADMIN_KEEP` old files kept: at most 16 MB (OPS-04).
+pub const ADMIN_MAX: u64 = 4 * 1024 * 1024;
+pub const ADMIN_KEEP: usize = 3;
+/// Accounts remembered for the refused-request rate limit at most (OPS-03).
+pub const DENIALS_CAP: usize = 1024;
 const ACCOUNT_GAP: Duration = Duration::from_secs(120);
 const ACCOUNT_DAY: usize = 10;
 const WORLD_HOUR: usize = 60;
@@ -44,11 +50,10 @@ impl Logs {
             .spawn(move || {
                 let _ = std::fs::create_dir_all(&dir);
                 while let Ok((which, line)) = rx.recv() {
-                    let name = match which {
-                        Log::Reports => "reports",
-                        Log::Admin => "admin",
-                    };
-                    append(&dir, name, &line);
+                    match which {
+                        Log::Reports => append(&dir, "reports", &line),
+                        Log::Admin => append_kept(&dir.join("admin.log"), &line, ADMIN_MAX, ADMIN_KEEP),
+                    }
                 }
             })
             .expect("spawn log writer");
@@ -68,6 +73,52 @@ pub fn append(dir: &Path, name: &str, line: &str) {
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
         let _ = writeln!(f, "{line}");
+    }
+}
+
+/// Append a line to `path`, first rotating it (`path.1` .. `path.<keep>`) if it would pass
+/// `max`.
+pub fn append_kept(path: &Path, line: &str, max: u64, keep: usize) {
+    if std::fs::metadata(path).is_ok_and(|m| m.len() + line.len() as u64 + 1 > max) {
+        crate::persist::rotate(path, keep);
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+/// One `admin.log` line (OPS-04): time to the second, world, the admin's account, what was
+/// done (`op <n> <name>`, `dev <n> <name>`, `DENIED ...`), the target (`name (account)` when
+/// known), the argument, the text and the result (`-` when there was none). Tabs and line
+/// breaks in client text are made spaces, so a line always has the same columns.
+pub fn admin_line(world: &str, account: &str, what: &str, target: &str, arg: &str, text: &str, result: &str) -> String {
+    let flat = |s: &str| s.replace(['\t', '\n', '\r'], " ");
+    let result = if result.is_empty() { "-".to_string() } else { flat(result) };
+    format!("{}\t{}\t{}\t{}\ttarget {}\targ {}\t{}\t{}", stamp(), flat(world), flat(account), flat(what), flat(target), flat(arg), flat(text), result)
+}
+
+/// Refused privileged requests are logged at most once a minute per account (OPS-03), so a
+/// tampered client probing admin ops leaves a trace without filling the disk.
+#[derive(Default)]
+pub struct Denials {
+    at: HashMap<String, Instant>,
+}
+
+impl Denials {
+    /// True if this account's refusal should be logged now (none logged in the last minute).
+    pub fn first_in_a_minute(&mut self, account: &str, now: Instant) -> bool {
+        if self.at.get(account).is_some_and(|&t| now.duration_since(t) < Duration::from_secs(60)) {
+            return false;
+        }
+        if self.at.len() >= DENIALS_CAP {
+            self.at.retain(|_, t| now.duration_since(*t) < Duration::from_secs(60));
+            if self.at.len() >= DENIALS_CAP {
+                // Over a thousand accounts refused within a minute: log one more, then forget.
+                self.at.clear();
+            }
+        }
+        self.at.insert(account.to_string(), now);
+        true
     }
 }
 
@@ -162,7 +213,7 @@ pub fn stamp() -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + (m <= 2) as i64;
-    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", rest / 3600, rest % 3600 / 60)
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}", rest / 3600, rest % 3600 / 60, rest % 60)
 }
 
 #[cfg(test)]
@@ -211,8 +262,31 @@ mod tests {
 
     #[test]
     fn stamps_are_dates() {
+        // To the second (OPS-04): two admin actions in one minute could not be ordered.
         let s = stamp();
-        assert_eq!(s.len(), 16);
-        assert!(s.starts_with("20"));
+        assert_eq!(s.len(), 19, "{s}");
+        assert!(s.starts_with("20") && s.as_bytes()[16] == b':');
+    }
+
+    /// OPS-03/04: an admin log line names the op in words beside its number and the target's
+    /// account beside its name, never lets client text add columns, and says "-" for an empty
+    /// result; a refused request is logged once a minute per account at most.
+    #[test]
+    fn admin_lines_are_readable_and_refusals_are_rate_limited() {
+        let line = admin_line("World 1", "boss", "op 9 announce", "-", "0", "hello\tthere\nnew", "");
+        let cols: Vec<&str> = line.split('\t').collect();
+        assert_eq!(cols.len(), 8, "{line}");
+        assert_eq!(&cols[1..], ["World 1", "boss", "op 9 announce", "target -", "arg 0", "hello there new", "-"]);
+        assert_eq!(cols[0].len(), 19);
+        let mut d = Denials::default();
+        let t = Instant::now();
+        assert!(d.first_in_a_minute("eve", t));
+        assert!(!d.first_in_a_minute("eve", t + Duration::from_secs(30)));
+        assert!(d.first_in_a_minute("bob", t + Duration::from_secs(30)));
+        assert!(d.first_in_a_minute("eve", t + Duration::from_secs(61)));
+        for i in 0..5_000 {
+            d.first_in_a_minute(&format!("a{i}"), t + Duration::from_secs(200));
+        }
+        assert!(d.at.len() <= DENIALS_CAP, "bounded: {}", d.at.len());
     }
 }

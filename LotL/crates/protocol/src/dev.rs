@@ -39,6 +39,12 @@ pub const DV_DUNGEON: u8 = 8;
 /// Spawn enemy kind `a` beside character `b`, at the tier written in `text` (protocol 89).
 pub const DV_SPAWN: u8 = 9;
 
+/// The dev op's name, for the admin log (OPS-04).
+pub fn op_name(op: u8) -> &'static str {
+    const NAMES: [&str; 10] = ["unknown", "state", "knob", "boost", "edit", "reset", "admin", "realm", "dungeon", "spawn"];
+    NAMES.get(op as usize).copied().unwrap_or("unknown")
+}
+
 pub const RA_OPEN: i32 = 1;
 pub const RA_CLOSE: i32 = 2;
 pub const RA_COLLAPSE: i32 = 3;

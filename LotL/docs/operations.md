@@ -140,7 +140,8 @@ Warn players by hand on the VPS:
 | `/status` JSON | Players, residents, tick stats, net counters (`net.silent` = dropped silent clients; `net.refused` = sockets closed at accept for the connection caps, `net.expired` = sockets closed past a deadline, SEC-04; caps set with `--conns-per-ip` (16) and `--max-conns` (4,096), passed on to child worlds). `ticks` (STAB-015): every tick since the start, whole work and gap between tick starts, p50/p95/p99/p999/max/mean and counts at 50/100/250/500 ms and over, each phase's worst and mean; `ticks5m` the same for the last finished five minutes. Public and aggregate: read it in a browser at `http://play.tegridy.games:7777/status` (world 2: 7778) |
 | `data/tickstats.log` (server, STAB-015) | One tab-separated line per five minutes: work and gap percentiles and over-50/100/250/500 counts, worst phase, each phase's worst, players/residents/monsters/connections, snapshots skipped and kicks, KB/s out, machine CPU busy/iowait/steal, this process's CPU, pressure stalls (cpu, io, io full, memory) where the kernel has them, game-thread involuntary context switches (it waited for a CPU), memory, load, and commands by kind (count / total ms / worst tick ms). Aggregates only |
 | `data/crash.log`, `data/<world>/crash.log` (SEC-07) | One line per panic: `unix <t>`, `build <commit>`, `thread <name>`, message, `at <file:line>`, also printed to stderr as `PANIC ...`. A panic on **any** thread (saver, claims, sign-in, a network worker, the tick) now ends the world's process at once (abort, non-zero): systemd restarts the main world after 5 s, and the main world restarts a child world that stopped after 5 s (`world <name> stopped (...)` in the main world's crash.log). Before, a dead saver let the world play on with no save reaching the disk. 256 KB, one `crash.log.1` kept |
-| `data/reports.log`, `data/admin.log` | Bug reports, admin actions (512 KB + one `.old.log`) |
+| `data/reports.log` | Bug reports (512 KB + one `.old.log`) |
+| `data/admin.log` (each world's own data folder: `data/admin.log` for the main world, `data/<world>/admin.log` for a child) | The audit trail (OPS-03/04/05, 2026-12-19). One tab-separated line per privileged action: time to the second (UTC), world, admin account, what (`op 7 gold`, `dev 2 knob`, `dev 6 admin, op 9 announce`), `target <name> (<account>)` or `-`, `arg`, the text, the result (`-` if none; announcements say `announced`). Every admin-panel op but refresh and every dev-client op but the state poll is logged, whatever its answer. Refused requests from accounts that are not admins are `DENIED op ...` / `DENIED dev ...` lines, at most one a minute per account. Character mode conversions are `mode` lines. 4 MB, then `admin.log.1` .. `admin.log.3` (16 MB; an `admin.old.log` from before stays until deleted) |
 | `data/<world>/…` logs below | Capped and rotated (REV-028): see "Log files" |
 | `lag.log` (client) | Frames over 250 ms, server silences over 500 ms, reconnects |
 | `sound.log` (client) | Audio device, music changes, levels |
@@ -175,10 +176,11 @@ reads them like the live file).
 | `market-events.tsv` (thin data, restarts) | 1 MB | 1 | 2 MB |
 | `slow.log` (also 500 lines a run) | 1 MB | 1 | 2 MB |
 | `tickstats.log` (STAB-015, one line per 5 min, ~0.5 KB) | 1 MB | 2 | 3 MB |
-| `reports.log`, `admin.log` (accounts folder) | 512 KB | 1 (`.old.log`) | 1 MB |
+| `reports.log` (world data folder) | 512 KB | 1 (`.old.log`) | 1 MB |
+| `admin.log` (world data folder, OPS-04) | 4 MB | 3 (`.1`-`.3`) | 16 MB |
 | `crash.log` (SEC-07, written at once by the panic hook) | 256 KB | 1 | 512 KB |
 
-All together at most about 242 MB per world. Saves and backups are not logs and are not
+All together at most about 258 MB per world (admin.log now keeps 16 MB, crash.log 0.5 MB). Saves and backups are not logs and are not
 rotated (2 local daily backups, see above).
 
 ## Known operational gaps

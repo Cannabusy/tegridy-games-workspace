@@ -360,7 +360,7 @@ pub fn rotating(path: PathBuf, header: &str, max: u64, keep: usize) -> Sender<St
 }
 
 /// `<name>` -> `<name>.1` -> ... -> `<name>.<keep>`, the oldest deleted.
-fn rotate(path: &std::path::Path, keep: usize) {
+pub(crate) fn rotate(path: &std::path::Path, keep: usize) {
     let name = |k: usize| {
         let mut p = path.as_os_str().to_owned();
         p.push(format!(".{k}"));

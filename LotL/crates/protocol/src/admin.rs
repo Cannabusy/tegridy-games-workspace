@@ -97,6 +97,15 @@ pub const AD_LAYOUT_SAVE: u8 = 29;
 /// `arg` 0: drop this opening's unsaved edits (back to the saved layout). `arg` 1: put back
 /// the live layout saved before the last save.
 pub const AD_LAYOUT_REVERT: u8 = 30;
+/// The admin op's name, for the admin log (OPS-04): `op 9 announce` reads better than `op 9`.
+pub fn op_name(op: u8) -> &'static str {
+    const NAMES: [&str; 31] = [
+        "unknown", "refresh", "kick", "ban", "unban", "goto", "bring", "gold", "heal", "announce", "item", "spawn", "mute", "unmute", "rename", "set_admin", "summon", "send_home", "knob", "boost", "reset", "dungeon", "quarantine", "release",
+        "discard", "god", "give", "layout_edit", "layout_undo", "layout_save", "layout_revert",
+    ];
+    NAMES.get(op as usize).copied().unwrap_or("unknown")
+}
+
 /// A mute's time left when it never ends on its own.
 pub const MUTE_FOREVER: u32 = u32::MAX;
 
@@ -344,5 +353,19 @@ mod tests {
         };
         assert_eq!(Panel::decode(&p.encode()), Some(p));
         assert_eq!(Panel::decode(&[S_ADMIN, 0]), None);
+    }
+
+    /// OPS-04: every admin op has a name for the admin log, and unknown numbers say so.
+    #[test]
+    fn every_op_has_a_log_name() {
+        for op in AD_REFRESH..=AD_LAYOUT_REVERT {
+            assert!(!op_name(op).is_empty() && op_name(op) != "unknown", "op {op}");
+        }
+        assert_eq!(op_name(AD_ANNOUNCE), "announce");
+        assert_eq!(op_name(0), "unknown");
+        assert_eq!(op_name(AD_LAYOUT_REVERT + 1), "unknown");
+        for op in crate::dev::DV_STATE..=crate::dev::DV_SPAWN {
+            assert_ne!(crate::dev::op_name(op), "unknown", "dev op {op}");
+        }
     }
 }

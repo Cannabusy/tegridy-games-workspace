@@ -337,6 +337,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut mutes = crate::admin::MuteList::open(&cfg.accounts_dir);
     let mut links: HashMap<u32, (usize, u64)> = HashMap::new();
     let logs = crate::reports::Logs::start(cfg.data.clone());
+    // Refused admin and dev requests, logged once a minute per account (OPS-03).
+    let mut denials = crate::reports::Denials::default();
     let mut desk = crate::reports::Desk::new(crate::reports::tail(&cfg.data, "reports", lw_protocol::admin::PANEL_REPORTS).into_iter().map(|l| l.replace('\t', "  ")).collect());
     let world_name = cfg.worlds.get(cfg.here as usize).map_or_else(|| "World".to_string(), |w| w.name.clone());
     // Characters are the account's on every world (see `store.rs`): this world loads the
@@ -817,6 +819,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     // Authorised first, from the character alone: a refused request builds
                     // nothing (SEC-06: it listed every character held here first).
                     if admin_of(&h, &owners, &mut admins, ch).is_none() {
+                        // Logged, once a minute per account at most (OPS-03).
+                        let account = owners.of.get(&ch).cloned().unwrap_or_else(|| format!("ch {ch}"));
+                        if denials.first_in_a_minute(&account, Instant::now()) {
+                            logs.write(crate::reports::Log::Admin, crate::reports::admin_line(&world_name, &account, &format!("DENIED op {} {}", req.op, op_name(req.op)), &req.target.to_string(), &req.arg.to_string(), &req.text, "not an admin"));
+                        }
                         continue;
                     }
                     let online = online_players(&h, &accounts, &owners);
@@ -851,8 +858,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         _ => admin_request(&mut h, me, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared),
                     };
                     if req.op != AD_REFRESH {
-                        let target = online.iter().find(|o| o.ch == req.target as u32).map_or("-", |o| o.name.as_str());
-                        logs.write(crate::reports::Log::Admin, format!("{}\t{}\t{}\top {}\ttarget {}\targ {}\t{}\t{}", crate::reports::stamp(), world_name, me.account, req.op, target, req.arg, req.text, note));
+                        // The target as it was when asked (a rename or kick may have changed it).
+                        let target = online.iter().find(|o| o.ch == req.target as u32).map_or_else(|| "-".to_string(), |o| format!("{} ({})", o.name, o.account));
+                        let note = if note.is_empty() && req.op == AD_ANNOUNCE { "announced".to_string() } else { note.clone() };
+                        logs.write(crate::reports::Log::Admin, crate::reports::admin_line(&world_name, &me.account, &format!("op {} {}", req.op, op_name(req.op)), &target, &req.arg.to_string(), &req.text, &note));
                     }
                     // Names may have changed: the panel is built from the list as it is now.
                     // Layout edits change nothing on it (and come a tile at a time while the
@@ -872,12 +881,21 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                 }
                 Cmd::Dev { account, req, worker, conn } => {
                     if !admins.has(&account) {
+                        if denials.first_in_a_minute(&account, Instant::now()) {
+                            logs.write(crate::reports::Log::Admin, crate::reports::admin_line(&world_name, &account, &format!("DENIED dev {} {}", req.op, lw_protocol::dev::op_name(req.op)), &format!("a={}", req.a), &format!("b={}", req.b), &req.text, "not an admin"));
+                        }
                         continue;
                     }
                     let online = online_players(&h, &accounts, &owners);
                     let note = dev_request(&mut h, &mut live, &account, &req, &online, &mut bans, &mut mutes, &mut admins, &links, &replies, &shared);
-                    if req.op != lw_protocol::dev::DV_STATE && !note.is_empty() {
-                        logs.write(crate::reports::Log::Admin, format!("{}\t{}\t{}\tdev {}\t{}\t{}\t{}\t{}", crate::reports::stamp(), world_name, account, req.op, req.a, req.b, req.text, note));
+                    // Every op but the state poll, whatever its answer (OPS-05: an announcement
+                    // or a knob answered with no note left no line).
+                    if req.op != lw_protocol::dev::DV_STATE {
+                        let what = match (req.op, req.text.chars().next()) {
+                            (lw_protocol::dev::DV_ADMIN, Some(op)) => format!("dev {} admin, op {} {}", req.op, op as u32, lw_protocol::admin::op_name(op as u32 as u8)),
+                            _ => format!("dev {} {}", req.op, lw_protocol::dev::op_name(req.op)),
+                        };
+                        logs.write(crate::reports::Log::Admin, crate::reports::admin_line(&world_name, &account, &what, &format!("a={}", req.a), &format!("b={}", req.b), &req.text, &note));
                     }
                     let state = dev_state(&h, &live, &world_name, started, load_pct, &online, &accounts, &mut mutes, note);
                     let _ = replies[worker].send(Reply::Dev { conn, payload: state.encode() });

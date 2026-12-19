@@ -125,7 +125,7 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
   the muted list with time left. Stored in `mutes.tsv` beside `users.tsv` (account, until unix
   time, by, reason; shared by all worlds; ended mutes pruned on the next write). Admins can't
   be muted. Players are told when muted and unmuted. Not a player feature (players have ignore).
-- Every admin action is logged to `data/admin.log`. So is every character mode conversion (a `mode` line: account, class, level and the dated entry `day:tick:from:to:place:x:y`; S47), which is also kept in the character's save (`modes=`).
+- Every admin action is logged to `admin.log` in the world's data folder (`data/admin.log` for the main world, `data/<world>/admin.log` for a child): time to the second, the op by number and name, the target's name and account, the result; refused requests from non-admins as `DENIED` lines (once a minute per account); dev-client ops too, announcements included (OPS-03/04/05, format in operations.md). So is every character mode conversion (a `mode` line: account, class, level and the dated entry `day:tick:from:to:place:x:y`; S47), which is also kept in the character's save (`modes=`).
 
 ## Dev client
 

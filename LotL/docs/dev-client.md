@@ -112,7 +112,8 @@ flight too.
   pack), and sent to every player as `S_LIVE` (the file's text) via the frame's `live` revision;
   players get it on joining too. The client applies it to its own pack (`Game::content`,
   `Game::tune`) and rebuilds shot pictures (`Art::follow_content`).
-- Every dev action is written to `data/admin.log`.
+- Every dev action but the state poll is written to the world's `admin.log` (announcements and
+  ops with no answer too; refused requests from non-admins as `DENIED` lines; OPS-03/05).
 
 ## Testing
 
