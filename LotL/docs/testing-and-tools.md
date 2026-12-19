@@ -65,6 +65,14 @@ still runs everything except `combat_investigation`.
   `residents_and_players_measured` write CSVs to `LOTL_BENCH_OUT` (default `target/pet-config`).
   Commands and results: [pet-economy-investigation.md](pet-economy-investigation.md) §11.
 
+**Soak (PRR-004, 2026-12-19).** `tools/soak.sh HOURS BOTS OUT [BIN] [PORT]` runs two local worlds
+with `deploy/server.args`, residents, bots on a bad network (90 ms, 0.5% loss, 30 drops an hour),
+hand-over waves to the second world, a kill -9 crash drill at 33% and a backup-restore drill at
+50%, sampling RSS, fds, threads, /status and disk every minute; `tools/soak_report.py OUT` prints
+the verdict (RSS slope < 1 MB/h after 25%, tick p99, item scans, panics). The "LotL soak"
+workflow runs it on a GitHub runner (up to 5.5 h, Sundays and on demand; aggregates only, never
+the VPS).
+
 Performance: `cargo run --release --bin worldd -- bench` (kernel tick cost),
 `cargo run --release --bin bots -- --count 500` against a running server (exit 1 on a missed
 budget; flags `--count --seconds --hours --host --ramp --threads --visitors --seats --seed --pack`).

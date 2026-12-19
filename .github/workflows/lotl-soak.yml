@@ -1,0 +1,57 @@
+# LotL soak test (PRR-004, NET-004). Two local worlds on the runner with the live candidate flags
+# (deploy/server.args), residents, bots on a bad network, world hand-overs, a kill -9 crash drill
+# and a backup-restore drill, sampled every minute (tools/soak.sh). It never touches the VPS and
+# has no player data: only bots and residents on the runner. The report (aggregates only) goes to
+# the run summary. GitHub-hosted jobs stop at 6 h, so one run covers up to 5.5 h; the scheduled
+# run is Sundays 10:00 UTC.
+name: LotL soak
+
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: 'Hours to soak (at most 5.5)'
+        default: '5.5'
+      bots:
+        description: 'Bots on world 1'
+        default: '150'
+  schedule:
+    - cron: '0 10 * * 0'
+
+concurrency:
+  group: lotl-soak
+  cancel-in-progress: false
+
+jobs:
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            LotL/target
+          key: lotl-soak-${{ hashFiles('LotL/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lotl-soak-${{ hashFiles('LotL/Cargo.lock') }}-
+
+      - name: Build server and bots
+        working-directory: LotL
+        run: cargo build --release -p lw-server -p lw-bots
+
+      - name: Soak
+        working-directory: LotL
+        env:
+          HOURS: ${{ github.event.inputs.hours || '5.5' }}
+          BOTS: ${{ github.event.inputs.bots || '150' }}
+        run: |
+          case "$HOURS" in ''|*[!0-9.]*) echo "::error::hours must be a number"; exit 1;; esac
+          case "$BOTS" in ''|*[!0-9]*) echo "::error::bots must be a whole number"; exit 1;; esac
+          python3 -c "import sys; sys.exit(0 if float('$HOURS') <= 5.5 else 1)" || { echo "::error::at most 5.5 hours"; exit 1; }
+          tools/soak.sh "$HOURS" "$BOTS" "$RUNNER_TEMP/soak" target/release 7801
+          cat "$RUNNER_TEMP/soak/report.md" >> "$GITHUB_STEP_SUMMARY"
+          ! grep -q '\*\*NO\*\*' "$RUNNER_TEMP/soak/report.md"
