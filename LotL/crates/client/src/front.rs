@@ -858,8 +858,11 @@ impl Front {
         if self.cta(c, art, ev, fx, y + 4, fw, 46, label, ready) || (ready && ev.hit(KEY_ENTER)) {
             self.submit_login(now);
         }
-        let note = if self.creating { "Name: 3-16 letters or digits. Password: 6 or more characters." } else { "" };
-        c.text(&art.small, px + (pw - art.small.width(note)) / 2, y + 60, note, MUTE);
+        if self.creating {
+            for (k, note) in create_notes().iter().enumerate() {
+                c.text(&art.small, px + (pw - art.small.width(note)) / 2, y + 60 + k as i32 * (art.small.line + 2), note, MUTE);
+            }
+        }
         message(c, art, w / 2, py + ph + 16, &self.error, &self.notice);
     }
 
@@ -1334,9 +1337,23 @@ fn night(c: &mut Canvas, now: f64) {
     }
 }
 
+/// The create-account screen's two hint lines, from the server's own rule (NPE-05).
+fn create_notes() -> [String; 2] {
+    [format!("Name: {NAME_RULE}"), format!("Password: {MIN_PASSWORD} or more characters")]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// NPE-05: the hint says what `valid_name` checks (a name starting with a digit is refused).
+    #[test]
+    fn name_hint_matches_the_server_rule() {
+        let [name, pass] = create_notes();
+        assert!(name.contains("3-16") && name.contains("_ or -") && name.contains("starting with a letter"));
+        assert!(pass.contains(&MIN_PASSWORD.to_string()));
+        assert!(!valid_name("1abc") && valid_name("a_b-1") && !valid_name("ab") && valid_name(&"a".repeat(16)) && !valid_name(&"a".repeat(17)));
+    }
 
     /// NPE-04: a first launch (no remembered username) opens on Create account; a returning
     /// player opens on Sign in with the password field focused.
