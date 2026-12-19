@@ -62,7 +62,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - Loot underfoot opens in a panel beside the sidebar (just "Loot", no control hints).
 - **Space prompts** (portals, stations, NPCs) sit at the bottom middle, 10 px from the bottom
   like the chat box (`chat::prompt_at`; beside the open chat when the middle would cover it).
-  Status chips just above them. No on-screen control hints anywhere (loot, bank, chat): they
+  Status chips just above them; hovering one shows its name and one line on what it does
+  (`status::ABOUT`, `ui::status_about`; GPL-07). No on-screen control hints anywhere (loot, bank, chat): they
   live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13). That page lists
   every fixed key and mouse action (`ui::FIXED_KEYS`; a test checks it against `Keys::reserved`).
 - **Top of the view**: one thing at a time. A server announcement (6 s) beats the restart

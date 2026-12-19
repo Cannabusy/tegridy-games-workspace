@@ -2188,8 +2188,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.text(body, px + 14, py + 6, &text, FROST);
         }
         // Status effects on you (UX-019, Austin 07:11 UTC): icons only, on the chat box's
-        // bottom line in the middle so they never sit in the play area; the name, what it
-        // does and the time left show on hover. Good ones first, debuffs red-edged.
+        // bottom line in the middle so they never sit in the play area; the name and what it
+        // does (`status::ABOUT`, GPL-07) show on hover. Timers are not on the wire. Good ones first, debuffs red-edged.
         // Each: (icon item or none, name, detail, colour, debuff).
         let m = g.smask();
         // The status id rides along for its icon (`Art::status_icons`).
@@ -2197,7 +2197,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             .filter(|&s| lw_shared::status::has(m, s) && s != lw_shared::status::INVINCIBLE)
             .map(|s| {
                 let bad = !lw_shared::status::positive(s);
-                (None, Some(s), lw_shared::status::NAMES[s as usize].to_string(), if bad { "Harmful".to_string() } else { "Helpful".to_string() }, lw_shared::status::COLORS[s as usize], bad)
+                (None, Some(s), lw_shared::status::NAMES[s as usize].to_string(), status_about(s, g.inspired_pct()), lw_shared::status::COLORS[s as usize], bad)
             })
             .collect();
         let luck = g.luck_left(now);
@@ -3409,6 +3409,17 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
     d
 }
 
+/// A status's one-line effect for its hover (GPL-07, `status::ABOUT`); Inspired adds its
+/// damage where the world turns that on (GPL-05).
+pub fn status_about(s: u8, inspired_pct: i32) -> String {
+    let about = lw_shared::status::ABOUT[s as usize % lw_shared::status::COUNT];
+    if s == lw_shared::status::INSPIRED && inspired_pct > 0 {
+        format!("{about} and hit {inspired_pct}% harder")
+    } else {
+        about.to_string()
+    }
+}
+
 /// An ability item's tier bonus in words (GPL-06): "Damage +40%", "Healing +30%", both, or
 /// "Power +40%" for an ability that does neither; empty at tier 0.
 pub fn ability_tier_line(a: &lw_shared::class::Ability, power: u8) -> String {
@@ -3502,6 +3513,22 @@ mod tests {
             }
         }
         assert_eq!(ability_tier_line(&CLASSES[0].ability, 0), "");
+    }
+
+    /// GPL-07: every status on the hover row says what it does in one short line, not just
+    /// "Helpful" or "Harmful"; Inspired names its damage only when it has some.
+    #[test]
+    fn status_hover_says_what_it_does() {
+        use lw_shared::status::{ABOUT, COUNT, INSPIRED, SHOWN};
+        let small = lw_draw::Fonts::load().small;
+        for s in 0..COUNT as u8 {
+            let t = status_about(s, 0);
+            assert!(!t.is_empty() && t != "Helpful" && t != "Harmful", "{s}");
+            assert!(small.width(&t) <= TIP_TEXT_W, "one line: {t}");
+        }
+        assert!(SHOWN.iter().all(|&s| !ABOUT[s as usize].is_empty()));
+        assert!(!status_about(INSPIRED, 0).contains("harder"));
+        assert!(status_about(INSPIRED, 20).ends_with("hit 20% harder"));
     }
 
     /// NPE-07: the Controls page lists every fixed key the game handles (`Keys::reserved`)
