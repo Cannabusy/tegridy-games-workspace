@@ -49,6 +49,7 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 | Bullets are functions | a bullet's position is `shot_pos(shot, origin, angle, index, age)` whatever its path; no bullet has state beyond its volley's hit bits | `shot.rs`, pinned by test |
 | Private loot | a loot bag is sent only to its owner, in the inventory message, and only when it changes | `server/frame.rs` |
 | Action | 5 bytes, counted against the same input cap | `protocol` `ACTION_BYTES`, pinned by test |
+| Tick file work (SEC-08) | none: daily.tsv, deleted.tsv, admin lists and tuning.cfg are written by a disk thread and read by the claims thread once a second | `characters.rs`, `admin.rs`, `dev.rs`, `sidedisk.rs`, pinned by test |
 | Account lease (SEC-03) | presence touched every 1 s by its own thread; the world stops acting when its lease is 6 s old, others take over at 60 s | `server/lease.rs`, `store.rs` `TAKEOVER_AFTER`, pinned by test |
 | Account save | every 20 seconds, written by a saver thread, never by the kernel thread | `server/persist.rs`, `server/game.rs` |
 | Saves outlive updates | `key=value` fields; unknown fields are kept and written back, missing ones default, older formats are converted with the original backed up; item ids are never renumbered or reused | `server/persist.rs`, `shared/item.rs`, both pinned by test |

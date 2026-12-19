@@ -27,6 +27,8 @@ pub enum Job {
     /// pick up `.msg` files, so they never see half of one).
     WriteAs { tmp: PathBuf, to: PathBuf, body: String },
     Remove(PathBuf),
+    /// Append to a file (made if missing): `deleted.tsv` (SEC-08).
+    Append { path: PathBuf, body: String },
     /// Add a fallen character to its account's Graveyard (`graveyard::bury`: an append and a
     /// trim), off the game thread (STAB-012 finding 2).
     Bury { dir: PathBuf, account: String, entry: lw_protocol::auth::FallenEntry },
@@ -106,6 +108,14 @@ fn work(jobs: Receiver<Job>, news: Sender<News>) {
             }
             Job::WriteAs { tmp, to, body } => {
                 write_whole(&to, &tmp, &body);
+                Ok(())
+            }
+            Job::Append { path, body } => {
+                use std::io::Write;
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::create_dir_all(dir);
+                }
+                let _ = std::fs::OpenOptions::new().create(true).append(true).open(&path).and_then(|mut f| f.write_all(body.as_bytes()));
                 Ok(())
             }
             Job::Remove(path) => {

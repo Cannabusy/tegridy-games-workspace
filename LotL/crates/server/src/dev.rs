@@ -32,6 +32,9 @@ pub struct LiveStore {
     /// Goes up with every change; the frame carries `S_LIVE` at this revision.
     pub rev: u32,
     pub msg: Arc<(u32, Vec<u8>)>,
+    /// The game thread's store (SEC-08): writes wait here for the disk thread, and the file
+    /// is read by the claims thread (`tick_fed`). None: read and written here.
+    fed: Option<Vec<crate::sidedisk::Job>>,
 }
 
 pub fn unix_now() -> u64 {
@@ -40,7 +43,7 @@ pub fn unix_now() -> u64 {
 
 impl LiveStore {
     pub fn open(dir: &std::path::Path, base: Arc<Content>) -> LiveStore {
-        let mut s = LiveStore { path: dir.join(FILE), base, live: Live::default(), stamp: None, rev: 0, msg: Arc::new((0, Vec::new())) };
+        let mut s = LiveStore { path: dir.join(FILE), base, live: Live::default(), stamp: None, rev: 0, msg: Arc::new((0, Vec::new())), fed: None };
         s.read();
         s
     }
@@ -56,7 +59,21 @@ impl LiveStore {
         self.msg = Arc::new((self.rev, live_msg(&self.live.to_text())));
     }
 
+    /// For the game thread: from now on written through `take_writes`, read with `tick_fed`.
+    pub fn fed(mut self) -> LiveStore {
+        self.fed = Some(Vec::new());
+        self
+    }
+
+    pub fn take_writes(&mut self) -> Vec<crate::sidedisk::Job> {
+        self.fed.as_mut().map(std::mem::take).unwrap_or_default()
+    }
+
     fn save(&mut self) {
+        if let Some(w) = self.fed.as_mut() {
+            w.push(crate::sidedisk::Job::Write { path: self.path.clone(), body: self.live.to_text() });
+            return;
+        }
         let tmp = self.path.with_extension("tmp");
         if std::fs::write(&tmp, self.live.to_text()).and_then(|_| std::fs::rename(&tmp, &self.path)).is_ok() {
             self.stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
@@ -74,17 +91,24 @@ impl LiveStore {
     #[allow(dead_code)]
     pub fn tick(&mut self, w: &mut World) -> (Vec<String>, bool) {
         let stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
-        self.tick_stamped(w, Some(stamp))
+        let mut changed = false;
+        if stamp != self.stamp {
+            self.read();
+            self.install(w);
+            changed = true;
+        }
+        let (news, more) = self.tick_fed(w, None);
+        (news, changed || more)
     }
 
-    /// `tick` with the file's date read elsewhere (the claims thread, `claims.rs`): `None` when
-    /// no fresh date has come, so the game thread never asks the disk once a second. The file
-    /// is read here only when its date changed (another world's edit, rare).
-    pub fn tick_stamped(&mut self, w: &mut World, stamp: Option<Option<std::time::SystemTime>>) -> (Vec<String>, bool) {
+    /// `tick` with the file read elsewhere (the claims thread, `claims.rs`): `text` is the
+    /// file when its date changed (another world's edit, or this world's own write coming
+    /// back), None otherwise, so the game thread never asks the disk (SEC-08).
+    pub fn tick_fed(&mut self, w: &mut World, text: Option<String>) -> (Vec<String>, bool) {
         let mut changed = false;
-        if let Some(stamp) = stamp.filter(|s| *s != self.stamp) {
-            let _ = stamp;
-            self.read();
+        if let Some(text) = text.filter(|t| *t != self.live.to_text()) {
+            self.live = Live::from_text(&text);
+            self.bump();
             changed = true;
         }
         let mut news = Vec::new();

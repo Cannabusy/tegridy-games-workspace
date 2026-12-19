@@ -29,6 +29,10 @@ pub struct Owners {
     pub daily_file: PathBuf,
     /// The shared accounts folder, which holds every account's Graveyard (`graveyard.rs`).
     pub accounts_dir: PathBuf,
+    /// `daily` changed since `daily.tsv` was last handed to the disk thread.
+    pub daily_dirty: bool,
+    /// Writes for the disk thread (SEC-08: the tick never writes these files itself).
+    pub writes: Vec<crate::sidedisk::Job>,
 }
 
 impl Owners {
@@ -47,24 +51,29 @@ impl Owners {
     }
 
     /// True once a day per account: the account has not been paid its login gold today.
-    /// Writes the record at once, so a restart cannot pay twice.
+    /// The record is written by the disk thread (`daily_write`, once a second at most; SEC-08:
+    /// it was a whole-file rewrite on the tick at every account's first login of the day).
+    /// The account file's header carries the day too (`daily=`), saved with the account, so a
+    /// lagging `daily.tsv` never pays twice.
     pub fn claim_daily(&mut self, account: &str, today: u64) -> bool {
         let key = account.to_lowercase();
         if self.daily.get(&key).is_some_and(|&d| d >= today) {
             return false;
         }
         self.daily.insert(key, today);
-        let mut out = String::new();
-        for (a, d) in &self.daily {
-            out.push_str(&format!("{a}\t{d}\n"));
-        }
-        if !self.daily_file.as_os_str().is_empty() {
-            let tmp = self.daily_file.with_extension("tmp");
-            if std::fs::write(&tmp, out).is_ok() {
-                let _ = std::fs::rename(&tmp, &self.daily_file);
-            }
-        }
+        self.daily_dirty = true;
         true
+    }
+
+    /// If `daily` changed: queue the whole of `daily.tsv` (sorted) for the disk thread.
+    pub fn daily_write(&mut self) {
+        if !std::mem::take(&mut self.daily_dirty) || self.daily_file.as_os_str().is_empty() {
+            return;
+        }
+        let mut lines: Vec<(&String, &u64)> = self.daily.iter().collect();
+        lines.sort_unstable();
+        let body: String = lines.into_iter().map(|(a, d)| format!("{a}\t{d}\n")).collect();
+        self.writes.push(crate::sidedisk::Job::Write { path: self.daily_file.clone(), body });
     }
 }
 
@@ -119,11 +128,8 @@ impl Owners {
         out
     }
 
-    pub fn bury(&self, line: &str) {
-        use std::io::Write;
-        if let Some(dir) = self.graveyard.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let _ = std::fs::OpenOptions::new().create(true).append(true).open(&self.graveyard).and_then(|mut f| f.write_all(line.as_bytes()));
+    /// A deleted character's last line, for `deleted.tsv` (appended by the disk thread).
+    pub fn bury(&mut self, line: &str) {
+        self.writes.push(crate::sidedisk::Job::Append { path: self.graveyard.clone(), body: line.to_string() });
     }
 }

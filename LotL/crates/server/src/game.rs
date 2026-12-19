@@ -257,7 +257,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         println!("  market: guide prices unbounded (--guide-unbounded: experimental)");
     }
     // Live tuning and projectile/enemy edits from the dev client (`dev.rs`), kept on disk.
-    let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone());
+    let mut live = crate::dev::LiveStore::open(&cfg.accounts_dir, cfg.content.clone()).fed();
     live.install(&mut h.world);
     // Live dungeon layouts saved by admins in game (EDIT-004), kept beside tuning.cfg.
     let mut layout_store = crate::layouts::Store::open(&cfg.accounts_dir);
@@ -332,9 +332,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut save_now = false;
     // The admin panel and bug reports: who may use the panel, who is banned, each player's
     // connection (to kick it), the report limits and the logs.
-    let mut admins = crate::admin::NameList::admins(&cfg.accounts_dir);
-    let mut bans = crate::admin::NameList::bans(&cfg.accounts_dir);
-    let mut mutes = crate::admin::MuteList::open(&cfg.accounts_dir);
+    // Read here once; then the claims thread reads them and their writes go to `admin_disk`
+    // (SEC-08), as do `daily.tsv`, `deleted.tsv` and `tuning.cfg`.
+    let mut admins = crate::admin::NameList::admins(&cfg.accounts_dir).fed();
+    let mut bans = crate::admin::NameList::bans(&cfg.accounts_dir).fed();
+    let mut mutes = crate::admin::MuteList::open(&cfg.accounts_dir).fed();
+    let admin_disk = crate::sidedisk::SideDisk::start("admin");
     let mut links: HashMap<u32, (usize, u64)> = HashMap::new();
     let logs = crate::reports::Logs::start(cfg.data.clone());
     // Refused admin and dev requests, logged once a minute per account (OPS-03).
@@ -405,7 +408,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut rosters: HashMap<u64, (usize, u64)> = HashMap::new();
     let mut roster_tag = 0u64;
     let mut files_read: Option<(Option<String>, Option<String>)> = None;
-    let mut tuning_stamp: Option<Option<std::time::SystemTime>> = None;
+    let mut tuning_text: Option<String> = None;
     let tuning_file = cfg.accounts_dir.join(crate::dev::FILE);
     // The Market's guide prices, one file per world, saved with the characters.
     let guides_path = cfg.data.join("guides.tsv");
@@ -660,9 +663,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     };
                     let _ = replies[worker].send(Reply::Account { conn, account: Some(account), payload });
                 }
-                crate::claims::News::Files { restart, soon, tuning } => {
+                crate::claims::News::Files { restart, soon, tuning, lists } => {
                     files_read = Some((restart, soon));
-                    tuning_stamp = Some(tuning);
+                    tuning_text = tuning;
+                    let mut lists = lists.into_iter();
+                    admins.feed(lists.next().flatten());
+                    bans.feed(lists.next().flatten());
+                    mutes.feed(lists.next().flatten());
                 }
                 // A read for a lapse that is over (`lease::Fence`).
                 crate::claims::News::Verified { .. } => {}
@@ -1203,7 +1210,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let status = format!("{},\"run\":{},\"ticks\":{},\"ticks5m\":{}}}", &status[..status.len() - 1], run.json(out, inn), ts_all_json, ts_span_json);
             *shared.status.lock().unwrap() = status;
             // Live tuning another world wrote, and boosts that ran out.
-            let (news, _) = live.tick_stamped(&mut h.world, tuning_stamp.take());
+            let (news, _) = live.tick_fed(&mut h.world, tuning_text.take());
             if !news.is_empty() {
                 let mut log = shared.chat.lock().unwrap();
                 for line in news {
@@ -1313,7 +1320,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             use lw_protocol::restart::*;
             let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
             // The files are read on the claims thread; what it read last time is used now.
-            claims.read_files(restart_file.clone(), soon_file.clone(), tuning_file.clone());
+            claims.read_files(restart_file.clone(), soon_file.clone(), tuning_file.clone(), vec![admins.path().to_path_buf(), bans.path().to_path_buf(), mutes.path().to_path_buf()]);
             let (restart_text, soon_text) = match files_read.take() {
                 Some(f) => (f.0, Some(f.1)),
                 None => (restart_at.map(|t| t.to_string()), None),
@@ -1513,6 +1520,14 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         if h.world.tick % TICK_HZ == TICK_HZ - 1 {
             // Ready for the status document of the next tick.
             ts_all_json = ts_all.json();
+        }
+
+        // The small files the tick changed, written by the disk thread (SEC-08).
+        if h.world.tick % TICK_HZ == 0 {
+            owners.daily_write();
+        }
+        for job in owners.writes.drain(..).chain(admins.take_writes()).chain(bans.take_writes()).chain(mutes.take_writes()).chain(live.take_writes()) {
+            admin_disk.send(job);
         }
 
         // The lease held through the whole tick, or what it did is not saved (SEC-03).
@@ -4091,5 +4106,77 @@ mod login_gate {
             *t = [32.0, 30.0, 1.0, 1.0];
         }
         assert!(login_load_pct(&w, budget) > LOGIN_LOAD_PCT, "a busy world refuses");
+    }
+}
+
+#[cfg(test)]
+mod disk_tests {
+    use super::*;
+
+    /// SEC-08: the files the tick changes (daily.tsv, deleted.tsv, admins/bans/mutes, the live
+    /// tuning file) are written by a disk thread, and the lists are read by the claims thread,
+    /// never by the tick. With that disk stuck for 2 s, a day's first logins, deletions, admin
+    /// checks for every chat line and list changes cost the tick nothing, and once the disk
+    /// answers every file holds what was asked. Before, each first login of the day rewrote
+    /// the whole of daily.tsv on the tick, and every admin check and chat line `stat()`ed a list.
+    #[test]
+    fn a_stuck_disk_does_not_hold_the_ticks_file_work() {
+        let dir = std::env::temp_dir().join(format!("lotl-sec08-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("admins.txt"), "boss\n").unwrap();
+        let mut owners = Owners { graveyard: dir.join("deleted.tsv"), ..Owners::default() };
+        owners.load_daily(dir.join("daily.tsv"));
+        let mut admins = crate::admin::NameList::admins(&dir).fed();
+        let mut mutes = crate::admin::MuteList::open(&dir).fed();
+        let mut live = crate::dev::LiveStore::open(&dir, std::sync::Arc::new(lw_kernel::content::Content::shipped())).fed();
+        let mut w = lw_kernel::world::World::new(lw_kernel::config::WorldConfig::for_seats(5, 8), live.base.clone());
+        let disk = crate::sidedisk::SideDisk::start("test admin");
+        disk.send(crate::sidedisk::Job::Stall(Duration::from_secs(2)));
+        let t = Instant::now();
+        for i in 0..1_000 {
+            assert!(owners.claim_daily(&format!("p{i}"), 20_000));
+            if i % TICK_HZ == 0 {
+                owners.daily_write();
+            }
+            if i < 50 {
+                owners.bury(&format!("line {i}\n"));
+            }
+            // An admin check and a chat line's mute check, every tick.
+            assert!(admins.has("boss") && mutes.left("p1").is_none());
+            for job in owners.writes.drain(..).chain(admins.take_writes()).chain(mutes.take_writes()).chain(live.take_writes()) {
+                disk.send(job);
+            }
+        }
+        owners.daily_write();
+        assert!(admins.set("helper", true));
+        assert!(mutes.set("loud", Some(0), "boss", ""));
+        live.handle(&mut w, &lw_protocol::dev::DevReq::new(lw_protocol::dev::DV_KNOB, lw_kernel::tune::XP as u16, 300, ""));
+        assert!(admins.has("helper") && mutes.left("loud").is_some(), "the change holds at once in memory");
+        for job in owners.writes.drain(..).chain(admins.take_writes()).chain(mutes.take_writes()).chain(live.take_writes()) {
+            disk.send(job);
+        }
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        assert!(ms < 200.0, "1,000 ticks' file work took {ms:.0} ms with the disk stuck");
+        assert!(!dir.join("daily.tsv").exists() && !dir.join("deleted.tsv").exists(), "nothing written on the tick");
+        assert!(!std::fs::read_to_string(dir.join("admins.txt")).unwrap().contains("helper"));
+        // A stale read of the list (from before its own write) does not undo the change.
+        admins.feed(Some("boss\n".into()));
+        assert!(admins.has("helper"));
+        disk.settle();
+        let daily = std::fs::read_to_string(dir.join("daily.tsv")).unwrap();
+        assert_eq!(daily.lines().count(), 1_000);
+        assert_eq!(std::fs::read_to_string(dir.join("deleted.tsv")).unwrap().lines().count(), 50);
+        assert!(crate::admin::NameList::admins(&dir).has("helper"));
+        assert!(crate::admin::MuteList::open(&dir).left("loud").is_some());
+        assert!(std::fs::read_to_string(dir.join(crate::dev::FILE)).unwrap().contains("300"));
+        // Another world's change arrives through the claims thread's read.
+        admins.feed(Some("boss\nhelper\nnewbie\n".into()));
+        assert!(admins.has("newbie"));
+        // A restart reads what was written.
+        let mut again = Owners::default();
+        again.load_daily(dir.join("daily.tsv"));
+        assert!(!again.claim_daily("p7", 20_000));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -42,8 +42,9 @@ pub enum Job {
     /// Read every account this world holds again after its lease lapsed (SEC-03, `lease.rs`):
     /// answers with those whose file names another world now.
     Verify { accounts: Vec<String>, epoch: u64 },
-    /// Read the restart and update files, and the live tuning file's date.
-    Files { restart: PathBuf, soon: PathBuf, tuning: PathBuf },
+    /// Read the restart and update files, the live tuning file (when its date changed) and the
+    /// admin lists (SEC-08: the tick reads none of them itself).
+    Files { restart: PathBuf, soon: PathBuf, tuning: PathBuf, lists: Vec<PathBuf> },
     /// Tests: answer once every job before this one is done.
     #[allow(dead_code)]
     Sync(Sender<()>),
@@ -77,7 +78,9 @@ pub enum News {
     /// (account, the world asking, whether this world holds it).
     Wants(Vec<(String, String, bool)>),
     Roster { account: String, tag: u64, saved: Option<Account> },
-    Files { restart: Option<String>, soon: Option<String>, tuning: Option<SystemTime> },
+    /// `tuning`: the live tuning file's text when its date changed since the last read (""
+    /// if it is gone); `lists`: each list file's text (None: missing), in the order asked.
+    Files { restart: Option<String>, soon: Option<String>, tuning: Option<String>, lists: Vec<Option<String>> },
     /// The held accounts another world holds now, read under `epoch`.
     Verified { epoch: u64, lost: Vec<String> },
 }
@@ -116,6 +119,8 @@ pub fn acquire(store: &Store, account: &str, daily: u64, known: &[String]) -> Go
 }
 
 fn work(store: Store, jobs: Receiver<Job>, news: Sender<News>) {
+    // The tuning file's date at the last read (None before the first).
+    let mut tuning_stamp: Option<Option<SystemTime>> = None;
     for job in jobs {
         let said = match job {
             Job::Acquire { account, daily, known } => {
@@ -138,12 +143,20 @@ fn work(store: Store, jobs: Receiver<Job>, news: Sender<News>) {
                 news.send(News::Wants(wants.collect())).is_ok()
             }
             Job::Roster { account, tag } => news.send(News::Roster { saved: store.read(&account), account, tag }).is_ok(),
-            Job::Files { restart, soon, tuning } => news.send(News::Files {
-                restart: std::fs::read_to_string(restart).ok(),
-                soon: std::fs::read_to_string(soon).ok(),
-                tuning: std::fs::metadata(tuning).and_then(|m| m.modified()).ok(),
-            })
-            .is_ok(),
+            Job::Files { restart, soon, tuning, lists } => {
+                let stamp = std::fs::metadata(&tuning).and_then(|m| m.modified()).ok();
+                let tuning = (tuning_stamp != Some(stamp)).then(|| {
+                    tuning_stamp = Some(stamp);
+                    std::fs::read_to_string(&tuning).unwrap_or_default()
+                });
+                news.send(News::Files {
+                    restart: std::fs::read_to_string(restart).ok(),
+                    soon: std::fs::read_to_string(soon).ok(),
+                    tuning,
+                    lists: lists.iter().map(|p| std::fs::read_to_string(p).ok()).collect(),
+                })
+                .is_ok()
+            }
             Job::Verify { accounts, epoch } => {
                 let lost = accounts.into_iter().filter(|a| store.read(a).is_some_and(|x| !x.holder.is_empty() && x.holder != store.me)).collect();
                 news.send(News::Verified { epoch, lost }).is_ok()
@@ -226,9 +239,9 @@ impl Claims {
     }
 
     /// Read the release's files, if no read is in flight.
-    pub fn read_files(&mut self, restart: PathBuf, soon: PathBuf, tuning: PathBuf) {
+    pub fn read_files(&mut self, restart: PathBuf, soon: PathBuf, tuning: PathBuf, lists: Vec<PathBuf>) {
         if !std::mem::replace(&mut self.files_out, true) {
-            self.send(Job::Files { restart, soon, tuning });
+            self.send(Job::Files { restart, soon, tuning, lists });
         }
     }
 
@@ -441,7 +454,7 @@ mod tests {
         for i in 0..40 {
             c.ask(&format!("p{}", i % 7), 0, &[]);
             c.list_wants();
-            c.read_files(dir.join("restart"), dir.join("soon"), dir.join("tuning.cfg"));
+            c.read_files(dir.join("restart"), dir.join("soon"), dir.join("tuning.cfg"), vec![dir.join("admins.txt")]);
             c.roster("p1", i);
             let _ = c.news();
         }

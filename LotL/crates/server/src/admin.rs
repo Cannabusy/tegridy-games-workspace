@@ -6,7 +6,10 @@
 //! (OPS-01: it used to name the owner's account, which anyone could then register on a fresh
 //! server). An existing file is never changed at start. `bans.txt` holds
 //! banned accounts; the sign-in thread refuses them. Both are read again whenever the file
-//! changes, and only when someone asks (an admin request, a sign-in), never on a tick.
+//! changes. Off the tick (the sign-in thread) that is checked when someone asks; the game
+//! thread's lists are `fed`: the claims thread reads the files once a second and hands over
+//! what changed (`feed`), and their writes go to a disk thread (`take_writes`), so an admin
+//! request or a chat line costs the tick no `stat()` and no write (SEC-08).
 //!
 //! Being an admin is decided here and nowhere else: every admin request is checked against the
 //! list on the server, whatever the client shows.
@@ -22,6 +25,29 @@ pub struct NameList {
     stamp: Option<SystemTime>,
     /// The comment line the file starts with when written.
     header: &'static str,
+    /// Fed (the game thread): the file's text as last read, and writes waiting for the disk
+    /// thread. None: read and written here (the sign-in thread).
+    fed: Option<Fed>,
+}
+
+/// A list kept by the game thread: never reads or writes the disk itself (SEC-08).
+#[derive(Default)]
+struct Fed {
+    /// The file's text when it was last read (None: missing).
+    seen: Option<String>,
+    writes: Vec<crate::sidedisk::Job>,
+}
+
+impl Fed {
+    /// Whether `text`, read from the file, is news: a stale read of what this list wrote
+    /// over is not (the list's own write comes back as text equal to its names).
+    fn news(&mut self, text: Option<String>) -> Option<String> {
+        if text == self.seen {
+            return None;
+        }
+        self.seen = text.clone();
+        Some(text.unwrap_or_default())
+    }
 }
 
 const ADMINS_HEADER: &str = "# Accounts that may open the admin panel (/admin in chat), one a line. Managed from the admin panel.";
@@ -31,9 +57,31 @@ const BANS_HEADER: &str = "# Banned accounts, one a line. Managed from the admin
 
 impl NameList {
     pub fn open(path: PathBuf, header: &'static str) -> NameList {
-        let mut l = NameList { path, names: BTreeSet::new(), stamp: None, header };
+        let mut l = NameList { path, names: BTreeSet::new(), stamp: None, header, fed: None };
         l.refresh();
         l
+    }
+
+    /// For the game thread: from now on fed by `feed` and written through `take_writes`.
+    pub fn fed(mut self) -> NameList {
+        self.fed = Some(Fed { seen: std::fs::read_to_string(&self.path).ok(), writes: Vec::new() });
+        self
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// The file's text as the claims thread read it (None: missing).
+    pub fn feed(&mut self, text: Option<String>) {
+        if let Some(text) = self.fed.as_mut().and_then(|f| f.news(text)) {
+            self.names = parse_names(&text);
+        }
+    }
+
+    /// Writes for the disk thread.
+    pub fn take_writes(&mut self) -> Vec<crate::sidedisk::Job> {
+        self.fed.as_mut().map(|f| std::mem::take(&mut f.writes)).unwrap_or_default()
     }
 
     /// The admin list. A missing file is written naming nobody (never a default account);
@@ -56,17 +104,15 @@ impl NameList {
     }
 
     fn refresh(&mut self) {
+        if self.fed.is_some() {
+            return;
+        }
         let stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
         if stamp.is_some() && stamp == self.stamp {
             return;
         }
         self.stamp = stamp;
-        self.names = std::fs::read_to_string(&self.path)
-            .unwrap_or_default()
-            .lines()
-            .map(|l| l.split('#').next().unwrap_or("").trim().to_ascii_lowercase())
-            .filter(|l| !l.is_empty())
-            .collect();
+        self.names = parse_names(&std::fs::read_to_string(&self.path).unwrap_or_default());
     }
 
     pub fn has(&mut self, account: &str) -> bool {
@@ -90,13 +136,21 @@ impl NameList {
                 text += n;
                 text.push('\n');
             }
-            let tmp = self.path.with_extension("tmp");
-            if std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &self.path)).is_ok() {
-                self.stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
+            if let Some(f) = self.fed.as_mut() {
+                f.writes.push(crate::sidedisk::Job::Write { path: self.path.clone(), body: text });
+            } else {
+                let tmp = self.path.with_extension("tmp");
+                if std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &self.path)).is_ok() {
+                    self.stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
+                }
             }
         }
         changed
     }
+}
+
+fn parse_names(text: &str) -> BTreeSet<String> {
+    text.lines().map(|l| l.split('#').next().unwrap_or("").trim().to_ascii_lowercase()).filter(|l| !l.is_empty()).collect()
 }
 
 /// Muted accounts (`mutes.tsv` beside `users.tsv`, shared by every world on the machine):
@@ -108,6 +162,7 @@ pub struct MuteList {
     /// Account (lowercase) to (until, by, reason).
     mutes: std::collections::BTreeMap<String, (u64, String, String)>,
     stamp: Option<SystemTime>,
+    fed: Option<Fed>,
 }
 
 pub fn unix_now() -> u64 {
@@ -116,19 +171,45 @@ pub fn unix_now() -> u64 {
 
 impl MuteList {
     pub fn open(dir: &Path) -> MuteList {
-        let mut l = MuteList { path: dir.join("mutes.tsv"), mutes: Default::default(), stamp: None };
+        let mut l = MuteList { path: dir.join("mutes.tsv"), mutes: Default::default(), stamp: None, fed: None };
         l.refresh();
         l
     }
 
+    /// For the game thread, as `NameList::fed`.
+    pub fn fed(mut self) -> MuteList {
+        self.fed = Some(Fed { seen: std::fs::read_to_string(&self.path).ok(), writes: Vec::new() });
+        self
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn feed(&mut self, text: Option<String>) {
+        if let Some(text) = self.fed.as_mut().and_then(|f| f.news(text)) {
+            self.parse(&text);
+        }
+    }
+
+    pub fn take_writes(&mut self) -> Vec<crate::sidedisk::Job> {
+        self.fed.as_mut().map(|f| std::mem::take(&mut f.writes)).unwrap_or_default()
+    }
+
     fn refresh(&mut self) {
+        if self.fed.is_some() {
+            return;
+        }
         let stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
         if stamp.is_some() && stamp == self.stamp {
             return;
         }
         self.stamp = stamp;
-        self.mutes = std::fs::read_to_string(&self.path)
-            .unwrap_or_default()
+        self.parse(&std::fs::read_to_string(&self.path).unwrap_or_default());
+    }
+
+    fn parse(&mut self, text: &str) {
+        self.mutes = text
             .lines()
             .filter(|l| !l.starts_with('#'))
             .filter_map(|l| {
@@ -176,9 +257,13 @@ impl MuteList {
         for (n, (until, by, why)) in &self.mutes {
             text += &format!("{n}\t{until}\t{by}\t{why}\n");
         }
-        let tmp = self.path.with_extension("tmp");
-        if std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &self.path)).is_ok() {
-            self.stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
+        if let Some(f) = self.fed.as_mut() {
+            f.writes.push(crate::sidedisk::Job::Write { path: self.path.clone(), body: text });
+        } else {
+            let tmp = self.path.with_extension("tmp");
+            if std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &self.path)).is_ok() {
+                self.stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
+            }
         }
         changed
     }
