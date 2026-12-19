@@ -163,8 +163,19 @@ impl Users {
             eprintln!("  users: could not write {}", self.path.display());
             return Err(ACC_BUSY);
         }
-        self.map.insert(name.to_ascii_lowercase(), u.clone());
-        Ok(u)
+        // Another world may have made the same name in the same moment (SEC-10): read the file
+        // up to and past our own line; the first line for the name is the account, here and at
+        // every restart. Ours is not first: the name is taken, our line is ignored for good.
+        self.refresh();
+        match self.map.get(&name.to_ascii_lowercase()) {
+            Some(first) if first.salt == u.salt => Ok(u),
+            Some(_) => Err(ACC_TAKEN),
+            None => {
+                // Not read back (the file was cut meanwhile): keep it as written.
+                self.map.insert(name.to_ascii_lowercase(), u.clone());
+                Ok(u)
+            }
+        }
     }
 
     /// Sign in (or create, by `mode`) from address `ip` (`None`: unknown). The account's
@@ -320,6 +331,34 @@ mod tests {
     /// the new tail); unknown names cannot grow the failure table without bound; a lock from
     /// one address does not lock the name for another (the owner is not locked out by name);
     /// account creation is limited per address and in all, loopback exempt.
+    /// SEC-10: two worlds make the same new name at the same moment (each had read the file
+    /// before the other wrote). Before, both said yes and each kept its own password in
+    /// memory until a restart. Now exactly one does, and both agree on whose it is.
+    #[test]
+    fn two_worlds_making_one_name_at_once_one_wins() {
+        let dir = std::env::temp_dir().join(format!("lotl-users-sec10-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("users.tsv");
+        let (mut a, mut b) = (Users::open(&path), Users::open(&path));
+        let (ka, kb) = (login_key("x", "password-a"), login_key("x", "password-b"));
+        for i in 0..20 {
+            let name = format!("Race{i}");
+            a.refresh();
+            b.refresh();
+            let (ra, rb) = if i % 2 == 0 { (a.create(&name, &ka), b.create(&name, &kb)) } else { let rb = b.create(&name, &kb); (a.create(&name, &ka), rb) };
+            assert_eq!(ra.is_ok() as u8 + rb.is_ok() as u8, 1, "round {i}: {ra:?} {rb:?}");
+            assert_eq!(ra.err().or(rb.err()), Some(ACC_TAKEN));
+            let key = if i % 2 == 0 { ka } else { kb };
+            let other = if i % 2 == 0 { kb } else { ka };
+            // Both worlds, and a fresh start, take the winner's password only.
+            for u in [&mut a, &mut b, &mut Users::open(&path)] {
+                assert!(u.check(LOGIN_SIGN_IN, &name, &key, None).is_ok(), "round {i}");
+                assert_eq!(u.check(LOGIN_SIGN_IN, &name, &other, None), Err(ACC_WRONG), "round {i}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn sign_ins_are_bounded_and_locks_are_per_address() {
         let dir = std::env::temp_dir().join(format!("lotl-users-sec05-{}", std::process::id()));

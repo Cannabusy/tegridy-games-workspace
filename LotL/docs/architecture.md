@@ -153,6 +153,9 @@ on threads (`Terrain::generate_with`).
   failures remembered). New accounts: 5 an hour per address and 60 a minute in all, loopback
   exempt (local bots); past either the answer is `ACC_BUSY`. The sign-in thread reads only the
   new tail of `users.tsv` (it is append-only), never the whole file after each creation.
+  Two worlds making one name at once (SEC-10): after its append a world reads the file back,
+  and the name is its only if its line is the first for that name (the rule every restart
+  applies); otherwise the answer is `ACC_TAKEN`.
   "Remember me" stores the masked
   login key in `login.dat` beside the game. **No TLS yet**: the login key crosses the network
   in the clear.
