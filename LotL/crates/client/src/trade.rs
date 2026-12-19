@@ -1364,11 +1364,10 @@ impl Trade {
                 (false, k) => (item::RARITY_NAMES[k as usize], item::RARITY_COLORS[k as usize]),
             };
             let cx = x + i * (cw + 6);
-            if crate::ui::toggle(c, small, ev, cx, y, cw, 26, label, on == i as u8, true) {
+            // The rarity's colour as a small pip before the label (no underline, UX-123).
+            if crate::ui::toggle_pip(c, small, ev, cx, y, cw, 26, label, Some(col), on == i as u8, true) {
                 hit = Some(i as u8);
             }
-            // The rarity's colour as a small pip at the chip's left (no underline, UX-123).
-            c.fill(cx + 7, y + 10, 6, 6, col);
         }
         hit
     }
@@ -1530,13 +1529,12 @@ impl Trade {
         };
         if let Some(r) = kept {
             for k in 0..5u8 {
-                let cx = x + w - PAD - (5 - k as i32) * 82;
+                let cx = x + w - PAD - (5 - k as i32) * 92 + 4;
                 let label = item::RARITY_NAMES[k as usize];
                 let col = item::RARITY_COLORS[k as usize];
                 let can = buy || held_of(g, at_rarity(code, k)) > 0;
                 // The shared toggle with a rarity pip (UX-123: no square outline, no underline).
-                let clicked = crate::ui::toggle(c, small, ev, cx, top + 28, 78, 24, label, k == r, can || k == r);
-                c.fill(cx + 6, top + 28 + 9, 5, 5, col);
+                let clicked = crate::ui::toggle_pip(c, small, ev, cx, top + 28, 88, 24, label, Some(col), k == r, can || k == r);
                 if clicked && k != r {
                     pick_rarity(self, k, out);
                     return;

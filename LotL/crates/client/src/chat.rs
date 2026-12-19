@@ -285,7 +285,7 @@ pub fn wrap(font: &Font, head: &str, text: &str, w: i32) -> Vec<String> {
             rows.push(word.to_string());
         }
     }
-    rows
+    crate::ui::hard_break(font, rows, w)
 }
 
 // ---- The profanity filter -------------------------------------------------------------------

@@ -77,7 +77,31 @@ pub fn wrap(font: &Font, s: &str, w: i32) -> Vec<String> {
             lines.push(word.to_string());
         }
     }
-    lines
+    hard_break(font, lines, w)
+}
+
+/// Rows still wider than `w` (one word longer than the row: a pasted link, "WWWW...") cut
+/// between letters, so wrapped text never crosses its box (PRR-005 UIA-09: a long chat word
+/// ran across the view and over the sidebar).
+pub fn hard_break(font: &Font, rows: Vec<String>, w: i32) -> Vec<String> {
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        if font.width(&row) <= w {
+            out.push(row);
+            continue;
+        }
+        let mut cur = String::new();
+        for ch in row.chars() {
+            cur.push(ch);
+            if font.width(&cur) > w && cur.chars().count() > 1 {
+                cur.pop();
+                out.push(std::mem::take(&mut cur));
+                cur.push(ch);
+            }
+        }
+        out.push(cur);
+    }
+    out
 }
 
 /// A time left as a clock (UX-005: one format everywhere): "m:ss", or "h:mm:ss" from an hour.
@@ -233,6 +257,13 @@ pub fn draw_why(c: &mut Canvas, art: &Art) {
 /// 2026-12-18, UX-123). Returns true on click.
 #[allow(clippy::too_many_arguments)]
 pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, on: bool, enabled: bool) -> bool {
+    toggle_pip(c, font, ev, x, y, w, h, label, None, on, enabled)
+}
+
+/// `toggle` with a small colour pip before its label (rarity chips, UX-123); pip and label are
+/// centred together, so a long label never runs over the pip (PRR-005 UIA-08).
+#[allow(clippy::too_many_arguments)]
+pub fn toggle_pip(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, h: i32, label: &str, pip: Option<u32>, on: bool, enabled: bool) -> bool {
     let focused = focus_take(enabled);
     let hot = enabled && (inside(ev, x, y, w, h) || focused);
     // Chosen: lit and raised; others sit flat in the bar until hovered (UI-007), so the
@@ -244,7 +275,13 @@ pub fn toggle(c: &mut Canvas, font: &Font, ev: &Events, x: i32, y: i32, w: i32, 
         c.shade(x + 1, y + 1, w - 2, h - 2, 0x000000, 70);
     }
     let col = if !enabled { DIM } else if on || hot { FROST } else { MUTE };
-    c.text(font, x + (w - font.width(label)) / 2, y + (h - font.line) / 2 - 1 + down as i32, label, col);
+    const PIP: i32 = 5;
+    let lead = if pip.is_some() { PIP + SP_XS } else { 0 };
+    let tx = x + (w - font.width(label) - lead) / 2 + lead;
+    if let Some(col) = pip {
+        c.fill(tx - lead, y + (h - PIP) / 2 + down as i32, PIP, PIP, col);
+    }
+    c.text(font, tx, y + (h - font.line) / 2 - 1 + down as i32, label, col);
     if focused {
         focus_ring(c, x, y, w, h);
     }
@@ -3750,6 +3787,19 @@ mod layout_tests {
         assert_eq!(words(&joined), words(&long));
         // A short line is left alone.
         assert_eq!(rows[0], ("Power +120%".to_string(), 1, 0));
+    }
+
+    /// PRR-005 UIA-09: a word longer than the row is cut between letters, in the shared wrap
+    /// and the chat's, so no row is wider than its box and no letter is lost.
+    #[test]
+    fn long_words_break_inside_the_row() {
+        let small = lw_draw::Fonts::load().small;
+        let word = "W".repeat(140);
+        for rows in [super::wrap(&small, &format!("ok {word} end"), 200), crate::chat::wrap(&small, "uiqa: ", &word, 200)] {
+            assert!(rows.len() > 3 && rows.iter().all(|r| small.width(r) <= 200), "{rows:?}");
+            assert_eq!(rows.concat().matches('W').count(), 140);
+        }
+        assert_eq!(super::wrap(&small, "short line", 200), vec!["short line".to_string()]);
     }
 
     /// UX-001: the class grid and its detail panel stay inside the window at every supported width.

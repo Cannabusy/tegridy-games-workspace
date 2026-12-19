@@ -46,6 +46,8 @@ Shots: `/tmp/ui-audit/{before,after}/<size>/` from `tools/ui-gallery.sh` with `S
 | UIA-04 | S2 | Every gold label | 999B+ printed as a long integer ("9223372036B") in the HUD, Bank, Market cards, Shop (`--fixture gold=imax`) | `short_gold` stopped at B | `short_gold`/`short_gold_u` go K, M, B, T, Q, Qi; at most 6 characters for any u64 | Fixed | s04, s13, s15; test `coins_stack_and_label` |
 | UIA-05 | S3 | HUD sidebar | A 16-letter character name ran under "Lv N Class" | Name unbounded | Name clipped before the level and class | Fixed | s07/s08 after |
 | UIA-06 | S2 | Social: Friends, Clan | Past 8 rows the list said "and 42 more" with no way to reach them (`--tab social --fixture longnames`) | Fixed row count, no scroll | `ui::side_list`: wheel over the list and the shared scroll bar; every entry reachable | Fixed | s08b, s09 scrolled; test `social_lists_scroll_to_every_entry` |
+| UIA-08 | S3 | Market offer setup rarity chips | The rarity pip sat on the first letter ("Uncommon", "Legendary") in the 78 px chips (`--station market@buy=3`) | Pip drawn at a fixed spot over a centred label | `ui::toggle_pip` centres pip and label together; setup chips 88 px | Fixed | s24-market-buy-rich |
+| UIA-09 | S2 | Chat, every wrapped text | A word longer than the row (a link, "WWWW...") ran across the view and over the sidebar (`--chat-open --say ...`) | `ui::wrap` and `chat::wrap` break only at spaces | `ui::hard_break` cuts such rows between letters in both | Fixed | s26-chat-open; test `long_words_break_inside_the_row` |
 | UIA-07 | S2 | Social: Ignored | Past 9 names the list just stopped, silently (`--tab ignored`) | Same | Same component | Fixed | s10 scrolled |
 
 ## Not mine (tracked here, owned elsewhere)
