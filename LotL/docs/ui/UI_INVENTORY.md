@@ -37,7 +37,7 @@ phase (no claim about it). Headless flags are in [../testing-and-tools.md](../te
 | Announcements, restart countdown, boss bar, event banner | `restart.rs`, `missions::banner` | admin / events | Unseen |
 | Teleport cooldown box, danger note | `ui::hud` | realm play | Unseen |
 | Waystone hover | `ui::hud` | realm | Unseen |
-| Death / respawn | `front.rs`, `game.rs` | (die) | Unseen |
+| Death / respawn | `ui::death_text`, `game.rs` | `--fixture fallen` (Permadeath), `--fixture dead` (Softcore) | Seen 2026-12-19 (NPE-01) |
 | Loading / joining | `main.rs`, `boot.rs` | startup | Unseen |
 
 ## Esc menu (ui.rs `menu`, `Page`)

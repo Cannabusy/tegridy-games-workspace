@@ -2168,16 +2168,10 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     if !g.alive() {
         crate::chat::set_buff_row(0);
         c.shade(0, 0, vw, vh, 0x200404, 110);
-        let head = if g.fell_for_good { "FALLEN FOR GOOD" } else { "YOU FELL" };
+        let (head, lines) = death_text(g.fell_for_good);
         c.label(&art.title, (vw - art.title.width(head)) / 2, vh / 2 - 60, head, EMBER);
-        if g.fell_for_good {
-            // A permadeath: the gear is on the ground, the character rests in the Graveyard.
-            for (k, msg) in ["Your gear lies where you fell. Prestige and elixirs are lost", "Waking in Pocket Dim at level 1..."].iter().enumerate() {
-                c.label(body, (vw - body.width(msg)) / 2, vh / 2 + 30 * k as i32, msg, FROST);
-            }
-        } else {
-            let msg = "Waking in Pocket Dim...";
-            c.label(body, (vw - body.width(msg)) / 2, vh / 2, msg, FROST);
+        for (k, msg) in lines.iter().enumerate() {
+            c.label(body, (vw - body.width(msg)) / 2, vh / 2 + 30 * k as i32, msg, FROST);
         }
     } else {
         let prompt = match g.portal_here() {
@@ -3402,9 +3396,31 @@ fn abyss_stage(g: &Game, first: u8) -> u8 {
     d
 }
 
+/// The death screen's heading and lines (NPE-01): a Permadeath death is for good, a Softcore
+/// one loses only what was carried (`World::fall_soft`).
+pub fn death_text(for_good: bool) -> (&'static str, [&'static str; 2]) {
+    if for_good {
+        ("FALLEN FOR GOOD", ["Your gear lies where you fell. Prestige and elixirs are lost", "Waking in Pocket Dim at level 1..."])
+    } else {
+        ("YOU FELL", ["Your pack is lost. Worn gear and level stay", "Waking in Pocket Dim..."])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// NPE-01: the Softcore death screen never says the death is for good or that the level
+    /// is lost; the Permadeath one says both.
+    #[test]
+    fn death_screen_matches_the_mode() {
+        let (head, lines) = death_text(false);
+        assert_eq!(head, "YOU FELL");
+        assert!(lines.iter().all(|l| !l.contains("level 1") && !l.contains("Prestige")));
+        let (head, lines) = death_text(true);
+        assert_eq!(head, "FALLEN FOR GOOD");
+        assert!(lines.iter().any(|l| l.contains("level 1")));
+    }
 
     /// UI-007: a window that was not drawn last frame fades in once; one drawn every frame
     /// does not; Reduce motion turns the fade off. The fade covers only the content.

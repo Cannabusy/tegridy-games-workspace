@@ -89,6 +89,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   trade closes them all. Window text stays short; gold in tight spots reads 25K / 10M
   (`item::short_gold`).
 - Character screen has a **Graveyard** button (the account's permadeath memorial).
+- **Death screen** (`ui::death_text`, NPE-01 2026-12-19): by the character's mode. Permadeath:
+  "FALLEN FOR GOOD" and level 1; Softcore: "YOU FELL", the pack is lost, worn gear and level
+  stay. Headless `--fixture fallen` / `--fixture dead` shows each.
 - Always check UI at `--size 2560x1369` (Austin's view is 1280x684 at 2x).
 
 ## Settings (`settings.cfg` beside the game)
