@@ -19,6 +19,18 @@ pub struct LogCtx {
     pub build: String,
     pub econ: String,
 }
+/// `trades.tsv` (OPS-08): one line per finished player-to-player trade. Each side's goods are
+/// `name xN [id]` separated by `; ` (coins as `N coins`, no id for stackables), `-` for none.
+pub const BARTER_HEADER: &str = "unix_time\tworld_secs\tworld\taccount_a\taccount_b\ta_gave\tb_gave\n";
+
+/// `trades.tsv` lines for finished trades. `who`: a character's account.
+pub fn barter_lines(done: &[lw_kernel::world::barter::Done], unix: i64, tick_hz: u32, world: &str, who: impl Fn(u32) -> String) -> String {
+    let side = |v: &[(u64, u64)]| if v.is_empty() { "-".to_string() } else { v.iter().map(|&(g, id)| crate::opstools::gear_label(g, id).replace(['\t', ';'], " ")).collect::<Vec<_>>().join("; ") };
+    done.iter()
+        .map(|d| format!("{unix}\t{}\t{}\t{}\t{}\t{}\t{}\n", d.tick / tick_hz, world.replace('\t', " "), who(d.who[0]), who(d.who[1]), side(&d.gave[0]), side(&d.gave[1])))
+        .collect()
+}
+
 pub const PRICES_HEADER: &str = "unix_time\tcode\titem\ttrades\tqty\tlow\thigh\tavg\tguide\n";
 
 /// DR-02: the rarity a Market code carries, for the last column of `market-trades.tsv` and
@@ -239,6 +251,21 @@ pub fn start_line(unix: i64, ctx: &LogCtx) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn player_trades_are_lines_with_both_sides_and_ids() {
+        use lw_kernel::item;
+        let sword = item::weapon(lw_kernel::class::KNIGHT, 4);
+        let done = vec![lw_kernel::world::barter::Done { tick: 90, who: [3, 7], gave: [vec![(sword, 0xabc)], vec![(item::coins(40), 0)]] }];
+        let text = barter_lines(&done, 1000, 30, "World 1", |c| if c == 3 { "ann".into() } else { "bob".into() });
+        let f: Vec<&str> = text.trim_end().split('\t').collect();
+        assert_eq!(f.len(), BARTER_HEADER.trim_end().split('\t').count(), "{text}");
+        assert_eq!(&f[..5], &["1000", "3", "World 1", "ann", "bob"]);
+        assert_eq!(f[5], format!("{} [abc]", item::item(sword).unwrap().name()));
+        assert_eq!(f[6], "40 coins");
+        let none = vec![lw_kernel::world::barter::Done { tick: 0, who: [3, 7], gave: [Vec::new(), vec![(sword, 1)]] }];
+        assert!(barter_lines(&none, 0, 30, "w", |_| "x".into()).contains("\t-\t"));
+    }
 
     #[test]
     fn trades_and_hourly_prices_are_written_as_lines() {

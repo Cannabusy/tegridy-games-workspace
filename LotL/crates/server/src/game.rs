@@ -445,6 +445,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // history at a busy world's rates, docs/operations.md "Log files"): `persist::rotating`.
     const MB: u64 = 1024 * 1024;
     let items_log = persist::rotating(cfg.data.join("items.log"), "", 8 * MB, 2);
+    // Player-to-player trades, both sides with instance ids (OPS-08). Server-side only.
+    let barter_log = persist::rotating(cfg.data.join("trades.tsv"), crate::market_log::BARTER_HEADER, 4 * MB, 2);
     // The economy by character mode (`lw_kernel::world::econ`): the running counters, every ten
     // minutes, one line per mode with the time. Rates per hour are differences between lines.
     // The egg and pet columns (`pet_econ.rs`, S46) come after `econ.rs`'s. A file with other
@@ -1440,6 +1442,12 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             let events = std::mem::take(&mut h.world.inst.events);
             let text = item_log_text(&h.world, &events, &owners.of, unix_now());
             let _ = items_log.send(text);
+        }
+        // Player-to-player trades (OPS-08), within a second, written by the log's own thread.
+        if h.world.tick % TICK_HZ == 0 && !h.world.barters_done.is_empty() {
+            let done = std::mem::take(&mut h.world.barters_done);
+            let text = crate::market_log::barter_lines(&done, unix_now(), TICK_HZ, &world_name, |c| owners.of.get(&c).cloned().unwrap_or_else(|| "-".into()));
+            let _ = barter_log.send(text);
         }
 
         let t5b = Instant::now();

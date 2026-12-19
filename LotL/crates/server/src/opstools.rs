@@ -19,7 +19,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 /// Gear, a stack or coins, as a short label: `Name [id]`, `Copper Ore x12`, `1,500 coins`.
-fn gear_label(g: u64, id: u64) -> String {
+pub fn gear_label(g: u64, id: u64) -> String {
     use lw_kernel::item;
     if let Some(n) = item::coins_of(g) {
         return format!("{} coins", item::group(n));

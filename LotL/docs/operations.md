@@ -192,6 +192,7 @@ reads them like the live file).
 | `economy.tsv` (ECON-012 telemetry, every 10 min) | 4 MB | 2 | 12 MB |
 | `coins-by-danger.tsv` (SB-06: dungeon coin rolls, stacks, gold won and expected by mode and danger, every 10 min) | 4 MB | 2 | 12 MB |
 | `abuse.tsv` (watch flags) | 4 MB | 2 | 12 MB |
+| `trades.tsv` (OPS-08: player-to-player trades: time, world, both accounts, what each gave with instance ids; coins and other stackables by count) | 4 MB | 2 | 12 MB |
 | `currency.tsv` (ECON-011 flows and holdings) | 4 MB | 2 | 12 MB |
 | `economy-residents.tsv` | 2 MB | 2 | 6 MB |
 | `market-events.tsv` (thin data, restarts) | 1 MB | 1 | 2 MB |
@@ -201,7 +202,7 @@ reads them like the live file).
 | `admin.log` (world data folder, OPS-04) | 4 MB | 3 (`.1`-`.3`) | 16 MB |
 | `crash.log` (SEC-07, written at once by the panic hook) | 256 KB | 1 | 512 KB |
 
-All together at most about 258 MB per world (admin.log now keeps 16 MB, crash.log 0.5 MB). Saves and backups are not logs and are not
+All together at most about 270 MB per world (admin.log now keeps 16 MB, crash.log 0.5 MB, trades.tsv 12 MB). Saves and backups are not logs and are not
 rotated (2 local daily backups, see above; the daily backup leaves the analysis logs out, SEC-13).
 
 ## Known operational gaps

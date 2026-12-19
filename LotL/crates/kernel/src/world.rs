@@ -1418,6 +1418,9 @@ pub struct World {
     /// the trade state's revision and how their last trade ended (and with whom).
     pub barters: Vec<barter::Barter>,
     pub barter_asks: Vec<barter::Ask>,
+    /// Finished player-to-player trades, oldest first, for the server's `trades.tsv` (OPS-08):
+    /// drained by the server; the oldest half goes if it is not (`barter::DONE_MAX`).
+    pub barters_done: Vec<barter::Done>,
     pub barter_rev: Vec<u32>,
     pub barter_end: Vec<(u8, u32)>,
     pub stats: TickStats,
@@ -1872,6 +1875,7 @@ impl World {
             news: Vec::new(),
             barters: Vec::new(),
             barter_asks: Vec::new(),
+            barters_done: Vec::new(),
             barter_rev: Vec::new(),
             barter_end: Vec::new(),
             stats: TickStats::default(),

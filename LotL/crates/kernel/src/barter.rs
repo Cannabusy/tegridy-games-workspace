@@ -52,6 +52,19 @@ pub struct BarterSide {
     pub changed: u16,
 }
 
+/// A finished trade, as the server logs it (OPS-08): both sides, and what each gave, with
+/// each gear copy's instance id (0 for stackables: coins, materials, keys, food).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Done {
+    pub tick: u32,
+    pub who: [u32; 2],
+    /// What side 0 gave and what side 1 gave: (item, instance id).
+    pub gave: [Vec<(Gear, u64)>; 2],
+}
+
+/// Finished trades kept between drains at most; the oldest half goes when it fills.
+pub const DONE_MAX: usize = 1024;
+
 impl BarterSide {
     fn new(who: u32) -> Self {
         BarterSide { who, slots: [NO_SLOT; BARTER_SLOTS], gear: [0; BARTER_SLOTS], accepted: false, changed: 0 }
@@ -274,6 +287,16 @@ impl World {
                 std::mem::take(&mut c.pack[p as usize])
             }).collect()
         };
+        // The record (OPS-08), before the items leave their slots: each copy's id is beside
+        // its pack slot until the next settle.
+        let gave = |w: &World, side: &BarterSide| -> Vec<(Gear, u64)> {
+            side.slots.iter().zip(&side.gear).filter(|(&p, _)| p != NO_SLOT).map(|(&p, &g)| (g, w.inst.held.get(side.who as usize).map(|h| h[item::EQUIP_SLOTS + p as usize]).filter(|t| t.seen == g).map_or(0, |t| t.id))).collect()
+        };
+        let done = Done { tick: self.tick, who: [x.who, y.who], gave: [gave(self, &x), gave(self, &y)] };
+        if self.barters_done.len() >= DONE_MAX {
+            self.barters_done.drain(..DONE_MAX / 2);
+        }
+        self.barters_done.push(done);
         let (to_y, to_x) = (take(self, &x), take(self, &y));
         // Egg items changing hands (S46 telemetry).
         let (ey, ex) = (crate::world::pet_econ::eggs_in(to_y.iter()), crate::world::pet_econ::eggs_in(to_x.iter()));

@@ -42,9 +42,14 @@ fn both_accept_and_everything_changes_hands_at_once() {
     let bow = item::weapon(ARCHER, 5);
     w.chars[a as usize].pack[3] = sword;
     w.chars[b as usize].pack[7] = bow;
+    w.chars[b as usize].pack[8] = item::coins(40);
+    w.ledger.gold_minted += 40;
     let banks = (w.chars[a as usize].bank, w.chars[b as usize].bank);
     open(&mut w, a, b);
+    let (sword_id, bow_id) = (w.instance_at(a, item::AT_PACK + 3), w.instance_at(b, item::AT_PACK + 7));
+    assert!(sword_id != 0 && bow_id != 0);
     run(&mut w, a, Command::BarterOffer { pack: 3 });
+    run(&mut w, b, Command::BarterOffer { pack: 8 });
     run(&mut w, b, Command::BarterOffer { pack: 7 });
     let rev = w.barter_of(a).unwrap().offer_rev;
     // An accept for an offer that has since changed does nothing.
@@ -58,6 +63,12 @@ fn both_accept_and_everything_changes_hands_at_once() {
     assert!(w.chars[a as usize].pack.contains(&bow) && !w.chars[a as usize].pack.contains(&sword));
     assert!(w.chars[b as usize].pack.contains(&sword) && !w.chars[b as usize].pack.contains(&bow));
     assert_eq!((w.chars[a as usize].bank, w.chars[b as usize].bank), banks, "gold is not traded");
+    // OPS-08: the trade is on the record for the server's trades.tsv: both sides, each gear
+    // copy with its id, stackables (coins here) with none.
+    let done = std::mem::take(&mut w.barters_done);
+    assert_eq!(done.len(), 1);
+    assert_eq!(done[0].who, [a, b]);
+    assert_eq!(done[0].gave, [vec![(sword, sword_id)], vec![(item::coins(40), 0), (bow, bow_id)]]);
     w.audit().expect("nothing minted or burned");
 }
 

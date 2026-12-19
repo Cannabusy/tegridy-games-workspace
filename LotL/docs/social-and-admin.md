@@ -86,6 +86,9 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
   file is written naming nobody, OPS-01; add a name by hand, see operations.md "Admins"); every request is re-checked on the kernel
   thread, non-admin requests are dropped silently. The check comes first, from the requesting
   character alone, before any player list is built (SEC-06, `game.rs` `admin_of`).
+- Finished player-to-player trades are logged server-side (OPS-08) to `trades.tsv` in the
+  world's data folder: time, world, both accounts, and what each side gave (gear with its
+  instance id, coins and other stackables by count). Never published (operations.md "Log files").
 - Trade asks (`TR_P_ASK`): one a second per connection (faster ones dropped in `net.rs`), and
   the server looks up only the two players (`trade_pair`), never a list of everyone (SEC-06).
 - Actions: go to, bring, heal, kick, ban / unban (online player or any account name), gold to
