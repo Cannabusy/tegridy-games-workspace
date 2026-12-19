@@ -92,7 +92,7 @@ pub fn acquire(store: &Store, account: &str, daily: u64, known: &[String]) -> Go
             // Its world is not running: take it over as saved, after finishing any save that
             // world's crash cut short.
             let Some(a) = store.take_over_read(account) else { return Got::Failed };
-            let text = crate::store::header(&store.me, a.daily) + &a.chars.iter().map(crate::persist::line).collect::<String>();
+            let text = crate::store::header_kit(&store.me, a.daily, a.kit) + &a.chars.iter().map(crate::persist::line).collect::<String>();
             if !store.write(account, &text) {
                 return Got::Failed;
             }

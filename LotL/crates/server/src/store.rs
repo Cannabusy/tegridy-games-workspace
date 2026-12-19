@@ -2,7 +2,8 @@
 //!
 //! Each account's characters are kept in one file in the accounts folder that every world on
 //! the machine shares: `characters/<account>.tsv`. Its first line names the world that holds
-//! the account now (`#holder<TAB>world-slug<TAB>daily=<day>`), the rest are the usual save
+//! the account now (`#holder<TAB>world-slug<TAB>daily=<day>[<TAB>kit=1]`; `kit=1` once the
+//! account has had its starter key, SEC-01), the rest are the usual save
 //! lines (`persist`). An account is in play on one world at a time:
 //!
 //! * The holder has the characters in its kernel and is the only world that writes the file.
@@ -35,6 +36,9 @@ pub struct Account {
     pub holder: String,
     /// The last day (days since 1970, UTC) its login gold was paid.
     pub daily: u64,
+    /// The account has had its starter kit (key and start gold) once (SEC-01, D-PRR-08).
+    /// Files from before have no field: an account with a character counts as having had it.
+    pub kit: bool,
     pub chars: Vec<Saved>,
 }
 
@@ -55,7 +59,16 @@ pub fn file_safe(account: &str) -> bool {
 }
 
 pub fn header(holder: &str, daily: u64) -> String {
-    format!("#holder\t{holder}\tdaily={daily}\n")
+    header_kit(holder, daily, false)
+}
+
+/// The header line, with `kit=1` when the account has had its starter kit.
+pub fn header_kit(holder: &str, daily: u64, kit: bool) -> String {
+    if kit {
+        format!("#holder\t{holder}\tdaily={daily}\tkit=1\n")
+    } else {
+        format!("#holder\t{holder}\tdaily={daily}\n")
+    }
 }
 
 pub fn parse(text: &str) -> Account {
@@ -66,6 +79,8 @@ pub fn parse(text: &str) -> Account {
         for field in f {
             if let Some(d) = field.strip_prefix("daily=") {
                 a.daily = d.trim().parse().unwrap_or(0);
+            } else if let Some(k) = field.strip_prefix("kit=") {
+                a.kit = k.trim() == "1";
             }
         }
     }
@@ -372,7 +387,7 @@ impl Store {
                     if let Some((account, to, daily)) = job.hand.take() {
                         if !job.batch.iter().any(|(a, _)| *a == account) {
                             if let Some(a) = store.read(&account).filter(|a| a.holder == store.me) {
-                                job.batch.push((account.clone(), header(&to, a.daily.max(daily)) + &a.chars.iter().map(persist::line).collect::<String>()));
+                                job.batch.push((account.clone(), header_kit(&to, a.daily.max(daily), a.kit) + &a.chars.iter().map(persist::line).collect::<String>()));
                             }
                         }
                     }

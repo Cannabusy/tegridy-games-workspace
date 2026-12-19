@@ -161,6 +161,13 @@ on threads (`Terrain::generate_with`).
   asks the holder to hand them over (`data/characters/wants/<account>`, `World::evict`, under a
   second); if they are online there the player is told to log out first (`ACC_ELSEWHERE`). One
   world at a time per account.
+- **Starter kit once per account** (SEC-01, 2026-12-19, decision D-PRR-08 pending with Austin):
+  the header carries `kit=1` once the account has had its first character's Renegade Keep key
+  and start gold (`store::header_kit`). A later character, including one made after deleting
+  every other, starts with the T0 gear and potions but no key (`World::forfeit_start_key`) and
+  gives back start gold (`forfeit_start_gold`). Files from before the field: an account with a
+  character counts as having had its kit. Deleting the last character writes the file once
+  more, empty with `kit=1` (before, the deleted character stayed in the file and came back).
 - **Account-wide things** move to whichever character joins (`World::move_purse`): gold, bank,
   Market offers, pets/eggs/incubator, hideout stations.
 

@@ -7,7 +7,7 @@
 
 use lw_kernel::harness::Harness;
 use lw_protocol::auth::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 #[derive(Default)]
@@ -22,6 +22,9 @@ pub struct Owners {
     pub graveyard: PathBuf,
     /// Account (lowercase) to the last day number (days since 1970, UTC) its login gold was paid.
     pub daily: HashMap<String, u64>,
+    /// Accounts (lowercase) that have had their starter kit, the key and start gold (SEC-01,
+    /// D-PRR-08): kept in the account file's header as `kit=1`.
+    pub kit: HashSet<String>,
     /// Where `daily` is kept: one `account<TAB>day` line each.
     pub daily_file: PathBuf,
     /// The shared accounts folder, which holds every account's Graveyard (`graveyard.rs`).

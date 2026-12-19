@@ -344,6 +344,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut waiting: Vec<Waiting> = Vec::new();
     // Accounts refused for a name clash while a player waits on them (SEC-02).
     let mut clashed: HashSet<String> = HashSet::new();
+    // Accounts whose last character was deleted since the last save: written once, empty.
+    let mut emptied: Vec<String> = Vec::new();
     let mut ready: VecDeque<Cmd> = VecDeque::new();
     // A batch of saves a crash cut short is finished first; then every save is read for
     // instance ids that more than one of them claims (`copies::Instances::suspect`).
@@ -665,30 +667,16 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     let _ = replies[worker].send(reply);
                 }
                 Cmd::Delete { account, name, class, worker, conn } => {
-                    let key = account_key(&name, class);
-                    let code = match accounts.get(&key) {
-                        Some(ch) if owners.of.get(ch) != Some(&account) => ACC_NO_CHAR,
-                        None => ACC_NO_CHAR,
-                        Some(&ch) if h.world.chars[ch as usize].online => ACC_ONLINE,
-                        Some(&ch) => {
-                            // The character's last state goes to deleted.tsv, then it is gone
-                            // from the roster and the saves. Its seat in the world stays empty.
-                            // The account's purse goes to another of its characters, if it has
-                            // one. Otherwise its Market offers stop and what they hold is kept with it.
-                            if let Some(&(heir, _)) = owners.mine(&accounts, &account).iter().find(|(o, _)| *o != ch) {
-                                h.world.move_purse(ch, heir);
-                            }
-                            for slot in 0..lw_kernel::town::OFFER_SLOTS {
-                                h.world.exchange.abort(ch, slot);
-                            }
-                            owners.bury(&save_line(&h, ch, &name, &account, &extras));
-                            extras.remove(&ch);
-                            accounts.remove(&key);
-                            owners.of.remove(&ch);
-                            save_now = true;
-                            ACC_DELETED
+                    let code = delete_character(&mut h, &mut accounts, &mut owners, &mut extras, &account, &name, class);
+                    if code == ACC_DELETED {
+                        save_now = true;
+                        // Its last character gone: the account is held by nothing in memory
+                        // now, so the next save writes its file once more, empty (and with
+                        // `kit=1`), instead of leaving the deleted character in it.
+                        if !holds(&owners, &account) {
+                            emptied.push(account.clone());
                         }
-                    };
+                    }
                     let _ = replies[worker].send(Reply::Account { conn, account: None, payload: owners.roster(&h, &accounts, &account, code) });
                 }
                 Cmd::Leave { ch, conn } => {
@@ -1272,10 +1260,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         // Every 20 seconds, hand the saver thread a snapshot of every account this world holds,
         // one file each. No disk here.
         if (h.world.tick % (TICK_HZ * 20) == 0 && !accounts.is_empty()) || std::mem::take(&mut save_now) {
-            let mut held: Vec<&String> = owners.of.values().collect();
+            let mut held: Vec<String> = owners.of.values().cloned().chain(emptied.drain(..)).collect();
             held.sort_unstable();
             held.dedup();
-            let batch: Vec<_> = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, a, &me))).collect();
+            let batch: Vec<_> = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, &a, &me))).collect();
             acts.saved = batch.len() as u32;
             let _ = char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None });
             let _ = guides_saver.send(h.world.guides_text());
@@ -1455,7 +1443,7 @@ fn save_line(h: &Harness, ch: u32, name: &str, account: &str, extras: &HashMap<u
 
 /// An account's whole file in the shared store: who holds it, then its characters.
 fn account_text(h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners, extras: &HashMap<u32, String>, account: &str, holder: &str) -> String {
-    let mut text = crate::store::header(holder, owners.daily.get(account).copied().unwrap_or(0));
+    let mut text = crate::store::header_kit(holder, owners.daily.get(account).copied().unwrap_or(0), owners.kit.contains(account));
     for (ch, name) in owners.mine(accounts, account) {
         text += &save_line(h, ch, &name, account, extras);
     }
@@ -1561,6 +1549,10 @@ fn import(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(
     }
     let day = owners.daily.entry(account.to_string()).or_insert(0);
     *day = (*day).max(a.daily);
+    // Files from before `kit=` (SEC-01): an account that has a character had its kit.
+    if a.kit || !a.chars.is_empty() {
+        owners.kit.insert(account.to_string());
+    }
     for s in a.chars {
         let key = account_key(&s.name, s.class);
         let ch = match parked.remove(&key) {
@@ -1574,6 +1566,32 @@ fn import(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(
         restore_saved(h, ch, s, extras);
     }
     true
+}
+
+/// Delete one of the account's characters (not while it plays). Its last state goes to
+/// deleted.tsv, then it is gone from the roster and the saves. Its seat in the world stays
+/// empty. The account's purse goes to another of its characters, if it has one. Otherwise
+/// its Market offers stop and what they hold is kept with it. The reply code.
+fn delete_character(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut Owners, extras: &mut HashMap<u32, String>, account: &str, name: &str, class: u8) -> u8 {
+    let key = account_key(name, class);
+    match accounts.get(&key) {
+        Some(ch) if owners.of.get(ch).map(String::as_str) != Some(account) => ACC_NO_CHAR,
+        None => ACC_NO_CHAR,
+        Some(&ch) if h.world.chars[ch as usize].online => ACC_ONLINE,
+        Some(&ch) => {
+            if let Some(&(heir, _)) = owners.mine(accounts, account).iter().find(|(o, _)| *o != ch) {
+                h.world.move_purse(ch, heir);
+            }
+            for slot in 0..lw_kernel::town::OFFER_SLOTS {
+                h.world.exchange.abort(ch, slot);
+            }
+            owners.bury(&save_line(h, ch, name, account, extras));
+            extras.remove(&ch);
+            accounts.remove(&key);
+            owners.of.remove(&ch);
+            ACC_DELETED
+        }
+    }
 }
 
 /// `import`, remembering a refused account so the claim asked again every tick does not
@@ -1629,7 +1647,7 @@ fn handover_start(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: 
         let text = account_text(h, accounts, owners, extras, account, to);
         let chars = persist::parse_text(&text);
         batch.push((account.to_string(), text));
-        Some(crate::store::Account { holder: me.to_string(), daily, chars })
+        Some(crate::store::Account { holder: me.to_string(), daily, kit: owners.kit.contains(account), chars })
     };
     let (tx, ack) = std::sync::mpsc::channel();
     if saver.send(crate::store::SaveJob { batch, ack: Some(tx), hand: Some((account.to_string(), to.to_string(), daily)) }).is_err() {
@@ -2411,14 +2429,16 @@ fn join(h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u1
             if !lw_kernel::class::playable(class) {
                 return Reply::Refused { conn, reason: REFUSED_VERSION };
             }
-            let first = owners.mine(accounts, account).is_empty();
             let ch = new_visitor(h, accounts, acks, name, class);
             (h.world.chars[ch as usize].soft, h.world.chars[ch as usize].converted) = (mode == PLAY_NEW_SOFT, false);
             h.world.chars[ch as usize].tester = false;
             owners.of.insert(ch, account.to_string());
-            // Starting gold is the account's, once: a second character does not bring more.
-            if !first {
+            // Starting gold and the starting key are the account's, once (SEC-01, D-PRR-08):
+            // a second character, or one made after deleting every other, brings neither. Its
+            // starter gear and potions it keeps (it needs them to play).
+            if !owners.kit.insert(account.to_string()) {
                 h.world.forfeit_start_gold(ch);
+                h.world.forfeit_start_key(ch);
             }
             ch
         }
@@ -2630,6 +2650,86 @@ mod handover_tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// SEC-01 (P0, mint; D-PRR-08): the starting key and start gold are the account's, once.
+    /// Making characters, deleting them (the purse and the key go to the heir) and making
+    /// them again never adds a second key; deleting every character and making a new one
+    /// pays no second start gold; an old file with characters and no `kit=` counts as having
+    /// had it. Starter gear and potions every new character keeps. Deleting the last
+    /// character takes it out of the file too (it used to stay there and come back).
+    #[test]
+    fn recreating_a_character_does_not_mint_a_second_starter_key() {
+        let root = std::env::temp_dir().join(format!("lotl-kit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let store = crate::store::Store::new(&root, "w1");
+        let key = lw_kernel::item::key(3);
+        let fresh = || {
+            let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(20, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+            let mut t = h.world.tune.clone();
+            assert!(t.set(lw_kernel::tune::START_GOLD, 100));
+            h.world.set_tune(t);
+            let mut owners = Owners { graveyard: root.join("deleted.tsv"), ..Owners::default() };
+            // Today's login gold already paid, so the purse shows start gold alone.
+            owners.daily.insert("eve".into(), utc_day() as u64);
+            (h, HashMap::new(), Vec::new(), owners, HashMap::<u32, String>::new())
+        };
+        let (mut h, mut accounts, mut acks, mut owners, mut extras) = fresh();
+        // Keys anywhere the account keeps things: packs, banks, Market offers.
+        let keys = |h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners| -> usize {
+            owners.mine(accounts, "eve").iter().map(|&(ch, _)| {
+                let ch = ch as usize;
+                h.world.chars[ch].pack.iter().filter(|&&g| g == key).count() + h.world.vaults[ch].iter().filter(|&&g| g == key).count() + h.world.exchange.offers[ch].iter().filter(|o| o.code == key).count()
+            }).sum()
+        };
+        let gold = |h: &Harness, accounts: &HashMap<String, u32>, owners: &Owners| -> i64 { owners.mine(accounts, "eve").iter().map(|&(ch, _)| h.world.chars[ch as usize].purse()).sum() };
+        let play = |h: &mut Harness, accounts: &mut HashMap<String, u32>, acks: &mut Vec<(u16, u8)>, owners: &mut Owners, class: u8| -> u32 {
+            let mut resumed = false;
+            let r = join(h, accounts, acks, owners, "eve", "", class, PLAY_NEW, 0.0, 1, &mut resumed);
+            assert!(matches!(r, Reply::Joined { .. }), "a new character is let in");
+            let ch = accounts[&account_key("eve", class)];
+            let c = &h.world.chars[ch as usize];
+            assert_eq!(c.equip, lw_kernel::item::starter(class), "starter gear, every time");
+            assert!(c.inv[lw_kernel::config::POTION] > 0, "starter potions, every time");
+            h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
+            ch
+        };
+        let (k, a) = (lw_kernel::class::KNIGHT, lw_kernel::class::ARCHER);
+        play(&mut h, &mut accounts, &mut acks, &mut owners, k);
+        assert_eq!((keys(&h, &accounts, &owners), gold(&h, &accounts, &owners)), (1, 100), "the first character brings the kit");
+        // A second character, deleted (its purse to the heir) and made again, three times.
+        for _ in 0..3 {
+            play(&mut h, &mut accounts, &mut acks, &mut owners, a);
+            assert_eq!(keys(&h, &accounts, &owners), 1, "a second character brings no key");
+            assert_eq!(delete_character(&mut h, &mut accounts, &mut owners, &mut extras, "eve", "eve", a), ACC_DELETED);
+            assert_eq!(keys(&h, &accounts, &owners), 1);
+        }
+        // Every character deleted, then a new one: no key, no start gold.
+        assert_eq!(delete_character(&mut h, &mut accounts, &mut owners, &mut extras, "eve", "eve", k), ACC_DELETED);
+        assert!(!holds(&owners, "eve"));
+        assert!(store.write("eve", &account_text(&h, &accounts, &owners, &extras, "eve", "w1")));
+        let saved = store.read("eve").unwrap();
+        assert!(saved.kit && saved.chars.is_empty(), "the file says the kit was had, and holds no deleted character");
+        play(&mut h, &mut accounts, &mut acks, &mut owners, k);
+        assert_eq!((keys(&h, &accounts, &owners), gold(&h, &accounts, &owners)), (0, 0), "no second kit after deleting everything");
+        // Across a restart: the emptied file (kit=1) is read back, and a new character still
+        // brings nothing.
+        let (mut h, mut accounts, mut acks, mut owners, _) = fresh();
+        let mut parked = HashMap::new();
+        assert!(import(&mut h, &mut accounts, &mut acks, &mut owners, &mut HashMap::new(), &mut parked, "eve", saved));
+        play(&mut h, &mut accounts, &mut acks, &mut owners, a);
+        assert_eq!(keys(&h, &accounts, &owners), 0, "kit=1 holds across a restart");
+        // A file from before kit= that has a character: counts as having had it.
+        let (mut h, mut accounts, mut acks, mut owners, _) = fresh();
+        let old = crate::persist::Saved { name: "eve".into(), account: "eve".into(), class: k, level: 3, ..crate::persist::Saved::default() };
+        assert!(store.write("eve", &(crate::store::header("w1", 0) + &persist::line(&old))));
+        assert!(!store.read("eve").unwrap().kit);
+        assert!(import(&mut h, &mut accounts, &mut acks, &mut owners, &mut HashMap::new(), &mut parked, "eve", store.read("eve").unwrap()));
+        play(&mut h, &mut accounts, &mut acks, &mut owners, a);
+        assert_eq!(keys(&h, &accounts, &owners), 0, "an old account with a character had its kit");
+        assert!(account_text(&h, &accounts, &owners, &HashMap::new(), "eve", "w1").lines().next().unwrap().ends_with("kit=1"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// SEC-02 (P0, data loss): two account files holding the same `name#class` came to one
     /// world; the second skipped that character and its next save rewrote the file without
     /// it. Now the second account is refused whole: nothing of it is held here and its file
@@ -2720,7 +2820,7 @@ mod handover_tests {
         let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
         for (name, account, bank) in [("Ann", "ann", 5_000_000), ("Bo", "bo", 9_000_000)] {
             let s = Saved { name: name.into(), account: account.into(), class: lw_kernel::class::KNIGHT, level: 10, bank, ..Saved::default() };
-            import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, account, crate::store::Account { holder: "w1".into(), daily: 0, chars: vec![s] });
+            import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, account, crate::store::Account { holder: "w1".into(), daily: 0, kit: false, chars: vec![s] });
         }
         let ch = |a: &str, owners: &Owners| *owners.of.iter().find(|(_, x)| x.as_str() == a).unwrap().0;
         let (a, b) = (ch("ann", &owners), ch("bo", &owners));
@@ -2915,7 +3015,7 @@ mod handover_tests {
         let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
         let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
         let s = Saved { name: "Hal".into(), account: "hal".into(), class: lw_kernel::class::KNIGHT, level: 9, ..Saved::default() };
-        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "hal", crate::store::Account { holder: "w1".into(), daily: 0, chars: vec![s] });
+        import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "hal", crate::store::Account { holder: "w1".into(), daily: 0, kit: false, chars: vec![s] });
         let ch = *owners.of.iter().find(|(_, a)| a.as_str() == "hal").unwrap().0;
         let (w, _) = lw_kernel::workshop::Workshop::load("1,1,1,1,0,600");
         h.world.restore_workshop(ch, w, 600);
@@ -3188,7 +3288,7 @@ mod interruption_tests {
             let mut s = Sim::empty(content);
             for (name, account, bank) in [("Ann", "ann", 5_000_000), ("Bo", "bo", 9_000_000)] {
                 let saved = Saved { name: name.into(), account: account.into(), class: lw_kernel::class::KNIGHT, level: 10, bank, ..Saved::default() };
-                s.load(account, crate::store::Account { holder: "w1".into(), daily: 0, chars: vec![saved] });
+                s.load(account, crate::store::Account { holder: "w1".into(), daily: 0, kit: false, chars: vec![saved] });
             }
             for a in ACCOUNTS {
                 let id = s.ch(a);

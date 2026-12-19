@@ -2631,6 +2631,18 @@ impl World {
         self.burn_gold(econ::B_START_BACK, back);
     }
 
+    /// The starting key is the account's, once, like starting gold (SEC-01, D-PRR-08): a
+    /// character made on an account that already had its kit starts without it. Called right
+    /// after `add_character`, before the character has done anything. The key is a stackable
+    /// with no instance id and no gold value in the ledger, so nothing else is booked.
+    pub fn forfeit_start_key(&mut self, id: u32) {
+        let c = &mut self.chars[id as usize];
+        if c.pack[0] == item::key(3) {
+            c.pack[0] = 0;
+            c.inv_rev += 1;
+        }
+    }
+
     /// Players a dungeon of this kind takes, from the live caps (`tune::DUNGEON_CAP`, `ABYSS_CAP`;
     /// `dungeon::cap` at their defaults).
     pub fn dungeon_cap(&self, kind: u8) -> usize {

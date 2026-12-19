@@ -51,6 +51,9 @@ Checked against the code on 2026-12-12 (gold-as-coins and repricing). Austin's e
   `BONUS`); battle pass tiers pay gold too (`journey::pass_reward`). All through
   `World::give_reward` (into the bank).
 - Gold Pouch (1 in 500,000 kills): 1,000-100,000 coins into the pack.
+- The starter kit (the Renegade Keep key, and start gold when the knob is above 0) comes once
+  per account, kept as `kit=1` in the account file (SEC-01, 2026-12-19; D-PRR-08 for Austin).
+  Every character still starts with T0 gear and potions.
 - No starting gold (`START_GOLD` 0, Austin 2026-12-13): gold comes from lucky drops sold on the Market, the boss and battle-pass grind, and the small login-calendar bonuses; it should feel worth buying with real money.
 - **Never** from kills.
 
