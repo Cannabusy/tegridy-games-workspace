@@ -49,6 +49,9 @@ Keep adding a dated section here for each round of work, and update the matching
 - day_zero_loot takes `LOTL_ONLY` (dungeon ids) and day_zero_chains takes `LOTL_EXTRA`.
 - Tests: kernel ut_forge_categories (4 new), stream_b_candidates, divine_catalyst, item_rows,
   equipment; shared lib; client workshop message. Waiting on the reviewer; nothing switched on.
+- REV-108 accepted it as an off candidate. Austin chose "Switch on as built" (card, 2026-12-19
+  08:40 UTC); the reviewer adds `--ut-forge-categories` to deploy/server.args for the next private
+  release. The tiered-forging option (Common-Rare materials) still waits on him.
 
 ## 2026-12-19 (UI thread): rounded window shadows (UX-152)
 
