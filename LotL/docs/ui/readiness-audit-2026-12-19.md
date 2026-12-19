@@ -60,7 +60,7 @@ death, event banner, reconnect, refusal toasts. 47 distinct screens/states.
 | UIA-11 | S2 | Every window, 2560x1080 | Canvas halved to 540 rows; Bank/Pets/Settings ran off the bottom | Fixed fbc55dd (`canvas_shrink`) | 2560x1080/st-bank; `canvas_is_tall_enough_at_every_size` |
 | UIA-12 | S4 | New character, 1x tall | Block hung from the top, half the screen empty | Fixed bbc104a | 1920x1080/04-create |
 | UIA-13 | S3 | Tooltips, empty states | Control hints and how-to text (Right-click/Double-click lines, Social and character empty states, Scrap) | Fixed 3ce2582 | 41-loot, s03, s10b-s12, st-scrap |
-| UIA-17 | S2 | Friends, Clan, friend on another world | Long world name ran over the friend's name and across the world view | Fixed (next commit after 8e37ed6) | 1920x1080/s08-social-long, s08c |
+| UIA-17 | S2 | Friends, Clan, friend on another world | Long world name ran over the friend's name and across the world view | Fixed 275f988 | 1920x1080/s08-social-long, s08c |
 | UIA-14 | S4 | Calendar, Battle Pass reward cells | Count labels ("15K", "x2") overhang the 24 px icon cell by a few pixels | Open (polish) | 1280x720/15-calendar |
 | UIA-15 | S4 | World list | No scroll past about nine worlds (two exist) | Open (latent) | code: `front.rs` worlds loop breaks at the bottom |
 | UIA-16 | S4 | Market offer cards | Counts as long integers ("583331/999999"); fit at 999,999 | Open (counts, not gold; within the rule) | s15-market-offers |
@@ -96,6 +96,12 @@ slots 7.9-8.6 / 21.4-26.8 / 25.7-37.5 against Bank empty 6.8-9.9 / 17.4-24.1 / 2
 Market 12 offers 5.4 / 12.0 / 15.4; Friends 50 long names 7.7 / 21.2 / 30.1; full pack with
 tooltip 9.4 / 24.7 / 39.8; Battle Pass 7.6 / 22.9 / 27.5. No UI screen shows a cost above the
 world it sits on; nothing to fix. A quiet-machine rerun is the next step if a budget is set.
+
+## Gate
+
+`JOBS=2 nice python3 tools/ci_tests.py` at 8e37ed6: exit 0, 86 test binaries built, all ok.
+`cargo test --release -p lw-client` again after 275f988: 61 passed. 444 shots in
+`/tmp/ui-audit/` (before 6 sizes x 56, after stress sets at 6 sizes plus re-shots).
 
 ## Tests
 
