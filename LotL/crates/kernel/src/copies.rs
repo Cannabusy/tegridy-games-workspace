@@ -16,7 +16,15 @@
 //!
 //! The Market holds no instances: a listed item loses its rarity and enchantments and stacks
 //! with every other (Austin's rule), so a copy's identity ends when it is listed and a
-//! bought one gets a new id.
+//! bought one gets a new id. The record keeps the thread (OPS-07): a listed copy's `Gone`
+//! and a bought copy's `Made` both carry the Market code (`ItemEvent::link`), which the
+//! Market's fill log ties together (`server --item-history`).
+//!
+//! Every event carries a cause (OPS-07): what the character did this tick (a command, a death,
+//! an admin's grant: `note_cause`) where the event's shape allows more than one, and the shape
+//! itself where it does not (a copy made in a loot bag is a kill drop, one that left a bag for a
+//! pack was picked up, one that went between two characters was traded). Logging only: no
+//! cause changes what happens to an item.
 
 use super::*;
 use crate::item::DefId;
@@ -55,6 +63,94 @@ pub enum What {
     Quarantined,
     /// An admin put a quarantined copy back in its owner's pack; it got the id `new_id`.
     Released { new_id: u64 },
+    /// The same copy, reworked where it is at a station (forge, enchanting table): other
+    /// rolls, the same id. Recorded only when the character worked a station this tick.
+    Reworked,
+}
+
+/// Why an item event happened (OPS-07). Logging only.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Cause {
+    /// Nothing this tick says (gear put straight into a slot by a reward the record does not
+    /// name, or a test).
+    #[default]
+    Unknown,
+    /// Rolled into a loot bag by a kill.
+    Drop,
+    /// Taken out of a loot bag.
+    Pickup,
+    /// Moved into a loot bag by its owner.
+    Dropped,
+    /// Moved by its owner between their own slots (`MoveItem`), when nothing else applies.
+    Move,
+    /// Made or used up at the workbench (crafting, tools, plans, cooking).
+    Craft,
+    /// The forge: reworked, upgraded or made into another design.
+    Forge,
+    /// The enchanting table.
+    Enchant,
+    /// Scrapped at the forge.
+    Scrap,
+    /// A player-to-player trade.
+    Trade,
+    /// Listed on the Market (its identity ends: `link` is the listing's code).
+    MarketList,
+    /// Collected from a Market offer: bought, or handed back from a stopped sale (`link` is
+    /// the offer's code).
+    MarketCollect,
+    /// Between the pack (or worn slots) and the bank.
+    Bank,
+    /// Lost with a death (softcore: unequipped inventory; permadeath: everything held).
+    Death,
+    /// An admin's grant, release or discard.
+    Admin,
+    /// Bought at the shop.
+    Shop,
+    /// Used up from the pack (a key, a consumable).
+    Use,
+    /// Missions, the pass, the calendar.
+    Reward,
+    /// Left in a loot bag that ran out (or whose realm closed, or that a newer bag pushed out).
+    Expired,
+    /// The bank following the account to the character in play (`move_purse`, at login).
+    Account,
+    /// First seen as a save was loaded (an old save without ids), or caught there as a
+    /// duplicate.
+    Load,
+}
+
+impl Cause {
+    /// The word in `items.log`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Cause::Unknown => "-",
+            Cause::Drop => "kill-drop",
+            Cause::Pickup => "pickup",
+            Cause::Dropped => "dropped",
+            Cause::Move => "move",
+            Cause::Craft => "craft",
+            Cause::Forge => "forge",
+            Cause::Enchant => "enchant",
+            Cause::Scrap => "scrap",
+            Cause::Trade => "trade",
+            Cause::MarketList => "market-list",
+            Cause::MarketCollect => "market-collect",
+            Cause::Bank => "bank",
+            Cause::Death => "death",
+            Cause::Admin => "admin",
+            Cause::Shop => "shop",
+            Cause::Use => "use",
+            Cause::Reward => "reward",
+            Cause::Expired => "bag-expired",
+            Cause::Account => "account",
+            Cause::Load => "load",
+        }
+    }
+
+    /// Whether this cause can make, use up or rework a copy where it is (not only move one).
+    fn transforms(self) -> bool {
+        !matches!(self, Cause::Unknown | Cause::Move | Cause::Bank | Cause::Pickup | Cause::Dropped | Cause::Drop | Cause::Trade | Cause::Account)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -63,6 +159,17 @@ pub struct ItemEvent {
     pub id: u64,
     pub what: What,
     pub at: Place,
+    pub cause: Cause,
+    /// What the event ties to (OPS-07): for `Forge`/`Craft` a copy made into another design in
+    /// the same slot, the other copy's id (on both events); for `MarketList` and
+    /// `MarketCollect`, the Market code. 0: nothing.
+    pub link: u64,
+}
+
+impl ItemEvent {
+    pub fn new(tick: u32, id: u64, what: What, at: Place, cause: Cause) -> ItemEvent {
+        ItemEvent { tick, id, what, at, cause, link: 0 }
+    }
 }
 
 /// The design an instance id was minted for.
@@ -101,11 +208,14 @@ pub struct Instances {
     loose: Vec<(Tag, Place)>,
     /// This world's number in serials (`start_at`).
     world: u8,
+    /// What players did this tick that can explain an item event (`World::note_cause`):
+    /// (character, cause, link). Read and emptied by the next settle.
+    noted: Vec<(u32, Cause, u64)>,
 }
 
 impl Default for Instances {
     fn default() -> Self {
-        Instances { held: Vec::new(), vaults: Vec::new(), next: 1, events: Vec::new(), minted: 0, suspect: Vec::new(), quarantine: Vec::new(), loose: Vec::new(), world: 0 }
+        Instances { held: Vec::new(), vaults: Vec::new(), next: 1, events: Vec::new(), minted: 0, suspect: Vec::new(), quarantine: Vec::new(), loose: Vec::new(), world: 0, noted: Vec::new() }
     }
 }
 
@@ -163,12 +273,50 @@ struct Loc {
 
 impl World {
     /// Remove bag `i`, emptied by a move this tick: what its slots last held goes to the next
-    /// settle as having left, so a piece taken out keeps its id.
+    /// settle as having left, so a piece taken out keeps its id. Also for a bag destroyed with
+    /// what is in it (run out, its realm gone, pushed out by a newer one): its copies are
+    /// `Gone` on the record (OPS-07; before, their ids ended with no line).
     pub(super) fn empty_bag_gone(&mut self, i: usize) {
         let b = self.bags.swap_remove(i);
         for t in b.tags.iter().filter(|t| t.id != 0) {
             self.inst.loose.push((*t, Place::Bag(b.owner)));
         }
+    }
+
+    /// Note what character `id` did this tick, so the next settle can say why its items moved
+    /// (OPS-07). Players only; logging only.
+    pub fn note_cause(&mut self, id: u32, cause: Cause, link: u64) {
+        if self.chars.get(id as usize).is_some_and(|c| c.kind == Kind::Visitor) && self.inst.noted.len() < EVENTS_MAX {
+            self.inst.noted.push((id, cause, link));
+        }
+    }
+
+    /// The cause a command notes for its character (OPS-07), with its link: None for one
+    /// that moves no item.
+    pub fn command_cause(&self, id: u32, cmd: &Command) -> Option<(Cause, u64)> {
+        use lw_shared::workshop as ws;
+        Some(match *cmd {
+            Command::Workshop { op, .. } => (
+                match op {
+                    ws::OP_SCRAP | ws::OP_SCRAP_MANY => Cause::Scrap,
+                    ws::OP_FORGE | ws::OP_SMELT => Cause::Forge,
+                    ws::OP_ENCHANT => Cause::Enchant,
+                    _ => Cause::Craft,
+                },
+                0,
+            ),
+            Command::Upgrade => (Cause::Forge, 0),
+            Command::Craft { .. } => (Cause::Craft, 0),
+            Command::Offer { buy: false, code, .. } => (Cause::MarketList, self.market_key(code)),
+            Command::AbortOffer { slot } | Command::Collect { slot } => (Cause::MarketCollect, self.exchange.offers.get(id as usize).and_then(|o| o.get(slot as usize)).map_or(0, |o| o.code)),
+            Command::ShopBuy { .. } => (Cause::Shop, 0),
+            Command::Vault { .. } | Command::BankCoins { .. } | Command::VaultSwap { .. } | Command::VaultWear { .. } | Command::VaultSort => (Cause::Bank, 0),
+            Command::BarterAsk { .. } | Command::BarterOffer { .. } | Command::BarterAccept { .. } | Command::BarterCancel => (Cause::Trade, 0),
+            Command::UseItem { .. } => (Cause::Use, 0),
+            Command::Journey { .. } => (Cause::Reward, 0),
+            Command::MoveItem { .. } => (Cause::Move, 0),
+            _ => return None,
+        })
     }
 
     /// The copy in one of a character's worn or pack slots (`AT_EQUIP..AT_BAG`), if any.
@@ -220,7 +368,7 @@ impl World {
             let mut tag = Tag { seen: g, id: 0 };
             if saved != 0 && instance_def(saved) == item::def_id(g) {
                 if seen_here.contains(&saved) || self.inst.suspect.binary_search(&saved).is_ok() || self.holds_instance(saved) {
-                    self.inst.events.push(ItemEvent { tick, id: saved, what: What::Quarantined, at: place });
+                    self.inst.events.push(ItemEvent::new(tick, saved, What::Quarantined, place, Cause::Load));
                     self.inst.quarantine[i].push((g, saved));
                     if k < EQUIP_SLOTS {
                         self.chars[i].equip[k] = 0;
@@ -242,7 +390,7 @@ impl World {
                 tag.id = self.inst.mint(g);
                 seen_here.push(tag.id);
                 if self.chars[i].kind == Kind::Visitor {
-                    self.inst.events.push(ItemEvent { tick, id: tag.id, what: What::Made, at: place });
+                    self.inst.events.push(ItemEvent::new(tick, tag.id, What::Made, place, Cause::Load));
                 }
             }
             if k < HELD { self.inst.held[i][k] = tag } else { self.inst.vaults[i][k - HELD] = tag }
@@ -272,7 +420,7 @@ impl World {
         self.chars[i].pack[slot] = g;
         self.chars[i].inv_rev += 1;
         self.inst.held[i][EQUIP_SLOTS + slot] = Tag { seen: g, id: new_id };
-        self.inst.events.push(ItemEvent { tick: self.tick, id: old, what: What::Released { new_id }, at: Place::Held(id) });
+        self.inst.events.push(ItemEvent::new(self.tick, old, What::Released { new_id }, Place::Held(id), Cause::Admin));
         Ok(g)
     }
 
@@ -280,7 +428,7 @@ impl World {
     pub fn discard_quarantined(&mut self, id: u32, n: usize) -> Result<Gear, &'static str> {
         let Some(q) = self.inst.quarantine.get_mut(id as usize).filter(|q| n < q.len()) else { return Err("No such quarantined item.") };
         let (g, old) = q.remove(n);
-        self.inst.events.push(ItemEvent { tick: self.tick, id: old, what: What::Gone, at: Place::Held(id) });
+        self.inst.events.push(ItemEvent::new(self.tick, old, What::Gone, Place::Held(id), Cause::Admin));
         Ok(g)
     }
 
@@ -341,10 +489,17 @@ impl World {
             limbo.push((t, Loc { place, bag: usize::MAX, slot: usize::MAX }));
         }
         if limbo.is_empty() && want.is_empty() {
+            self.inst.noted.clear();
             return;
         }
         let tick = self.tick;
         let mut events: Vec<ItemEvent> = Vec::new();
+        let noted = std::mem::take(&mut self.inst.noted);
+        // The first transforming cause noted for a place's character this tick.
+        let worked = |p: Place| match p {
+            Place::Held(c) | Place::Vault(c) => noted.iter().find(|n| n.0 == c && n.1.transforms()).map(|n| (n.1, n.2)),
+            Place::Bag(_) => None,
+        };
         // 2. The same copy, bit for bit, somewhere else: it moved. 3. The same design in the
         //    same slot with other rolls: it was reworked where it was. 4. Otherwise it is new.
         let mut given: Vec<(Loc, u64)> = Vec::with_capacity(want.len());
@@ -359,13 +514,23 @@ impl World {
                     (Some(n), _) => {
                         let (t, from) = limbo.swap_remove(n);
                         if from.place != loc.place {
-                            events.push(ItemEvent { tick, id: t.id, what: What::Moved { from: from.place }, at: loc.place });
+                            events.push(ItemEvent::new(tick, t.id, What::Moved { from: from.place }, loc.place, Cause::Unknown));
+                        } else if pass == 1 && worked(loc.place).is_some() {
+                            events.push(ItemEvent::new(tick, t.id, What::Reworked, loc.place, Cause::Unknown));
                         }
                         t.id
                     }
                     (None, 2) => {
                         let id = self.inst.mint(g);
-                        events.push(ItemEvent { tick, id, what: What::Made, at: loc.place });
+                        let mut made = ItemEvent::new(tick, id, What::Made, loc.place, Cause::Unknown);
+                        // Made into another design where it stood (the forge's upgrade): the
+                        // old copy's end and the new one's start name each other.
+                        if let (Some(n), Some((Cause::Forge | Cause::Craft, _))) = (limbo.iter().position(|(_, at)| *at == loc), worked(loc.place)) {
+                            let (t, from) = limbo.swap_remove(n);
+                            made.link = t.id;
+                            events.push(ItemEvent { link: id, ..ItemEvent::new(tick, t.id, What::Gone, from.place, Cause::Unknown) });
+                        }
+                        events.push(made);
                         id
                     }
                     _ => return true,
@@ -375,7 +540,14 @@ impl World {
             });
         }
         for (t, from) in limbo {
-            events.push(ItemEvent { tick, id: t.id, what: What::Gone, at: from.place });
+            events.push(ItemEvent::new(tick, t.id, What::Gone, from.place, Cause::Unknown));
+        }
+        for e in &mut events {
+            let (cause, link) = cause_of(e, &noted, worked(e.at));
+            e.cause = cause;
+            if e.link == 0 {
+                e.link = link;
+            }
         }
         for (loc, id) in given {
             match loc.place {
@@ -405,6 +577,22 @@ impl World {
                 self.inst.events.push(e);
             }
         }
+    }
+}
+
+/// An event's cause (OPS-07): its shape where that settles it, else what its character did.
+fn cause_of(e: &ItemEvent, noted: &[(u32, Cause, u64)], worked: Option<(Cause, u64)>) -> (Cause, u64) {
+    let did = |c: u32, cause: Cause| noted.iter().any(|n| n.0 == c && n.1 == cause);
+    match (e.what, e.at) {
+        (What::Moved { from: Place::Bag(_) }, Place::Held(_) | Place::Vault(_)) => (Cause::Pickup, 0),
+        (What::Moved { from: Place::Held(a) | Place::Vault(a) }, Place::Bag(_)) => (if did(a, Cause::Death) { Cause::Death } else { Cause::Dropped }, 0),
+        (What::Moved { from: Place::Held(a) | Place::Vault(a) }, Place::Held(b) | Place::Vault(b)) if a != b => (if did(b, Cause::Account) { Cause::Account } else { Cause::Trade }, 0),
+        (What::Moved { from: Place::Held(_) }, Place::Vault(_)) | (What::Moved { from: Place::Vault(_) }, Place::Held(_)) => (Cause::Bank, 0),
+        (What::Moved { .. }, _) => (Cause::Move, 0),
+        (What::Made, Place::Bag(_)) => (Cause::Drop, 0),
+        (What::Gone, Place::Bag(_)) => (Cause::Expired, 0),
+        (What::Gone, Place::Held(c) | Place::Vault(c)) if did(c, Cause::Death) => (Cause::Death, 0),
+        _ => worked.unwrap_or((Cause::Unknown, 0)),
     }
 }
 

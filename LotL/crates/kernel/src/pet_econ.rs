@@ -261,6 +261,7 @@ impl World {
 
     /// An admin tool put `g` in `id`'s pack (server `AD_ITEM`): an egg is counted as admin-made.
     pub fn admin_item_made(&mut self, _id: u32, g: Gear) {
+        self.note_cause(_id, crate::world::copies::Cause::Admin, 0);
         if let Some(r) = egg_item_rarity(g) {
             self.egg_made(_id, r, Src::Admin, 1);
         }

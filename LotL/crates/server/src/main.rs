@@ -111,6 +111,15 @@ fn main() {
                 }
             }
         }
+        // `--item-history ID` (OPS-07): one gear instance id through every world's items.log.
+        if let Some(id) = value("--item-history") {
+            let Ok(id) = u64::from_str_radix(id.trim().trim_start_matches("0x"), 16) else {
+                eprintln!("--item-history: give the id in hex, as items.log and --inspect show it");
+                std::process::exit(2);
+            };
+            print!("{}", opstools::item_history(&data, id));
+            std::process::exit(0);
+        }
         // `--layouts-export DIR` / `--layouts-import DIR` (EDIT-010): copy every live dungeon
         // layout and realm place that fits the content pack out to DIR, or bring DIR's into the
         // accounts folder (each replaced file backed up first; a running server reads them at its

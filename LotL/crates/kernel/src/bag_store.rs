@@ -126,7 +126,7 @@ impl World {
                     let saved = s.ids[k];
                     if saved != 0 && copies::instance_def(saved) == item::def_id(g) {
                         if seen_here.contains(&saved) || self.inst.suspect.binary_search(&saved).is_ok() || self.holds_instance(saved) {
-                            self.inst.events.push(copies::ItemEvent { tick, id: saved, what: copies::What::Quarantined, at: copies::Place::Bag(id) });
+                            self.inst.events.push(copies::ItemEvent::new(tick, saved, copies::What::Quarantined, copies::Place::Bag(id), copies::Cause::Load));
                             self.size_instances();
                             self.inst.quarantine[id as usize].push((g, saved));
                             continue;

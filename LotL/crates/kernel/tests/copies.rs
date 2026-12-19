@@ -4,7 +4,7 @@
 use lw_kernel::class::*;
 use lw_kernel::config::*;
 use lw_kernel::item::{self, AT_BAG, AT_PACK};
-use lw_kernel::world::copies::{instance_def, ItemEvent, Place, What};
+use lw_kernel::world::copies::{instance_def, Cause, ItemEvent, Place, What};
 use lw_kernel::world::{Command, Kind, World};
 use std::sync::Arc;
 
@@ -37,7 +37,7 @@ fn a_copy_keeps_its_id_through_moves_bags_a_rework_and_is_gone_when_destroyed() 
     w.step();
     let id = w.instance_at(a, AT_PACK);
     assert!(id != 0 && instance_def(id) == item::def_id(sword));
-    assert_eq!(events(&mut w), vec![ItemEvent { tick: w.tick, id, what: What::Made, at: Place::Held(a) }]);
+    assert_eq!(events(&mut w), vec![ItemEvent::new(w.tick, id, What::Made, Place::Held(a), Cause::Unknown)]);
 
     // Moved within the pack, then worn: the same copy, and nothing to record.
     w.command(a, Command::MoveItem { from: AT_PACK, to: AT_PACK + 7 });
@@ -62,7 +62,7 @@ fn a_copy_keeps_its_id_through_moves_bags_a_rework_and_is_gone_when_destroyed() 
     w.step();
     let bag = w.bags.iter().find(|bag| bag.tags.iter().any(|t| t.id == id)).expect("the copy is in a bag");
     let owner = bag.owner;
-    assert_eq!(events(&mut w), vec![ItemEvent { tick: w.tick, id, what: What::Moved { from: Place::Held(a) }, at: Place::Bag(owner) }]);
+    assert_eq!(events(&mut w), vec![ItemEvent::new(w.tick, id, What::Moved { from: Place::Held(a) }, Place::Bag(owner), Cause::Dropped)]);
     // (Handed over directly: who may open whose bag is another test's business.)
     let bi = w.bags.iter().position(|bag| bag.tags.iter().any(|t| t.id == id)).unwrap();
     let k = w.bags[bi].tags.iter().position(|t| t.id == id).unwrap();
@@ -70,7 +70,7 @@ fn a_copy_keeps_its_id_through_moves_bags_a_rework_and_is_gone_when_destroyed() 
     w.chars[b as usize].pack[3] = g;
     w.step();
     assert_eq!(w.instance_at(b, AT_PACK + 3), id);
-    assert_eq!(events(&mut w), vec![ItemEvent { tick: w.tick, id, what: What::Moved { from: Place::Bag(owner) }, at: Place::Held(b) }]);
+    assert_eq!(events(&mut w), vec![ItemEvent::new(w.tick, id, What::Moved { from: Place::Bag(owner) }, Place::Held(b), Cause::Pickup)]);
 
     // Into the bank and back.
     w.vaults[b as usize][2] = std::mem::take(&mut w.chars[b as usize].pack[3]);
@@ -85,7 +85,7 @@ fn a_copy_keeps_its_id_through_moves_bags_a_rework_and_is_gone_when_destroyed() 
     // Scrapped (or listed, or lost): gone, on the record, and the id is on nothing.
     w.chars[b as usize].pack[0] = 0;
     w.step();
-    assert_eq!(events(&mut w), vec![ItemEvent { tick: w.tick, id, what: What::Gone, at: Place::Held(b) }]);
+    assert_eq!(events(&mut w), vec![ItemEvent::new(w.tick, id, What::Gone, Place::Held(b), Cause::Unknown)]);
     assert!(!w.holds_instance(id));
     assert_eq!(w.check_instances().unwrap(), n0);
 }
@@ -176,4 +176,132 @@ fn a_busy_world_keeps_one_id_per_copy() {
     }
     let n = h.world.check_instances().unwrap();
     assert!(n > 60 && h.world.inst.minted >= n as u64, "{n} copies, {} minted", h.world.inst.minted);
+}
+
+/// OPS-07: every event says why. A grant, a Market listing (with its code) and what comes
+/// back from the offer, a forge upgrade into another design (the two copies name each other),
+/// a rework at a station, the bank, a death, and a bag running out.
+#[test]
+fn every_event_carries_its_cause() {
+    use lw_kernel::world::Bag;
+    let content = Arc::new(lw_kernel::content::Content::shipped());
+    let mut w = World::new(WorldConfig::for_seats(7, 16), content);
+    let a = w.add_character(Kind::Visitor, 31, KNIGHT);
+    w.set_online(a, true);
+    w.chars[a as usize].pos = lw_kernel::fx::V2 { x: w.town.x, y: w.town.y };
+    w.chars[a as usize].pack = [0; item::PACK_SLOTS];
+    w.step();
+    events(&mut w);
+    let of = |ev: &[ItemEvent], id: u64| ev.iter().find(|e| e.id == id).copied().unwrap_or_else(|| panic!("no event for {id:x}: {ev:?}"));
+
+    // An admin's grant.
+    let sword = item::weapon(KNIGHT, 2);
+    w.admin_give(a, item::def_id(sword), 1).unwrap();
+    w.step();
+    let id = w.instance_at(a, AT_PACK);
+    let ev = events(&mut w);
+    assert_eq!((of(&ev, id).what, of(&ev, id).cause), (What::Made, Cause::Admin));
+    assert_eq!(Cause::Admin.name(), "admin");
+
+    // Listed on the Market: gone, with the listing's code; stopped and collected: a new copy,
+    // made by the Market, with the same code.
+    let price = w.guide(lw_kernel::town::plain(sword)) * 100;
+    w.command(a, Command::Offer { slot: 0, code: sword, buy: false, qty: 1, price });
+    w.step();
+    let ev = events(&mut w);
+    let gone = of(&ev, id);
+    let code = w.exchange.offers[a as usize][0].code;
+    assert!(code != 0, "listed");
+    assert_eq!((gone.what, gone.cause, gone.link), (What::Gone, Cause::MarketList, code));
+    w.command(a, Command::AbortOffer { slot: 0 });
+    w.command(a, Command::Collect { slot: 0 });
+    w.step();
+    let back = w.instance_at(a, AT_PACK + w.chars[a as usize].pack.iter().position(|&g| g != 0).unwrap() as u8);
+    assert!(back != 0 && back != id, "a new copy");
+    let ev = events(&mut w);
+    assert_eq!((of(&ev, back).what, of(&ev, back).cause, of(&ev, back).link), (What::Made, Cause::MarketCollect, code));
+
+    // A forge upgrade into another design where it stands: the old copy's end and the new
+    // one's start name each other. A rework of the same design keeps the id, on the record.
+    let slot = w.chars[a as usize].pack.iter().position(|&g| g != 0).unwrap();
+    let better = item::weapon(KNIGHT, 3);
+    w.chars[a as usize].pack[slot] = better;
+    w.note_cause(a, Cause::Forge, 0);
+    w.step();
+    let up = w.instance_at(a, AT_PACK + slot as u8);
+    let ev = events(&mut w);
+    assert_eq!((of(&ev, back).what, of(&ev, back).cause, of(&ev, back).link), (What::Gone, Cause::Forge, up));
+    assert_eq!((of(&ev, up).what, of(&ev, up).cause, of(&ev, up).link), (What::Made, Cause::Forge, back));
+    w.chars[a as usize].pack[slot] = item::forge_rarity(better, 5);
+    w.note_cause(a, Cause::Enchant, 0);
+    w.step();
+    assert_eq!(w.instance_at(a, AT_PACK + slot as u8), up);
+    assert_eq!(events(&mut w), vec![ItemEvent::new(w.tick, up, What::Reworked, Place::Held(a), Cause::Enchant)]);
+
+    // Into the bank and out, by the shape alone.
+    w.vaults[a as usize][0] = std::mem::take(&mut w.chars[a as usize].pack[slot]);
+    w.step();
+    assert_eq!(events(&mut w)[0].cause, Cause::Bank);
+    w.chars[a as usize].pack[slot] = std::mem::take(&mut w.vaults[a as usize][0]);
+    w.step();
+    assert_eq!(events(&mut w)[0].cause, Cause::Bank);
+
+    // Scrapped at the forge: the command names the cause (`command_cause`), and what it
+    // takes away is gone by it.
+    use lw_kernel::workshop as ws;
+    for (op, cause) in [(ws::OP_SCRAP, Cause::Scrap), (ws::OP_SCRAP_MANY, Cause::Scrap), (ws::OP_FORGE, Cause::Forge), (ws::OP_ENCHANT, Cause::Enchant), (ws::OP_CRAFT, Cause::Craft)] {
+        assert_eq!(w.command_cause(a, &Command::Workshop { op, a: 0, b: 0 }), Some((cause, 0)));
+    }
+    assert_eq!(w.command_cause(a, &Command::BarterAccept { rev: 0 }), Some((Cause::Trade, 0)));
+    assert_eq!(w.command_cause(a, &Command::Recall), None);
+    w.chars[a as usize].pack[slot] = 0;
+    w.note_cause(a, Cause::Scrap, 0);
+    w.step();
+    let ev = events(&mut w);
+    assert_eq!((of(&ev, up).what, of(&ev, up).cause), (What::Gone, Cause::Scrap));
+
+    // A softcore death out in the realm takes the pack: gone, by death.
+    w.admin_give(a, item::def_id(sword), 1).unwrap();
+    w.step();
+    let last = w.instance_at(a, AT_PACK + w.chars[a as usize].pack.iter().position(|&g| g != 0).unwrap() as u8);
+    events(&mut w);
+    w.chars[a as usize].soft = true;
+    w.chars[a as usize].pos = w.terrain.portal();
+    w.command(a, Command::EnterRealm);
+    w.step();
+    assert!(!w.in_town(w.chars[a as usize].pos), "out in the realm");
+    for _ in 0..90 {
+        w.step();
+    }
+    events(&mut w);
+    w.wound(a, 100_000);
+    let mut ev = Vec::new();
+    for _ in 0..30 {
+        w.step();
+        ev.extend(events(&mut w));
+    }
+    assert!(!w.chars[a as usize].alive() || w.chars[a as usize].pack.iter().all(|&g| g == 0), "died");
+    assert_eq!((of(&ev, last).what, of(&ev, last).cause), (What::Gone, Cause::Death));
+
+    // A kill's bag: made by the drop; left to run out: expired.
+    for _ in 0..400 {
+        w.step();
+        if w.chars[a as usize].alive() {
+            break;
+        }
+    }
+    let pos = w.chars[a as usize].pos;
+    let mut items = [0; item::BAG_SLOTS];
+    items[0] = item::armor(KNIGHT, 3);
+    w.bags.push(Bag { pos: lw_kernel::fx::V2 { x: pos.x + lw_kernel::fx::tiles(20), y: pos.y }, items, owner: a, expires: w.tick + 2, tags: Default::default(), waiting: 0 });
+    w.step();
+    let ev = events(&mut w);
+    let bagged = ev.iter().find(|e| matches!(e.at, Place::Bag(_))).expect("the bag's copy");
+    assert_eq!((bagged.what, bagged.cause), (What::Made, Cause::Drop));
+    let bag_id = bagged.id;
+    for _ in 0..90 {
+        w.step();
+    }
+    let ev = events(&mut w);
+    assert_eq!((of(&ev, bag_id).what, of(&ev, bag_id).cause), (What::Gone, Cause::Expired));
 }

@@ -2232,6 +2232,7 @@ impl World {
         let gear = item::def_gear(def);
         let it = item::item(gear).filter(|_| item::def_id(gear) == def).ok_or("Not an item.")?;
         let count = count.clamp(1, 999);
+        self.note_cause(id, copies::Cause::Admin, 0);
         let name = if it.slot == item::KEY { format!("{} Key", self.content.dungeon(it.kind).name) } else { it.name() };
         let c = self.chars.get_mut(id as usize).ok_or("No such player.")?;
         let given = match it.slot {
@@ -2293,6 +2294,7 @@ impl World {
     /// back. Only what the Fatekeeper covers stays (and the cover is used up). The bank
     /// is not touched.
     fn fall_soft(&mut self, id: u32) {
+        self.note_cause(id, copies::Cause::Death, 0);
         self.insured[id as usize].clear();
         let eggs = pet_econ::eggs_in(self.chars[id as usize].pack.iter());
         self.eggs_gone(id, &eggs, pet_econ::Gone::Death);
@@ -2325,6 +2327,7 @@ impl World {
     /// with a starter kit. The bank and what the account keeps are untouched. What it was goes
     /// to `fallen`, for the Graveyard; what was destroyed is counted in the statistics.
     fn fall_for_good(&mut self, id: u32, by: u32) {
+        self.note_cause(id, copies::Cause::Death, 0);
         self.insured[id as usize].clear();
         let c = self.chars[id as usize];
         self.eggs_gone(id, &pet_econ::eggs_in(c.equip.iter().chain(c.pack.iter())), pet_econ::Gone::Death);
@@ -2576,6 +2579,7 @@ impl World {
         }
         // REV-046: the two characters are one owner on the Market from now on.
         self.exchange.link_owner(from, to);
+        self.note_cause(to, copies::Cause::Account, 0);
         let f = &mut self.chars[from as usize];
         let gold = f.bank + f.pack_coins();
         f.bank = 0;
@@ -2728,6 +2732,9 @@ impl World {
                 Command::Offer { code, buy: false, .. } if code != self.market_key(code) && item::item(code).is_some_and(|it| it.slot <= item::RING) => Some(self.live_sells(id)),
                 _ => None,
             };
+            if let Some((cause, link)) = self.command_cause(id, &cmd) {
+                self.note_cause(id, cause, link);
+            }
             self.apply(id, cmd);
             self.sync_stock(id);
             let (made, removed, traded) = (self.ledger.gold_minted - before.0, self.ledger.gold_burned - before.1, (self.exchange.traded.0 - before.2 .0, self.exchange.traded.1 - before.2 .1));
@@ -3834,7 +3841,8 @@ impl World {
                     self.bag_gear_destroyed(i);
                     let (owner, eggs) = (self.bags[i].owner, pet_econ::eggs_in(self.bags[i].items.iter()));
                     self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
-                    self.bags.swap_remove(i);
+                    // Its gear's ids end on the record (OPS-07: `bag-expired`).
+                    self.empty_bag_gone(i);
                 } else {
                     i += 1;
                 }
@@ -5722,7 +5730,7 @@ impl World {
             self.bag_gear_destroyed(i);
             let (owner, eggs) = (self.bags[i].owner, pet_econ::eggs_in(self.bags[i].items.iter()));
             self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
-            self.bags.swap_remove(i);
+            self.empty_bag_gone(i);
         }
         for id in 0..self.chars.len() {
             if self.terrain.realm_of(self.chars[id].return_to) == Some(k) {
@@ -6010,7 +6018,7 @@ impl World {
                 self.bag_gear_destroyed(oldest);
                 let eggs = pet_econ::eggs_in(self.bags[oldest].items.iter());
                 self.eggs_gone(owner, &eggs, pet_econ::Gone::Destroyed);
-                self.bags.swap_remove(oldest);
+                self.empty_bag_gone(oldest);
             }
         }
         let mut items = [0; BAG_SLOTS];

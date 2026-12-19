@@ -6,6 +6,13 @@
 //!   it, when its file was last written, its characters with their gear, pack and bank (item
 //!   names and instance ids), gold, Market offers, quarantine, ban and mute. Read-only: safe
 //!   beside a running server.
+//! * `--item-history ID` (OPS-07): one gear instance id through every world's `items.log`
+//!   (with its rotated files), following it where it became another id (a forge upgrade into
+//!   another design, a release from quarantine), and across the Market as far as identity
+//!   allows: a listing's fills in `market-trades.tsv` name the buyers, and the copies those
+//!   buyers collected under the same code are listed as candidates (the Market stacks equal
+//!   listings, so which of them was this copy cannot be known). Lines of `admin.log` that name
+//!   an id are shown too. Read-only.
 
 use crate::persist::{self, Saved};
 use std::fmt::Write as _;
@@ -150,6 +157,133 @@ pub fn inspect(accounts_dir: &Path, account: &str, now: u64) -> Result<String, S
     Ok(out)
 }
 
+/// A log and its rotated files, oldest first: `name.2`, `name.1`, `name`.
+fn rotated(dir: &Path, name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for k in (1..=4).rev() {
+        if let Ok(t) = std::fs::read_to_string(dir.join(format!("{name}.{k}"))) {
+            out.extend(t.lines().map(String::from));
+        }
+    }
+    if let Ok(t) = std::fs::read_to_string(dir.join(name)) {
+        out.extend(t.lines().map(String::from));
+    }
+    out
+}
+
+/// The world data folders under `data`: itself, and each folder in it that has an
+/// `items.log` (child worlds keep theirs in `data/<world>/`). (label, folder).
+fn world_dirs(data: &Path) -> Vec<(String, std::path::PathBuf)> {
+    let mut out = vec![("main".to_string(), data.to_path_buf())];
+    let mut subs: Vec<_> = std::fs::read_dir(data).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.is_dir() && (p.join("items.log").exists() || p.join("items.log.1").exists())).collect()).unwrap_or_default();
+    subs.sort();
+    for p in subs {
+        out.push((p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned()), p));
+    }
+    out
+}
+
+/// One `items.log` line, split: (unix, tick, id, design, what, where, cause, link).
+struct ItemLine {
+    world: String,
+    unix: i64,
+    id: u64,
+    design: String,
+    what: String,
+    at: String,
+    cause: String,
+    link: u64,
+}
+
+fn parse_item_line(world: &str, l: &str) -> Option<ItemLine> {
+    let f: Vec<&str> = l.split('\t').collect();
+    if f.len() < 6 {
+        return None;
+    }
+    Some(ItemLine {
+        world: world.to_string(),
+        unix: f[0].parse().ok()?,
+        id: u64::from_str_radix(f[2], 16).ok()?,
+        design: f[3].to_string(),
+        what: f[4].to_string(),
+        at: f[5].to_string(),
+        cause: f.get(6).copied().unwrap_or("-").to_string(),
+        link: f.get(7).and_then(|x| u64::from_str_radix(x, 16).ok()).unwrap_or(0),
+    })
+}
+
+/// The account in an `items.log` place (`held:acct#3`, `bank:acct#3`, `bag:acct`).
+fn place_account(at: &str) -> &str {
+    let s = at.split_once(':').map_or(at, |(_, r)| r);
+    s.split('#').next().unwrap_or(s)
+}
+
+/// `--item-history ID`: the copy's history, as text (oldest first).
+pub fn item_history(data: &Path, id: u64) -> String {
+    let dirs = world_dirs(data);
+    let lines: Vec<ItemLine> = dirs.iter().flat_map(|(w, d)| rotated(d, "items.log").into_iter().filter_map(|l| parse_item_line(w, &l)).collect::<Vec<_>>()).collect();
+    let mut out = String::new();
+    let mut follow = vec![id];
+    let mut seen: Vec<u64> = Vec::new();
+    let mut listed: Vec<(i64, String, u64)> = Vec::new();
+    while let Some(id) = follow.pop() {
+        if seen.contains(&id) || seen.len() >= 64 {
+            continue;
+        }
+        seen.push(id);
+        let mut mine: Vec<&ItemLine> = lines.iter().filter(|l| l.id == id).collect();
+        mine.sort_by_key(|l| l.unix);
+        let _ = writeln!(out, "== {id:x} ({})", mine.first().map_or("no lines", |l| l.design.as_str()));
+        for l in &mine {
+            let link = if l.link == 0 { String::new() } else { format!(" -> {:x}", l.link) };
+            let _ = writeln!(out, "{}  {}  {}  {}  {}{link}", crate::reports::stamp_at(l.unix), l.world, l.what, l.at, l.cause);
+            if l.cause == "forge" && l.what == "gone" && l.link != 0 {
+                follow.push(l.link);
+            }
+            if let Some(new) = l.what.strip_prefix("released from quarantine as ").and_then(|x| u64::from_str_radix(x.trim(), 16).ok()) {
+                follow.push(new);
+            }
+            if l.cause == "market-list" && l.what == "gone" && l.link != 0 {
+                listed.push((l.unix, place_account(&l.at).to_string(), l.link));
+            }
+        }
+    }
+    // Across the Market: fills of the listing's code sold by the lister, and what each buyer
+    // collected under that code afterwards.
+    for (t, seller, code) in &listed {
+        let _ = writeln!(out, "== listed on the Market as {code:x} by {seller}: fills since then");
+        let mut buyers: Vec<(i64, String)> = Vec::new();
+        for (w, d) in &dirs {
+            for l in rotated(d, "market-trades.tsv") {
+                let f: Vec<&str> = l.split('\t').collect();
+                if f.len() < 10 || u64::from_str_radix(f[2], 16).ok() != Some(*code) || f[9] != seller {
+                    continue;
+                }
+                let Ok(when) = f[0].parse::<i64>() else { continue };
+                if when + 1 < *t {
+                    continue;
+                }
+                let _ = writeln!(out, "{}  {w}  sold {} to {} at {} each", crate::reports::stamp_at(when), f[4], f[8], f[5]);
+                buyers.push((when, f[8].to_string()));
+            }
+        }
+        for (when, buyer) in buyers {
+            for l in lines.iter().filter(|l| l.cause == "market-collect" && l.link == *code && l.unix + 1 >= when && place_account(&l.at) == buyer).take(8) {
+                let _ = writeln!(out, "  candidate {:x}: {}  {}  collected by {buyer}", l.id, crate::reports::stamp_at(l.unix), l.world);
+            }
+        }
+    }
+    // Admin actions that name an id (quarantine releases and discards).
+    for (w, d) in &dirs {
+        for l in rotated(d, "admin.log") {
+            if seen.iter().any(|id| l.split(|c: char| !c.is_ascii_hexdigit()).any(|word| u64::from_str_radix(word, 16).ok() == Some(*id) && word.len() >= 8)) {
+                let _ = writeln!(out, "admin ({w}): {l}");
+            }
+        }
+    }
+    out
+}
+
 fn ago(secs: u64) -> String {
     match secs {
         s if s >= 86_400 => format!("{} d {} h", s / 86_400, s % 86_400 / 3600),
@@ -195,6 +329,35 @@ mod tests {
         }
         assert!(inspect(&dir, "nobody", 0).is_err());
         assert!(inspect(&dir, "../etc", 0).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// OPS-07: one id followed through two worlds' logs, a forge upgrade into another id, and
+    /// across the Market to the copies the buyer collected under the listing's code. Old lines
+    /// (no cause column) still read.
+    #[test]
+    fn item_history_follows_an_id_through_the_forge_and_the_market() {
+        let dir = root("history");
+        std::fs::create_dir_all(dir.join("w2")).unwrap();
+        std::fs::write(dir.join("items.log.1"), "100\t1\taa000001\tsword\tmade\tbag:ann\n").unwrap();
+        std::fs::write(
+            dir.join("items.log"),
+            "110\t2\taa000001\tsword\tmoved from bag:ann\theld:ann#0\tpickup\t-\n\
+             120\t3\taa000001\tsword\tgone\theld:ann#0\tforge\tbb000002\n\
+             120\t3\tbb000002\tsword2\tmade\theld:ann#0\tforge\taa000001\n\
+             130\t4\tbb000002\tsword2\tgone\theld:ann#0\tmarket-list\t5c\n\
+             131\t4\tcc000003\tother\tmade\theld:ann#0\tadmin\t-\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("market-trades.tsv"), format!("{}140\t9\t5c\tSword\t1\t500\t500\t10\tbob\tann\n", crate::market_log::TRADES_HEADER)).unwrap();
+        std::fs::write(dir.join("w2").join("items.log"), "150\t7\tdd000004\tsword2\tmade\theld:bob#1\tmarket-collect\t5c\n").unwrap();
+        std::fs::write(dir.join("admin.log"), "2026-12-19 00:00:00\tW\tstaff\top 21 release\ttarget x\targ 0\t-\tReleased aa000001\n").unwrap();
+        let text = item_history(&dir, 0xaa000001);
+        println!("{text}");
+        for want in ["== aa000001 (sword)", "made  bag:ann", "pickup", "forge -> bb000002", "== bb000002", "market-list -> 5c", "sold 1 to bob at 500", "candidate dd000004", "w2", "admin (main)"] {
+            assert!(text.contains(want), "missing {want:?}");
+        }
+        assert!(!text.contains("cc000003"), "an unrelated copy is not shown");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

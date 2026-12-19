@@ -373,7 +373,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         println!("  {} item ids are claimed by more than one save: those copies go to quarantine (items.log)", dupes.len());
     }
     h.world.inst.suspect = dupes.iter().map(|d| d.0).collect();
-    let dupes_text: String = dupes.iter().map(|(id, places)| format!("{}\t0\t{id:x}\t?\tDUPLICATE in saves\t{}\n", unix_now(), places.join(" "))).collect();
+    let dupes_text: String = dupes.iter().map(|(id, places)| format!("{}\t0\t{id:x}\t?\tDUPLICATE in saves\t{}\tload\t-\n", unix_now(), places.join(" "))).collect();
     for (account, a) in store.held(|holder| holder == me || (cfg.primary && !known.iter().any(|k| k == holder))) {
         let orphan = a.holder != me;
         // A world gone from the list may have crashed mid-save: finish its batch first.
@@ -1872,7 +1872,9 @@ fn ids_field(world: &lw_kernel::world::World, ch: u32) -> String {
     list("ids", &held) + &list("vids", &vault) + &quar
 }
 
-/// Lines for `items.log`: `unix time, tick, id, design, what, where`, one per event.
+/// Lines for `items.log`: `unix time, tick, id, design, what, where, cause, link`, one per
+/// event (OPS-07 added the last two: why it happened, and the other copy's id or the Market
+/// code it ties to, `-` for none; `server --item-history` follows them).
 fn item_log_text(world: &lw_kernel::world::World, events: &[lw_kernel::world::copies::ItemEvent], owners: &HashMap<u32, String>, now: i64) -> String {
     use lw_kernel::world::copies::{instance_def, Place, What};
     let place = |p: Place| match p {
@@ -1889,8 +1891,10 @@ fn item_log_text(world: &lw_kernel::world::World, events: &[lw_kernel::world::co
             What::Gone => "gone".to_string(),
             What::Quarantined => "DUPLICATE quarantined".to_string(),
             What::Released { new_id } => format!("released from quarantine as {new_id:x}"),
+            What::Reworked => "reworked".to_string(),
         };
-        out += &format!("{now}\t{}\t{:x}\t{design}\t{what}\t{}\n", e.tick, e.id, place(e.at));
+        let link = if e.link == 0 { "-".to_string() } else { format!("{:x}", e.link) };
+        out += &format!("{now}\t{}\t{:x}\t{design}\t{what}\t{}\t{}\t{link}\n", e.tick, e.id, place(e.at), e.cause.name());
     }
     out
 }

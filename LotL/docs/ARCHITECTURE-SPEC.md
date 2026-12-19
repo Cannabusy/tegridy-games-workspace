@@ -211,9 +211,15 @@ the ledger nothing to track a single valuable item by. About 450 of 2,048 ids ar
     enchanting); what came from nowhere is minted; what is left over is gone. New item code
     therefore needs nothing, and cannot forget an id. The one rule: **move an item within one
     tick** (take it and place it in the same command), or it reads as gone and made again.
-  - Events (`Made`, `Moved`, `Gone`, `Quarantined`, `Released`) are kept for what touches a
-    player (residents' gear has ids, no events); the server appends them to `items.log` in
-    the world's data folder: `unix time, tick, id, design key, what, where`.
+  - Events (`Made`, `Moved`, `Gone`, `Quarantined`, `Released`, `Reworked`) are kept for what
+    touches a player (residents' gear has ids, no events); the server appends them to
+    `items.log` in the world's data folder: `unix time, tick, id, design key, what, where,
+    cause, link`. The cause (OPS-07, `copies::Cause`) comes from the event's shape where that
+    settles it (made in a bag: kill drop; bag to pack: pickup; between two characters: trade;
+    pack and bank: bank; a bag destroyed with its gear: bag-expired) and else from what the
+    character did that tick (`World::note_cause`: each command's `command_cause`, a death, an
+    admin's grant). `link` is the other copy's id for a forge upgrade into another design, or
+    the Market code for a listing and a collection. Logging only: no cause changes play.
   - Saved with the character: `ids=` (worn then pack, hex), `vids=` (bank) and `quar=`
     (quarantined copies, `gear:id`). A save without them (older) gets ids on arrival.
     `World::check_instances` is the invariant (every piece of gear has one id of its design,

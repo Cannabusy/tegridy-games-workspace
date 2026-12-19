@@ -188,7 +188,7 @@ reads them like the live file).
 | `market-stats.tsv` (MKT-005/006 windows) | 32 MB | 2 | 96 MB |
 | `market-trades.tsv` (MKT-003 fills) | 16 MB | 2 | 48 MB |
 | `market-prices.tsv` | 8 MB | 2 | 24 MB |
-| `items.log` (item instance events) | 8 MB | 2 | 24 MB |
+| `items.log` (item instance events with their cause, OPS-07) | 8 MB | 2 | 24 MB |
 | `economy.tsv` (ECON-012 telemetry, every 10 min) | 4 MB | 2 | 12 MB |
 | `coins-by-danger.tsv` (SB-06: dungeon coin rolls, stacks, gold won and expected by mode and danger, every 10 min) | 4 MB | 2 | 12 MB |
 | `abuse.tsv` (watch flags) | 4 MB | 2 | 12 MB |
@@ -225,6 +225,30 @@ quarantined copies and loot bags, and the account's gold in all. It never reads 
 no password hash or salt is printed. Run it from the folder that holds `content/` for item
 names (else items show their code names). Do not paste its output into the repo or a workflow
 log: it names the account.
+
+## Following an item (OPS-07, 2026-12-19)
+
+`items.log` (each world's data folder) has one line per event of a player's gear copy:
+`unix time, tick, id, design, what, where, cause, link`. `what` is made, moved from ..., gone,
+reworked, DUPLICATE quarantined or released from quarantine as ...; `where` is
+`held:<account>#<n>`, `bank:<account>#<n>` or `bag:<account>`. `cause` says why:
+`kill-drop`, `pickup`, `dropped` (into one's own bag), `move`, `craft`, `forge`, `enchant`,
+`scrap`, `trade`, `market-list`, `market-collect` (bought, or handed back from a stopped sale),
+`bank`, `death`, `admin` (grant, quarantine release or discard), `shop`, `use`, `reward`,
+`bag-expired` (a bag that ran out, closed with its realm or was pushed out by a newer one),
+`account` (the bank following the account to the character in play), `load` (first seen in an
+old save, or a duplicate found at load) and `-` (nothing named it: gear put straight in by a
+reward path). `link` is the other copy's id when the forge made a copy into another design (on
+both lines), or the Market code of a listing and of a collection; `-` otherwise. Lines written
+before this change have six columns.
+
+`server --item-history <id> --data <dir>` follows one id (hex) through `items.log` and its
+rotated files in `<dir>` and every child world folder in it, oldest first; on through forge
+upgrades and quarantine releases to the new ids; across the Market as far as identity allows (a
+listed piece loses its identity: the tool lists that listing's fills from `market-trades.tsv`
+and the copies each buyer then collected under the same code, as candidates); and the
+`admin.log` lines that name one of the ids. Read-only, safe beside a running server. Its output
+names accounts: keep it off the repo and workflow logs.
 
 ## Item duplicates (protocol 88)
 
