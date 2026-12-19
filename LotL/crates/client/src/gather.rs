@@ -47,11 +47,7 @@ impl Gathering {
             ga::WORKING if more => piece(),
             ga::DONE if v.count > 0 => piece(),
             ga::SPENT => Some(("Depleted".to_string(), 0xC8C8C8)),
-            ga::NEED_TOOL => {
-                let (tool, tier) = node.tool();
-                let name = if tool == item::ROD { "a fishing rod".to_string() } else if v.kind == ga::COAL_SEAM { "a pickaxe".to_string() } else { item::PICKAXE_NAMES[tier as usize % item::METALS].to_string() };
-                Some((format!("Needs {name}"), 0xFF8A7A))
-            }
+            ga::NEED_TOOL => Some((need_tool(node), 0xFF8A7A)),
             ga::PACK_FULL => Some(("Pack full".to_string(), 0xFF8A7A)),
             _ => None,
         }
@@ -74,6 +70,14 @@ impl Gathering {
     pub fn is_spent(&self, g: &Game, x: i32, y: i32) -> bool {
         self.known(g, x, y).is_some_and(|(left, _)| left == 0)
     }
+}
+
+/// What a node asks for when you have no tool for it, and where tools are made (NPE-09: a new
+/// player's first vein is the only place this shows, so one name is enough, no instructions).
+pub fn need_tool(node: Node) -> String {
+    let (tool, tier) = node.tool();
+    let name = if tool == item::ROD { "a fishing rod".to_string() } else if node.kind == ga::COAL_SEAM { "a pickaxe".to_string() } else { item::PICKAXE_NAMES[tier as usize % item::METALS].to_string() };
+    format!("Needs {name} ({})", lw_shared::workshop::NAMES[lw_shared::workshop::BENCH as usize])
 }
 
 /// The node you could work from where you stand (realms only).
@@ -135,6 +139,13 @@ pub fn draw(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, node: Node,
         }
         return;
     }
+    // NPE-09: the server said this node needs a tool you lack: the tag names it while you stand
+    // there, so the first vein a new player tries says what is missing and where it is made.
+    let v = &g.gathering.view;
+    if here && v.state == ga::NEED_TOOL && (v.x, v.y) == (node.x, node.y) {
+        art.tag(c, sx, top - art.tag.line, &need_tool(node), 0xFF8A7A);
+        return;
+    }
     // GATH-011: the bar fills as the node is mined, a piece each step, and stays where it is
     // when everyone walks away; the count says what is left.
     let working = g.gathering.view.state == ga::WORKING && (g.gathering.view.x, g.gathering.view.y) == (node.x, node.y);
@@ -149,5 +160,22 @@ pub fn draw(c: &mut Canvas, art: &Art, g: &Game, v: &View, now: f64, node: Node,
         }
         None if here => art.tag(c, sx, top - art.tag.line, &node.name(), 0xFFFFFF),
         None => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// NPE-09: a node with no tool names the tool and the station that makes it, in one line.
+    #[test]
+    fn a_node_without_a_tool_names_the_workbench() {
+        let vein = need_tool(Node { kind: 0, x: 0, y: 0 });
+        assert_eq!(vein, format!("Needs {} (Workbench)", item::PICKAXE_NAMES[0]));
+        assert_eq!(need_tool(Node { kind: ga::FISHING_SPOT, x: 0, y: 0 }), "Needs a fishing rod (Workbench)");
+        assert_eq!(need_tool(Node { kind: ga::COAL_SEAM, x: 0, y: 0 }), "Needs a pickaxe (Workbench)");
+        // The bench makes every tool (`OP_TOOL`), and the copper pickaxe at the tier-1 bench
+        // every new account has.
+        assert_eq!(lw_shared::workshop::metal_tier(0), 1);
     }
 }

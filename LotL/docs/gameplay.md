@@ -1349,6 +1349,11 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   and riftstone at the rim; a vein is its ring's best metal or one of the two below. One vein in
   seven from ring 5 out is a coal seam. Metals: Copper, Iron, Silver, Gold, Cobalt, Crimsonite,
   Riftstone.
+- **No tool** (NPE-09, 2026-12-19): F at a node without the tool it needs answers "Needs Copper
+  Pickaxe (Workbench)" (or "a fishing rod", "a pickaxe" for coal) over the player, and the node's
+  tag says the same while you stand there (`client/src/gather.rs` `need_tool`). Every tool is
+  made at the hideout Workbench (`OP_TOOL`); the copper pickaxe needs bench tier 1, which every
+  account starts with. Display only.
 - **Working one** (finite nodes, GATH-011, Austin 2026-12-18 21:01 UTC, protocol 143): stand
   within 2 tiles with the tool in the pack and press F (the interact key, when no item is under the
   mouse). Every node holds a fixed amount, shared by everyone (`gather::capacity`, rolled from its
