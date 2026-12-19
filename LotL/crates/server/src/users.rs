@@ -12,14 +12,24 @@ use crate::game::{Cmd, Reply};
 use lw_protocol::auth::*;
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
-use std::io::Write;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Instant, SystemTime};
 
-/// Wrong passwords allowed for one username inside `LOCK_SECS` before it is locked for that long.
+/// Wrong passwords allowed for one username from one address inside `LOCK_SECS` before that
+/// name is locked for that address for that long. Per address (SEC-05): five wrong tries from
+/// anywhere used to lock the owner out of their own account.
 const MAX_FAILS: u32 = 5;
 const LOCK_SECS: u64 = 60;
+/// Failed sign-ins remembered at most (SEC-05): past this, the expired ones are dropped, then
+/// the oldest half. Unknown names used to add an entry each, forever.
+const FAILS_CAP: usize = 10_000;
+/// New accounts from one address per hour, and from everywhere per minute (SEC-05). Loopback
+/// (local bots and tools) is exempt from both.
+pub const CREATE_PER_IP_HOUR: u32 = 5;
+pub const CREATE_PER_MINUTE: u32 = 60;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct User {
@@ -35,7 +45,20 @@ pub struct Users {
     /// By lowercase name.
     map: BTreeMap<String, User>,
     stamp: Option<SystemTime>,
-    fails: HashMap<String, (u32, Instant)>,
+    /// How much of the file has been read: it is only appended to, so a refresh reads the new
+    /// tail, never the whole file again (SEC-05: each sign-in after a creation re-read it all).
+    read_len: u64,
+    /// Whole reads of the file (the first, and one after it was replaced or cut), and lines
+    /// parsed in all.
+    full_reads: u32,
+    lines_read: u64,
+    /// Wrong tries by (lowercase name, address).
+    fails: HashMap<(String, Option<IpAddr>), (u32, Instant)>,
+    /// Accounts made lately: by address (count, window start), and in all.
+    made_by: HashMap<IpAddr, (u32, Instant)>,
+    made_all: (u32, Instant),
+    pub create_per_ip_hour: u32,
+    pub create_per_minute: u32,
     /// Banned accounts (`bans.txt` beside the accounts file), refused at sign-in.
     bans: crate::admin::NameList,
 }
@@ -76,7 +99,7 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
 impl Users {
     pub fn open(path: &Path) -> Users {
         let bans = crate::admin::NameList::bans(path.parent().unwrap_or(Path::new(".")));
-        let mut u = Users { path: path.to_path_buf(), map: BTreeMap::new(), stamp: None, fails: HashMap::new(), bans };
+        let mut u = Users { path: path.to_path_buf(), map: BTreeMap::new(), stamp: None, read_len: 0, full_reads: 0, lines_read: 0, fails: HashMap::new(), made_by: HashMap::new(), made_all: (0, Instant::now()), create_per_ip_hour: CREATE_PER_IP_HOUR, create_per_minute: CREATE_PER_MINUTE, bans };
         u.refresh();
         u
     }
@@ -85,14 +108,32 @@ impl Users {
         self.map.len()
     }
 
-    /// Read the file again if another server (or this one) has added to it.
+    /// Read what another server (or this one) has added to the file since the last read: only
+    /// the new tail. A file that got shorter (replaced by hand) is read whole again.
     fn refresh(&mut self) {
-        let stamp = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok();
-        if stamp.is_some() && stamp == self.stamp {
+        let Ok(meta) = std::fs::metadata(&self.path) else { return };
+        let (stamp, len) = (meta.modified().ok(), meta.len());
+        if stamp.is_some() && stamp == self.stamp && len == self.read_len {
             return;
         }
+        if len < self.read_len {
+            self.read_len = 0;
+            self.map.clear();
+        }
+        if self.read_len == 0 {
+            self.full_reads += 1;
+        }
+        let Ok(mut f) = std::fs::File::open(&self.path) else { return };
+        let mut tail = Vec::new();
+        if f.seek(SeekFrom::Start(self.read_len)).and_then(|_| f.read_to_end(&mut tail)).is_err() {
+            return;
+        }
+        // Whole lines only: a line another server is writing now is read next time.
+        let Some(end) = tail.iter().rposition(|&b| b == b'\n').map(|i| i + 1) else { return };
         self.stamp = stamp;
-        let Ok(text) = std::fs::read_to_string(&self.path) else { return };
+        self.read_len += end as u64;
+        let text = String::from_utf8_lossy(&tail[..end]);
+        self.lines_read += text.lines().count() as u64;
         for line in text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
             match parse(line) {
                 Some(u) => {
@@ -126,14 +167,16 @@ impl Users {
         Ok(u)
     }
 
-    /// Sign in (or create, by `mode`). The account's lowercase key and its name on success.
-    pub fn check(&mut self, mode: u8, name: &str, key: &[u8; 32]) -> Result<(String, String), u8> {
+    /// Sign in (or create, by `mode`) from address `ip` (`None`: unknown). The account's
+    /// lowercase key and its name on success.
+    pub fn check(&mut self, mode: u8, name: &str, key: &[u8; 32], ip: Option<IpAddr>) -> Result<(String, String), u8> {
         if !valid_name(name) {
             return Err(if mode == LOGIN_CREATE { ACC_BAD_NAME } else { ACC_WRONG });
         }
         let lower = name.to_ascii_lowercase();
-        if let Some(&(n, at)) = self.fails.get(&lower) {
-            if n >= MAX_FAILS && at.elapsed().as_secs() < LOCK_SECS {
+        let at = (lower.clone(), ip);
+        if let Some(&(n, when)) = self.fails.get(&at) {
+            if n >= MAX_FAILS && when.elapsed().as_secs() < LOCK_SECS {
                 return Err(ACC_LOCKED);
             }
         }
@@ -142,24 +185,70 @@ impl Users {
             (Some(_), LOGIN_CREATE) => return Err(ACC_TAKEN),
             (Some(u), _) => u.clone(),
             (None, LOGIN_SIGN_IN) => {
-                self.fail(&lower);
+                self.fail(at);
                 return Err(ACC_WRONG);
             }
-            (None, _) => self.create(name, key)?,
+            (None, _) => {
+                if !self.may_create(ip) {
+                    return Err(ACC_BUSY);
+                }
+                // Just hashed from this key: no need to check it again.
+                let u = self.create(name, key)?;
+                return Ok((lower, u.name));
+            }
         };
         if !same(&pbkdf2(key, &user.salt, user.iter), &user.hash) {
-            self.fail(&lower);
+            self.fail(at);
             return Err(ACC_WRONG);
         }
-        self.fails.remove(&lower);
+        self.fails.remove(&at);
         if self.bans.has(&lower) {
             return Err(ACC_BANNED);
         }
         Ok((lower, user.name))
     }
 
-    fn fail(&mut self, lower: &str) {
-        let e = self.fails.entry(lower.to_string()).or_insert((0, Instant::now()));
+    /// Whether `ip` may make an account now, counting it if so: `create_per_ip_hour` an
+    /// address, `create_per_minute` in all; loopback is not limited.
+    fn may_create(&mut self, ip: Option<IpAddr>) -> bool {
+        if ip.is_some_and(|ip| ip.is_loopback()) {
+            return true;
+        }
+        if self.made_all.1.elapsed().as_secs() >= 60 {
+            self.made_all = (0, Instant::now());
+        }
+        if self.made_all.0 >= self.create_per_minute {
+            return false;
+        }
+        if let Some(ip) = ip {
+            if self.made_by.len() >= FAILS_CAP {
+                self.made_by.retain(|_, e| e.1.elapsed().as_secs() < 3600);
+            }
+            let e = self.made_by.entry(ip).or_insert((0, Instant::now()));
+            if e.1.elapsed().as_secs() >= 3600 {
+                *e = (0, Instant::now());
+            }
+            if e.0 >= self.create_per_ip_hour {
+                return false;
+            }
+            e.0 += 1;
+        }
+        self.made_all.0 += 1;
+        true
+    }
+
+    fn fail(&mut self, at: (String, Option<IpAddr>)) {
+        if self.fails.len() >= FAILS_CAP && !self.fails.contains_key(&at) {
+            self.fails.retain(|_, e| e.1.elapsed().as_secs() < LOCK_SECS);
+            if self.fails.len() >= FAILS_CAP {
+                // Still full of fresh ones (an attack): keep the newer half.
+                let mut ages: Vec<Instant> = self.fails.values().map(|e| e.1).collect();
+                ages.sort_unstable();
+                let cut = ages[ages.len() / 2];
+                self.fails.retain(|_, e| e.1 > cut);
+            }
+        }
+        let e = self.fails.entry(at).or_insert((0, Instant::now()));
         if e.1.elapsed().as_secs() >= LOCK_SECS {
             *e = (0, Instant::now());
         }
@@ -175,13 +264,15 @@ pub struct AuthReq {
     pub mode: u8,
     pub user: String,
     pub key: [u8; 32],
+    /// The address it came from (sign-in limits are per address).
+    pub ip: Option<IpAddr>,
 }
 
 /// The sign-in thread. A good sign-in goes on to the kernel, which answers with the account's
 /// characters on this world; a bad one is answered from here.
 pub fn run(rx: Receiver<AuthReq>, mut users: Users, cmd: Sender<Cmd>, replies: Vec<Sender<Reply>>) {
     while let Ok(r) = rx.recv() {
-        match users.check(r.mode, &r.user, &r.key) {
+        match users.check(r.mode, &r.user, &r.key, r.ip) {
             Ok((account, display)) => {
                 let _ = cmd.send(Cmd::Roster { account, display, worker: r.worker, conn: r.conn });
             }
@@ -203,25 +294,84 @@ mod tests {
         let path = dir.join("users.tsv");
         let mut a = Users::open(&path);
         let key = login_key("Austin", "hunter22");
-        assert_eq!(a.check(LOGIN_SIGN_IN, "Austin", &key), Err(ACC_WRONG));
-        assert_eq!(a.check(LOGIN_CREATE, "Austin", &key), Ok(("austin".into(), "Austin".into())));
-        assert_eq!(a.check(LOGIN_CREATE, "AUSTIN", &key), Err(ACC_TAKEN));
-        assert_eq!(a.check(LOGIN_CREATE, "1bad", &key), Err(ACC_BAD_NAME));
-        assert_eq!(a.check(LOGIN_SIGN_IN, "austin", &key), Ok(("austin".into(), "Austin".into())));
+        assert_eq!(a.check(LOGIN_SIGN_IN, "Austin", &key, None), Err(ACC_WRONG));
+        assert_eq!(a.check(LOGIN_CREATE, "Austin", &key, None), Ok(("austin".into(), "Austin".into())));
+        assert_eq!(a.check(LOGIN_CREATE, "AUSTIN", &key, None), Err(ACC_TAKEN));
+        assert_eq!(a.check(LOGIN_CREATE, "1bad", &key, None), Err(ACC_BAD_NAME));
+        assert_eq!(a.check(LOGIN_SIGN_IN, "austin", &key, None), Ok(("austin".into(), "Austin".into())));
         // A second server reading the same file knows the account; the file holds no password.
         let mut b = Users::open(&path);
-        assert_eq!(b.check(LOGIN_SIGN_IN, "Austin", &key).map(|r| r.1), Ok("Austin".into()));
+        assert_eq!(b.check(LOGIN_SIGN_IN, "Austin", &key, None).map(|r| r.1), Ok("Austin".into()));
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(!text.contains("hunter22") && !text.contains(&hex(&key)));
         // Five wrong passwords lock the name for a minute, even with the right one after.
         let wrong = login_key("Austin", "nope");
         for _ in 0..MAX_FAILS {
-            assert_eq!(b.check(LOGIN_SIGN_IN, "Austin", &wrong), Err(ACC_WRONG));
+            assert_eq!(b.check(LOGIN_SIGN_IN, "Austin", &wrong, None), Err(ACC_WRONG));
         }
-        assert_eq!(b.check(LOGIN_SIGN_IN, "Austin", &key), Err(ACC_LOCKED));
+        assert_eq!(b.check(LOGIN_SIGN_IN, "Austin", &key, None), Err(ACC_LOCKED));
         // Salts differ between accounts.
-        a.check(LOGIN_ANY, "Second", &key).unwrap();
+        a.check(LOGIN_ANY, "Second", &key, None).unwrap();
         assert_ne!(a.map["austin"].salt, a.map["second"].salt);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// SEC-05: a run of new accounts does not re-read the whole file for each (it read only
+    /// the new tail); unknown names cannot grow the failure table without bound; a lock from
+    /// one address does not lock the name for another (the owner is not locked out by name);
+    /// account creation is limited per address and in all, loopback exempt.
+    #[test]
+    fn sign_ins_are_bounded_and_locks_are_per_address() {
+        let dir = std::env::temp_dir().join(format!("lotl-users-sec05-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("users.tsv");
+        let mut u = Users::open(&path);
+        let key = login_key("x", "password1");
+        let local = Some(IpAddr::from([127, 0, 0, 1]));
+        // 200 creations from loopback (not limited), each followed by a sign-in.
+        for i in 0..200 {
+            let name = format!("Made{i}");
+            assert!(u.check(LOGIN_CREATE, &name, &key, local).is_ok());
+            assert!(u.check(LOGIN_SIGN_IN, &name, &key, local).is_ok());
+        }
+        // Each byte read once: before, every sign-in after a creation re-read the whole file
+        // (200 creations: some 200 x 100 lines parsed).
+        assert!(u.full_reads <= 1, "the file is read whole at most once: {}", u.full_reads);
+        assert_eq!(u.read_len, std::fs::metadata(&path).unwrap().len(), "the tail read keeps up with the file");
+        assert_eq!(u.lines_read, 201, "each line parsed once (200 accounts and the heading)");
+        let full = u.full_reads;
+        // Another server's append is read as a tail.
+        let mut other = Users::open(&path);
+        assert_eq!(other.full_reads, 1);
+        other.check(LOGIN_CREATE, "Elsewhere", &key, local).unwrap();
+        assert!(u.check(LOGIN_SIGN_IN, "Elsewhere", &key, local).is_ok());
+        assert_eq!(u.full_reads, full);
+        // Unknown names: the failure table stays capped.
+        for i in 0..(FAILS_CAP * 3) {
+            let _ = u.check(LOGIN_SIGN_IN, &format!("Ghost{i}"), &key, Some(IpAddr::from([10, 0, (i >> 8) as u8, i as u8])));
+        }
+        assert!(u.fails.len() <= FAILS_CAP, "failures stay capped: {}", u.fails.len());
+        // Five wrong tries from A lock the name for A only; the owner on B signs in.
+        let (a, b) = (Some(IpAddr::from([203, 0, 113, 1])), Some(IpAddr::from([198, 51, 100, 7])));
+        let wrong = login_key("x", "nope");
+        for _ in 0..MAX_FAILS {
+            assert_eq!(u.check(LOGIN_SIGN_IN, "Made1", &wrong, a), Err(ACC_WRONG));
+        }
+        assert_eq!(u.check(LOGIN_SIGN_IN, "Made1", &key, a), Err(ACC_LOCKED));
+        assert!(u.check(LOGIN_SIGN_IN, "Made1", &key, b).is_ok(), "the owner elsewhere is not locked out");
+        // Creation: CREATE_PER_IP_HOUR from one address, then refused (busy); another
+        // address still may, until the minute's total is used up.
+        for i in 0..CREATE_PER_IP_HOUR {
+            assert!(u.check(LOGIN_CREATE, &format!("Fresh{i}"), &key, a).is_ok());
+        }
+        assert_eq!(u.check(LOGIN_ANY, "FreshMore", &key, a), Err(ACC_BUSY), "per address");
+        assert!(u.check(LOGIN_ANY, "FreshMore", &key, b).is_ok());
+        u.create_per_ip_hour = 1_000;
+        let mut refused = false;
+        for i in 0..CREATE_PER_MINUTE {
+            refused |= u.check(LOGIN_CREATE, &format!("Wave{i}"), &key, Some(IpAddr::from([192, 0, 2, i as u8]))) == Err(ACC_BUSY);
+        }
+        assert!(refused, "the total per minute holds whatever the addresses");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

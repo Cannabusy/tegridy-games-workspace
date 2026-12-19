@@ -136,6 +136,8 @@ struct Conn {
     _slot: Slot,
     /// When it connected (deadlines before signing in).
     born: Instant,
+    /// Its address, for the sign-in limits (SEC-05).
+    ip: Option<IpAddr>,
     /// When it was told to close (`State::Closing`).
     closing_since: Option<Instant>,
     inb: Vec<u8>,
@@ -273,11 +275,13 @@ pub fn worker(idx: usize, new_rx: Receiver<(TcpStream, Slot)>, reply_rx: Receive
         }
 
         while let Ok((sock, slot)) = new_rx.try_recv() {
+            let ip = sock.peer_addr().ok().map(|a| a.ip());
             serial += 1;
             shared.net.conns.fetch_add(1, Relaxed);
             conns.push(Conn {
                 id: (idx as u64) << 48 | serial,
                 sock,
+                ip,
                 _slot: slot,
                 born: now,
                 closing_since: None,
@@ -711,7 +715,7 @@ impl Conn {
                             } else if let Some((mode, user, key)) = auth::decode_login(payload).filter(|l| !dev || l.0 == auth::LOGIN_SIGN_IN) {
                                 self.dev_only = dev;
                                 self.authing = true;
-                                let _ = auth.send(AuthReq { worker, conn: self.id, mode, user, key });
+                                let _ = auth.send(AuthReq { worker, conn: self.id, mode, user, key, ip: self.ip });
                             }
                         }
                         // Enter the world as one of the account's characters, or make one.

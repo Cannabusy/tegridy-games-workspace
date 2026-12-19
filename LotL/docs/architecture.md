@@ -146,7 +146,12 @@ on threads (`Terrain::generate_with`).
 
 - **Accounts**: `data/users.tsv`, shared by every world on the machine. Salted
   PBKDF2-HMAC-SHA256 (12,000 rounds). The password never leaves the client; it sends a SHA-256
-  "login key". Five wrong passwords lock a name for a minute. "Remember me" stores the masked
+  "login key". Five wrong passwords from one address lock that name for that address for a
+  minute (SEC-05: per address, so nobody can lock the owner out by name alone; at most 10,000
+  failures remembered). New accounts: 5 an hour per address and 60 a minute in all, loopback
+  exempt (local bots); past either the answer is `ACC_BUSY`. The sign-in thread reads only the
+  new tail of `users.tsv` (it is append-only), never the whole file after each creation.
+  "Remember me" stores the masked
   login key in `login.dat` beside the game. **No TLS yet**: the login key crosses the network
   in the clear.
 - **Server address is hidden** (anti private-server, Austin): no server field; the client bakes
