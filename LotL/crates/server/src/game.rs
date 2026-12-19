@@ -529,7 +529,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         let mut lost: Vec<String> = Vec::new();
         for r in refused_rx.try_iter() {
             match r {
-                crate::store::Refused::Lapsed => fence.refused(),
+                crate::store::Refused::Lapsed(epoch) => fence.refused(epoch),
                 crate::store::Refused::Lost(a) => lost.extend(a),
             }
         }
@@ -3069,7 +3069,7 @@ mod handover_tests {
         h.world.chars[xan as usize].bank += 600;
         h.world.chars[yul as usize].bank -= 600;
         assert!(saved(SaveJob { batch, ack: None, hand: None, epoch: Some(fence.epoch()) }).is_empty());
-        assert_eq!(refused.recv_timeout(Duration::from_secs(5)).unwrap(), Refused::Lapsed);
+        assert_eq!(refused.recv_timeout(Duration::from_secs(5)).unwrap(), Refused::Lapsed(fence.epoch()));
         assert_eq!((bank("xan"), bank("yul")), (1_000, 0), "nothing of the stale batch reached the disk");
 
         // The lease is whole again: the held files are read on the claims thread, Xan is lost.

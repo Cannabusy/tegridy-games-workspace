@@ -429,7 +429,7 @@ impl Store {
                     if let (Some(lease), Some(e)) = (&lease, job.epoch) {
                         if !lease.holds(e) {
                             if let Some(r) = &refused {
-                                let _ = r.send(Refused::Lapsed);
+                                let _ = r.send(Refused::Lapsed(e));
                             }
                             if let Some(ack) = job.ack {
                                 let _ = ack.send(Vec::new());
@@ -473,8 +473,8 @@ impl Store {
 /// What the saver did not write, for the tick (SEC-03).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// The job was built under an epoch the lease no longer holds: nothing written.
-    Lapsed,
+    /// The job was built under this epoch, which the lease no longer holds: nothing written.
+    Lapsed(u64),
     /// These accounts' files name another world now: not written.
     Lost(Vec<String>),
 }

@@ -236,9 +236,11 @@ impl Fence {
         }
     }
 
-    /// The saver refused a batch for a stale epoch: stop if the tick has not seen it yet.
-    pub fn refused(&mut self) {
-        if self.lapsed.is_none() {
+    /// The saver refused a batch built under `epoch` because the lease no longer held: stop,
+    /// unless that lapse is already over (the batch was built before it, and the world has
+    /// read its files since).
+    pub fn refused(&mut self, epoch: u64) {
+        if self.lapsed.is_none() && epoch == self.epoch {
             self.lapsed = Some((false, None));
         }
     }
@@ -303,6 +305,11 @@ mod tests {
         assert_eq!(f.verified(&lease, e, vec!["xan".into()]), Verdict::LetGo(vec!["xan".into()]));
         assert_eq!(f.begin(&lease), Act::Go);
         assert_eq!(f.epoch(), e);
+        // A batch from before the lapse, refused late by the saver, changes nothing now.
+        f.refused(e - 1);
+        assert!(!f.lapsed());
+        f.refused(e);
+        assert!(f.lapsed());
         let _ = std::fs::remove_dir_all(&d);
     }
 
