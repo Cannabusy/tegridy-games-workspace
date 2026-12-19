@@ -133,6 +133,7 @@ Warn players by hand on the VPS:
 | `data/slow.log` (server) | Ticks with 50 ms or more of work, or starting over 100 ms after the last (STAB-015; 100/250 ms before), with nine phases (input, sim, brains, frame, status, social, save, logs, handover), players online (not saved characters, which older lines counted), and what the tick did (commands by kind with their time, save batch, social refresh, economy/Market lines, instances opened). The file outlives releases: each server start writes `started build <commit> at unix <t>` and each slow line starts with `unix <t>`, so lines above the last start line are from older builds |
 | `/status` JSON | Players, residents, tick stats, net counters (`net.silent` = dropped silent clients). `ticks` (STAB-015): every tick since the start, whole work and gap between tick starts, p50/p95/p99/p999/max/mean and counts at 50/100/250/500 ms and over, each phase's worst and mean; `ticks5m` the same for the last finished five minutes. Public and aggregate: read it in a browser at `http://play.tegridy.games:7777/status` (world 2: 7778) |
 | `data/tickstats.log` (server, STAB-015) | One tab-separated line per five minutes: work and gap percentiles and over-50/100/250/500 counts, worst phase, each phase's worst, players/residents/monsters/connections, snapshots skipped and kicks, KB/s out, machine CPU busy/iowait/steal, this process's CPU, pressure stalls (cpu, io, io full, memory) where the kernel has them, game-thread involuntary context switches (it waited for a CPU), memory, load, and commands by kind (count / total ms / worst tick ms). Aggregates only |
+| `data/crash.log`, `data/<world>/crash.log` (SEC-07) | One line per panic: `unix <t>`, `build <commit>`, `thread <name>`, message, `at <file:line>`, also printed to stderr as `PANIC ...`. A panic on **any** thread (saver, claims, sign-in, a network worker, the tick) now ends the world's process at once (abort, non-zero): systemd restarts the main world after 5 s, and the main world restarts a child world that stopped after 5 s (`world <name> stopped (...)` in the main world's crash.log). Before, a dead saver let the world play on with no save reaching the disk. 256 KB, one `crash.log.1` kept |
 | `data/reports.log`, `data/admin.log` | Bug reports, admin actions (512 KB + one `.old.log`) |
 | `data/<world>/…` logs below | Capped and rotated (REV-028): see "Log files" |
 | `lag.log` (client) | Frames over 250 ms, server silences over 500 ms, reconnects |
@@ -169,6 +170,7 @@ reads them like the live file).
 | `slow.log` (also 500 lines a run) | 1 MB | 1 | 2 MB |
 | `tickstats.log` (STAB-015, one line per 5 min, ~0.5 KB) | 1 MB | 2 | 3 MB |
 | `reports.log`, `admin.log` (accounts folder) | 512 KB | 1 (`.old.log`) | 1 MB |
+| `crash.log` (SEC-07, written at once by the panic hook) | 256 KB | 1 | 512 KB |
 
 All together at most about 242 MB per world. Saves and backups are not logs and are not
 rotated (2 local daily backups, see above).

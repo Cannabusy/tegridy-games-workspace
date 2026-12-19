@@ -18,6 +18,7 @@
 mod admin;
 mod characters;
 mod claims;
+mod crash;
 mod clans;
 mod dev;
 mod frame;
@@ -137,6 +138,9 @@ fn main() {
         }
     }
 
+    // From here on a panic on any thread ends the process, with a line in crash.log (SEC-07).
+    crash::install(PathBuf::from(value("--data").unwrap_or_else(|| "data".into())));
+
     let listener = TcpListener::bind(("0.0.0.0", port as u16)).unwrap_or_else(|e| {
         eprintln!("cannot listen on port {port}: {e}");
         std::process::exit(1);
@@ -180,6 +184,7 @@ fn main() {
     println!("  world: {} ({} in the list)", list[here as usize].entry.name, list.len());
     let child = args.iter().any(|a| a == "--child");
     let accounts_dir = users_path.parent().map_or_else(|| PathBuf::from("."), |p| p.to_path_buf());
+    let mut children: Vec<(String, std::process::Command, std::process::Child)> = Vec::new();
     if !child {
         // Characters are shared by every world: once, before any world starts, the ones each
         // world kept on its own move into the shared store.
@@ -220,10 +225,17 @@ fn main() {
                 c.arg(a);
             }
             match c.spawn() {
-                Ok(_) => println!("  started world {} ({}) on port {p} with {} seats", i + 1, w.entry.name, w.seats_spec),
+                Ok(child) => {
+                    println!("  started world {} ({}) on port {p} with {} seats", i + 1, w.entry.name, w.seats_spec);
+                    children.push((w.entry.name.clone(), c, child));
+                }
                 Err(e) => println!("  could not start world {}: {e}", w.entry.name),
             }
         }
+    }
+    if !children.is_empty() {
+        let data = data.clone();
+        std::thread::Builder::new().name("world-watch".into()).spawn(move || watch_children(children, &data)).expect("spawn world watch");
     }
     let world_list: Vec<_> = list.into_iter().map(|w| w.entry).collect();
 
@@ -331,6 +343,26 @@ fn seat_range(arg: Option<&str>) -> (u32, u32) {
             None => (parse(a).unwrap_or(MIN_SEATS), MAX_SEATS),
         },
         None => (MIN_SEATS, MAX_SEATS),
+    }
+}
+
+/// The child worlds this world started: one that stops (a panic ends a world's process,
+/// SEC-07) is noted in this world's crash.log and started again after 5 s, as systemd does
+/// for this one. Nothing else ends a world, so a stop is never planned.
+fn watch_children(mut children: Vec<(String, std::process::Command, std::process::Child)>, data: &Path) {
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        for (name, cmd, child) in children.iter_mut() {
+            let Ok(Some(status)) = child.try_wait() else { continue };
+            let text = format!("world {name} stopped ({status}); starting it again in 5 s");
+            eprintln!("  {text}");
+            crash::note(data, &text);
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            match cmd.spawn() {
+                Ok(c) => *child = c,
+                Err(e) => crash::note(data, &format!("world {name} could not be started again: {e}")),
+            }
+        }
     }
 }
 

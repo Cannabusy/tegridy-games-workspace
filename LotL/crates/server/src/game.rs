@@ -1265,7 +1265,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             held.dedup();
             let batch: Vec<_> = held.into_iter().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, &a, &me))).collect();
             acts.saved = batch.len() as u32;
-            let _ = char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None });
+            // A saver that is gone can save nothing: playing on would lose every trade from
+            // here (SEC-07). Its panic has ended the process already; this is the backstop.
+            if char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None }).is_err() {
+                panic!("the saver thread is gone: no save can reach the disk");
+            }
             let _ = guides_saver.send(h.world.guides_text());
         }
         if h.world.tick % (TICK_HZ * 20) == 0 && h.world.nodes_rev != nodes_saved {
