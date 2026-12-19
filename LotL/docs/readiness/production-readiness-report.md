@@ -168,7 +168,8 @@ Baseline: section 1.
 | Dormancy chunk list entries after 11 wake/sleep cycles | 1,742 for 1,668 monsters (growing) | bounded at monsters | SEC-12 test |
 | Mixed 40-bot profile run (shared 4-core box) | - | tick mean 4.1 ms, p99 11 ms | qa-agents doc |
 | Client frame time, 2560x1369, busy box | - | p50 5-10 ms, p95 12-27 ms; full bank = empty bank | UI audit |
-| Soak RSS slope | live: +15 MB/h in hour 1 with 0 players | pending (24 h local, 5.5 h runner) | soak |
+| Soak RSS (local 24 h run, first 2.7 h) | live: +15 MB/h in hour 1 with 0 players | child world (residents only): 122 -> 137 -> 147 -> 150 MB by hour (+15, +10, +3): slowing, consistent with warm-up, not yet proven; main world +25 MB in hour 3 when 150 bots joined | soak, interim 22:15 UTC |
+| Soak ticks (local, box shared with 2-3 building agents) | - | p99 median 16.4 ms, max 40 ms, 0 panics, item scans clean | interim; contended box, not a regression signal |
 
 ## 8. Known limitations and risks
 
