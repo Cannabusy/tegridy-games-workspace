@@ -61,7 +61,7 @@ numbers times `town::GOLD_SCALE`; item worths have their own table below.
 
 ## Bank (hideout chest, `World::vaults`)
 
-- Starts at 8 slots, +8 per upgrade up to 160: 500,000 gold (burned) or a Bank Expansion token.
+- Starts at 8 slots, +8 per upgrade up to 420 (the last step +4; raised from 160 by Austin 2026-12-19, existing banks keep their size): 500,000 gold (burned) or a Bank Expansion token.
   Full `Gear` values, so enchantments survive.
 - Drag between bank and sidebar; drag bank gear onto the Gear tab to wear it (`VaultWear`).
   Toolbar: search, filters (All/Gear/Keys/Materials/Other), Sort. Materials and consumables

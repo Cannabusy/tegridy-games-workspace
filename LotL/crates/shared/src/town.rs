@@ -71,11 +71,14 @@ pub fn lobby_tile(x: i32, y: i32, r: i32) -> u8 {
 // ---- The hideout ----------------------------------------------------------------------------
 
 /// The bank: one chest in the hideout. It starts with `VAULT_START` slots and grows by
-/// `VAULT_STEP` for `VAULT_UPGRADE_PRICE` gold (or a bank expansion token), up to `VAULT_MAX`.
+/// `VAULT_STEP` for `VAULT_UPGRADE_PRICE` gold (or a bank expansion token), up to `VAULT_MAX`
+/// (Austin 2026-12-19: 420, was 160; the last step is the four slots that reach it).
 pub const VAULT_CHESTS: usize = 1;
 pub const VAULT_STEP: usize = 8;
 pub const VAULT_START: usize = 8;
-pub const VAULT_MAX: usize = 160;
+pub const VAULT_MAX: usize = 420;
+/// A bank slot meaning "the first free one" in a bank request (banks pass 255 slots).
+pub const BANK_FREE: u16 = u16::MAX;
 pub const VAULT_UPGRADE_PRICE: i64 = 500 * GOLD_SCALE;
 
 /// Why the bank, the shop or the Market refused a request (the server sends it with the trade

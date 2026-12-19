@@ -18,6 +18,20 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (gameplay thread): reward chest clicks and a 420-slot bank (BUG-010, BANK-001, protocol 145)
+
+- Austin 00:33 UTC: clicking an item or Take all in the hideout reward chest did nothing. Root
+  cause: server game.rs `act()` took journey ops only up to `OP_PASS_BUY` (6), so MON-007's
+  `OP_CHEST_TAKE` (7) was dropped before the kernel. The range now ends at `journey::OP_LAST`.
+  Server test `reward_chest_take_goes_through_the_action_path` drives `act()` (one slot, then all).
+- Austin 00:34 UTC: max bank size 420 (was 160); existing banks keep their size. `town::VAULT_MAX`
+  420 (the last upgrade adds 4), bank slots are u16 in the kernel commands, `S_TRADE` sends bank
+  counts as u16, and bank requests carry slot high bytes in `TradeReq.price` (`TradeReq::bank`);
+  `town::BANK_FREE` replaces the 255 "first free slot" sentinel. No save change. Server test
+  `the_bank_grows_to_420_and_its_high_slots_work`; the abuse tests now try slots past 255.
+- Headless checks against a local server: `--station rewards:take` empties the chest into the pack; the bank window reads 6 / 420. Not yet tried by a human.
+
+
 ## 2026-12-19 (economy thread): Untiered forging by acquisition category (ECON-BASE-17, D-BASE-3)
 
 - Austin answered D-BASE-3 at 00:16 UTC (word for word in docs/forge-categories-2026-12-19.md).

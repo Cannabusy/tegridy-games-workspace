@@ -146,6 +146,23 @@ pub struct TradeReq {
 }
 
 impl TradeReq {
+    /// A bank request (`TR_VAULT`, `TR_VAULT_SWAP`, `TR_VAULT_WEAR`) whose slots may pass 255
+    /// (protocol 144, banks up to 420): `a` and `b` carry the low bytes, `price` (unused by
+    /// these ops) the high bytes, `a`'s in bits 0-7 and `b`'s in bits 8-15.
+    pub fn bank(op: u8, a: u16, b: u16) -> Self {
+        Self { op, a: a as u8, b: b as u8, price: (a >> 8) as u64 | ((b >> 8) as u64) << 8, ..Self::default() }
+    }
+
+    /// A bank request's first slot (see `bank`).
+    pub fn bank_a(&self) -> u16 {
+        self.a as u16 | ((self.price & 0xFF) as u16) << 8
+    }
+
+    /// A bank request's second slot (see `bank`).
+    pub fn bank_b(&self) -> u16 {
+        self.b as u16 | (((self.price >> 8) & 0xFF) as u16) << 8
+    }
+
     pub fn encode(&self, out: &mut Vec<u8>) {
         out.extend_from_slice(&[C_TRADE, self.op, self.a, self.b]);
         out.extend_from_slice(&self.code.to_le_bytes());
@@ -231,6 +248,9 @@ impl Reader<'_> {
     fn u8(&mut self) -> Option<u8> {
         self.take::<1>().map(|b| b[0])
     }
+    fn u16(&mut self) -> Option<u16> {
+        self.take::<2>().map(u16::from_le_bytes)
+    }
     fn u32(&mut self) -> Option<u32> {
         self.take::<4>().map(u32::from_le_bytes)
     }
@@ -246,7 +266,8 @@ impl TradeState {
     pub fn encode(&self, out: &mut Vec<u8>) {
         out.push(S_TRADE);
         out.extend_from_slice(&self.bank.to_le_bytes());
-        out.push(self.vault.len() as u8);
+        // Protocol 144: bank sizes go past 255 slots (`town::VAULT_MAX` 420), so the counts are u16.
+        out.extend_from_slice(&(self.vault.len().min(u16::MAX as usize) as u16).to_le_bytes());
         for v in &self.vault {
             out.extend_from_slice(&v.to_le_bytes());
         }
@@ -268,8 +289,8 @@ impl TradeState {
         }
         out.push(self.refused.0);
         out.push(self.refused.1);
-        out.push(self.vault_ids.len().min(255) as u8);
-        for v in self.vault_ids.iter().take(255) {
+        out.extend_from_slice(&(self.vault_ids.len().min(u16::MAX as usize) as u16).to_le_bytes());
+        for v in self.vault_ids.iter().take(u16::MAX as usize) {
             out.extend_from_slice(&v.to_le_bytes());
         }
     }
@@ -280,7 +301,7 @@ impl TradeState {
             return None;
         }
         let bank = r.u64()?;
-        let n = r.u8()?;
+        let n = r.u16()?;
         let vault = (0..n).map(|_| r.u64()).collect::<Option<_>>()?;
         let n = r.u8()?;
         let mut offers = Vec::new();
@@ -293,7 +314,7 @@ impl TradeState {
         let n = r.u8()?;
         let board = (0..n).map(|_| r.quote()).collect::<Option<_>>()?;
         let refused = (r.u8()?, r.u8()?);
-        let vault_ids = match r.u8() {
+        let vault_ids = match r.u16() {
             Some(n) => (0..n).map(|_| r.u64()).collect::<Option<_>>().unwrap_or_default(),
             None => Vec::new(),
         };
@@ -360,20 +381,27 @@ mod tests {
         req.encode(&mut out);
         assert_eq!(out.len(), TRADE_BYTES);
         assert_eq!(TradeReq::decode(&out), Some(req));
+        // Bank slots past 255 ride in `price`'s low bytes.
+        let r = TradeReq::bank(TR_VAULT_SWAP, 419, 3);
+        assert_eq!((r.bank_a(), r.bank_b(), r.a), (419, 3, 419u16 as u8));
+        let mut out = Vec::new();
+        r.encode(&mut out);
+        assert_eq!(TradeReq::decode(&out).map(|r| (r.bank_a(), r.bank_b())), Some((419, 3)));
+        assert_eq!(TradeReq::bank(TR_VAULT, u16::MAX, 7).bank_a(), u16::MAX);
         let st = TradeState {
             bank: 12345,
-            vault: (0..48).collect(),
+            vault: (0..420).collect(),
             offers: vec![OfferRec { code: 9, buy: true, aborted: true, qty: 5, done: 2, price: 5_000_000_100, value: 200, gold: 300, items: 2 }; 8],
             quote: QuoteRec { code: 9, bid: 90, bid_qty: 1, ask: 4_300_000_110, ask_qty: 2, last: 100, volume: 7, guide: 9_000_000_105, limit: NO_LIMIT },
             board: vec![QuoteRec::default(); 3],
             refused: (3, 7),
-            vault_ids: (100..148).collect(),
+            vault_ids: (100..520).collect(),
         };
         let mut out = Vec::new();
         st.encode(&mut out);
         assert_eq!(TradeState::decode(&out), Some(st.clone()));
         // An older server's message ends at the refusal: no ids.
-        let old = out.len() - 1 - 8 * 48;
+        let old = out.len() - 2 - 8 * 420;
         assert_eq!(TradeState::decode(&out[..old]), Some(TradeState { vault_ids: Vec::new(), ..st }));
         assert_eq!(TradeState::decode(&out[..old - 1]), None);
         let h = MarketHistory { fills: vec![MarketFill { code: 0x8000_0003, qty: 40, price: 6_000_000_027, buy: true, unix: 1_797_000_000 }, MarketFill { code: 9, qty: 1, price: 5, buy: false, unix: 7 }] };

@@ -73,6 +73,8 @@ pub const OP_PASS_CLAIM: u8 = 5;
 pub const OP_PASS_BUY: u8 = 6;
 /// Take reward chest slot `a` into the pack (255: everything that fits), at the reward chest.
 pub const OP_CHEST_TAKE: u8 = 7;
+/// The highest journey op: the server takes `ACT_JOURNEY + 1 ..= ACT_JOURNEY + OP_LAST`.
+pub const OP_LAST: u8 = OP_CHEST_TAKE;
 
 // ---- The battle pass ---------------------------------------------------------------------------
 

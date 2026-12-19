@@ -66,7 +66,11 @@ pub use trade::*;
 /// Protocol 144 (D-BASE-3, candidate `--ut-forge-categories`, off): `S_WORKSHOP` ends with a
 /// second crafting byte (`EconConfig::craft_bits2`, bit 0 the flag); items.json Untiered rows
 /// carry `"ut_category"`, which the forge reads under the flag.
-pub const PROTOCOL: u8 = 144;
+/// Protocol 145 (BUG-010, BANK-420): the server takes every journey op up to `journey::OP_LAST`
+/// (it dropped `OP_CHEST_TAKE`); the bank holds up to 420 slots (`town::VAULT_MAX`), so
+/// `S_TRADE` sends its bank counts as u16 and bank requests carry slot high bytes in
+/// `TradeReq.price` (`TradeReq::bank`, `bank_a`, `bank_b`).
+pub const PROTOCOL: u8 = 145;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

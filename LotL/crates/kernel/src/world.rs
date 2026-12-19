@@ -175,7 +175,7 @@ pub enum Command {
     /// Move between a bank slot and a pack slot (255: the first free one there), at the bank
     /// chest. `into_bank` says which way: a material joins a stack of the same where it lands
     /// (with 255, every stack of it first), the rest stays; anything else swaps.
-    Vault { slot: u8, pack: u8, into_bank: bool },
+    Vault { slot: u16, pack: u8, into_bank: bool },
     /// Take `amount` coins out of the bank into the pack (onto its coin stack, else a free
     /// slot), at the chest; 0 takes them all (up to a stack's cap). Putting coins in is
     /// `Vault { into_bank: true }` with the pack slot that holds them.
@@ -191,9 +191,9 @@ pub enum Command {
     /// Daily missions, the battle pass: see `journey::OP_*`.
     Journey { op: u8, a: u8, b: u8 },
     /// Swap two bank slots (dragging within the bank).
-    VaultSwap { a: u8, b: u8 },
+    VaultSwap { a: u16, b: u16 },
     /// Swap bank slot `slot` with worn slot `worn`, at a chest (see `TR_VAULT_WEAR`).
-    VaultWear { slot: u8, worn: u8 },
+    VaultWear { slot: u16, worn: u8 },
     /// Eight more bank slots for `town::VAULT_UPGRADE_PRICE` gold.
     VaultUpgrade,
     /// Tidy the bank (`item::bank_order`): materials merged into full stacks, then gear,
@@ -2433,7 +2433,7 @@ impl World {
     /// minted through the ledger, like everything else a restore brings back.
     pub fn restore_trade(&mut self, id: u32, vault: &[Gear], offers: &[(usize, crate::exchange::Offer)]) {
         // A saved bank keeps its size (old saves had six chests of eight: 48 slots).
-        let size = vault.len().div_ceil(VAULT_STEP).clamp(1, VAULT_MAX / VAULT_STEP) * VAULT_STEP;
+        let size = (vault.len().div_ceil(VAULT_STEP).max(1) * VAULT_STEP).min(VAULT_MAX);
         let size = size.max(self.vaults[id as usize].len());
         let had = pet_econ::eggs_in(self.vaults[id as usize].iter());
         self.pets_evicted(id, &had, &[0; crate::pet::RARITIES]);
@@ -6405,8 +6405,8 @@ impl World {
                 }
                 // A bank expansion: eight more slots, wherever you are.
                 if let Some(item::Item { slot: item::TOKEN, .. }) = held {
-                    if self.vaults[id as usize].len() + VAULT_STEP <= VAULT_MAX {
-                        let n = self.vaults[id as usize].len() + VAULT_STEP;
+                    if self.vaults[id as usize].len() < VAULT_MAX {
+                        let n = (self.vaults[id as usize].len() + VAULT_STEP).min(VAULT_MAX);
                         self.vaults[id as usize].resize(n, 0);
                         self.chars[id as usize].pack[slot as usize] = 0;
                         self.chars[id as usize].inv_rev += 1;
@@ -6658,11 +6658,13 @@ impl World {
         let free_pack = |c: &Character| c.pack.iter().position(|&x| x == 0);
         match cmd {
             Command::Vault { slot, pack, into_bank } => {
-                // 255 for either side means "the first free one there".
+                // `town::BANK_FREE` (bank) or 255 (pack) means "the first free one there". Both
+                // sides as u16 from here, the free one as `BANK_FREE` (banks pass 255 slots).
+                let pack: u16 = if pack == 255 { town::BANK_FREE } else { pack as u16 };
                 if !matches!(self.terrain.station_near(self.chars[i].pos), Some(Station::Chest(_))) {
                     return self.refuse(i, town::REFUSE_NOT_HERE);
                 }
-                let from = if into_bank { (pack != 255).then(|| self.chars[i].pack.get(pack as usize).copied()).flatten() } else { (slot != 255).then(|| self.vaults[i].get(slot as usize).copied()).flatten() };
+                let from = if into_bank { (pack != town::BANK_FREE).then(|| self.chars[i].pack.get(pack as usize).copied()).flatten() } else { (slot != town::BANK_FREE).then(|| self.vaults[i].get(slot as usize).copied()).flatten() };
                 // Coins go onto the bank's coin stack, which takes no slot.
                 if let (true, Some(n)) = (into_bank, from.and_then(item::coins_of)) {
                     let c = &mut self.chars[i];
@@ -6684,7 +6686,7 @@ impl World {
                         self.ledger.minted[POTION] += out as u64;
                     }
                     let single = g & ((1 << item::STACK_SHIFT) - 1);
-                    let spots: Vec<usize> = if pack == 255 { (0..PACK_SLOTS).filter(|&k| c.pack[k] == 0).collect() } else { (pack as usize..pack as usize + 1).filter(|&k| k < PACK_SLOTS && c.pack[k] == 0).collect() };
+                    let spots: Vec<usize> = if pack == town::BANK_FREE { (0..PACK_SLOTS).filter(|&k| c.pack[k] == 0).collect() } else { (pack as usize..pack as usize + 1).filter(|&k| k < PACK_SLOTS && c.pack[k] == 0).collect() };
                     for k in spots {
                         if out < n {
                             c.pack[k] = single;
@@ -6702,8 +6704,8 @@ impl World {
                     let far: &mut [item::Gear] = if into_bank { &mut self.vaults[i] } else { &mut self.chars[i].pack };
                     let target = if into_bank { slot } else { pack };
                     // Onto a stack of the same, it joins as far as there is room (maybe none).
-                    let mut joined = target == 255;
-                    let moved = if target == 255 {
+                    let mut joined = target == town::BANK_FREE;
+                    let moved = if target == town::BANK_FREE {
                         item::stack_id_into(far, id, n)
                     } else {
                         match far.get_mut(target as usize) {
@@ -6724,8 +6726,8 @@ impl World {
                         return;
                     }
                 }
-                let slot = if slot == 255 { self.vaults[i].iter().position(|&v| v == 0).unwrap_or(usize::MAX) } else { slot as usize };
-                let pack = if pack == 255 { free_pack(&self.chars[i]).unwrap_or(usize::MAX) } else { pack as usize };
+                let slot = if slot == town::BANK_FREE { self.vaults[i].iter().position(|&v| v == 0).unwrap_or(usize::MAX) } else { slot as usize };
+                let pack = if pack == town::BANK_FREE { free_pack(&self.chars[i]).unwrap_or(usize::MAX) } else { pack as usize };
                 if slot >= self.vaults[i].len() || pack >= PACK_SLOTS {
                     return self.refuse(i, if into_bank { town::REFUSE_BANK_FULL } else { town::REFUSE_PACK_FULL });
                 }
@@ -6808,14 +6810,14 @@ impl World {
                 self.exchange.rev[i] += 1;
             }
             Command::VaultUpgrade => {
-                if self.vaults[i].len() + VAULT_STEP > VAULT_MAX {
+                if self.vaults[i].len() >= VAULT_MAX {
                     return self.refuse(i, town::REFUSE_BANK_MAX);
                 }
                 if !self.chars[i].pay(town::VAULT_UPGRADE_PRICE) {
                     return self.refuse(i, town::REFUSE_NO_GOLD);
                 }
                 self.burn_gold(econ::B_BANK, town::VAULT_UPGRADE_PRICE);
-                let n = self.vaults[i].len() + VAULT_STEP;
+                let n = (self.vaults[i].len() + VAULT_STEP).min(VAULT_MAX);
                 self.vaults[i].resize(n, 0);
                 self.exchange.rev[i] += 1;
             }

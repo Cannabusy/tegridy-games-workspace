@@ -2304,7 +2304,7 @@ fn act(h: &mut Harness, ch: u32, kind: u8, a: u8, b: u8) {
         k if k > ACT_WORKSHOP && k <= ACT_WORKSHOP + lw_kernel::workshop::OP_LAST => h.world.command(ch, Command::Workshop { op: k - ACT_WORKSHOP, a, b }),
         ACT_PRESTIGE => h.world.command(ch, Command::Prestige { stat: a }),
         ACT_INSURE => h.world.command(ch, Command::Insure { at: a }),
-        k if k > ACT_JOURNEY && k <= ACT_JOURNEY + lw_kernel::journey::OP_PASS_BUY => h.world.command(ch, Command::Journey { op: k - ACT_JOURNEY, a, b }),
+        k if k > ACT_JOURNEY && k <= ACT_JOURNEY + lw_kernel::journey::OP_LAST => h.world.command(ch, Command::Journey { op: k - ACT_JOURNEY, a, b }),
         ACT_PET => h.world.command(ch, Command::Pet { op: a, arg: b }),
         _ => {}
     }
@@ -2318,7 +2318,7 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         return;
     }
     let cmd = match r.op {
-        TR_VAULT => Command::Vault { slot: r.a, pack: r.b, into_bank: r.qty == 1 },
+        TR_VAULT => Command::Vault { slot: r.bank_a(), pack: r.b, into_bank: r.qty == 1 },
         TR_COINS => Command::BankCoins { amount: r.code.min(lw_kernel::item::COIN_MAX as u64) as i64 },
         TR_SHOP_BUY => Command::ShopBuy { code: r.code, qty: r.qty },
         TR_OFFER => Command::Offer { slot: r.a, code: r.code, buy: r.b == 1, qty: r.qty, price: r.price.min(i64::MAX as u64) as i64 },
@@ -2337,10 +2337,10 @@ fn trade(h: &mut Harness, ch: u32, r: TradeReq) {
         TR_COLLECT => Command::Collect { slot: r.a },
         TR_QUOTE => Command::Quote { code: r.code },
         TR_BUY_GOLD => Command::BuyGold { pack: r.a },
-        TR_VAULT_SWAP => Command::VaultSwap { a: r.a, b: r.b },
+        TR_VAULT_SWAP => Command::VaultSwap { a: r.bank_a(), b: r.bank_b() },
         TR_VAULT_UPGRADE => Command::VaultUpgrade,
         TR_VAULT_SORT => Command::VaultSort,
-        TR_VAULT_WEAR => Command::VaultWear { slot: r.a, worn: r.b },
+        TR_VAULT_WEAR => Command::VaultWear { slot: r.bank_a(), worn: r.b },
         TR_P_OFFER => Command::BarterOffer { pack: r.a },
         TR_P_ACCEPT => Command::BarterAccept { rev: r.qty },
         TR_P_CANCEL => Command::BarterCancel,
@@ -3439,6 +3439,78 @@ mod interruption_tests {
             let again = crate::petframe::build(&s.h.world);
             assert_ne!(again.history(id).unwrap().0, rev, "opening the Market sends it again");
         }
+    }
+
+    /// MON-007 bug (Austin 2026-12-19 00:33 UTC): clicking a reward chest slot or Take all did
+    /// nothing because the server dropped journey actions past `OP_PASS_BUY`. Through the real
+    /// action path: one slot, then the rest, into the pack.
+    #[test]
+    fn reward_chest_take_goes_through_the_action_path() {
+        use lw_kernel::journey as jn;
+        let content = content();
+        let mut s = Sim::new(&content);
+        let a = s.ch("ann");
+        s.h.world.step();
+        let mut j = s.h.world.journey(a);
+        assert!(jn::chest_add(&mut j.chest, item::key(0), 1) && jn::chest_add(&mut j.chest, item::consumable(2), 2));
+        s.h.world.restore_journey(a, j);
+        s.h.world.chars[a as usize].pos = jn::reward_chest(&s.h.world.terrain);
+        let before = s.h.world.chars[a as usize].pack.iter().filter(|&&g| g != 0).count();
+        act(&mut s.h, a, ACT_JOURNEY + jn::OP_CHEST_TAKE, 0, 0);
+        s.h.world.step();
+        assert_eq!(s.h.world.journey(a).chest.iter().filter(|c| c.count > 0).count(), 1, "the key came out");
+        act(&mut s.h, a, ACT_JOURNEY + jn::OP_CHEST_TAKE, 255, 0);
+        s.h.world.step();
+        assert!(s.h.world.journey(a).chest.iter().all(|c| c.count == 0), "Take all emptied it");
+        assert!(s.h.world.chars[a as usize].pack.iter().filter(|&&g| g != 0).count() > before);
+    }
+
+    /// Austin 2026-12-19: the bank grows to 420 slots (the last step is four), a saved bank
+    /// keeps its size, and slots past 255 work through the real request path (their high byte
+    /// rides in the request's price field).
+    #[test]
+    fn the_bank_grows_to_420_and_its_high_slots_work() {
+        use lw_kernel::town;
+        let content = content();
+        let mut s = Sim::new(&content);
+        let a = s.ch("ann");
+        s.h.world.step();
+        s.h.world.chars[a as usize].pos = s.h.world.terrain.chest(0);
+        // A bank of 416 (saved like that): one upgrade left, of four slots.
+        s.h.world.restore_trade(a, &vec![0; 416], &[]);
+        assert_eq!(s.h.world.vaults[a as usize].len(), 416);
+        let had = s.h.world.chars[a as usize].bank;
+        s.h.world.chars[a as usize].bank += 3 * town::VAULT_UPGRADE_PRICE;
+        s.h.world.ledger.gold_minted += 3 * town::VAULT_UPGRADE_PRICE;
+        trade(&mut s.h, a, TradeReq { op: TR_VAULT_UPGRADE, ..TradeReq::default() });
+        s.h.world.step();
+        assert_eq!(s.h.world.vaults[a as usize].len(), town::VAULT_MAX);
+        trade(&mut s.h, a, TradeReq { op: TR_VAULT_UPGRADE, ..TradeReq::default() });
+        s.h.world.step();
+        assert_eq!(s.h.world.vaults[a as usize].len(), town::VAULT_MAX, "no further");
+        assert_eq!(s.h.world.chars[a as usize].bank, had + 2 * town::VAULT_UPGRADE_PRICE);
+        // Into slot 400, over to 419, and out again.
+        s.give("ann", item::weapon(lw_kernel::class::KNIGHT, 3));
+        s.h.world.step();
+        let k = s.h.world.chars[a as usize].pack.iter().position(|&g| item::item(g).is_some_and(|it| it.slot == item::WEAPON) && g != s.h.world.chars[a as usize].equip[0]).unwrap();
+        let sword = s.h.world.chars[a as usize].pack[k];
+        trade(&mut s.h, a, TradeReq { qty: 1, ..TradeReq::bank(TR_VAULT, 400, k as u16) });
+        s.h.world.step();
+        assert_eq!(s.h.world.vaults[a as usize][400], sword);
+        trade(&mut s.h, a, TradeReq::bank(TR_VAULT_SWAP, 400, 419));
+        s.h.world.step();
+        assert_eq!((s.h.world.vaults[a as usize][400], s.h.world.vaults[a as usize][419]), (0, sword));
+        trade(&mut s.h, a, TradeReq::bank(TR_VAULT, 419, 255));
+        s.h.world.step();
+        assert_eq!(s.h.world.vaults[a as usize][419], 0);
+        assert!(s.h.world.chars[a as usize].pack.contains(&sword));
+        // The trade state carries all 420.
+        let mut t = crate::frame::Tracker::default();
+        let recent: [Vec<lw_kernel::world::Volley>; crate::frame::VOLLEY_TICKS] = Default::default();
+        let f = t.build(&s.h.world, &[], &recent);
+        let st = TradeState::decode(f.trade(a).unwrap().1).unwrap();
+        assert_eq!(st.vault.len(), town::VAULT_MAX);
+        s.h.world.audit().expect("ledger");
     }
 
     /// STAB-006 (permadeath): the server stops in the tick of a permadeath death. What loads is

@@ -37,20 +37,20 @@ reconciliation 2026-12-17 (ED-06): against REV-001..068 and the release runs at 
 
 ## Summary
 
-Counts at this commit (267 requirement rows; 18 more in the Superseded table). "Open" includes
+Counts at this commit (270 requirement rows; 18 more in the Superseded table). "Open" includes
 rows marked "Open (in progress, branch)": work started on an unmerged branch is not Done.
 Recount with the script in note 2 of DOC when rows change.
 
 | Priority | Done | Partial | Open | Experimental-off | Deferred | Superseded | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| P0 | 68 | 2 | 0 | 0 | 1 | 0 | 71 |
-| P1 | 62 | 9 | 3 | 1 | 0 | 0 | 75 |
+| P0 | 69 | 2 | 0 | 0 | 1 | 0 | 72 |
+| P1 | 63 | 9 | 4 | 1 | 0 | 0 | 77 |
 | P2 | 27 | 12 | 11 | 1 | 0 | 0 | 51 |
 | P3 | 24 | 14 | 10 | 2 | 4 | 1 | 55 |
 | P4 | 5 | 5 | 4 | 0 | 1 | 0 | 15 |
-| **All** | **186** | **42** | **28** | **4** | **6** | **1** | **267** |
+| **All** | **188** | **42** | **29** | **4** | **6** | **1** | **270** |
 
-Recounted 2026-12-18 after GATH-011 (finite gathering nodes, P2 Done). Before that, recounted 2026-12-18 after MON-007 (reward chest, P2 Done), with the script in note 2 (two P1 Partial rows had been added on main since the last count). Before that, recounted 2026-12-18 after Austin's 11:46 UTC playtest list (CLASS-008 Partial; BUG-009, GATH-010, PET-008, CRAFT-010 Done; CRAFT-011 Open, planned). Before that, recounted 2026-12-17 21:20 UTC after Austin's dungeon notes (DUNG-011..014 added: three Deferred P3; DUNG-013 P2, Partial after the scatter thinning). Before that, recounted after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
+Recounted 2026-12-19 after BUG-010 (reward chest clicks, P0 Done) and BANK-001 (420-slot bank, P1 Done); the P1 row marked "In progress" that main added since the last count is counted as Open. Before that, recounted 2026-12-18 after GATH-011 (finite gathering nodes, P2 Done). Before that, recounted 2026-12-18 after MON-007 (reward chest, P2 Done), with the script in note 2 (two P1 Partial rows had been added on main since the last count). Before that, recounted 2026-12-18 after Austin's 11:46 UTC playtest list (CLASS-008 Partial; BUG-009, GATH-010, PET-008, CRAFT-010 Done; CRAFT-011 Open, planned). Before that, recounted 2026-12-17 21:20 UTC after Austin's dungeon notes (DUNG-011..014 added: three Deferred P3; DUNG-013 P2, Partial after the scatter thinning). Before that, recounted after DUNG-007 part 1 (DUNG-007 Open to Partial; STAB-015 is the P0 row added since the last count, Partial). The P0 rows not Done: STAB-015 (Partial until live human play shows tickstats), DOC-001 (the
 register itself, kept Partial: rows are reconciled against REV verdicts and release runs, not yet
 re-read against every source) and CLIENT-007 (Deferred by Austin to the UI polish pass). Open or
 partial P1 work: LOOT-002, LOOT-006, LOOT-007, LOOT-011, LOOT-013, LOOT-016, CRAFT-001, UPG-003,
@@ -199,6 +199,7 @@ Notes:
 
 | ID | Requirement | Source | Priority | Status | Files | Commit | Acceptance criteria | Verification method | Evidence | Limits / remaining | Depends on | State |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BANK-001 | Max bank size 420 (was 160); existing banks keep their size | Austin 2026-12-19 00:34 UTC | P1 | Done | shared town.rs `VAULT_MAX`/`BANK_FREE`, kernel world.rs (u16 bank slots, last step +4), protocol trade.rs (u16 counts, `TradeReq::bank`), server game.rs, client trade.rs | this batch (protocol 145) | Upgrades go up to 420 slots; slots past 255 can be moved, swapped, worn and taken | Server test `the_bank_grows_to_420_and_its_high_slots_work` (416 -> 420, refuses past it, item at 400 and 419, 420 slots on the wire, ledger audit); protocol round trip with 420 slots; asset_paths and kernel fuzz now try slots past 255 | Upgrade price and token unchanged (500K per 8 slots; 33 more upgrades from 160). No save change: saves always kept the whole bank | Rendered in the headless client: the bank reads 6 / 420 and "Your bank is as big as it gets" (previews/bug-010/bank-420.png). Not yet tried by a human | ECON | active |
 | BUG-001 | Dungeon enemies invisible (only projectiles) in Rimefather's Hall and Wolf Den; he died to them | T-1215-1527CT; CR S54 | P0 | Done | crates/server (snapshot rows by real position) | 4ab2493 | Enemies sent past the 4,096-tile wrap | Test `enemies_in_a_dungeon_are_sent` | S54; docs/live-bugfixes-2026-12-15.md | Live since protocol 121 | - | active |
 | BUG-002 | Potion of Recall does nothing and cannot go in a consumable slot | T-1215-1527CT; CR S54 | P0 | Done | client, kernel quick slot kind 4 | 4ab2493 | Usable and slottable | Tests `a_potion_of_recall_sits_in_a_quick_slot` and the use test | S54 | - | - | active |
 | BUG-003 | Double-click's first click starts a drag; right-click use preferred | T-1215-1527CT; CR S54 | P0 | Done | crates/client/src/ui.rs (`ui::Grab`) | 4ab2493 | Drag starts only after 5 px or 0.25 s | Client test | S54 | - | - | active |
@@ -208,6 +209,7 @@ Notes:
 | BUG-007 | Always-zero `below` draws in world layout (world.rs, dormancy.rs) | UD 27 (C2) | P2 | Open | crates/kernel/src/world.rs, dormancy.rs | - | Decision: fix (changes generated worlds) or keep | Review | UD 27 | Austin's decision | Austin | active |
 | BUG-008 | Mage survives worse with the dodge at end gear (42.6 to 25.1 s) unexplained | UD 13 | P2 | Open | crates/kernel/tests/class_bench.rs | - | Explained or shown as noise on more seeds | Multi-seed rerun | UD 13 | One seed only | BENCH-003 | active |
 | BUG-009 | Loot bags he never dropped sat in Pocket Dim where he logged in | Austin 2026-12-18 11:46 UTC (playtest list) | P1 | Done | kernel bag_store.rs `place_waiting_bags`, world.rs `bags_returned`, server game.rs | this batch | Cause found and the player is told | Test bag_persistence `a_restart_brings_the_bag_back_once...` asserts the notice queue | Root cause: by design (PERSIST-014, DR-05/DR-10) own loot bags left unopened when the server restarts or the character changes world are saved and put down at the owner's feet on the next login, with at least 60 s to open; after a release restart that is Pocket Dim. Nothing was duplicated or misplaced. Now a chat notice says "N loot bags you left unopened last time are at your feet." | Whether restored bags should go to the bank/mail instead is Austin's call (not changed) | PERSIST-014 | active |
+| BUG-010 | Reward chest: clicking an item or Take all does nothing | Austin 2026-12-19 00:33 UTC (screenshot of the chest holding a Key) | P0 | Done | shared journey.rs `OP_LAST`, server game.rs `act()` | this batch (protocol 145) | A click or Take all moves the items into the pack when it has room | Server test `reward_chest_take_goes_through_the_action_path` (through the real `act()` path, one slot and all) | Root cause: the server's journey action range stopped at `OP_PASS_BUY` (6), so `OP_CHEST_TAKE` (7) never reached the kernel; MON-007's kernel test called the kernel directly and missed it. The range now ends at `journey::OP_LAST`, so a new op can't fall outside it again | Headless real client against a local server (`--station rewards:take`, the same request as Take all): an egg and 30 potions moved from the chest into the pack (project files previews/bug-010/). Not yet clicked by a human on the test server | MON-007 | active |
 
 ## NET: networking and capacity
 

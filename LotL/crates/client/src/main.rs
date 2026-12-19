@@ -660,6 +660,8 @@ fn main() {
     let mut ascend = prestige::Prestige::default();
     let mut insure = insurance::Insurance::default();
     let mut journeys = missions::Windows::default();
+    // Headless "rewards:take": frames the chest has stood open, then Take all once (BUG-010 check).
+    let mut chest_open_frames = 0u32;
     let mut talk = chat::Chat::default();
     let mut barter = barter::Barter::default();
     // Which windows were open last frame (see the one-window rule in the frame).
@@ -1145,9 +1147,17 @@ fn main() {
                         (mv, None)
                     } else if want.starts_with("rewards") && g.map.in_hideout(g.pos) {
                         // "rewards:look" walks up without opening it (to see the chest).
-                        let mv = missions::visit_chest(g, want != "rewards");
-                        if mv.is_none() && !journeys.chest && want == "rewards" {
+                        let mv = missions::visit_chest(g, want != "rewards" && want != "rewards:take");
+                        if mv.is_none() && !journeys.chest && (want == "rewards" || want == "rewards:take") {
                             journeys.chest_space();
+                        }
+                        if journeys.chest && want == "rewards:take" {
+                            chest_open_frames += 1;
+                            if chest_open_frames == 30 {
+                                eprintln!("headless: reward chest Take all sent");
+                                // The same request the window's Take all sends.
+                                g.action(link, ACT_JOURNEY + lw_shared::journey::OP_CHEST_TAKE, 255, 0);
+                            }
                         }
                         (mv, None)
                     } else if want.starts_with("vein") {

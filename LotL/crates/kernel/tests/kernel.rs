@@ -897,7 +897,7 @@ fn hideout_bank_shop_and_exchange() {
     // 255 means the first free slot: out to the pack and back in again.
     run(&mut w, a, Command::Vault { slot: 3, pack: 255, into_bank: false });
     assert_eq!(w.chars[a as usize].pack[0], key);
-    run(&mut w, a, Command::Vault { slot: 255, pack: 0, into_bank: true });
+    run(&mut w, a, Command::Vault { slot: town::BANK_FREE, pack: 0, into_bank: true });
     assert_eq!(w.vaults[a as usize][0], key as u64);
     run(&mut w, a, Command::Vault { slot: 0, pack: 0, into_bank: true });
     run(&mut w, a, Command::Vault { slot: 3, pack: 0, into_bank: true });
@@ -1621,13 +1621,13 @@ fn bank_stacks_materials_and_sorts() {
     w.chars[i].pack[3] = item::weapon(KNIGHT, 3);
     // F (first free slot, into the bank): 30 ore, then STACK_MAX - 19 more onto that stack:
     // a full stack and 11.
-    run(&mut w, Command::Vault { slot: 255, pack: 0, into_bank: true });
+    run(&mut w, Command::Vault { slot: town::BANK_FREE, pack: 0, into_bank: true });
     assert_eq!(w.vaults[i][0], item::material(1, 30));
-    run(&mut w, Command::Vault { slot: 255, pack: 1, into_bank: true });
+    run(&mut w, Command::Vault { slot: town::BANK_FREE, pack: 1, into_bank: true });
     assert_eq!((w.vaults[i][0], w.vaults[i][1], w.chars[i].pack[1]), (item::material(1, max), item::material(1, 11), 0));
     // Gear goes in; then dragging the 11 onto the full stack moves nothing, and back out
     // onto a pack stack of ore merges.
-    run(&mut w, Command::Vault { slot: 255, pack: 2, into_bank: true });
+    run(&mut w, Command::Vault { slot: town::BANK_FREE, pack: 2, into_bank: true });
     run(&mut w, Command::Vault { slot: 5, pack: 3, into_bank: true });
     run(&mut w, Command::VaultSwap { a: 1, b: 0 });
     assert_eq!((w.vaults[i][0], w.vaults[i][1]), (item::material(1, max), item::material(1, 11)));
@@ -1647,12 +1647,12 @@ fn bank_stacks_materials_and_sorts() {
     let mana = item::consumable(1);
     w.chars[i].pack[5] = mana;
     w.chars[i].pack[6] = mana;
-    run(&mut w, Command::Vault { slot: 255, pack: 5, into_bank: true });
-    run(&mut w, Command::Vault { slot: 255, pack: 6, into_bank: true });
+    run(&mut w, Command::Vault { slot: town::BANK_FREE, pack: 5, into_bank: true });
+    run(&mut w, Command::Vault { slot: town::BANK_FREE, pack: 6, into_bank: true });
     let at = w.vaults[i].iter().position(|&g| item::consumable_of(g) == Some(1)).unwrap();
     assert_eq!(item::stack_count(w.vaults[i][at]), 2);
     let had: u32 = w.chars[i].quick.iter().filter(|q| q.0 == 1).map(|q| q.1 as u32).sum();
-    run(&mut w, Command::Vault { slot: at as u8, pack: 255, into_bank: false });
+    run(&mut w, Command::Vault { slot: at as u16, pack: 255, into_bank: false });
     let has: u32 = w.chars[i].quick.iter().filter(|q| q.0 == 1).map(|q| q.1 as u32).sum();
     let in_pack = w.chars[i].pack.iter().filter(|&&g| g == mana).count() as u32;
     assert_eq!(has - had + in_pack, 2);
@@ -1763,8 +1763,8 @@ fn hostile_commands_never_crash_or_mint() {
             1 => Command::UseItem { slot: byte(x) },
             2 => Command::MoveItem { from: byte(x), to: byte(y) },
             3 => Command::Pet { op: byte(x), arg: byte(y) },
-            4 => Command::Vault { slot: byte(x), pack: byte(y), into_bank: x & 1 == 0 },
-            5 => Command::VaultSwap { a: byte(x), b: byte(y) },
+            4 => Command::Vault { slot: byte(x) as u16, pack: byte(y), into_bank: x & 1 == 0 },
+            5 => Command::VaultSwap { a: byte(x) as u16, b: (y % 512) as u16 },
             6 => Command::VaultSort,
             7 => Command::VaultUpgrade,
             8 => Command::ShopBuy { code, qty: wide(y) },
@@ -2258,7 +2258,7 @@ fn coins_bank_purse_and_deaths() {
     assert_eq!(w.chars[a as usize].pack.iter().filter(|&&g| item::coins_of(g).is_some()).count(), 1);
     // And back in, onto the bank's coins (no slot used).
     let used = w.vaults[a as usize].iter().filter(|&&v| v != 0).count();
-    run(&mut w, a, Command::Vault { slot: 255, pack: slot as u8, into_bank: true });
+    run(&mut w, a, Command::Vault { slot: town::BANK_FREE, pack: slot as u8, into_bank: true });
     assert_eq!((w.chars[a as usize].pack[slot], w.chars[a as usize].bank), (0, bank));
     assert_eq!(w.vaults[a as usize].iter().filter(|&&v| v != 0).count(), used);
     // Only at the chest.

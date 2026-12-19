@@ -36,6 +36,14 @@ impl Rng {
             _ => self.below(28) as u8,
         }
     }
+    /// A bank slot: mostly a byte, sometimes high in a 420-slot bank or past it.
+    fn bank(&mut self) -> u16 {
+        match self.below(8) {
+            0 => 400 + self.below(40) as u16,
+            1 => u16::MAX,
+            _ => self.byte() as u16,
+        }
+    }
     /// An amount: ordinary, zero, negative or past every limit.
     fn amount(&mut self) -> i64 {
         match self.below(12) {
@@ -111,7 +119,7 @@ fn command(r: &mut Rng, w: &World, id: u32, others: &[u32]) -> Command {
             qty: r.count(),
         },
         4 => Command::Vault {
-            slot: r.byte(),
+            slot: r.bank(),
             pack: r.byte(),
             into_bank: r.below(2) == 0,
         },
@@ -121,11 +129,11 @@ fn command(r: &mut Rng, w: &World, id: u32, others: &[u32]) -> Command {
             amount: r.amount(),
         },
         7 => Command::VaultSwap {
-            a: r.byte(),
-            b: r.byte(),
+            a: r.bank(),
+            b: r.bank(),
         },
         8 => Command::VaultWear {
-            slot: r.byte(),
+            slot: r.bank(),
             worn: r.byte(),
         },
         9 => Command::VaultUpgrade,

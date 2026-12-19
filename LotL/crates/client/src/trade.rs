@@ -532,7 +532,7 @@ impl Trade {
     pub fn take_hovered(&self, g: &Game) -> Option<TradeReq> {
         let k = self.bank_hover.filter(|_| self.bank_open())?;
         g.trade.as_ref().filter(|t| t.vault.get(k).is_some_and(|&v| v != 0))?;
-        Some(TradeReq { op: TR_VAULT, a: k as u8, b: 255, ..TradeReq::default() })
+        Some(TradeReq::bank(TR_VAULT, k as u16, 255))
     }
 
     /// Is the Market window open?
@@ -560,7 +560,7 @@ impl Trade {
     pub fn worn_into_bank(&self, g: &Game, worn: u8) -> Option<TradeReq> {
         let vault = &g.trade.as_ref()?.vault;
         let slot = self.bank_hover.or_else(|| vault.iter().position(|&v| v == 0))?;
-        Some(TradeReq { op: TR_VAULT_WEAR, a: slot as u8, b: worn, ..TradeReq::default() })
+        Some(TradeReq::bank(TR_VAULT_WEAR, slot as u16, worn as u16))
     }
 
     /// Draw what is carried out of the bank (called last in the frame).
@@ -571,8 +571,8 @@ impl Trade {
     }
 
     pub fn drop_into_bank(&self, pack: u8) -> TradeReq {
-        let slot = self.bank_hover.map_or(255, |k| k as u8);
-        TradeReq { op: TR_VAULT, a: slot, b: pack, qty: 1, ..TradeReq::default() }
+        let slot = self.bank_hover.map_or(lw_shared::town::BANK_FREE, |k| k as u16);
+        TradeReq { qty: 1, ..TradeReq::bank(TR_VAULT, slot, pack as u16) }
     }
 
 
@@ -831,7 +831,7 @@ impl Trade {
         if ev.click {
             if let Some(k) = hover.filter(|&k| st.vault[k] != 0) {
                 if self.bank_click.0 == k && self.now - self.bank_click.1 < 0.35 {
-                    out.push(TradeReq { op: TR_VAULT, a: k as u8, b: 255, ..TradeReq::default() });
+                    out.push(TradeReq::bank(TR_VAULT, k as u16, 255));
                     self.bank_click = (usize::MAX, 0.0);
                 } else {
                     self.bank_drag = Some(k);
@@ -842,10 +842,10 @@ impl Trade {
         if released {
             if let Some(from) = self.bank_drag.take() {
                 match (hover, self.pack_hover) {
-                    (Some(to), _) if to != from => out.push(TradeReq { op: TR_VAULT_SWAP, a: from as u8, b: to as u8, ..TradeReq::default() }),
-                    (None, Some(p)) => out.push(TradeReq { op: TR_VAULT, a: from as u8, b: p, ..TradeReq::default() }),
+                    (Some(to), _) if to != from => out.push(TradeReq::bank(TR_VAULT_SWAP, from as u16, to as u16)),
+                    (None, Some(p)) => out.push(TradeReq::bank(TR_VAULT, from as u16, p as u16)),
                     // Onto a worn slot: wear it, and what was worn goes into the bank.
-                    (None, None) if self.worn_hover.is_some() => out.push(TradeReq { op: TR_VAULT_WEAR, a: from as u8, b: self.worn_hover.unwrap_or(0), ..TradeReq::default() }),
+                    (None, None) if self.worn_hover.is_some() => out.push(TradeReq::bank(TR_VAULT_WEAR, from as u16, self.worn_hover.unwrap_or(0) as u16)),
                     _ => {}
                 }
             }
@@ -939,7 +939,7 @@ impl Trade {
         let mid = fy + (ah - art.small.line) / 2;
         if size < town::VAULT_MAX {
             let afford = g.me.gold as i64 >= town::VAULT_UPGRADE_PRICE;
-            let what = format!("+{} slots for {} gold", town::VAULT_STEP, gold_text(town::VAULT_UPGRADE_PRICE as u64));
+            let what = format!("+{} slots for {} gold", (town::VAULT_MAX - size).min(town::VAULT_STEP), gold_text(town::VAULT_UPGRADE_PRICE as u64));
             c.text(&art.small, x + PAD, mid, &what, SOFT);
             if !afford {
                 let t = "Not enough gold";
