@@ -1291,7 +1291,7 @@ impl Trade {
             }
             let (py, pw) = (by + 80, bw - 20);
             crate::skin::get().bar(c, small, bx + 10, py, pw, 6, o.done, o.qty.max(1), if o.aborted { 0x8A2A1C } else if done { 0x3E8A2E } else { 0xC8A030 }, "");
-            c.text(small, bx + 10, py + 10, &format!("{}/{}", o.done, o.qty), SOFT);
+            c.text(small, bx + 10, py + 10, &format!("{}/{}", count_label(o.done), count_label(o.qty)), SOFT);
             if collect {
                 c.text(small, bx + bw - 10 - small.width("Collect"), py + 10, "Collect", HAZE);
             }
@@ -1838,7 +1838,7 @@ impl Trade {
             row("Rarity", item::RARITY_NAMES[r as usize].to_string(), item::RARITY_COLORS[r as usize]);
         }
         row("Price each", format!("{} gold", gold_text(o.price as u64)), RESIN);
-        row("Traded", format!("{} of {}", o.done, o.qty), FROST);
+        row("Traded", format!("{} of {}", item::group(o.done as i64), item::group(o.qty as i64)), FROST);
         if o.done > 0 {
             row("Average price", format!("{} gold ({} gold in all)", gold_text(o.value / o.done as u64), gold_text(o.value)), SOFT);
         }
@@ -1996,6 +1996,17 @@ fn parse_amount(t: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod amount_tests {
+    /// UIA-16: offer counts on a card stay short; exact below 10,000.
+    #[test]
+    fn offer_counts_are_short_on_cards() {
+        use super::count_label;
+        assert_eq!(count_label(9_999), "9999");
+        assert_eq!(count_label(583_331), "583K");
+        assert_eq!(count_label(999_999), "999K");
+        assert_eq!(count_label(u32::MAX), "4.29B");
+        assert!(count_label(u32::MAX).len() <= 6);
+    }
+
     #[test]
     fn x_amounts() {
         assert_eq!(super::parse_amount(""), None);
@@ -2005,4 +2016,10 @@ mod amount_tests {
         assert_eq!(super::parse_amount("3M"), Some(3_000_000));
         assert_eq!(super::parse_amount("K"), None);
     }
+}
+
+/// A count on a card (UIA-16): exact under 10,000, then the shared short labels ("583K"),
+/// so "583331/999999" reads "583K/999K". Detail views keep the exact number.
+pub fn count_label(n: u32) -> String {
+    if n < 10_000 { n.to_string() } else { item::short_gold_u(n as u64) }
 }

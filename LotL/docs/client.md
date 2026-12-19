@@ -97,7 +97,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   (bank, Market, Shop...), hideout stations, the Ascendant, missions/pass/calendar, pets, the
   bug report, the admin panel and the Esc menu. Opening one closes the others; an active player
   trade closes them all. Window text stays short; gold in tight spots reads 25K / 10M
-  (`item::short_gold`).
+  (`item::short_gold`). Market offer cards show counts the same way from 10,000 ("583K/999K", `trade::count_label`;
+  UIA-16).
 - **Refusal toast** (`trade.rs` `settle`): a box under the top of the view with the server's
   reason (`town::refusal_text`), 3 s. Bank, shop and Market since REV-016; hideout stations,
   the Ascendant and the Wayfinder too since QA-02 (2026-12-19). A few words each ("Station

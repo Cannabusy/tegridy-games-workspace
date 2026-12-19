@@ -63,9 +63,9 @@ death, event banner, reconnect, refusal toasts. 47 distinct screens/states.
 | UIA-17 | S2 | Friends, Clan, friend on another world | Long world name ran over the friend's name and across the world view | Fixed 275f988 | 1920x1080/s08-social-long, s08c |
 | UIA-14 | S4 | Calendar, Battle Pass reward cells | Count labels ("15K", "x2") overhang the 24 px icon cell by a few pixels | Fixed (NPE batch, `missions::badge_at`: inside the border and its outline) | 1280x720/15-calendar; /tmp/npe-shots/uia14-after-calendar-zoom.png; test `reward_badges_stay_inside_their_cell` |
 | UIA-15 | S4 | World list | No scroll past about nine worlds (two exist) | Fixed (NPE batch): rows that fit, wheel and `ui::scroll_bar`, chosen world brought into view | /tmp/npe-shots/uia15-worlds-20-top.png, uia15-worlds-20-scrolled.png; test `the_world_list_scrolls_past_what_fits` |
-| UIA-16 | S4 | Market offer cards | Counts as long integers ("583331/999999"); fit at 999,999 | Open (counts, not gold; within the rule) | s15-market-offers |
+| UIA-16 | S4 | Market offer cards | Counts as long integers ("583331/999999"); fit at 999,999 | Fixed (NPE batch): `trade::count_label` (exact under 10,000, then the shared short labels, "583K/999K"); the offer's detail keeps the exact count with separators | /tmp/npe-shots/uia16-market-offers.png; test `offer_counts_are_short_on_cards` |
 
-Found 17, fixed 14, open 3 (all S4).
+Found 17, fixed 17, open 0 (UIA-14..16 fixed in the NPE batch, 2026-12-19).
 
 ## Decisions for Austin
 
