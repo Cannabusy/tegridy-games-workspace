@@ -2072,7 +2072,8 @@ impl Item {
         b
     }
 
-    /// What its base does, for a tooltip's first line.
+    /// What its base does, for a tooltip's first line: what it is or does, never which button
+    /// to press (Austin's no-hint rule; the Controls page lists the mouse actions, PRR-005 UIA-13).
     pub fn describe(&self) -> String {
         match self.slot {
             // A zero bonus is left out ("Damage +0%" reads as a defect).
@@ -2081,26 +2082,26 @@ impl Item {
                 let (what, pct) = if self.slot == WEAPON { ("Damage", 35 * self.power() as u32) } else { ("Power", 20 * self.power() as u32) };
                 if pct == 0 { head } else { format!("{head}. {what} +{pct}%") }
             }
-            KEY => "Double-click to open a portal".to_string(),
-            TOKEN if self.kind == 1 => format!("Double-click to open: {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
+            KEY => "Opens its dungeon's portal".to_string(),
+            TOKEN if self.kind == 1 => format!("Holds {} to {} gold", short_gold(GOLD_POUCH_MIN), short_gold(GOLD_POUCH_MAX)),
             COIN => "Gold".to_string(),
-            TOKEN if self.kind >= 2 => "Pet egg. Double-click to add it to your egg basket".to_string(),
-            TOKEN => "Double-click: eight more bank slots".to_string(),
+            TOKEN if self.kind >= 2 => "Pet egg for your egg basket".to_string(),
+            TOKEN => "Eight more bank slots".to_string(),
             POTION if self.kind == 0 => format!("Restores {}% health", crate::class::POTION_HEAL_PCT),
             POTION if self.kind == 1 => format!("Restores {}% mana", crate::class::POTION_MANA_PCT),
             POTION if self.kind == 2 => format!("Damaging for {} s: weapon hits +25%", crate::class::TINCTURE_SECS),
             POTION => format!("Armored for {} s: Defence counts half again", crate::class::TINCTURE_SECS),
-            ELIXIR if self.kind == FORTUNE_KIND => format!("Double-click: +{LOOT_BOOST_PCT}% loot for {} min", LOOT_BOOST_SECS / 60),
-            ELIXIR => format!("Double-click: +{} {} for good, up to your class's cap", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
+            ELIXIR if self.kind == FORTUNE_KIND => format!("+{LOOT_BOOST_PCT}% loot for {} min", LOOT_BOOST_SECS / 60),
+            ELIXIR => format!("+{} {} for good, up to your class's cap", ELIXIR_GAIN[self.kind as usize % STAT_COUNT], STAT_NAMES[self.kind as usize % STAT_COUNT]),
             MATERIAL if self.kind == 0 => "Crafting material".to_string(),
             MATERIAL => "Crafting material".to_string(),
             RESOURCE if self.kind == RES_COAL => "Fuel for smelting the three best metals".to_string(),
             RESOURCE if self.kind < RES_INGOT => "Smelt two into an ingot at the forge".to_string(),
             RESOURCE if self.kind < RES_FISH => "Metal for the workbench".to_string(),
             RESOURCE => "A catch".to_string(),
-            FOOD => format!("Double-click: {}", FOODS[self.kind as usize % FOOD_KINDS].label()),
-            PLAN => "Double-click to learn".to_string(),
-            RECALL => "Double-click: return to where you last were".to_string(),
+            FOOD => FOODS[self.kind as usize % FOOD_KINDS].label(),
+            PLAN => "Teaches its blueprint at the forge".to_string(),
+            RECALL => "Returns you to where you last were".to_string(),
             TOOL if self.kind == ROD => "Fishing rod".to_string(),
             TOOL => format!("Mines up to {}", METAL_NAMES[(self.tier as usize + 1).min(METALS - 1)]),
             _ => {

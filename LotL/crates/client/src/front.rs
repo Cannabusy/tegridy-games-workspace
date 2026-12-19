@@ -1088,7 +1088,7 @@ impl Front {
             }
         }
         if self.chars.is_empty() {
-            let t = "No characters yet. Make one to begin.";
+            let t = "No characters yet";
             c.text(&art.body, (w - art.body.width(t)) / 2, y0 - 30, t, SOFT);
         }
         let some = !self.chars.is_empty() && self.waiting.is_none();

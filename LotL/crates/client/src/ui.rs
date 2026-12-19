@@ -1790,10 +1790,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                             acts.push(Act::Prompt("/clan create ".into()));
                         }
                         ly += 30;
-                        for l in ["You are not in a clan. Press Create", "and type a name, or join a clan", "that invites you."] {
-                            c.text(small, x, ly, l, MUTE);
-                            ly += 18;
-                        }
+                        c.text(small, x, ly, "Not in a clan", MUTE);
+                        ly += 18;
                         if !clan.invites.is_empty() {
                             ly += 10;
                             c.fill(x, ly - 6, w, 1, 0x2C4458);
@@ -1878,7 +1876,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     }
                     ly += 30;
                     if g.ignored.is_empty() {
-                        c.text(small, x, ly, "Nobody yet. Or type /ignore name.", MUTE);
+                        c.text(small, x, ly, "Nobody ignored", MUTE);
                     }
                     let room = ((quick_y - 20 - ly) / 24).max(1) as usize;
                     let w = side_list(c, ev, &mut st.social_top[2], st.side_wheel, 0x50C2, x, ly, w, room, 24, g.ignored.len());
@@ -1901,12 +1899,10 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     // Online first (here, then elsewhere), then offline, each by name.
                     let mut list: Vec<&Friend> = g.friends.iter().collect();
                     list.sort_by_key(|f| (order(f), f.name.to_ascii_lowercase()));
-                    let rows = ((quick_y - 60 - ly) / 22).max(1) as usize;
+                    let rows = ((quick_y - 16 - ly) / 22).max(1) as usize;
                     if list.is_empty() {
-                        for l in ["No friends yet. Press Add and type", "a player's name, or type /add name", "in chat."] {
-                            c.text(small, x, ly, l, MUTE);
-                            ly += 18;
-                        }
+                        c.text(small, x, ly, "No friends yet", MUTE);
+                        ly += 18;
                     }
                     let w = side_list(c, ev, &mut st.social_top[0], st.side_wheel, 0x50C0, x, ly, w, rows, 22, list.len());
                     for f in list.iter().skip(st.social_top[0]).take(rows) {
@@ -1927,16 +1923,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                         }
                         ly += 22;
                     }
-                    if list.len() > rows {
-                        ly += 18;
-                    }
-                    if !list.is_empty() {
-                        ly += 6;
-                        for l in ["Click a friend to message them.", "Right-click for more."] {
-                            c.text(small, x, ly, l, MUTE);
-                            ly += 18;
-                        }
-                    }
+
                 }
             }
             // The menu on a friend or clan member: message, teleport, join their world, and
@@ -2343,21 +2330,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
     // The item under the mouse explains itself; the tooltip is drawn last in the frame
     // (`draw_tips`), over every window.
     st.item_tip = hover.filter(|_| st.drag.is_none()).and_then(|at| {
-        let mut tip = item_tip(g, held(g, at))?;
-        // How to use it, as the tip's last line.
-        let how = match item::item(held(g, at)) {
-            _ if at >= AT_QUICK => None,
-            _ if at < AT_PACK => Some("Right-click to take off"),
-            _ if at >= AT_BAG => Some("Right-click to take"),
-            Some(it) if it.slot <= item::RING && it.fits(g.class, it.slot) => Some("Right-click to equip"),
-            Some(it) if it.slot == item::ELIXIR => Some("Right-click to drink"),
-            Some(it) if matches!(it.slot, item::KEY | item::POTION | item::TOKEN) => Some("Right-click to use"),
-            _ => None,
-        };
-        if let Some(how) = how {
-            tip.lines.push((TIP_RULE.to_string(), 0));
-            tip.lines.push((how.to_string(), MUTE));
-        }
+        // No "Right-click to ..." line: Austin's no-hint rule (PRR-005 UIA-13); the Controls
+        // page lists the mouse actions.
+        let tip = item_tip(g, held(g, at))?;
         // No "Item no." line: Austin 2026-12-18 (UX-120). Instance ids stay in
         // the save and the ledger (PERSIST-008).
         Some(tip)

@@ -493,7 +493,7 @@ fn scrap_job(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, x: i32, y: i3
     c.fill(x + crate::ui::PAD, wy, w - 2 * crate::ui::PAD, wh, 0x0A1219);
     c.outline(x + crate::ui::PAD, wy, w - 2 * crate::ui::PAD, wh, LINE);
     if sel == 0 {
-        let t = "Pick gear from your pack.";
+        let t = "No gear chosen";
         c.text(small, x + (w - small.width(t)) / 2, wy + (wh - small.line) / 2, t, MUTE);
         return None;
     }
