@@ -2500,6 +2500,10 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
                 }
             }
             item::ABILITY => {
+                // The viewer's own row where they can wear it (GPL-01: the Skull is the Death
+                // Knight's and the Necromancer's, with different abilities): what the kernel
+                // casts, `item::worn_ability(class, ..)`.
+                let c0 = if it.fits(g.class, item::ABILITY) { g.class } else { c0 };
                 let a = class::ability_style(c0, it.mods.variant);
                 attack.push((format!("{}: {}", a.name, a.what), FROST));
                 attack.push((format!("Costs {} mana", a.cost), SOFT));
@@ -3422,6 +3426,30 @@ pub fn death_text(for_good: bool) -> (&'static str, [&'static str; 2]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GPL-01: an ability tooltip describes what the viewer's own class casts with it; the
+    /// Skull shows the Necromancer's row to a Necromancer and the Death Knight's to a DK.
+    #[test]
+    fn a_skull_tooltip_follows_the_viewer_class() {
+        use lw_shared::class::{ability_style, DEATH_KNIGHT, NECROMANCER, STYLES};
+        let content = lw_shared::content::Content::shipped();
+        let skull = item::starter(NECROMANCER).into_iter().filter_map(item::item).find(|i| i.slot == item::ABILITY).expect("a Skull");
+        assert!(skull.fits(DEATH_KNIGHT, item::ABILITY), "the Skull is shared");
+        let mut differ = false;
+        for v in 0..STYLES as u8 {
+            let mut it = skull;
+            it.mods.variant = v;
+            for class in [NECROMANCER, DEATH_KNIGHT] {
+                let ctx = TipCtx { game: None, content: &content, class, equip: [0; item::EQUIP_SLOTS], elixirs: None };
+                let tip = item_tip_in(&ctx, it.gear()).expect("a tip");
+                let want = ability_style(class, v);
+                assert!(tip.lines.iter().any(|l| l.0 == format!("{}: {}", want.name, want.what)), "class {class} style {v}: {:?}", tip.lines);
+                assert!(tip.lines.iter().any(|l| l.0 == format!("Costs {} mana", want.cost)));
+            }
+            differ |= ability_style(NECROMANCER, v).what != ability_style(DEATH_KNIGHT, v).what;
+        }
+        assert!(differ);
+    }
 
     /// NPE-07: the Controls page lists every fixed key the game handles (`Keys::reserved`)
     /// and the mouse actions a new player needs.

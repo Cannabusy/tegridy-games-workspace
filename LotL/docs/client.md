@@ -74,6 +74,9 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   name and "Danger N", then "Click to teleport", "Teleport in N s" or "Not reached yet". A
   click sends `ACT_WAYSTONE`.
 - No on-screen ability bar (Austin: it covered loot). Mechanics are taught by tooltips.
+- Weapon and ability tooltips (`ui::item_tip_in`) describe the viewer's own class where it can
+  use the item (GPL-01: the Skull is the Death Knight's and the Necromancer's, with different
+  abilities), otherwise the first class that can.
 - **Danger note** (2026-12-13): crossing a danger edge shows a short note ("Danger 5") in the
   edge's colour at y 74 (under any boss bar) for 2.6 s. The **teleport cooldown** ("Teleport
   7 s" and a draining bar, protocol 102, 2026-12-14; was the Wilderness combat timer) is a small
