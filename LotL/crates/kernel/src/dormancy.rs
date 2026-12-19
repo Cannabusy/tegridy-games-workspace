@@ -25,6 +25,14 @@ pub struct Dormancy {
     bits: Vec<u64>,
     /// Dormant monsters by warm chunk (may hold stale entries; checked when used).
     by_chunk: Vec<Vec<u32>>,
+    /// Per monster: the chunk whose list holds it (`u32::MAX`: none), so a monster woken and
+    /// asleep again in the same chunk is not listed twice (SEC-12: each realm or instance
+    /// cycle added one entry per monster to chunks nobody visits, without bound).
+    listed_in: Vec<u32>,
+    /// Entries in all of `by_chunk`; past twice the monsters, stale ones are dropped.
+    listed: usize,
+    /// Scratch for `compact` (one bit per monster).
+    seen: Vec<u64>,
     /// One bit per monster: may have damage over time running.
     dotted: Vec<u64>,
     pub count: u32,
@@ -67,9 +75,14 @@ impl Dormancy {
             self.dotted.resize(words, 0);
             self.parked.resize(words, 0);
         }
+        if self.listed_in.len() < monsters {
+            self.listed_in.resize(monsters, u32::MAX);
+        }
         if self.by_chunk.len() != chunks {
             // A new map size: forget everything (nothing is lost, they are only awake).
             self.by_chunk = vec![Vec::new(); chunks];
+            self.listed_in.iter_mut().for_each(|c| *c = u32::MAX);
+            self.listed = 0;
             self.bits.iter_mut().for_each(|w| *w = 0);
             self.count = 0;
             self.reset = true;
@@ -125,6 +138,47 @@ impl Dormancy {
                 None => return (w * 64).min(len),
             }
         }
+    }
+
+    /// Entries in the chunk lists, stale ones included (tests, `/status`).
+    pub fn listed(&self) -> usize {
+        self.listed
+    }
+
+    /// List monster `i` under `chunk`, unless it is listed there already; drop the stale
+    /// entries once there are more than twice as many as monsters.
+    fn list(&mut self, i: usize, chunk: usize) {
+        if self.listed_in[i] == chunk as u32 {
+            return;
+        }
+        self.listed_in[i] = chunk as u32;
+        self.by_chunk[chunk].push(i as u32);
+        self.listed += 1;
+        if self.listed > 2 * self.listed_in.len() + 64 {
+            self.compact();
+        }
+    }
+
+    /// Keep each monster's one live entry (in the chunk `listed_in` names), in list order.
+    /// Dropping a stale entry only spares a monster an early wake, which changes nothing
+    /// (waking is always safe: it is stepped and falls dormant again).
+    fn compact(&mut self) {
+        self.seen.clear();
+        self.seen.resize(self.listed_in.len().div_ceil(64), 0);
+        let (listed_in, seen) = (&self.listed_in, &mut self.seen);
+        let mut total = 0;
+        for (ch, list) in self.by_chunk.iter_mut().enumerate() {
+            list.retain(|&e| {
+                let e = e as usize;
+                if listed_in.get(e) != Some(&(ch as u32)) || seen[e >> 6] >> (e & 63) & 1 != 0 {
+                    return false;
+                }
+                seen[e >> 6] |= 1u64 << (e & 63);
+                true
+            });
+            total += list.len();
+        }
+        self.listed = total;
     }
 
     #[inline]
@@ -194,9 +248,16 @@ impl World {
             let ch = self.dorm.warm_list[k] as usize;
             if !self.dorm.by_chunk[ch].is_empty() {
                 let list = std::mem::take(&mut self.dorm.by_chunk[ch]);
-                for i in list {
+                self.dorm.listed -= list.len();
+                for &i in &list {
+                    if self.dorm.listed_in[i as usize] == ch as u32 {
+                        self.dorm.listed_in[i as usize] = u32::MAX;
+                    }
                     self.dorm.clear(i as usize);
                 }
+                // The emptied list keeps its room (no allocation when it fills again).
+                self.dorm.by_chunk[ch] = list;
+                self.dorm.by_chunk[ch].clear();
             }
         }
         self.stroll_dormant();
@@ -252,7 +313,10 @@ impl World {
                 self.dorm.naps.resize(self.monsters.len(), 0);
             }
             self.dorm.naps[i] = self.dorm.naps[i].wrapping_add(1);
-            self.dorm.by_chunk[chunk].push(i as u32);
+            if self.dorm.listed_in.len() < self.monsters.len() {
+                self.dorm.listed_in.resize(self.monsters.len(), u32::MAX);
+            }
+            self.dorm.list(i, chunk);
             self.dorm.touched.push(i as u32);
         }
     }
@@ -283,5 +347,35 @@ impl World {
             }
         }
         d.touched.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::WorldConfig;
+    use crate::harness::Harness;
+
+    /// SEC-12: monsters woken by a realm or instance cycle (`wake_range`) and asleep again in
+    /// chunks nobody visits were listed again each time: the lists grew by one entry per
+    /// monster per cycle, without bound. Now each monster is listed once.
+    #[test]
+    fn waking_and_sleeping_again_does_not_grow_the_chunk_lists() {
+        let mut h = Harness::new(WorldConfig::for_seats(5, 0), std::sync::Arc::new(crate::content::Content::shipped()), 0);
+        for _ in 0..crate::config::TICK_HZ * 3 {
+            h.step();
+        }
+        let n = h.world.monsters.len();
+        let asleep = h.world.dorm.count as usize;
+        assert!(asleep >= 100, "monsters fall dormant: {asleep} of {n}");
+        for cycle in 0..50 {
+            h.world.wake_range(0, n);
+            h.step();
+            h.step();
+            let listed = h.world.dorm.listed();
+            let total: usize = h.world.dorm.by_chunk.iter().map(Vec::len).sum();
+            assert_eq!(listed, total, "cycle {cycle}: the count matches the lists");
+            assert!(listed <= n, "cycle {cycle}: {listed} entries for {n} monsters ({} dormant)", h.world.dorm.count);
+        }
+        assert!(h.world.dorm.count as usize >= asleep / 2, "they still fall dormant: {} of {n}", h.world.dorm.count);
     }
 }

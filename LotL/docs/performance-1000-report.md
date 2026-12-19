@@ -71,6 +71,14 @@ Two changes, both following the profile. Neither changes any rule of play.
      with and without sleeping, and compare every monster's whole state and the world's state
      hash: identical. `dormancy_first_divergence` steps both in lock step and names the first
      difference if one ever appears.
+   - **Bounded lists** (SEC-12, 2026-12-19): each chunk keeps a list of the monsters asleep in
+     it, emptied when the chunk warms. A monster woken by a realm or instance cycle and asleep
+     again in a chunk nobody visits used to be listed again every time (one stale entry per
+     monster per cycle, without bound: about 130 entries per cycle on a 5-seat test world). Now
+     a monster is listed at most once per chunk (`listed_in`), and once the lists hold more than
+     twice as many entries as there are monsters the stale ones are dropped (`compact`). Test
+     `waking_and_sleeping_again_does_not_grow_the_chunk_lists` (50 cycles, entries <= monsters);
+     `dormancy_changes_nothing` still passes.
 2. **The snapshot builder writes only what a player can be sent** (`crates/server/src/frame.rs`).
    Each tick the server built a record for every character and monster in the world, then each
    connection picked the ones in its view. Now it marks the cells some player can see (5 x 5
