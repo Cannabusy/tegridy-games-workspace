@@ -1,0 +1,5 @@
+# DIST-04 (2026-12-19): one compiler for local builds, CI and releases (rustup reads this).
+# Raise it on purpose, in its own commit, after a full test run.
+[toolchain]
+channel = "1.97.0"
+profile = "minimal"

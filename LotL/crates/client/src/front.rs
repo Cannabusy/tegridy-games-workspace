@@ -875,6 +875,9 @@ impl Front {
             }
         }
         message(c, art, w / 2, py + ph + 16, &self.error, &self.notice);
+        // DIST-05: which build this is, so a tester can say it in a bug report.
+        let build = build_label();
+        c.text(&art.small, w - art.small.width(&build) - 12, h - art.small.line - 8, &build, ui::DIM);
     }
 
     // ---- Worlds ---------------------------------------------------------------------------
@@ -1404,5 +1407,20 @@ mod tests {
         let f = Front::new("ann".into(), "127.0.0.1:7777".into(), String::new());
         assert!(!f.creating);
         assert_eq!(f.focus, 1);
+    }
+}
+
+/// The build string on the sign-in screen (DIST-05): the release commit, or "dev build".
+pub fn build_label() -> String {
+    let b = lw_protocol::auth::BUILD;
+    if b.is_empty() { "dev build".into() } else { format!("Build {}", &b[..b.len().min(7)]) }
+}
+
+#[cfg(test)]
+mod build_label_tests {
+    #[test]
+    fn the_build_label_is_short() {
+        let l = super::build_label();
+        assert!(l == "dev build" || (l.starts_with("Build ") && l.len() <= 13), "{l}");
     }
 }

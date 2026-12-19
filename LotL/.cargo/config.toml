@@ -1,0 +1,5 @@
+# DIST-03 (2026-12-19): link the MSVC C runtime statically so LotL.exe and the launcher run on a
+# clean Windows install without the Visual C++ redistributable (VCRUNTIME140.dll). Applies to the
+# game and, through Cargo's config search, to launcher/ builds started inside LotL/.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

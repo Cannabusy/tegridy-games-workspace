@@ -1,0 +1,49 @@
+# DIST-03/04 (2026-12-19): builds LotL.exe and the launcher on Windows exactly as the release does
+# (pinned toolchain, --locked, static C runtime) and checks neither imports VCRUNTIME140.dll. It
+# publishes and deploys nothing; the exes are not uploaded (built without the live server address).
+name: LotL windows check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 9 * * 1'
+
+concurrency:
+  group: lotl-windows-check
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache cargo builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            LotL/target
+            LotL/launcher/target
+          key: lotl-windows-${{ hashFiles('LotL/Cargo.lock', 'LotL/launcher/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lotl-windows-${{ hashFiles('LotL/Cargo.lock', 'LotL/launcher/Cargo.lock') }}-
+
+      - name: Build and check LotL.exe
+        working-directory: LotL
+        shell: bash
+        run: |
+          rustc --version
+          cargo build --locked --release --bin lotl
+          ! grep -qa 'VCRUNTIME140.dll' target/release/lotl.exe || { echo "::error::lotl.exe imports VCRUNTIME140.dll"; exit 1; }
+          ls -l target/release/lotl.exe
+
+      - name: Build and check the launcher
+        working-directory: LotL/launcher
+        shell: bash
+        run: |
+          export LOTL_UPDATE_PUBKEY=$(tr -d '[:space:]' < ../deploy/update-signing.pub)
+          cargo build --locked --release -p lotl-launcher
+          ! grep -qa 'VCRUNTIME140.dll' target/release/lotl-launcher.exe || { echo "::error::the launcher imports VCRUNTIME140.dll"; exit 1; }
+          ls -l target/release/lotl-launcher.exe

@@ -169,13 +169,13 @@ jobs:
 
       - name: Build the server
         working-directory: LotL
-        run: cargo build --release --bin server
+        run: cargo build --locked --release --bin server
 
       - name: Build the release tool
         working-directory: LotL/launcher
         run: |
-          cargo test --release -p lotl-manifest
-          cargo build --release -p lotl-release
+          cargo test --locked --release -p lotl-manifest
+          cargo build --locked --release -p lotl-release
 
       - name: Read the update signing key
         id: key
@@ -220,8 +220,10 @@ jobs:
           LOTL_SERVER: ${{ vars.LOTL_SERVER }}
         run: |
           test -n "$LOTL_SERVER" || { echo "Set the Actions variable LOTL_SERVER (e.g. play.tegridy.games:7777)"; exit 1; }
-          cargo build --release --bin lotl
+          cargo build --locked --release --bin lotl
           mkdir -p ../out && cp target/release/lotl.exe ../out/LotL.exe
+          # DIST-03: the C runtime is linked in (.cargo/config.toml), so no VCRUNTIME import.
+          ! grep -qa 'VCRUNTIME140.dll' ../out/LotL.exe || { echo "::error::LotL.exe imports VCRUNTIME140.dll"; exit 1; }
 
       - name: Build LotL Launcher.exe
         working-directory: LotL/launcher
@@ -231,8 +233,9 @@ jobs:
         run: |
           export LOTL_UPDATE_PUBKEY=$(tr -d '[:space:]' < ../deploy/update-signing.pub)
           test -n "$LOTL_UPDATE_PUBKEY"
-          cargo build --release -p lotl-launcher
+          cargo build --locked --release -p lotl-launcher
           cp target/release/lotl-launcher.exe "../../out/LotL Launcher.exe"
+          ! grep -qa 'VCRUNTIME140.dll' "../../out/LotL Launcher.exe" || { echo "::error::the launcher imports VCRUNTIME140.dll"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:

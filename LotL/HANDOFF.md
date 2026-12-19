@@ -18,6 +18,15 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (readiness lead): distribution basics (DIST-03/04/05)
+
+- `.cargo/config.toml` links the MSVC C runtime statically (no VCRUNTIME140.dll needed on a clean
+  Windows); `rust-toolchain.toml` pins 1.97.0 for the game and launcher; release builds use
+  `--locked` and fail if an exe imports VCRUNTIME140.dll; new "LotL windows check" workflow builds
+  both exes on Windows without publishing. The sign-in screen shows "Build <commit>" (or "dev
+  build") in the bottom-right corner (`front::build_label`, test `the_build_label_is_short`).
+  Kept debug symbols (DIST-05 part 2) need a private place to store them: open.
+
 ## 2026-12-19 (readiness lead): batch 2 (server wave 2, QA player profiles, UI audit)
 
 - 20 commits merged to main; table in docs/readiness/production-readiness-report.md section 4.

@@ -205,3 +205,6 @@ Still painted in code (no art yet): quiver, bolt case, baton icons; robe armour 
 - Voice lines (`content/sounds/voice/`): NewAccountIntro (new account, once in Pocket Dim; cut
   if they leave within 17 s), 10/30/60/80 ElitesKilled, RealmClose, AbyssEntry, AbyssBossKilled.
 - Debug: `sound.log` beside the exe; `LOTL_SOUND_WAV=file` renders what the mixer would play.
+
+
+**Build string (DIST-05, 2026-12-19).** The sign-in screen shows `Build <7-char commit>` (release builds, `LOTL_BUILD`) or `dev build` in its bottom-right corner (`front::build_label`), so testers can name their build in bug reports.
