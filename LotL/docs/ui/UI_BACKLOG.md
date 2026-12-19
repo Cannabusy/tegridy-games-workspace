@@ -55,6 +55,7 @@ Shots: `/tmp/ui-audit/{before,after}/<size>/` from `tools/ui-gallery.sh` with `S
 | UIA-14 | S4 | Calendar, Battle Pass, Missions reward cells | Count badges ("15K", "x2") overhang the 26 px icon cell by 1-3 px (1280x720) | Badge right-aligned at `cy + s - line + 3` with no clamp in `missions::reward_icons` | Badge inside its cell | Open (polish) | 1280x720/15-calendar |
 | UIA-15 | S4 | World list | Rows stop at the panel bottom with no scroll (about nine worlds; two exist) | Loop breaks at the bottom | Scroll like the Social lists if worlds grow | Open (latent) | `front.rs` world rows |
 | UIA-16 | S4 | Market offer cards | Item counts as long integers ("583331/999999"); they fit at 999,999 | Counts are not gold, so outside the short-label rule | Decide if counts also go short | Open (note) | s15-market-offers |
+| UIA-17 | S2 | Friends, Clan (friend on another world) | A long world name (shown for friends elsewhere) ran left over the friend's name and across the world view in yellow (1920x1080, `--tab social --fixture longnames`; found in the after set) | Place label unbounded | World name clipped to two fifths of the row | Fixed | 1920x1080/s08-social-long before/fix, 2560x1369/s08c-social-away-scrolled |
 | UIA-07 | S2 | Social: Ignored | Past 9 names the list just stopped, silently (`--tab ignored`) | Same | Same component | Fixed | s10 scrolled |
 
 ## Not mine (tracked here, owned elsewhere)

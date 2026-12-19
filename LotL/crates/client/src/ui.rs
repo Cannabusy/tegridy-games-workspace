@@ -1773,7 +1773,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             // Where someone is: a dot, the words and their colour.
             let place_of = |f: &Friend| match f.state {
                 FRIEND_HERE => (0x58D36E, "Here".to_string(), HAZE),
-                FRIEND_AWAY => (0xFFB648, f.world.clone(), RESIN),
+                // Another world's name, cut to two fifths of the row (PRR-005 UIA-17: a long one
+                // ran left over the friend's name and out across the world view).
+                FRIEND_AWAY => (0xFFB648, clip_text(small, &f.world, w * 2 / 5), RESIN),
                 _ => (0x4A5866, "Offline".to_string(), MUTE),
             };
             let order = |f: &Friend| match f.state {

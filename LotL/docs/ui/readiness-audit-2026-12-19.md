@@ -60,11 +60,12 @@ death, event banner, reconnect, refusal toasts. 47 distinct screens/states.
 | UIA-11 | S2 | Every window, 2560x1080 | Canvas halved to 540 rows; Bank/Pets/Settings ran off the bottom | Fixed fbc55dd (`canvas_shrink`) | 2560x1080/st-bank; `canvas_is_tall_enough_at_every_size` |
 | UIA-12 | S4 | New character, 1x tall | Block hung from the top, half the screen empty | Fixed bbc104a | 1920x1080/04-create |
 | UIA-13 | S3 | Tooltips, empty states | Control hints and how-to text (Right-click/Double-click lines, Social and character empty states, Scrap) | Fixed 3ce2582 | 41-loot, s03, s10b-s12, st-scrap |
+| UIA-17 | S2 | Friends, Clan, friend on another world | Long world name ran over the friend's name and across the world view | Fixed (next commit after 8e37ed6) | 1920x1080/s08-social-long, s08c |
 | UIA-14 | S4 | Calendar, Battle Pass reward cells | Count labels ("15K", "x2") overhang the 24 px icon cell by a few pixels | Open (polish) | 1280x720/15-calendar |
 | UIA-15 | S4 | World list | No scroll past about nine worlds (two exist) | Open (latent) | code: `front.rs` worlds loop breaks at the bottom |
 | UIA-16 | S4 | Market offer cards | Counts as long integers ("583331/999999"); fit at 999,999 | Open (counts, not gold; within the rule) | s15-market-offers |
 
-Found 16, fixed 13, open 3 (all S4).
+Found 17, fixed 14, open 3 (all S4).
 
 ## Decisions for Austin
 
