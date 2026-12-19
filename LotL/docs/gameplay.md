@@ -1221,6 +1221,16 @@ telegraphed attack, a boss mechanic, an objective, its own loot table, a forge p
 a portal source), then the dungeons at each danger level 1 to 20. A test fails when the file
 and the pack disagree, so it is rewritten with every content change.
 
+Since 2026-12-19 (readiness audit GPL-12) it also has **Bosses outside dungeons**: every boss
+row that is not a dungeon's own boss (dungeon elites, region and lair bosses, forms, world
+event and season bosses, unspawned rows), with its phases, telegraphed attacks and
+`report::unwarned` (hard crowd control without a mark, a ground hazard with no delay), and one
+line saying which dungeon bosses have an unwarned attack or hazard (none). Tests that keep it
+so: `encounters.rs` `every_boss_attack_with_hard_cc_is_telegraphed`,
+`every_hazard_dropped_on_a_target_warns_before_it_hurts`,
+`bosses_outside_dungeons_telegraph_their_heavy_attacks`,
+`a_line_mark_announces_one_shot_and_split_orbs_get_a_cone`.
+
 A dungeon row's `status` is the one thing a person sets: an id from Austin's ladder
 (`not-implemented` ... `production-ready`; absent = `content-configured`). It is raised only
 with evidence: the five dungeons with real-damage bot runs say `automated-tests-passed`; the

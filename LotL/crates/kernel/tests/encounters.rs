@@ -1226,6 +1226,9 @@ fn the_content_report_is_current_and_the_slice_meets_the_standard() {
     let elite = bare.dungeons.iter().find(|d| d.id == "wolf-den").unwrap().elites[0] as usize;
     bare.monsters[elite].phases.iter_mut().flat_map(|p| p.attacks.iter_mut()).for_each(|a| a.warn = 0);
     assert!(report::check(&bare, bare.dungeons.iter().position(|d| d.id == "wolf-den").unwrap()).missing().contains(&"a telegraphed attack"));
+    // GPL-12 (2026-12-19): the bosses outside dungeons are listed too, and no boss is unwarned.
+    assert!(written.contains("## Bosses outside dungeons") && written.contains("| The Rift Titan | event, season or unspawned |"));
+    assert!(written.contains("Dungeon bosses with an unwarned attack or hazard: none."));
     // A status is only what a person wrote: the ladder's ids, and the default.
     assert_eq!(report::STATUS.len(), report::STATUS_IDS.len());
     assert!(content.dungeons.iter().all(|d| (d.status as usize) < report::STATUS.len()));
