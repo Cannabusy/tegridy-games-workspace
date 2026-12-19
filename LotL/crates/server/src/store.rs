@@ -38,6 +38,11 @@ pub const TAKEOVER_AFTER: Duration = Duration::from_secs(60);
 /// always taken between two batches: never one side of a trade without the other.
 pub const LOCK_FILE: &str = ".lock";
 
+/// A presence file touched within `TAKEOVER_AFTER` (one dated in the future counts as fresh).
+fn fresh(path: &Path) -> bool {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok().is_some_and(|t| t.elapsed().unwrap_or_default() < TAKEOVER_AFTER)
+}
+
 /// One account's file.
 #[derive(Debug, Default, Clone)]
 pub struct Account {
@@ -244,7 +249,13 @@ impl Store {
     /// Whether a world is running: its lease thread touches its presence file every second
     /// (`lease.rs`). A file dated in the future (the clock went back) is fresh.
     pub fn alive(&self, world: &str) -> bool {
-        std::fs::metadata(self.presence.join(format!("{world}.tsv"))).and_then(|m| m.modified()).ok().is_some_and(|t| t.elapsed().unwrap_or_default() < TAKEOVER_AFTER)
+        fresh(&self.presence.join(format!("{world}.tsv")))
+    }
+
+    /// `alive`, without a store (the offline tools): whether world `world`'s presence file in
+    /// `accounts_dir` is fresh. False for no world.
+    pub fn alive_in(accounts_dir: &Path, world: &str) -> bool {
+        file_safe(world) && fresh(&accounts_dir.join("presence").join(format!("{world}.tsv")))
     }
 
     /// This world's journal: the batch of account files being written, whole, until the last

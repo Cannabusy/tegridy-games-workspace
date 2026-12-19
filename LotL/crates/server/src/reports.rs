@@ -199,9 +199,13 @@ impl Refusal {
     }
 }
 
-/// Now, as `YYYY-MM-DD HH:MM` in UTC.
+/// Now, as `YYYY-MM-DD HH:MM:SS` in UTC.
 pub fn stamp() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+    stamp_at(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64)
+}
+
+/// Unix seconds `secs` as `YYYY-MM-DD HH:MM:SS` in UTC.
+pub fn stamp_at(secs: i64) -> String {
     let (days, rest) = (secs.div_euclid(86400), secs.rem_euclid(86400));
     // Days to a civil date (Howard Hinnant's algorithm).
     let z = days + 719_468;

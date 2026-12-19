@@ -28,6 +28,7 @@ mod layouts;
 mod lease;
 mod market_log;
 mod net;
+mod opstools;
 mod persist;
 mod petframe;
 mod reports;
@@ -93,6 +94,22 @@ fn main() {
             }
             println!("{} claimed more than once", dupes.len());
             std::process::exit(if dupes.is_empty() { 0 } else { 1 });
+        }
+        // `--inspect ACCOUNT` (OPS-06): one account as saved, online or not. Read-only.
+        if let Some(account) = value("--inspect") {
+            if lw_kernel::content::Content::load(&PathBuf::from(value("--content").unwrap_or_else(|| "content".into()))).is_err() {
+                eprintln!("(no content pack: items show their code names)");
+            }
+            match opstools::inspect(&accounts_dir, &account, admin::unix_now()) {
+                Ok(text) => {
+                    print!("{text}");
+                    std::process::exit(0);
+                }
+                Err(e) => {
+                    eprintln!("--inspect: {e}");
+                    std::process::exit(1);
+                }
+            }
         }
         // `--layouts-export DIR` / `--layouts-import DIR` (EDIT-010): copy every live dungeon
         // layout and realm place that fits the content pack out to DIR, or bring DIR's into the

@@ -212,6 +212,20 @@ rotated (2 local daily backups, see above; the daily backup leaves the analysis 
 - Real payments: none (`TR_BUY_GOLD` is a placeholder).
 - Accounts are per machine (`users.tsv`); worlds on different machines share nothing.
 
+## Looking up an account (OPS-06, 2026-12-19)
+
+`server --inspect <account> --data <dir> [--content <dir>]` prints one account as saved, whether
+it is online or not, and stops before anything listens (safe beside a running server; it
+writes nothing). It shows the world that holds the account and whether that world is running,
+when the account file was last written (the last save that changed something: "last seen" for
+an offline account), whether it is online now and as which character (fresh presence files),
+ban and mute, the Graveyard count, then each character: class, level, mode, gold (bank, carried
+coins, Market takings), worn gear, pack and bank with item names and instance ids, Market offers,
+quarantined copies and loot bags, and the account's gold in all. It never reads `users.tsv`, so
+no password hash or salt is printed. Run it from the folder that holds `content/` for item
+names (else items show their code names). Do not paste its output into the repo or a workflow
+log: it names the account.
+
 ## Item duplicates (protocol 88)
 
 - At start the server prints how many item ids more than one save claims; those copies are

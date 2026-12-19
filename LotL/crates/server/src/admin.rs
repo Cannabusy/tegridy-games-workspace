@@ -269,6 +269,11 @@ impl MuteList {
     }
 }
 
+/// An account's ban, in words, for the offline tools (`opstools::inspect`).
+pub fn ban_words(dir: &Path, account: &str, _now: u64) -> String {
+    if NameList::bans(dir).has(account) { "banned".into() } else { "none".into() }
+}
+
 /// How long a mute has left, in words.
 pub fn mute_words(left: u32) -> String {
     match left {

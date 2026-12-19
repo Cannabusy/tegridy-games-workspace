@@ -1,0 +1,200 @@
+//! Offline tools for whoever runs the server (docs/operations.md): they read the data folder,
+//! print, and stop, before anything listens. None of them prints a password hash, a salt or a
+//! login key: `users.tsv` is never read here.
+//!
+//! * `--inspect ACCOUNT` (OPS-06): one account as saved, whether or not it is online: who holds
+//!   it, when its file was last written, its characters with their gear, pack and bank (item
+//!   names and instance ids), gold, Market offers, quarantine, ban and mute. Read-only: safe
+//!   beside a running server.
+
+use crate::persist::{self, Saved};
+use std::fmt::Write as _;
+use std::path::Path;
+
+/// Gear, a stack or coins, as a short label: `Name [id]`, `Copper Ore x12`, `1,500 coins`.
+fn gear_label(g: u64, id: u64) -> String {
+    use lw_kernel::item;
+    if let Some(n) = item::coins_of(g) {
+        return format!("{} coins", item::group(n));
+    }
+    let name = item::item(g).map_or_else(|| format!("unknown {g:x}"), |it| it.name());
+    let n = item::stack_count(g);
+    let mut out = if n > 1 { format!("{name} x{n}") } else { name };
+    if id != 0 {
+        let _ = write!(out, " [{id:x}]");
+    }
+    out
+}
+
+/// A Market code as a label: a material by its name, a listing by its item.
+fn code_label(code: u64) -> String {
+    use lw_kernel::town;
+    if code & town::STACKABLE != 0 {
+        let k = (code & !town::STACKABLE) as usize;
+        return lw_kernel::config::ITEM_NAMES.get(k).map_or_else(|| format!("stack {k}"), |n| n.to_string());
+    }
+    lw_kernel::item::item(code).map_or_else(|| format!("code {code:x}"), |it| it.name())
+}
+
+fn hex_list(v: Option<String>) -> Vec<u64> {
+    v.map_or(Vec::new(), |v| v.split(',').map(|x| u64::from_str_radix(x, 16).unwrap_or(0)).collect())
+}
+
+/// Where the account is online now, from the fresh presence files: (world, character).
+fn online(accounts_dir: &Path, account: &str) -> Option<(String, String)> {
+    let dir = std::fs::read_dir(accounts_dir.join("presence")).ok()?;
+    for e in dir.flatten() {
+        let fresh = e.metadata().and_then(|m| m.modified()).ok().is_some_and(|t| t.elapsed().unwrap_or_default() < crate::store::TAKEOVER_AFTER);
+        let Ok(text) = std::fs::read_to_string(e.path()) else { continue };
+        if !fresh {
+            continue;
+        }
+        let mut lines = text.lines();
+        let world = lines.next().and_then(|l| l.strip_prefix("#world\t")).unwrap_or("?").to_string();
+        if let Some((_, name)) = lines.filter_map(|l| l.split_once('\t')).find(|(a, _)| a.eq_ignore_ascii_case(account)) {
+            return Some((world, name.to_string()));
+        }
+    }
+    None
+}
+
+/// The whole of one character, as text.
+fn character(out: &mut String, s: &Saved) {
+    use lw_kernel::item;
+    let mut extra = s.extra.clone();
+    let mode = match persist::take_field(&mut extra, "soft").as_deref().map(str::trim) {
+        Some("2") => "softcore (converted)",
+        Some(_) => "softcore",
+        None => "permadeath",
+    };
+    let carried: i64 = s.pack.iter().filter_map(|&g| item::coins_of(g)).sum();
+    let waiting: i64 = s.offers.iter().map(|(_, o)| o.gold).sum();
+    let class = lw_kernel::class::class(s.class).name;
+    let _ = writeln!(out, "character {} ({class}) level {} {mode}", s.name, s.level);
+    let _ = writeln!(out, "  gold: bank {} carried {} waiting at the Market {}{}", item::group(s.bank), item::group(carried), item::group(waiting), if s.gold != 0 { format!(" old purse {}", item::group(s.gold)) } else { String::new() });
+    if persist::take_field(&mut extra, "god").is_some() || persist::take_field(&mut extra, "test").is_some() {
+        let _ = writeln!(out, "  tester (god mode or the free shop)");
+    }
+    let held = hex_list(persist::take_field(&mut extra, "ids"));
+    let vids = hex_list(persist::take_field(&mut extra, "vids"));
+    let id_at = |v: &[u64], k: usize| v.get(k).copied().unwrap_or(0);
+    const WORN: [&str; 4] = ["weapon", "ability", "armour", "ring"];
+    for (k, &g) in s.equip.iter().enumerate() {
+        if g != 0 {
+            let _ = writeln!(out, "  worn {}: {}", WORN[k], gear_label(g, id_at(&held, k)));
+        }
+    }
+    for (k, &g) in s.pack.iter().enumerate() {
+        if g != 0 {
+            let _ = writeln!(out, "  pack {}: {}", k + 1, gear_label(g, id_at(&held, s.equip.len() + k)));
+        }
+    }
+    let used = s.vault.iter().filter(|&&g| g != 0).count();
+    let _ = writeln!(out, "  bank: {used} of {} slots used", s.vault.len().max(lw_kernel::town::VAULT_START));
+    for (k, &g) in s.vault.iter().enumerate() {
+        if g != 0 {
+            let _ = writeln!(out, "  bank {}: {}", k + 1, gear_label(g, id_at(&vids, k)));
+        }
+    }
+    for (slot, o) in &s.offers {
+        let side = if o.buy { "buy" } else { "sell" };
+        let _ = writeln!(out, "  market offer {}: {side} {} {}/{} at {} each, waiting {} coins and {} items{}", slot + 1, code_label(o.code), o.done, o.qty, item::group(o.price), item::group(o.gold), o.items, if o.aborted { ", stopped" } else { "" });
+    }
+    let quar: Vec<(u64, u64)> = persist::take_field(&mut extra, "quar").map_or(Vec::new(), |v| v.split(',').filter_map(|x| x.split_once(':').and_then(|(g, i)| Some((u64::from_str_radix(g, 16).ok()?, u64::from_str_radix(i, 16).ok()?)))).collect());
+    for (g, id) in &quar {
+        let _ = writeln!(out, "  QUARANTINED: {}", gear_label(*g, *id));
+    }
+    for (n, bag) in lw_kernel::world::bag_store::parse_bags(&persist::take_field(&mut extra, "bags").unwrap_or_default()).iter().enumerate() {
+        let items: Vec<String> = bag.items.iter().zip(&bag.ids).filter(|(&g, _)| g != 0).map(|(&g, &id)| gear_label(g, id)).collect();
+        let _ = writeln!(out, "  loot bag {} ({} s left): {}", n + 1, bag.secs, items.join(", "));
+    }
+}
+
+/// `--inspect ACCOUNT`: the account as saved, as text. Err: no such account file.
+pub fn inspect(accounts_dir: &Path, account: &str, now: u64) -> Result<String, String> {
+    let account = account.to_ascii_lowercase();
+    if !crate::store::file_safe(&account) {
+        return Err(format!("{account:?} is not an account name"));
+    }
+    let path = accounts_dir.join("characters").join(format!("{account}.tsv"));
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("no saved characters for {account} ({e})"))?;
+    let a = crate::store::parse(&text);
+    let mut out = String::new();
+    let _ = writeln!(out, "account {account}");
+    let running = crate::store::Store::alive_in(accounts_dir, &a.holder);
+    let _ = writeln!(out, "held by world {} ({})", if a.holder.is_empty() { "-" } else { &a.holder }, if running { "running" } else { "not running" });
+    if let Some(t) = std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {
+        let secs = t.as_secs();
+        let _ = writeln!(out, "file last written {} UTC ({} ago)", crate::reports::stamp_at(secs as i64), ago(now.saturating_sub(secs)));
+    }
+    match online(accounts_dir, &account) {
+        Some((world, name)) => {
+            let _ = writeln!(out, "online now on {world} as {name}");
+        }
+        None => {
+            let _ = writeln!(out, "not online (last seen: when the file was last written, above)");
+        }
+    }
+    let _ = writeln!(out, "starter kit had: {}, login gold last paid on day {}", if a.kit || !a.chars.is_empty() { "yes" } else { "no" }, a.daily);
+    let _ = writeln!(out, "ban: {}", crate::admin::ban_words(accounts_dir, &account, now));
+    let mut mutes = crate::admin::MuteList::open(accounts_dir);
+    let _ = writeln!(out, "mute: {}", mutes.left(&account).map_or_else(|| "none".to_string(), |s| format!("muted {}", crate::admin::mute_words(s))));
+    let fallen = crate::graveyard::read(accounts_dir, &account);
+    let _ = writeln!(out, "graveyard: {} fallen{}", fallen.len(), if fallen.len() >= crate::graveyard::SHOWN { " or more" } else { "" });
+    let mut total = 0i64;
+    for s in &a.chars {
+        character(&mut out, s);
+        total += s.bank + s.gold + s.pack.iter().filter_map(|&g| lw_kernel::item::coins_of(g)).sum::<i64>() + s.offers.iter().map(|(_, o)| o.gold).sum::<i64>();
+    }
+    let _ = writeln!(out, "{} characters, {} gold in all", a.chars.len(), lw_kernel::item::group(total));
+    Ok(out)
+}
+
+fn ago(secs: u64) -> String {
+    match secs {
+        s if s >= 86_400 => format!("{} d {} h", s / 86_400, s % 86_400 / 3600),
+        s if s >= 3600 => format!("{} h {} min", s / 3600, s % 3600 / 60),
+        s => format!("{} min {} s", s / 60, s % 60),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn root(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("lotl-ops-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("characters")).unwrap();
+        dir
+    }
+
+    /// OPS-06: an offline account's characters, gear with instance ids, bank, gold, holder,
+    /// ban and mute, from the files alone; nothing from `users.tsv` is shown.
+    #[test]
+    fn inspect_shows_an_offline_account_and_never_its_password() {
+        use lw_kernel::item;
+        let dir = root("inspect");
+        std::fs::write(dir.join("users.tsv"), "user=Zed\tsalt=abcdef12\thash=deadbeefcafe\titer=1000\tmade=1\n").unwrap();
+        let sword = item::weapon(lw_kernel::class::KNIGHT, 3);
+        let mut s = Saved { name: "Zed".into(), account: "zed".into(), class: lw_kernel::class::KNIGHT, level: 12, bank: 1500, ..Default::default() };
+        s.equip[0] = sword;
+        s.pack[0] = item::coins(250);
+        s.vault = vec![sword, 0];
+        s.extra = format!("\tsoft=1\tids={},0,0,0\tvids=1234abcd,0\tquar={sword:x}:99", "abc123");
+        assert!(crate::store::Store::new(&dir, "w1").write("zed", &(crate::store::header("w1", 5) + &persist::line(&s))));
+        crate::admin::MuteList::open(&dir).set("zed", Some(60), "staff", "spam");
+        let text = inspect(&dir, "ZED", crate::admin::unix_now()).unwrap();
+        println!("{text}");
+        let name = item::item(sword).unwrap().name();
+        for want in ["account zed", "held by world w1 (not running)", "not online", "character Zed (Knight) level 12 softcore", "bank 1,500 carried 250", &format!("worn weapon: {name} [abc123]"), &format!("bank 1: {name} [1234abcd]"), "QUARANTINED", "[99]", "ban: none", "mute: muted for 1 more hour", "1 characters, 1,750 gold in all"] {
+            assert!(text.contains(want), "missing {want:?}");
+        }
+        for secret in ["abcdef12", "deadbeef", "salt", "hash"] {
+            assert!(!text.contains(secret), "printed {secret}");
+        }
+        assert!(inspect(&dir, "nobody", 0).is_err());
+        assert!(inspect(&dir, "../etc", 0).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
