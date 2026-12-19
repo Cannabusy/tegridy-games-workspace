@@ -71,6 +71,37 @@ pub fn check(content: &Content, k: usize) -> Check {
     }
 }
 
+/// Hard crowd control: a hit that takes away moving, shooting, casting or the player's own
+/// controls. A boss attack that gives one shows a mark first (audit GPL-04, 2026-12-19).
+pub const HARD_CC: [u8; 10] = [
+    crate::status::DAZED,
+    crate::status::SILENCED,
+    crate::status::STUNNED,
+    crate::status::PARALYZED,
+    crate::status::PETRIFIED,
+    crate::status::STASIS,
+    crate::status::CONFUSED,
+    crate::status::TIME_LOCKED,
+    crate::status::BANISHED,
+    crate::status::HEXED,
+];
+
+/// What a boss row does that a player is given no warning of (audit GPL-12, 2026-12-19):
+/// an attack giving hard crowd control (`HARD_CC`) without a mark. In words, one a line;
+/// empty: everything it does is telegraphed.
+pub fn unwarned(content: &Content, kind: u16) -> Vec<String> {
+    let def = content.monster(kind);
+    let mut out = Vec::new();
+    for (p, ph) in def.phases.iter().enumerate() {
+        for (k, a) in ph.attacks.iter().enumerate() {
+            if a.warn == 0 && HARD_CC.contains(&a.inflict) {
+                out.push(format!("phase {} attack {}: {} without a mark", p + 1, k + 1, crate::status::NAMES[a.inflict as usize]));
+            }
+        }
+    }
+    out
+}
+
 impl Check {
     /// What the phase 8 standard asks for that this dungeon lacks, in words. Empty: it meets it.
     pub fn missing(&self) -> Vec<&'static str> {

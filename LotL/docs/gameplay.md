@@ -1577,6 +1577,23 @@ Two kinds of warning, both data. Tests: `encounters.rs`
 - Seen on screen: the cone (one headless screenshot on a test pack). Not seen: ring, line, the
   hazard outline; nothing played by a person. No sound cue yet. No other boss has marks.
 
+#### Telegraph consistency (readiness audit, 2026-12-19)
+
+Fixes from `docs/readiness/audit-gameplay-consistency-2026-12-19.md`. Marks and hazard
+delays only: no damage, health, cooldown, drop or reward number changed. Content only, no
+`PROTOCOL` bump (the content hash refuses a client with another pack).
+
+- **GPL-04, hard crowd control.** Every boss attack that stuns, paralyses, silences, dazes,
+  confuses, hexes, petrifies, holds in stasis, time-locks or banishes (`report::HARD_CC`) now
+  shows a mark first, as Malgrath's paralysing cleave always did: `warn-cone` on the stunning
+  heavy arrows of the Iron Warden, Golem Prime and Vorthak and on the Hollow Harvester's
+  paralysing cleave, `warn-burst` on Drakhar's paralysing great-orb ring, `warn-cone-wide` on
+  the Herald of the Void's silencing wisps (72 degrees; the audit missed this one). Test:
+  `encounters.rs` `every_boss_attack_with_hard_cc_is_telegraphed` (`report::unwarned`).
+  What a mark changes besides the picture (the protocol 73 rule): the aim is fixed when the
+  mark appears, the boss stands still while winding up, and the first beat of a phase entered
+  mid-beat does not fire.
+
 ### Dungeon loot tables (protocol 74)
 
 A dungeon row in `world.json` may carry `"loot": [{"item": "<items.json key>", "from":

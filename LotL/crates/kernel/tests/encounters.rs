@@ -559,6 +559,26 @@ fn a_delayed_hazard_warns_before_it_hurts() {
     assert!(first_hurt > delay, "nothing before the warning is over");
 }
 
+/// Audit GPL-04/GPL-12 (2026-12-19): no boss row, in a dungeon or out of one, gives hard crowd
+/// control (stun, paralysis, silence and the like: `report::HARD_CC`) without a mark first,
+/// as Malgrath's paralysing cleave always did. Taking a mark off one is caught.
+#[test]
+fn every_boss_attack_with_hard_cc_is_telegraphed() {
+    use lw_kernel::report;
+    let content = Content::shipped();
+    let mut bad = Vec::new();
+    for (k, m) in content.monsters.iter().enumerate().filter(|(_, m)| m.boss) {
+        for what in report::unwarned(&content, k as u16) {
+            bad.push(format!("{}: {what}", m.id));
+        }
+    }
+    assert!(bad.is_empty(), "boss attacks with no warning: {bad:#?}");
+    let mut bare = content.clone();
+    let k = bare.monsters.iter().position(|m| m.id == "malgrath").unwrap();
+    bare.monsters[k].phases.iter_mut().flat_map(|p| p.attacks.iter_mut()).for_each(|a| a.warn = 0);
+    assert_eq!(report::unwarned(&bare, k as u16), vec!["phase 4 attack 2: Paralyzed without a mark".to_string()]);
+}
+
 /// DUNG-007's minibosses (parts 1 and 2) are loot-neutral (reviewer, economy observation 2026-12-17): they
 /// fight as bosses but their death rolls an ordinary kill's rewards, so a clear of an older
 /// dungeon still makes exactly one boss roll, as it did on 64c3e4a. Only those seven rows opt

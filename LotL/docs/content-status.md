@@ -27,8 +27,8 @@ content pack disagree. "Lacks" is measured against the phase 8 standard (`shared
 | The Everspring | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Last Noon | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
 | The Hollow Fields | 9 | 7 | 4 | 1 | 4 | 5 of 9 | 6 | Automated tests passed | nothing |
-| The Abyssal Gate | 10 | 10 | 4 | 2 | 3 | 3 of 7 | 0 | Content configured | an objective, its own loot table, a forge plan, a feat |
-| Halls of Cinder | 10 | 10 | 3 | 2 | 4 | 3 of 9 | 0 | Content configured | an objective, its own loot table, a forge plan, a feat |
+| The Abyssal Gate | 10 | 10 | 4 | 2 | 3 | 4 of 7 | 0 | Content configured | an objective, its own loot table, a forge plan, a feat |
+| Halls of Cinder | 10 | 10 | 3 | 2 | 4 | 4 of 9 | 0 | Content configured | an objective, its own loot table, a forge plan, a feat |
 | The Hollow Throne | 10 | 10 | 5 | 2 | 4 | 3 of 11 | 0 | Content configured | an objective, its own loot table, a forge plan |
 | Riftbloom Hollow | 10 | 10 | 5 | 1 | 3 | 3 of 7 | 0 | Automated tests passed | its own loot table, a forge plan |
 | Primordial Grove | 11 | 10 | 4 | 1 | 2 | 2 of 3 | 7 | Automated tests passed | nothing |
