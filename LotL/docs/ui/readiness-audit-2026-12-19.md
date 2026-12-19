@@ -61,7 +61,7 @@ death, event banner, reconnect, refusal toasts. 47 distinct screens/states.
 | UIA-12 | S4 | New character, 1x tall | Block hung from the top, half the screen empty | Fixed bbc104a | 1920x1080/04-create |
 | UIA-13 | S3 | Tooltips, empty states | Control hints and how-to text (Right-click/Double-click lines, Social and character empty states, Scrap) | Fixed 3ce2582 | 41-loot, s03, s10b-s12, st-scrap |
 | UIA-17 | S2 | Friends, Clan, friend on another world | Long world name ran over the friend's name and across the world view | Fixed 275f988 | 1920x1080/s08-social-long, s08c |
-| UIA-14 | S4 | Calendar, Battle Pass reward cells | Count labels ("15K", "x2") overhang the 24 px icon cell by a few pixels | Open (polish) | 1280x720/15-calendar |
+| UIA-14 | S4 | Calendar, Battle Pass reward cells | Count labels ("15K", "x2") overhang the 24 px icon cell by a few pixels | Fixed (NPE batch, `missions::badge_at`: inside the border and its outline) | 1280x720/15-calendar; /tmp/npe-shots/uia14-after-calendar-zoom.png; test `reward_badges_stay_inside_their_cell` |
 | UIA-15 | S4 | World list | No scroll past about nine worlds (two exist) | Open (latent) | code: `front.rs` worlds loop breaks at the bottom |
 | UIA-16 | S4 | Market offer cards | Counts as long integers ("583331/999999"); fit at 999,999 | Open (counts, not gold; within the rule) | s15-market-offers |
 
