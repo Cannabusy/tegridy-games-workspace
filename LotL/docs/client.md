@@ -62,7 +62,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - **Space prompts** (portals, stations, NPCs) sit at the bottom middle, 10 px from the bottom
   like the chat box (`chat::prompt_at`; beside the open chat when the middle would cover it).
   Status chips just above them. No on-screen control hints anywhere (loot, bank, chat): they
-  live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13).
+  live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13). That page lists
+  every fixed key and mouse action (`ui::FIXED_KEYS`; a test checks it against `Keys::reserved`).
 - **Top of the view**: one thing at a time. A server announcement (6 s) beats the restart
   countdown, which beats the boss bar and event banner; with a boss bar up the countdown shows
   6 s, steps aside, and returns for its last 10 s.

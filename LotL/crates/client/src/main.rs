@@ -741,6 +741,12 @@ fn main() {
             if let Some(m) = args.mouse_at {
                 ev.mouse = m;
             }
+            // `--fixture scroll` (or `scroll+N`): the wheel turns down over `--mouse` for the last
+            // 40 (N) frames, to shoot further down a scrolled window (Settings > Controls).
+            let turns = args.fixture.split(',').find_map(|f| f.strip_prefix("scroll").map(|n| n.strip_prefix('+').and_then(|n| n.parse().ok()).unwrap_or(40u64)));
+            if turns.is_some_and(|n| frames + n >= args.frames) {
+                ev.wheel = -1;
+            }
             // Click frames count from the start, or from the layout editor's start.
             let from = if args.clicks_from_edit { args.edit_frame.unwrap_or(u64::MAX / 2) } else { 0 };
             for &(x, y, f) in &args.clicks {

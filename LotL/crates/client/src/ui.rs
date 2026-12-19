@@ -3267,10 +3267,16 @@ fn settings_height(cat: u8) -> i32 {
 }
 
 /// The fixed keys the Controls page lists after the rebindable ones.
-const FIXED_KEYS: [(&str, &str); 13] = [
+/// Every key and mouse action the game handles that is not rebindable (NPE-07: Austin's
+/// rule is that controls live only on this page, so it lists them all).
+const FIXED_KEYS: [(&str, &str); 18] = [
     ("Move", "W A S D"),
     ("Attack", "Left mouse"),
     ("Ability", "Space / Right mouse"),
+    ("Use or equip an item", "Double-click / Right-click"),
+    ("Move an item", "Drag"),
+    ("Split coins", "Right-click coins"),
+    ("Trade with a player", "Right-click them"),
     ("Auto-fire", "T"),
     ("Teleport to safety", "R"),
     ("Turn the camera", "Q / E"),
@@ -3279,6 +3285,7 @@ const FIXED_KEYS: [(&str, &str); 13] = [
     ("Use a portal or station", "Space"),
     ("Chat", "Enter"),
     ("Whisper / clan chat", "/w name  /c"),
+    ("Damage meter at the dummies", "/dps"),
     ("Performance panel", "F3"),
     ("Menu", "Esc"),
 ];
@@ -3415,6 +3422,27 @@ pub fn death_text(for_good: bool) -> (&'static str, [&'static str; 2]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// NPE-07: the Controls page lists every fixed key the game handles (`Keys::reserved`)
+    /// and the mouse actions a new player needs.
+    #[test]
+    fn controls_page_lists_every_fixed_key() {
+        let keys: Vec<&str> = FIXED_KEYS.iter().map(|k| k.1).collect();
+        let has = |w: &str| keys.iter().any(|k| k.split([' ', '/']).any(|p| p == w));
+        for k in (0..=255u8).filter(|&k| Keys::reserved(k)) {
+            let name = match k {
+                KEY_SPACE => "Space".to_string(),
+                KEY_ESC => "Esc".to_string(),
+                KEY_ENTER => "Enter".to_string(),
+                KEY_F3 => "F3".to_string(),
+                _ => (k as char).to_string(),
+            };
+            assert!(has(&name), "{name} is missing from Controls");
+        }
+        for w in ["Double-click", "Right-click", "Drag", "/dps"] {
+            assert!(keys.iter().any(|k| k.contains(w)), "{w} is missing from Controls");
+        }
+    }
 
     /// NPE-01: the Softcore death screen never says the death is for good or that the level
     /// is lost; the Permadeath one says both.

@@ -46,7 +46,7 @@ phase (no claim about it). Headless flags are in [../testing-and-tools.md](../te
 |---|---|---|
 | Main | `--menu main` | Seen |
 | Settings | `--menu settings` | Seen |
-| Controls | `--menu controls` | Seen |
+| Controls | `--menu controls` (`--fixture scroll --mouse 560,300` for the end) | Seen 2026-12-19 (NPE-07: mouse actions and /dps added) |
 | Sound | (click) | Unseen |
 | Shop (Purchase Gold) | `--menu shop` | Seen (UX-009) |
 | Pass / Calendar / Record (open windows) | (click) | Unseen |

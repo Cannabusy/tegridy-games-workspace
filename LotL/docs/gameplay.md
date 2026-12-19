@@ -18,6 +18,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 | Right-click an item | What a double-click does (equip, swap, take off, take loot) |
 | Drag an item | It lifts once the mouse moves 5 pixels or the button is held 0.25 s (`ui::Grab`); a quick second click on the same slot is a double-click |
 | Right-click a player | Trade (in Pocket Dim) |
+| Right-click carried coins | Split them, or offer them on a trade |
+| `/dps` | Damage meter at the hideout's training dummies |
 | Enter | Chat |
 | Q / E, Z, wheel | Turn camera, straighten, zoom (wheel over the minimap zooms it) |
 | F3 | Performance panel |
