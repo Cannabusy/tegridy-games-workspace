@@ -62,6 +62,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - Loot underfoot opens in a panel beside the sidebar (just "Loot", no control hints).
 - **Space prompts** (portals, stations, NPCs) sit at the bottom middle, 10 px from the bottom
   like the chat box (`chat::prompt_at`; beside the open chat when the middle would cover it).
+  A dungeon portal's prompt ends with "Danger N" from the row's `danger` (1-20) in the minimap's
+  danger colour (`ui::dungeon_prompt`, `ui::danger_col`; NPE-08, 2026-12-19).
   Status chips just above them; hovering one shows its name and one line on what it does
   (`status::ABOUT`, `ui::status_about`; GPL-07). No on-screen control hints anywhere (loot, bank, chat): they
   live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13). That page lists

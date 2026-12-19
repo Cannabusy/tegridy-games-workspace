@@ -58,6 +58,27 @@ pub const SIDEBAR: i32 = 290;
 
 /// A coin stack's amount in the slot's top-left corner, as Old School RuneScape shows it:
 /// yellow under 100K, white "K" to 10M, green "M" from there (`item::coin_label`).
+/// A danger level's colour (1-20): soft at first, yellow to red to 10, the reds deepen, then
+/// purple from 15 like the minimap's last line.
+pub fn danger_col(danger: u8) -> u32 {
+    const DANGER: [u32; 21] = [SOFT, SOFT, SOFT, 0xFFE27A, 0xFFD24A, 0xFFB43A, 0xFF9A3A, 0xFF7A4A, 0xFF5A3A, 0xFF3B30, 0xE0202A, 0xE0202A, 0xD81A3A, 0xD0164A, 0xC8125A, 0xB45CFF, 0xB050FF, 0xA844F8, 0xA038F0, 0x982CE8, 0x9020E0];
+    DANGER[(danger as usize).min(20)]
+}
+
+/// NPE-08: a dungeon portal's prompt (without the "Space" key) and its danger token, which is
+/// drawn after it in `danger_col`.
+pub fn dungeon_prompt(d: &lw_shared::dungeon::DungeonDef, secs: u8, players: u8) -> (String, String) {
+    let cap = dungeon::cap(d);
+    let text = if players as usize >= cap {
+        format!("{} is full ({} inside)", d.name, players)
+    } else if d.overgrown() {
+        format!("Space   Enter {}   (tier {}, {}/{} inside)", d.name, d.tier, players, cap)
+    } else {
+        format!("Space   Enter {}   ({} s left, {}/{} inside)", d.name, secs, players, cap)
+    };
+    (text, format!("Danger {}", d.danger))
+}
+
 pub fn coin_amount(c: &mut Canvas, font: &Font, x: i32, y: i32, g: Gear) {
     if let Some(n) = item::coins_of(g) {
         let (text, color) = item::coin_label(n);
@@ -1468,9 +1489,7 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
         let mut ly = my + mh - small.line - 3;
         if ring > 0 {
             let danger = format!("Danger {ring}/{}", lw_shared::terrain::RINGS);
-            // Past 10 the reds deepen, then purple from 15 like the minimap's last line.
-            const DANGER: [u32; 21] = [SOFT, SOFT, SOFT, 0xFFE27A, 0xFFD24A, 0xFFB43A, 0xFF9A3A, 0xFF7A4A, 0xFF5A3A, 0xFF3B30, 0xE0202A, 0xE0202A, 0xD81A3A, 0xD0164A, 0xC8125A, 0xB45CFF, 0xB050FF, 0xA844F8, 0xA038F0, 0x982CE8, 0x9020E0];
-            c.label(small, x + 4, ly, &danger, DANGER[(ring as usize).min(20)]);
+            c.label(small, x + 4, ly, &danger, danger_col(ring));
             ly -= small.line;
         }
         c.label(small, x + 4, ly, &clip_text(small, here, mw - 12), SOFT);
@@ -2219,22 +2238,31 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
             c.label(body, (vw - body.width(msg)) / 2, vh / 2 + 30 * k as i32, msg, FROST);
         }
     } else {
+        let mut tail: Option<(String, u32)> = None;
         let prompt = match g.portal_here() {
             Some(Here::Realm(k)) if g.realm_state(k)[0] & 2 != 0 => Some(format!("{} has collapsed. Its portal is closed", g.realm_names[k])),
             Some(Here::Realm(k)) if g.realm_state(k)[4] != 0 => Some(format!("{} is collapsing. Its portal is closed ({} s)", g.realm_names[k], g.realm_state(k)[4])),
             Some(Here::Realm(k)) if g.realm_state(k)[1] as usize >= lw_protocol::REALM_CAP => Some(format!("{} is full ({}/{})", g.realm_names[k], g.realm_state(k)[1], lw_protocol::REALM_CAP)),
             Some(Here::Realm(k)) => Some(format!("Space   Enter {}", g.realm_names[k])),
-            Some(Here::Dungeon { kind, players, .. }) if players as usize >= dungeon::cap(g.content.dungeon(kind)) => Some(format!("{} is full ({} inside)", g.content.dungeon(kind).name, players)),
-            Some(Here::Dungeon { kind, players, .. }) if g.content.dungeon(kind).overgrown() => Some(format!("Space   Enter {}   (tier {}, {}/{} inside)", g.content.dungeon(kind).name, g.content.dungeon(kind).tier, players, dungeon::cap(g.content.dungeon(kind)))),
-            Some(Here::Dungeon { kind, secs, players }) => Some(format!("Space   Enter {}   ({} s left, {}/{} inside)", g.content.dungeon(kind).name, secs, players, dungeon::cap(g.content.dungeon(kind)))),
+            Some(Here::Dungeon { kind, secs, players }) => {
+                let (text, danger) = dungeon_prompt(g.content.dungeon(kind), secs, players);
+                tail = Some((danger, danger_col(g.content.dungeon(kind).danger)));
+                Some(text)
+            }
             Some(Here::Exit) => Some("Space   Leave, back to where you came in".to_string()),
             None => None,
         };
         if let Some(text) = prompt {
-            let tw = body.width(&text) + 28;
+            // NPE-08: a dungeon's danger follows its name, in the danger edge's colour.
+            let gap = body.width("   ");
+            let tail_w = tail.as_ref().map_or(0, |(t, _)| gap + body.width(t));
+            let tw = body.width(&text) + tail_w + 28;
             let (px, py) = crate::chat::prompt_at(vw, vh, tw, 36);
             skin::boxed(c, px, py, tw, 36);
             c.text(body, px + 14, py + 6, &text, FROST);
+            if let Some((t, col)) = &tail {
+                c.text(body, px + 14 + body.width(&text) + gap, py + 6, t, *col);
+            }
         }
         // Status effects on you (UX-019, Austin 07:11 UTC): icons only, on the chat box's
         // bottom line in the middle so they never sit in the play area; the name and what it
@@ -3492,6 +3520,22 @@ pub fn death_text(for_good: bool) -> (&'static str, [&'static str; 2]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// NPE-08: every dungeon's portal prompt names its danger level from the content row.
+    #[test]
+    fn a_dungeon_prompt_shows_its_danger() {
+        let content = lw_shared::content::Content::shipped();
+        assert!(!content.dungeons.is_empty());
+        for d in content.dungeons.iter() {
+            let (text, danger) = dungeon_prompt(d, 30, 0);
+            assert!(text.contains(&d.name) && !text.contains("Danger"), "{text}");
+            assert_eq!(danger, format!("Danger {}", d.danger));
+            assert!((1..=20).contains(&d.danger), "{}: danger {}", d.id, d.danger);
+            let (full, _) = dungeon_prompt(d, 30, dungeon::cap(d) as u8);
+            assert!(full.contains("is full"));
+        }
+        assert_ne!(danger_col(1), danger_col(20));
+    }
 
     /// GPL-01: an ability tooltip describes what the viewer's own class casts with it; the
     /// Skull shows the Necromancer's row to a Necromancer and the Death Knight's to a DK.

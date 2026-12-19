@@ -1229,6 +1229,9 @@ fn main() {
                     Controls::default()
                 } else if args.headless {
                     let (c, act) = autopilot(g, now, args.dungeon, keyed);
+                    // `--dungeon --fixture portal`: stop at the key's portal, prompt showing (NPE-08).
+                    let hold = args.fixture.split(',').any(|f| f == "portal") && matches!(g.portal_here(), Some(game::Here::Dungeon { .. }));
+                    let (c, act) = if hold { (Controls::default(), None) } else { (c, act) };
                     if let (Some((kind, a)), true) = (act, now - last_act > 0.5) {
                         last_act = now;
                         keyed |= kind == ACT_USE;
