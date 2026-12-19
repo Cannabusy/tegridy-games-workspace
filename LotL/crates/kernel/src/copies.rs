@@ -577,6 +577,10 @@ impl World {
                 self.inst.events.push(e);
             }
         }
+        // The list goes back empty, its room kept (no allocation each tick).
+        let mut noted = noted;
+        noted.clear();
+        self.inst.noted = noted;
     }
 }
 
