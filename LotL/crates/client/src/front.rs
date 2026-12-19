@@ -95,6 +95,10 @@ pub struct Front {
     pub roster: Option<Roster>,
     /// The world chosen (index into the list), and the one the open connection is signed in to.
     pub world: usize,
+    /// The world list's first row shown (UIA-15), and whether to bring the chosen row into
+    /// view on the next frame (a new roster).
+    world_top: usize,
+    world_reveal: bool,
     linked_world: Option<usize>,
     pub last_world: String,
     status: Arc<Mutex<HashMap<String, Status>>>,
@@ -170,6 +174,8 @@ impl Front {
             fallen: Vec::new(),
             graveyard_open: false,
             fixture: String::new(),
+            world_top: 0,
+            world_reveal: false,
             new_class: lw_shared::class::KNIGHT,
             new_soft: false,
             link: None,
@@ -470,6 +476,13 @@ impl Front {
                 w.name = format!("{}{}", w.name, "W".repeat(48usize.saturating_sub(w.name.len())));
             }
         }
+        // `--fixture worlds=N`: the list holds N worlds (copies of the first, display only).
+        if let Some(n) = self.fixture.split(',').find_map(|f| f.strip_prefix("worlds=")?.parse::<usize>().ok()) {
+            if let Some(first) = r.worlds.first().cloned() {
+                r.worlds = (0..n.min(64)).map(|k| WorldEntry { name: format!("{} {}", first.name, k + 1), ..first.clone() }).collect();
+            }
+        }
+        self.world_reveal = true;
         self.chars = r.chars.clone();
         self.fallen = r.fallen.clone();
         self.slots = r.slots as usize;
@@ -905,17 +918,30 @@ impl Front {
         let status = self.status.lock().unwrap().clone();
         let mut y = top + 40;
         let mut enter = None;
-        for i in 0..self.worlds().len() {
-            if y > bottom - 50 {
-                break;
-            }
+        // UIA-15: as many rows as fit; past that the list scrolls (wheel over it, or its bar).
+        let total = self.worlds().len();
+        let (shown, max_top) = world_rows(bottom - top, total);
+        if self.world_reveal {
+            self.world_top = self.world_top.min(self.world).max((self.world + 1).saturating_sub(shown));
+            self.world_reveal = false;
+        }
+        if ev.wheel != 0 && inside(ev, lx, top, lw, bottom - top) {
+            self.world_top = (self.world_top as i32 - ev.wheel.signum()).max(0) as usize;
+        }
+        self.world_top = self.world_top.min(max_top);
+        let row_w = lw - 16 - if max_top > 0 { 14 } else { 0 };
+        if max_top > 0 {
+            let bh = shown as i32 * 50 - 6;
+            self.world_top = crate::ui::scroll_bar(c, ev, 0x3011D, lx + lw - 16, y, 6, bh, self.world_top as i32, max_top as i32, shown as i32, total as i32, true) as usize;
+        }
+        for i in self.world_top..(self.world_top + shown).min(total) {
             let wd = self.worlds()[i].clone();
             let st = status.get(&self.address(i)).copied();
             let chosen = self.world == i;
-            let hot = inside(ev, lx + 8, y, lw - 16, 44);
-            c.fill(lx + 8, y, lw - 16, 44, if chosen { 0x10263A } else if hot { 0x0D1823 } else { 0x081019 });
+            let hot = inside(ev, lx + 8, y, row_w, 44);
+            c.fill(lx + 8, y, row_w, 44, if chosen { 0x10263A } else if hot { 0x0D1823 } else { 0x081019 });
             if chosen {
-                c.outline(lx + 8, y, lw - 16, 44, ACCENT);
+                c.outline(lx + 8, y, row_w, 44, ACCENT);
             }
             // A light: green when the world answers, red when it does not, grey until known.
             let light = match st {
@@ -1381,6 +1407,19 @@ fn create_notes() -> [String; 2] {
 mod tests {
     use super::*;
 
+    /// UIA-15: the world list shows what fits and scrolls to the last world; two worlds never
+    /// scroll. 1280x684 at 1x gives a panel of 684 - 96 - 110 = 478 px.
+    #[test]
+    fn the_world_list_scrolls_past_what_fits() {
+        assert_eq!(world_rows(478, 2), (8, 0));
+        let (shown, max) = world_rows(478, 20);
+        assert_eq!((shown, max), (8, 12));
+        // The last row shown at the furthest scroll is the last world, inside the panel.
+        assert_eq!(max + shown, 20);
+        assert!(40 + (shown as i32 - 1) * 50 + 44 <= 478 - 6);
+        assert_eq!(world_rows(40, 5).0, 1, "at least one row");
+    }
+
     /// NPE-02: the new-character mode line never says a permadeath drops the gear.
     #[test]
     fn mode_line_says_gear_is_destroyed() {
@@ -1423,4 +1462,12 @@ mod build_label_tests {
         let l = super::build_label();
         assert!(l == "dev build" || (l.starts_with("Build ") && l.len() <= 13), "{l}");
     }
+}
+
+/// The world list's rows (UIA-15): how many fit in a panel `panel_h` tall (rows 50 px from 40 px
+/// under its top, the last ending 50 px above its bottom), and the furthest the first row shown
+/// can scroll for `total` worlds.
+fn world_rows(panel_h: i32, total: usize) -> (usize, usize) {
+    let shown = ((panel_h - 90) / 50 + 1).max(1) as usize;
+    (shown, total.saturating_sub(shown))
 }

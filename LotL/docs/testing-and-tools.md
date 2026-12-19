@@ -130,6 +130,7 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--say "a\|\|b"`, `--chat-open` | Say lines in chat, a second apart; leave the chat line open |
 | `--fixture dead,fallen,bag,event,reconnect` | Fakes a death screen, a loot bag underfoot (use `--idle`), the world event banner, or a dropped connection 3 frames before the shot |
 | `--fixture scroll`, `scroll+N` | The wheel turns down (40 px a frame) over `--mouse` for the last 40 (N) frames: the bottom of a scrolled window (`--menu controls --mouse 560,300`) |
+| `--fixture worlds=N` | The world list holds N worlds (copies of the first; display only, for the list's scroll: `--stop worlds --fixture worlds=20,scroll --mouse 640,300`) |
 | `--fixture pass` | Battle Pass with tiers 1-5 claimed on both tracks, tier 6 claimable, premium on (client-side only, for shots) |
 | `--tip key@R,...` | Item tooltips; `@R` sets the rarity (0-4) |
 | `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |

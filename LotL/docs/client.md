@@ -50,6 +50,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - Way in: sign in (Remember me) > world list (population, ping) > characters (8 slots, account
   gold on cards) > new character (4x2 class grid + detail panel). Main menu title has Austin's
   splash portal turning behind it.
+  The world list scrolls (wheel or its bar) once more worlds exist than fit (UIA-15, 2026-12-19;
+  headless `--stop worlds --fixture worlds=N`).
 - **Sidebar** (`ui::SIDEBAR` 290 px, right side): framed minimap (header: place name left,
   "Elites n/90" or collapse countdown right; area name and danger ring over its corner; tiny
   icons with hover names for elites, portals, stations, friends (green figures) and clan
