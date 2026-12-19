@@ -6693,3 +6693,12 @@ Austin 18:00 UTC "Private Beta Continuation Decisions" §3/§6 (this thread also
   `Monster::hurt_at`; FLAGS now 21): ordinary monsters heal only 8 s after last hurt. Test
   forms.rs `regen_after_hurt_waits_before_an_ordinary_monster_heals`; measured in `dr12_vanish`.
   No protocol or save change (Monster is not saved). It needs a register id from the reviewer.
+
+### Music rework (2026-12-19, Austin's music.zip)
+- Replaced every track: Loop1-8, Dungeon/Dungeon2-5, EventBoss/EventBoss2 (Boss*, Elites*, Lobby*,
+  MainMenuLoop removed). Rules: loop music for menus/Pocket Dim/hideout/realms (repeats one random
+  track), dungeon music a random shuffled playlist for the whole visit, event music only within 25
+  tiles of the world event's boss. Elite/boss fight music and `Scene::Elite` are gone.
+  Code: `audio/mod.rs` Director/Scene/Track.then, `mixer.rs` Deck playlist advance, `mp3.rs`
+  `Stream::wraps`, `main.rs::music_scene`. Tests: lw-client 45 pass; playlist advance/loop checked
+  with a throwaway 1 s mp3 pair (not committed). Not played on a real Windows build by me.

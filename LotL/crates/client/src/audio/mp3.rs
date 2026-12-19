@@ -1215,6 +1215,8 @@ pub struct Stream {
     pcm: Vec<f32>,
     pub rate: u32,
     pub channels: usize,
+    /// How many times it has run to its end and carried on from the start.
+    pub wraps: u32,
 }
 
 impl Stream {
@@ -1225,7 +1227,7 @@ impl Stream {
             let size = data[6..10].iter().fold(0usize, |a, &b| (a << 7) | (b & 0x7F) as usize);
             start = (10 + size + if data[5] & 0x10 != 0 { 10 } else { 0 }).min(data.len());
         }
-        let mut s = Stream { data, start, pos: start, dec: Decoder::default(), pcm: vec![0.0; MAX_SAMPLES * 2], rate: 0, channels: 0 };
+        let mut s = Stream { data, start, pos: start, dec: Decoder::default(), pcm: vec![0.0; MAX_SAMPLES * 2], rate: 0, channels: 0, wraps: 0 };
         // Find the first frame for its rate and channels, then start over.
         let mut out = Vec::new();
         for _ in 0..64 {
@@ -1237,6 +1239,7 @@ impl Stream {
             return Err("no MPEG audio frames".into());
         }
         s.pos = s.start;
+        s.wraps = 0;
         s.dec = Decoder::default();
         Ok(s)
     }
@@ -1253,6 +1256,7 @@ impl Stream {
                     return false;
                 }
                 wrapped = true;
+                self.wraps += 1;
                 self.pos = self.start;
                 continue;
             }
@@ -1282,7 +1286,7 @@ mod tests {
 
     #[test]
     fn the_shipped_tracks_decode_to_real_music() {
-        for name in ["Boss1.mp3", "Lobby1.mp3", "Boss4.mp3", "Boss5.mp3", "Boss6.mp3", "EventBoss.mp3", "EventBoss2.mp3", "Loop3.mp3", "MainMenuLoop.mp3"] {
+        for name in ["Dungeon.mp3", "Dungeon2.mp3", "Dungeon3.mp3", "Dungeon4.mp3", "Dungeon5.mp3", "EventBoss.mp3", "EventBoss2.mp3", "Loop1.mp3", "Loop2.mp3", "Loop3.mp3", "Loop4.mp3", "Loop5.mp3", "Loop6.mp3", "Loop7.mp3", "Loop8.mp3"] {
             let mut s = Stream::new(track(name)).unwrap();
             assert_eq!((s.rate, s.channels), (48000, 2), "{name}");
             let mut out = Vec::new();

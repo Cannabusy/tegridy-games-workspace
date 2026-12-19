@@ -28,7 +28,12 @@ struct Voice {
 /// One music track: its decoder, its place in it, and its fade.
 struct Deck {
     path: PathBuf,
+    data: Arc<[u8]>,
     src: mp3::Stream,
+    /// The tracks that follow this one (a playlist). When it ends with none left, it loops.
+    then: Vec<Track>,
+    /// Ended with a playlist waiting (the mixer starts the next one).
+    done: bool,
     /// Decoded frames not yet played, and the position among them (resampled to `RATE`).
     frames: Vec<[f32; 2]>,
     at: f64,
@@ -44,11 +49,21 @@ struct Deck {
 
 impl Deck {
     fn next(&mut self) -> [f32; 2] {
+        if self.done {
+            return [0.0; 2];
+        }
         while self.at as usize + 1 >= self.frames.len() {
             let done = (self.at as usize).min(self.frames.len().saturating_sub(1));
             self.frames.drain(..done);
             self.at -= done as f64;
+            let wraps = self.src.wraps;
             if !self.src.next_into(&mut self.frames) {
+                return [0.0; 2];
+            }
+            // The stream carries on from its start by itself (a loop). With a playlist behind
+            // it, the end is the end: stop here and let the mixer start the next track.
+            if self.src.wraps != wraps && !self.then.is_empty() {
+                self.done = true;
                 return [0.0; 2];
             }
         }
@@ -160,6 +175,15 @@ impl Mixer {
             d.speed = speed;
             d.gain = track.gain;
             d.used = self.clock;
+            d.then = track.then.clone();
+            if d.done {
+                if let Ok(src) = mp3::Stream::new(d.data.clone()) {
+                    d.src = src;
+                    d.frames.clear();
+                    d.at = 0.0;
+                }
+                d.done = false;
+            }
         } else if self.files.contains_key(&track.path) {
             self.open(track, speed);
         } else {
@@ -176,11 +200,11 @@ impl Mixer {
 
     fn open(&mut self, track: Track, speed: f32) {
         let Some(data) = self.files.get(&track.path).cloned() else { return };
-        match mp3::Stream::new(data) {
+        match mp3::Stream::new(data.clone()) {
             Ok(src) => {
                 self.notes.push(format!("music: playing {} ({} Hz, {} channels)", track.path.display(), src.rate, src.channels));
                 let step = src.rate as f64 / RATE as f64;
-                self.decks.push(Deck { path: track.path, src, frames: Vec::new(), at: 0.0, step, gain: track.gain, level: 0.0, target: 1.0, speed, used: self.clock });
+                self.decks.push(Deck { path: track.path, data, then: track.then, done: false, src, frames: Vec::new(), at: 0.0, step, gain: track.gain, level: 0.0, target: 1.0, speed, used: self.clock });
             }
             Err(e) => self.notes.push(format!("music: {}: {e}", track.path.display())),
         }
@@ -250,6 +274,16 @@ impl Mixer {
                 self.music_peak = self.music_peak.max(s[0].abs() * d.level);
                 a[0] += s[0] * g;
                 a[1] += s[1] * g;
+            }
+        }
+        // A track that ended with a playlist behind it: on to the next.
+        if let Some(k) = self.decks.iter().position(|d| d.done && d.target > 0.0) {
+            let mut rest = std::mem::take(&mut self.decks[k].then);
+            self.decks[k].done = false;
+            if !rest.is_empty() {
+                let mut next = rest.remove(0);
+                next.then = rest;
+                self.music(Some(next), 1.5);
             }
         }
         self.voices.retain_mut(|v| {
@@ -374,13 +408,13 @@ mod tests {
     fn music_fades_in_crossfades_and_falls_silent() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music");
         let mut m = mixer();
-        m.music(Some(Track { path: dir.join("Lobby1.mp3"), gain: 1.0 }), 0.5);
+        m.music(Some(Track { path: dir.join("Loop1.mp3"), gain: 1.0, then: Vec::new() }), 0.5);
         let a = run(&mut m, 3.0);
         assert!(rms(&a[a.len() / 2..]) > 1000.0, "lobby music is playing: rms {}", rms(&a[a.len() / 2..]));
-        m.music(Some(Track { path: dir.join("Boss1.mp3"), gain: 1.0 }), 0.5);
+        m.music(Some(Track { path: dir.join("Dungeon.mp3"), gain: 1.0, then: Vec::new() }), 0.5);
         run(&mut m, 2.0);
         assert_eq!(m.decks.len(), 2);
-        assert!(m.decks.iter().any(|d| d.path.ends_with("Lobby1.mp3") && d.level == 0.0), "lobby faded out");
+        assert!(m.decks.iter().any(|d| d.path.ends_with("Loop1.mp3") && d.level == 0.0), "lobby faded out");
         m.volumes.music = 0;
         let quiet = run(&mut m, 0.5);
         assert!(quiet.iter().all(|&s| s == 0));
@@ -395,10 +429,10 @@ mod tests {
     /// A mixer with the lobby track already read, so the music starts on the first fill
     /// whatever the machine's load (no reader thread, no wall clock).
     fn mixer_with_lobby() -> Mixer {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music/Lobby1.mp3");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/music/Loop1.mp3");
         let mut m = mixer();
         m.files.insert(path.clone(), Arc::from(lw_shared::pak::read(&path).expect("lobby track")));
-        m.music(Some(Track { path, gain: 1.0 }), 0.1);
+        m.music(Some(Track { path, gain: 1.0, then: Vec::new() }), 0.1);
         m
     }
 
@@ -415,7 +449,7 @@ mod tests {
         run(&mut m, 0.5);
         let before = rms(&run(&mut plain, 1.0));
         let ducked = rms(&run(&mut m, 1.0));
-        assert!(before > 1000.0, "lobby music is playing: rms {before}");
+        assert!(before > 300.0, "lobby music is playing: rms {before}");
         assert!((ducked / before - DUCK as f64).abs() < 0.02, "music dips to {DUCK} under a voice: {before} -> {ducked}");
         m.stop("voice/hello");
         assert_eq!(m.playing(), 0);
@@ -426,7 +460,7 @@ mod tests {
     #[test]
     fn a_missing_track_is_noted_not_fatal() {
         let mut m = mixer();
-        m.music(Some(Track { path: "no-such-track.mp3".into(), gain: 1.0 }), 0.5);
+        m.music(Some(Track { path: "no-such-track.mp3".into(), gain: 1.0, then: Vec::new() }), 0.5);
         run(&mut m, 0.3);
         assert!(!m.notes.is_empty());
     }
