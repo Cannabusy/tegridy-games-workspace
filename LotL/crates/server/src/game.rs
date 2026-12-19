@@ -345,6 +345,11 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     // accounts it holds, and is handed others when their players come to play here.
     let me = crate::worlds::slug(&world_name);
     let store = crate::store::Store::new(&cfg.accounts_dir, &me);
+    // This world's lease on the accounts it holds (SEC-03, `lease.rs`): renewed from now on,
+    // before anything is loaded, so no other world takes an account over while this one starts.
+    let lease = crate::lease::Lease::start(&cfg.accounts_dir.join("presence"), &me);
+    let mut fence = crate::lease::Fence::new(&lease);
+    let mut fenced_at: Option<Instant> = None;
     let known: Vec<String> = cfg.worlds.iter().map(|w| crate::worlds::slug(&w.name)).collect();
     // Characters that went to another world: their empty places here, to fill if they return.
     let mut parked: HashMap<String, u32> = HashMap::new();
@@ -383,7 +388,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if !accounts.is_empty() {
         println!("  loaded {} characters from {}", accounts.len(), cfg.accounts_dir.join("characters").display());
     }
-    let char_saver = store.saver();
+    let (refused_tx, refused_rx) = std::sync::mpsc::channel();
+    let char_saver = store.saver_fenced(Some(lease.clone()), Some(refused_tx));
+    // Claims news read while the world was fenced, handled at its next tick.
+    let mut deferred: Vec<crate::claims::News> = Vec::new();
     // Claims, hand-over requests and the release's files, on a thread of their own
     // (`claims.rs`): the tick never waits on the disk for them.
     let mut claims = crate::claims::Claims::start(store.clone());
@@ -513,11 +521,74 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
         prev_t0 = Some(t0);
         acts.begin();
 
+        // SEC-03: act only while the lease on this world's accounts is unbroken. After a lapse
+        // nothing changes (no command, no step, no save) until the files are read again;
+        // accounts another world took over meanwhile are let go of, unsaved.
+        let mut lost: Vec<String> = Vec::new();
+        for r in refused_rx.try_iter() {
+            match r {
+                crate::store::Refused::Lapsed => fence.refused(),
+                crate::store::Refused::Lost(a) => lost.extend(a),
+            }
+        }
+        let lease_act = fence.begin(&lease);
+        if lease_act != crate::lease::Act::Go {
+            if fenced_at.is_none() {
+                fenced_at = Some(t0);
+                let line = format!("unix {} lease lapsed at tick {}: this world acts again once its account files are read", crate::dev::unix_now(), h.world.tick);
+                println!("  {line}");
+                let _ = slow_log.send(format!("{line}\n"));
+            }
+            if let crate::lease::Act::Verify(epoch) = lease_act {
+                let mut held: Vec<String> = owners.of.values().cloned().collect();
+                held.sort_unstable();
+                held.dedup();
+                claims.verify(held, epoch);
+            }
+            for n in claims.news() {
+                match n {
+                    crate::claims::News::Verified { epoch, lost: gone } => match fence.verified(&lease, epoch, gone) {
+                        crate::lease::Verdict::LetGo(gone) => lost.extend(gone),
+                        crate::lease::Verdict::Restart(gone) => panic!("SEC-03: {gone:?} were taken over by another world while this one was stopped inside a tick; starting again from the last save"),
+                        crate::lease::Verdict::Again => {}
+                    },
+                    other => deferred.push(other),
+                }
+            }
+        }
+        if !lost.is_empty() {
+            if let crate::lease::Verdict::Restart(gone) = fence.lost(lost.clone()) {
+                panic!("SEC-03: {gone:?} were taken over by another world while this one was stopped inside a tick; starting again from the last save");
+            }
+            lost.sort_unstable();
+            lost.dedup();
+            for account in lost {
+                for ch in let_go(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &account) {
+                    pilots.remove(&ch);
+                    if let Some((w, conn)) = links.remove(&ch) {
+                        let note = lw_protocol::chat::encode_line(lw_protocol::chat::KIND_NOTICE, 0, lw_protocol::chat::NOBODY, "", "Your account was signed in on another world.");
+                        let _ = replies[w].send(Reply::Kick { conn, notice: note, reason: REFUSED_REPLACED });
+                    }
+                }
+                println!("  {account} is held by another world now: let go of here, unsaved (SEC-03)");
+            }
+        }
+        if fence.lapsed() {
+            std::thread::sleep(tick_len);
+            next = Instant::now() + tick_len;
+            continue;
+        }
+        if let Some(at) = fenced_at.take() {
+            let line = format!("unix {} lease whole again at tick {} after {:.1} s", crate::dev::unix_now(), h.world.tick, at.elapsed().as_secs_f64());
+            println!("  {line}");
+            let _ = slow_log.send(format!("{line}\n"));
+        }
+
         // 0. What the claims thread has answered: claims (the player waiting on one is let
         //    in now), hand-over requests, rosters, the release's files. And hand-overs the
         //    saver has finished.
         granted.clear();
-        for news in claims.news() {
+        for news in std::mem::take(&mut deferred).into_iter().chain(claims.news()) {
             match news {
                 crate::claims::News::Acquired { account, got } => {
                     use crate::claims::Got;
@@ -575,7 +646,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                         if claims.pending(&account) || transit.contains_key(&account) || waiting.iter().any(|w| w.account == account) {
                             continue;
                         }
-                        if let Some(t) = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &me, &char_saver, &account, &to) {
+                        if let Some(t) = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, &me, &char_saver, Some(fence.epoch()), &account, &to) {
                             transit.insert(account, t);
                         }
                     }
@@ -593,6 +664,8 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     files_read = Some((restart, soon));
                     tuning_stamp = Some(tuning);
                 }
+                // A read for a lapse that is over (`lease::Fence`).
+                crate::claims::News::Verified { .. } => {}
             }
         }
         if !transit.is_empty() {
@@ -1291,7 +1364,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             acts.saved = batch.len() as u32;
             // A saver that is gone can save nothing: playing on would lose every trade from
             // here (SEC-07). Its panic has ended the process already; this is the backstop.
-            if char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None }).is_err() {
+            if char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None, epoch: Some(fence.epoch()) }).is_err() {
                 panic!("the saver thread is gone: no save can reach the disk");
             }
             let _ = guides_saver.send(h.world.guides_text());
@@ -1441,6 +1514,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             // Ready for the status document of the next tick.
             ts_all_json = ts_all.json();
         }
+
+        // The lease held through the whole tick, or what it did is not saved (SEC-03).
+        fence.end(&lease);
 
         // 5. Sleep until the next tick. An overrun slides the schedule instead of catching up,
         //    and there is always a gap, so sockets and logins get time even under overload.
@@ -1655,7 +1731,7 @@ pub(crate) struct Transit {
 /// leaves the file as last saved, naming this world (loaded again at the next start); after
 /// it, naming `to`: in one place either way.
 #[allow(clippy::too_many_arguments)]
-fn handover_start(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, me: &str, saver: &Sender<crate::store::SaveJob>, account: &str, to: &str) -> Option<Transit> {
+fn handover_start(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, me: &str, saver: &Sender<crate::store::SaveJob>, epoch: Option<u64>, account: &str, to: &str) -> Option<Transit> {
     if !crate::store::file_safe(account) {
         return None;
     }
@@ -1678,7 +1754,7 @@ fn handover_start(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: 
         Some(crate::store::Account { holder: me.to_string(), daily, kit: owners.kit.contains(account), chars })
     };
     let (tx, ack) = std::sync::mpsc::channel();
-    if saver.send(crate::store::SaveJob { batch, ack: Some(tx), hand: Some((account.to_string(), to.to_string(), daily)) }).is_err() {
+    if saver.send(crate::store::SaveJob { batch, ack: Some(tx), hand: Some((account.to_string(), to.to_string(), daily)), epoch }).is_err() {
         return None;
     }
     for (ch, name) in mine {
@@ -1690,6 +1766,26 @@ fn handover_start(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: 
         extras.remove(&ch);
     }
     Some(Transit { to: to.to_string(), ack, back })
+}
+
+/// Let go of an account another world holds now (SEC-03): its characters are logged out and
+/// taken out of this world unsaved, like a hand-over without the write. Returns the
+/// characters that were online (their connections are the caller's to close).
+fn let_go(h: &mut Harness, accounts: &mut HashMap<String, u32>, owners: &mut Owners, extras: &mut HashMap<u32, String>, parked: &mut HashMap<String, u32>, account: &str) -> Vec<u32> {
+    let mut online = Vec::new();
+    for (ch, name) in owners.mine(accounts, account) {
+        if h.world.chars[ch as usize].online {
+            h.seats.visitor_logout(&mut h.world, &mut h.director, ch);
+            online.push(ch);
+        }
+        let key = account_key(&name, h.world.chars[ch as usize].class);
+        h.world.evict(ch);
+        accounts.remove(&key);
+        parked.insert(key, ch);
+        owners.of.remove(&ch);
+        extras.remove(&ch);
+    }
+    online
 }
 
 /// The saver could not write a hand-over: the characters come back as they left.
@@ -2686,7 +2782,7 @@ mod handover_tests {
 
         // A hand-over to world 2, and back.
         let saver = w1.saver();
-        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "dana", "w2").unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, None, "dana", "w2").unwrap();
         assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "dana"));
         let w2 = crate::store::Store::new(&root, "w2");
         let mut h2 = fresh(false);
@@ -2695,7 +2791,7 @@ mod handover_tests {
         let d2 = ch("dana", &owners2);
         assert_eq!(offer_code(&h2, d2), Some(rare), "Rare in world 2");
         let saver2 = w2.saver();
-        let t = handover_start(&mut h2, &mut accounts2, &mut owners2, &mut extras2, &mut parked2, "w2", &saver2, "dana", "w1").unwrap();
+        let t = handover_start(&mut h2, &mut accounts2, &mut owners2, &mut extras2, &mut parked2, "w2", &saver2, None, "dana", "w1").unwrap();
         assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "dana"));
         let mut h3 = fresh(false);
         let (mut accounts3, mut acks3, mut owners3, mut extras3, mut parked3) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
@@ -2880,6 +2976,88 @@ mod handover_tests {
     /// written alone, at once, while the accounts it had just traded with were only in
     /// memory until the next timed save. A crash in between left the gold in both files.
     /// A hand-over must reach the disk together with the newest state of everyone else.
+    /// SEC-03: world w2 is paused (`kill -STOP`, a frozen disk) longer than another world
+    /// waits; w1 takes Xan over and lets his player in. When w2 wakes, its player of Xan is
+    /// still connected and could hand Yul 600 gold. Before, w2 played on: Yul's file was saved
+    /// with the 600 and Xan's was refused, while w1 had Xan with the 600 too. Now w2 does
+    /// nothing until it has read its files again, saves nothing built under the old lease,
+    /// lets go of Xan unsaved, and the gold is in one place.
+    #[test]
+    fn a_world_paused_past_its_lease_lets_go_of_a_taken_account_and_saves_no_copy() {
+        use crate::lease::{Act, Fence, Lease, Verdict};
+        use crate::store::{Refused, SaveJob, Store};
+        let root = std::env::temp_dir().join(format!("lotl-lease-game-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let (w1, w2) = (Store::new(&root, "w1"), Store::new(&root, "w2"));
+        let known = vec!["w1".to_string(), "w2".to_string()];
+        let lease = Lease::start(&root.join("presence"), "w2");
+        let mut fence = Fence::new(&lease);
+        let (refused_tx, refused) = std::sync::mpsc::channel();
+        let saver = w2.saver_fenced(Some(lease.clone()), Some(refused_tx));
+        let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
+        let (mut accounts, mut acks, mut owners, mut extras, mut parked) = (HashMap::new(), Vec::new(), Owners::default(), HashMap::new(), HashMap::new());
+        for (name, account, bank) in [("Xan", "xan", 1_000), ("Yul", "yul", 0)] {
+            let s = Saved { name: name.into(), account: account.into(), class: lw_kernel::class::KNIGHT, level: 5, bank, ..Saved::default() };
+            assert!(w2.write(account, &(crate::store::header("w2", 0) + &persist::line(&s))));
+            assert!(import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, account, w2.read(account).unwrap()));
+        }
+        let ch = |a: &str, owners: &Owners| *owners.of.iter().find(|(_, x)| x.as_str() == a).unwrap().0;
+        let (xan, yul) = (ch("xan", &owners), ch("yul", &owners));
+        h.seats.visitor_login(&mut h.world, &mut h.director, xan);
+        assert_eq!(fence.begin(&lease), Act::Go);
+        fence.end(&lease);
+        let bank = |a: &str| Store::new(&root, "w3").read(a).unwrap().chars.iter().map(|c| c.bank).sum::<i64>();
+        let saved = |job: SaveJob| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            saver.send(SaveJob { ack: Some(tx), ..job }).unwrap();
+            rx.recv_timeout(Duration::from_secs(10)).unwrap()
+        };
+
+        // Paused 70 s between two ticks: w1 sees w2 stopped and takes Xan over.
+        lease.hold(true);
+        lease.backdate(Duration::from_secs(70));
+        assert!(matches!(crate::claims::acquire(&w1, "xan", 0, &known), crate::claims::Got::TookOver { .. }));
+        lease.hold(false);
+
+        // w2 wakes: its next tick does nothing.
+        assert_eq!(fence.begin(&lease), Act::Wait, "no command or step for a world whose lease lapsed");
+        // Even a save built in a tick the pause cut in two, after Xan paid Yul, is not written.
+        h.world.chars[xan as usize].bank -= 600;
+        h.world.chars[yul as usize].bank += 600;
+        let batch: Vec<_> = ["xan", "yul"].iter().map(|a| (a.to_string(), account_text(&h, &accounts, &owners, &extras, a, "w2"))).collect();
+        h.world.chars[xan as usize].bank += 600;
+        h.world.chars[yul as usize].bank -= 600;
+        assert!(saved(SaveJob { batch, ack: None, hand: None, epoch: Some(fence.epoch()) }).is_empty());
+        assert_eq!(refused.recv_timeout(Duration::from_secs(5)).unwrap(), Refused::Lapsed);
+        assert_eq!((bank("xan"), bank("yul")), (1_000, 0), "nothing of the stale batch reached the disk");
+
+        // The lease is whole again: the held files are read on the claims thread, Xan is lost.
+        lease.renew_now();
+        lease.settle_now();
+        let Act::Verify(epoch) = fence.begin(&lease) else { panic!("asks for a read") };
+        let mut claims = crate::claims::Claims::start(w2.clone());
+        claims.verify(vec!["xan".into(), "yul".into()], epoch);
+        assert!(claims.settle(Duration::from_secs(10)));
+        let lost = claims.news().into_iter().find_map(|n| if let crate::claims::News::Verified { epoch: e, lost } = n { Some((e, lost)) } else { None }).unwrap();
+        let Verdict::LetGo(gone) = fence.verified(&lease, lost.0, lost.1) else { panic!("plays on") };
+        assert_eq!(gone, vec!["xan".to_string()]);
+        assert_eq!(let_go(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "xan"), vec![xan], "Xan's player is logged out here");
+        assert!(!h.world.chars[xan as usize].online && !owners.of.contains_key(&xan));
+        assert_eq!(fence.begin(&lease), Act::Go);
+
+        // Saves go on, without Xan; one that still named him is refused for him and reported.
+        let held: Vec<_> = owners.of.values().map(|a| (a.clone(), account_text(&h, &accounts, &owners, &extras, a, "w2"))).collect();
+        assert_eq!(held.len(), 1);
+        assert_eq!(saved(SaveJob { batch: held, ack: None, hand: None, epoch: Some(fence.epoch()) }), vec!["yul".to_string()]);
+        let stale_xan = vec![("xan".to_string(), crate::store::header("w2", 0))];
+        assert!(saved(SaveJob { batch: stale_xan, ack: None, hand: None, epoch: Some(fence.epoch()) }).is_empty());
+        assert_eq!(refused.recv_timeout(Duration::from_secs(5)).unwrap(), Refused::Lost(vec!["xan".into()]));
+        assert_eq!(w1.read("xan").unwrap().holder, "w1");
+        assert_eq!(bank("xan") + bank("yul"), 1_000, "the gold is in one place");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn a_handover_saves_the_other_side_of_a_trade_with_it() {
         let root = std::env::temp_dir().join(format!("lotl-handover-{}", std::process::id()));
@@ -2900,7 +3078,7 @@ mod handover_tests {
         h.world.chars[erin as usize].bank -= 600;
         h.world.chars[dana as usize].bank += 600;
         let saver = store.saver();
-        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "dana", "w2").unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, None, "dana", "w2").unwrap();
         assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "dana"));
         // The server stops now. What is on disk must still add up.
         let bank = |a: &str| store.read(a).unwrap().chars.iter().map(|c| c.bank).sum::<i64>();
@@ -3178,7 +3356,7 @@ mod handover_tests {
         let saver = crate::store::Store::new(&root, "w1").saver();
         let blocker = root.join("characters").join("gil.tmp");
         std::fs::create_dir_all(&blocker).unwrap();
-        let t = handover_start(&mut h2, &mut accounts2, &mut owners2, &mut extras2, &mut parked2, "w1", &saver, "gil", "w2").unwrap();
+        let t = handover_start(&mut h2, &mut accounts2, &mut owners2, &mut extras2, &mut parked2, "w1", &saver, None, "gil", "w2").unwrap();
         assert!(h2.world.bags.iter().all(|b| b.owner != ch2), "out of this world while it travels");
         assert!(!t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "gil"));
         handover_undo(&mut h2, &mut accounts2, &mut acks2, &mut owners2, &mut extras2, &mut parked2, "w1", "gil", t);
@@ -3210,7 +3388,7 @@ mod handover_tests {
         let saver = store.saver();
         let blocker = root.join("characters").join("fay.tmp");
         std::fs::create_dir_all(&blocker).unwrap();
-        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "fay", "w2").unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, None, "fay", "w2").unwrap();
         // Out of the world while the write is under way: nothing can change it meanwhile.
         assert!(!holds(&owners, "fay"));
         let done = t.ack.recv_timeout(Duration::from_secs(10)).unwrap();
@@ -3223,7 +3401,7 @@ mod handover_tests {
         assert_eq!(owners.of.values().filter(|a| a.as_str() == "fay").count(), 1, "one copy here");
         // The disk is fine again: the next hand-over goes through, and leaves nothing here.
         std::fs::remove_dir_all(&blocker).unwrap();
-        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "fay", "w2").unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, None, "fay", "w2").unwrap();
         assert!(t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "fay"));
         let a = store.read("fay").unwrap();
         assert_eq!((a.holder.as_str(), a.chars.iter().map(|c| c.bank).sum::<i64>()), ("w2", 1_234));
@@ -3248,7 +3426,7 @@ mod handover_tests {
         import(&mut h, &mut accounts, &mut acks, &mut owners, &mut extras, &mut parked, "gil", store.read("gil").unwrap());
         // A saver that never runs: the process stops before it writes.
         let (dead, _never) = std::sync::mpsc::channel::<crate::store::SaveJob>();
-        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &dead, "gil", "w2").unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &dead, None, "gil", "w2").unwrap();
         drop(t);
         drop(_never);
         let a = store.read("gil").unwrap();
@@ -3259,7 +3437,7 @@ mod handover_tests {
         let mut h = Harness::new(lw_kernel::config::WorldConfig::for_seats(5, 0), std::sync::Arc::new(lw_kernel::content::Content::shipped()), 0);
         let (mut accounts, mut owners, mut extras, mut parked) = (HashMap::new(), Owners::default(), HashMap::new(), HashMap::new());
         let saver = store.saver();
-        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, "gil", "w2").unwrap();
+        let t = handover_start(&mut h, &mut accounts, &mut owners, &mut extras, &mut parked, "w1", &saver, None, "gil", "w2").unwrap();
         assert!(!t.ack.recv_timeout(Duration::from_secs(10)).unwrap().iter().any(|d| d == "gil"));
         assert_eq!(store.read("gil").unwrap().holder, "w3");
         let _ = std::fs::remove_dir_all(&root);

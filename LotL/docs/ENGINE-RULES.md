@@ -49,6 +49,7 @@ make it slower or heavier unless someone chose that on purpose, with numbers.
 | Bullets are functions | a bullet's position is `shot_pos(shot, origin, angle, index, age)` whatever its path; no bullet has state beyond its volley's hit bits | `shot.rs`, pinned by test |
 | Private loot | a loot bag is sent only to its owner, in the inventory message, and only when it changes | `server/frame.rs` |
 | Action | 5 bytes, counted against the same input cap | `protocol` `ACTION_BYTES`, pinned by test |
+| Account lease (SEC-03) | presence touched every 1 s by its own thread; the world stops acting when its lease is 6 s old, others take over at 60 s | `server/lease.rs`, `store.rs` `TAKEOVER_AFTER`, pinned by test |
 | Account save | every 20 seconds, written by a saver thread, never by the kernel thread | `server/persist.rs`, `server/game.rs` |
 | Saves outlive updates | `key=value` fields; unknown fields are kept and written back, missing ones default, older formats are converted with the original backed up; item ids are never renumbered or reused | `server/persist.rs`, `shared/item.rs`, both pinned by test |
 | An instance is isolated | every instance slot is farther from every other slot and from the realm (24 tiles) than anything is replicated (23 tiles), so no filter is needed and none can be forgotten | `shared/dungeon.rs` `ISOLATION`, `VIEW_REACH`; checked at compile time in `server/frame.rs` and by test in `terrain.rs` |

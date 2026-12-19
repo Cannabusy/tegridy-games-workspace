@@ -25,6 +25,7 @@ mod frame;
 mod game;
 mod graveyard;
 mod layouts;
+mod lease;
 mod market_log;
 mod net;
 mod persist;

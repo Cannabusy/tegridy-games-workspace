@@ -39,6 +39,9 @@ pub enum Job {
     Wants,
     /// Read an account's file to show its characters (the roster of an account held elsewhere).
     Roster { account: String, tag: u64 },
+    /// Read every account this world holds again after its lease lapsed (SEC-03, `lease.rs`):
+    /// answers with those whose file names another world now.
+    Verify { accounts: Vec<String>, epoch: u64 },
     /// Read the restart and update files, and the live tuning file's date.
     Files { restart: PathBuf, soon: PathBuf, tuning: PathBuf },
     /// Tests: answer once every job before this one is done.
@@ -75,6 +78,8 @@ pub enum News {
     Wants(Vec<(String, String, bool)>),
     Roster { account: String, tag: u64, saved: Option<Account> },
     Files { restart: Option<String>, soon: Option<String>, tuning: Option<SystemTime> },
+    /// The held accounts another world holds now, read under `epoch`.
+    Verified { epoch: u64, lost: Vec<String> },
 }
 
 /// Decide and do a claim, on the disk side. The same rules the tick thread followed before.
@@ -92,6 +97,11 @@ pub fn acquire(store: &Store, account: &str, daily: u64, known: &[String]) -> Go
             // Its world is not running: take it over as saved, after finishing any save that
             // world's crash cut short.
             let Some(a) = store.take_over_read(account) else { return Got::Failed };
+            // Asked again just before the write (SEC-03): a world that came back meanwhile
+            // keeps its account.
+            if !a.holder.is_empty() && a.holder != store.me && known.contains(&a.holder) && store.alive(&a.holder) {
+                return Got::Failed;
+            }
             let text = crate::store::header_kit(&store.me, a.daily, a.kit) + &a.chars.iter().map(crate::persist::line).collect::<String>();
             if !store.write(account, &text) {
                 return Got::Failed;
@@ -134,6 +144,10 @@ fn work(store: Store, jobs: Receiver<Job>, news: Sender<News>) {
                 tuning: std::fs::metadata(tuning).and_then(|m| m.modified()).ok(),
             })
             .is_ok(),
+            Job::Verify { accounts, epoch } => {
+                let lost = accounts.into_iter().filter(|a| store.read(a).is_some_and(|x| !x.holder.is_empty() && x.holder != store.me)).collect();
+                news.send(News::Verified { epoch, lost }).is_ok()
+            }
             Job::Sync(tx) => {
                 let _ = tx.send(());
                 true
@@ -206,6 +220,11 @@ impl Claims {
         }
     }
 
+    /// Read the held accounts' files again (SEC-03); answered with `News::Verified`.
+    pub fn verify(&self, accounts: Vec<String>, epoch: u64) {
+        self.send(Job::Verify { accounts, epoch });
+    }
+
     /// Read the release's files, if no read is in flight.
     pub fn read_files(&mut self, restart: PathBuf, soon: PathBuf, tuning: PathBuf) {
         if !std::mem::replace(&mut self.files_out, true) {
@@ -223,7 +242,7 @@ impl Claims {
                 }
                 News::Wants(_) => self.wants_out = false,
                 News::Files { .. } => self.files_out = false,
-                News::Roster { .. } => {}
+                News::Roster { .. } | News::Verified { .. } => {}
             }
         }
         out

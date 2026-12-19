@@ -27,8 +27,10 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// A presence file older than this is a world that is not running.
-const STALE: Duration = Duration::from_secs(12);
+/// A presence file older than this is a world that is not running: its accounts can be taken
+/// over. Ten times the holder's own `lease::LAPSE`, after which it stops acting by itself
+/// (SEC-03; it was 12 s, as long as a stall of the friends' disk queue could last).
+pub const TAKEOVER_AFTER: Duration = Duration::from_secs(60);
 
 /// One account's file.
 #[derive(Debug, Default, Clone)]
@@ -225,9 +227,10 @@ impl Store {
             .collect()
     }
 
-    /// Whether a world is running: it rewrites its presence file every few seconds.
+    /// Whether a world is running: its lease thread touches its presence file every second
+    /// (`lease.rs`). A file dated in the future (the clock went back) is fresh.
     pub fn alive(&self, world: &str) -> bool {
-        std::fs::metadata(self.presence.join(format!("{world}.tsv"))).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age < STALE)
+        std::fs::metadata(self.presence.join(format!("{world}.tsv"))).and_then(|m| m.modified()).ok().is_some_and(|t| t.elapsed().unwrap_or_default() < TAKEOVER_AFTER)
     }
 
     /// This world's journal: the batch of account files being written, whole, until the last
@@ -258,12 +261,20 @@ impl Store {
     /// the next start. An item that went from one account to another (a trade, a Market
     /// sale) is in both files of the batch, so it can never be in both or in neither on
     /// disk. The batch goes to the journal first (one file, renamed into place); then each
-    /// file is written; then the journal goes. Returns the accounts written.
-    fn commit(&self, batch: &[(String, String)]) -> Vec<String> {
+    /// file is written; then the journal goes. Returns the accounts written, and those left
+    /// out because another world holds them now.
+    fn commit(&self, batch: &[(String, String)]) -> (Vec<String>, Vec<String>) {
         let _held = self.lock.lock().unwrap();
+        let mut lost = Vec::new();
         let mine: Vec<&(String, String)> = batch
             .iter()
-            .filter(|(account, _)| file_safe(account) && !std::fs::read_to_string(self.file(account)).ok().map(|t| parse(&t).holder).is_some_and(|h| h != self.me))
+            .filter(|(account, _)| {
+                let ours = file_safe(account) && !self.elsewhere(account);
+                if !ours && file_safe(account) {
+                    lost.push(account.clone());
+                }
+                ours
+            })
             .collect();
         let journal = self.journal();
         if mine.len() > 1 {
@@ -281,7 +292,11 @@ impl Store {
         }
         let mut done = Vec::new();
         for (account, body) in &mine {
-            if write_whole(&self.file(account), body) {
+            // Asked again just before the write: a take-over can land while the journal is
+            // written (SEC-03), and its file must not be written back over.
+            if self.elsewhere(account) {
+                lost.push(account.clone());
+            } else if write_whole(&self.file(account), body) {
                 done.push(account.clone());
             } else {
                 eprintln!("could not save characters to {}", self.file(account).display());
@@ -290,7 +305,12 @@ impl Store {
         if mine.len() > 1 && done.len() == mine.len() {
             let _ = std::fs::remove_file(&journal);
         }
-        done
+        (done, lost)
+    }
+
+    /// Whether the account's file names another world as its holder.
+    fn elsewhere(&self, account: &str) -> bool {
+        std::fs::read_to_string(self.file(account)).ok().map(|t| parse(&t).holder).is_some_and(|h| h != self.me)
     }
 
     /// At start, before anything is loaded: finish a batch a crash interrupted. Every file
@@ -374,7 +394,15 @@ impl Store {
     /// changed since the last save is written as one batch (`commit`). Jobs are written in
     /// the order sent; one with an `ack` answers with the accounts it wrote, once they are on
     /// disk (a hand-over waits for that).
+    #[cfg(test)]
     pub fn saver(&self) -> Sender<SaveJob> {
+        self.saver_fenced(None, None)
+    }
+
+    /// `saver`, under a lease (SEC-03): a job stamped with an epoch the lease no longer holds
+    /// is not written at all (`Refused::Lapsed`), and accounts left out because another world
+    /// holds them now are reported (`Refused::Lost`), so the tick lets go of them.
+    pub fn saver_fenced(&self, lease: Option<crate::lease::Lease>, refused: Option<Sender<Refused>>) -> Sender<SaveJob> {
         let (tx, rx) = channel::<SaveJob>();
         let store = self.clone();
         std::thread::Builder::new()
@@ -382,6 +410,17 @@ impl Store {
             .spawn(move || {
                 let mut last: HashMap<String, String> = HashMap::new();
                 while let Ok(mut job) = rx.recv() {
+                    if let (Some(lease), Some(e)) = (&lease, job.epoch) {
+                        if !lease.holds(e) {
+                            if let Some(r) = &refused {
+                                let _ = r.send(Refused::Lapsed);
+                            }
+                            if let Some(ack) = job.ack {
+                                let _ = ack.send(Vec::new());
+                            }
+                            continue;
+                        }
+                    }
                     // A hand-over of an account with no character loaded here: its file as
                     // saved, named for the world it goes to (only if it is still this world's).
                     if let Some((account, to, daily)) = job.hand.take() {
@@ -392,12 +431,17 @@ impl Store {
                         }
                     }
                     let changed: Vec<(String, String)> = job.batch.into_iter().filter(|(account, text)| last.get(account) != Some(text)).collect();
-                    let done = store.commit(&changed);
+                    let (done, lost) = store.commit(&changed);
                     for (account, text) in changed {
                         if done.contains(&account) {
                             last.insert(account, text);
                         } else {
                             last.remove(&account);
+                        }
+                    }
+                    if !lost.is_empty() {
+                        if let Some(r) = &refused {
+                            let _ = r.send(Refused::Lost(lost));
                         }
                     }
                     if let Some(ack) = job.ack {
@@ -410,6 +454,15 @@ impl Store {
     }
 }
 
+/// What the saver did not write, for the tick (SEC-03).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// The job was built under an epoch the lease no longer holds: nothing written.
+    Lapsed,
+    /// These accounts' files name another world now: not written.
+    Lost(Vec<String>),
+}
+
 /// What the saver thread is sent: whole account files, and, for a write the sender must
 /// wait for, where to say which were written.
 pub struct SaveJob {
@@ -418,11 +471,13 @@ pub struct SaveJob {
     /// A hand-over (account, world it goes to, its login-gold day) whose text the saver makes
     /// from the file, when no character of it is loaded here (so the batch has no text for it).
     pub hand: Option<(String, String, u64)>,
+    /// The lease epoch the batch was built under (`lease::Fence::epoch`); None: not checked.
+    pub epoch: Option<u64>,
 }
 
 impl From<Vec<(String, String)>> for SaveJob {
     fn from(batch: Vec<(String, String)>) -> SaveJob {
-        SaveJob { batch, ack: None, hand: None }
+        SaveJob { batch, ack: None, hand: None, epoch: None }
     }
 }
 
@@ -595,7 +650,7 @@ mod tests {
         // after the journal and Dana's file, before Erin's: at the next start both are right.
         let me = Store::new(&root, "us-north-east-1");
         let saved = |name: &str, account: &str, extra: &str| header("us-north-east-1", 0) + &line(Saved { name: name.into(), account: account.into(), class: 1, level: 5, extra: extra.into(), ..Saved::default() });
-        assert_eq!(me.commit(&[("dana".into(), saved("Dana", "dana", "\tids=abc")), ("erin".into(), saved("Erin", "erin", ""))]).len(), 2);
+        assert_eq!(me.commit(&[("dana".into(), saved("Dana", "dana", "\tids=abc")), ("erin".into(), saved("Erin", "erin", ""))]).0.len(), 2);
         assert!(!me.journal().exists(), "a finished batch leaves no journal");
         let after = [("dana".to_string(), saved("Dana", "dana", "")), ("erin".to_string(), saved("Erin", "erin", "\tids=abc"))];
         let mut text = String::new();

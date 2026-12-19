@@ -166,6 +166,16 @@ on threads (`Terrain::generate_with`).
   asks the holder to hand them over (`data/characters/wants/<account>`, `World::evict`, under a
   second); if they are online there the player is told to log out first (`ACC_ELSEWHERE`). One
   world at a time per account.
+- **Account lease** (SEC-03, 2026-12-19, `server/src/lease.rs`): a world whose presence file is
+  60 s old (was 12 s) can have its accounts taken over. The holder touches its file every second
+  from a thread of its own and stops acting (no command, step or save) once its own lease is 6 s
+  old, until the lease has been whole 2 s and the claims thread has read its account files again
+  (`claims::Job::Verify`); accounts taken over meanwhile are let go of unsaved (`game::let_go`).
+  The saver refuses batches stamped with an older lease epoch (`store::Refused::Lapsed`) and
+  reports accounts whose file names another world (`Refused::Lost`). A lapse inside a tick that
+  lost an account restarts the world from its last save (a panic, SEC-07). The take-over
+  re-checks the holder's presence just before writing, and the saver re-checks each file's
+  holder just before writing it.
 - **Starter kit once per account** (SEC-01, 2026-12-19, decision D-PRR-08 pending with Austin):
   the header carries `kit=1` once the account has had its first character's Renegade Keep key
   and start gold (`store::header_kit`). A later character, including one made after deleting

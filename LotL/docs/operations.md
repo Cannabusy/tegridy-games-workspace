@@ -216,3 +216,24 @@ rotated (2 local daily backups, see above).
   usual (hand-over works: the saver writes it from the file). To fix it, rename one of the two
   characters (admin Rename on the world where it loads, or edit the file with the server
   stopped), then the account loads here too.
+
+## Account leases (SEC-03, 2026-12-19)
+
+- Another world takes an account over only when the holding world's presence file
+  (`presence/<world>.tsv`) has not been touched for **60 s** (was 12 s). Each world touches its
+  own every second from a `lease` thread of its own (`server/src/lease.rs`), not behind the
+  friends and clan disk jobs.
+- A world whose own lease is 6 s old stops: no command, no world step, no save, and the saver
+  refuses any batch built under the old lease. It prints and writes to `slow.log`
+  `lease lapsed at tick N`; once the lease has been whole for 2 s the claims thread reads every
+  account file the world holds, and accounts another world took over meanwhile are let go of
+  unsaved (`<account> is held by another world now: let go of here, unsaved (SEC-03)`; their
+  players see "Your account was signed in on another world."). Then `lease whole again at tick N
+  after X s`. The saver also reports any account whose file names another world and the tick
+  lets go of it the same way.
+- If the pause fell inside a tick and an account was lost, the world cannot tell what moved after
+  the take-over: it panics (`SEC-03: ... starting again from the last save` in `crash.log`) and
+  systemd or the main world restarts it from its last save, which is whole.
+- What players see: a world paused 6 s or more stands still about 2-3 s longer while it checks.
+  A world that crashed and is not restarted keeps its accounts 60 s before another world can
+  take them (a crash restarted by systemd is back within about 5 s and hands them over normally).
