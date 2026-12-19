@@ -1157,6 +1157,36 @@ fn main() {
                             journeys.chest_space();
                         }
                         (mv, None)
+                    } else if want.starts_with("vein") {
+                        // GATH-011 check: into the realm, to the nearest ore vein, and mine it.
+                        // "vein:walk" mines a while, then walks off (the bar should stay put).
+                        if g.in_lobby() {
+                            let (c, act) = autopilot(g, now, false, true);
+                            (c.mv, act.map(|a| a.0))
+                        } else {
+                            let me = g.me_at(1.0);
+                            let (tx, ty) = (me.0 as i32, me.1 as i32);
+                            let node = (ty - 30..=ty + 30).flat_map(|y| (tx - 30..=tx + 30).map(move |x| (x, y))).filter_map(|(x, y)| lw_shared::gather::node_at(&g.map, x, y)).filter(|n| n.kind < lw_shared::gather::COAL_SEAM && !g.gathering.is_spent(g, n.x, n.y)).min_by_key(|n| (n.x - tx).pow(2) + (n.y - ty).pow(2));
+                            match node {
+                                Some(n) if gather::near(g) == Some(n) => {
+                                    let v = g.gathering.view;
+                                    if want == "vein:walk" && (v.x, v.y) == (n.x, n.y) && v.count >= 2 {
+                                        (Some(game::angle_of(n.y as f32 + 3.5 - me.1, n.x as f32 + 0.5 - me.0)), None)
+                                    } else if (v.x, v.y) != (n.x, n.y) || v.state == lw_shared::gather::IDLE {
+                                        (None, Some(ACT_GATHER))
+                                    } else {
+                                        (None, None)
+                                    }
+                                }
+                                Some(n) if want == "vein:walk" && (g.gathering.view.x, g.gathering.view.y) == (n.x, n.y) && g.gathering.view.count >= 2 => {
+                                    // Stand three tiles south, looking back at it.
+                                    let (x, y) = (n.x as f32 + 0.5, n.y as f32 + 3.5);
+                                    if (x - me.0).hypot(y - me.1) < 0.4 { (None, None) } else { (Some(game::angle_of(y - me.1, x - me.0)), None) }
+                                }
+                                Some(n) => (Some(game::angle_of(n.y as f32 + 1.5 - me.1, n.x as f32 + 0.5 - me.0)), None),
+                                None => (None, None),
+                            }
+                        }
                     } else if want == "pets" && g.map.in_hideout(g.pos) {
                         (pets::visit(g), None)
                     } else if matches!(want.split([':', '@']).next().unwrap_or(""), "forge" | "scrap" | "smelt" | "plans" | "tools" | "cook" | "bench" | "enchant" | "alchemy") {

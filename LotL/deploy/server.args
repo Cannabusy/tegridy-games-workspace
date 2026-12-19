@@ -80,3 +80,11 @@
 # armours); Abyss Gate and Halls bosses give one T8 Uncommon/Rare piece per looter, no Legendary
 # or Divine; the throne finale is unchanged. Delete the line to turn it off.
 --older-dungeon-loot
+#
+# REV-105 (2026-12-18): ECON-BASE day-zero economy. Austin chose "Switch both on now" on the
+# reviewer's card at 23:18 UTC (after REV-103). Ordinary gear and found eggs from ordinary kills are
+# thinned by danger (60% kept at D1 down to 15% at D15+; dungeon trash 50% from D10); Legendary,
+# Divine and Untiered per kill are unchanged; bosses, elites, Abyss stages and rewards untouched.
+# The baseline price table is the default in every build since e9113fe, so --baseline-prices is not
+# needed. Delete the line to turn the drop cut off (the one-time guide reset stays).
+--fewer-drops

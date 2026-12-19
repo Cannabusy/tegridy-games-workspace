@@ -62,7 +62,9 @@ pub fn check(content: &Content, k: usize) -> Check {
         telegraphed: attacks.iter().filter(|a| a.warn != 0).count(),
         mechanic: boss.enrage.is_some() || boss.stagger.is_some() || boss.phases.iter().any(|p| p.shield.is_some() || p.adds.is_some() || p.hazard.is_some() || p.guard_x10 > 0 || p.becomes.is_some()),
         objective: d.objective.is_some(),
-        loot_rows: d.loot.iter().filter(|l| l.per_1000 > 0).count(),
+        // A table of its own is equipment or plans: the boss's stat elixirs (ECON-BASE-15, every
+        // dungeon has two) do not count towards it.
+        loot_rows: d.loot.iter().filter(|l| l.per_1000 > 0 && !crate::item::item(crate::item::def_gear(l.def)).is_some_and(|i| i.slot == crate::item::ELIXIR)).count(),
         plan: d.loot.iter().any(|l| is_plan(l.def)),
         feat: content.feats.iter().any(|f| f.kind == crate::feat::DUNGEON && f.of as usize == k || f.kind == crate::feat::BOSS && f.of == d.boss),
         way_in: d.in_world || d.realm_elites.is_some() || d.event && !d.dropped_by.is_empty() || d.legendary || d.overgrown() || !d.dropped_by.is_empty() && d.drop_per_1000 > 0 || content.dungeons.iter().any(|o| o.next == Some(k as u8)),

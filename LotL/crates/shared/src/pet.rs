@@ -587,6 +587,26 @@ impl EggConfig {
         }
     }
 
+    /// `kill_egg` under `--fewer-drops` (ECON-BASE, off): `keep` percent of the eggs, each
+    /// 100/`keep` times likelier Legendary or Divine, so those per kill stay. Formula D only
+    /// (what the private server runs); other formulas and `keep` 100 are `kill_egg` exactly.
+    pub fn kill_egg_thinned(&self, tier: u8, danger: u8, boss: bool, forager: u32, keep: u32, r: u64) -> Option<u8> {
+        if keep >= 100 || keep == 0 || self.formula != EggFormula::D {
+            return self.kill_egg(tier, danger, boss, forager, r);
+        }
+        let row = crate::progression::thin_top(d_quality(danger, boss), keep);
+        (below(r, 1_000_000) < c_egg_chance(danger, boss) * (100 + forager) / 100 * keep).then(|| {
+            let mut x = below(mix(r), 1_000_000);
+            for (rarity, p) in row.into_iter().enumerate() {
+                if x < p {
+                    return rarity as u8;
+                }
+                x -= p;
+            }
+            RARITIES as u8 - 1
+        })
+    }
+
     /// Chance of an egg on a kill, per 10,000, before Forager.
     pub fn chance(&self, tier: u8, danger: u8, boss: bool) -> u32 {
         match self.formula {

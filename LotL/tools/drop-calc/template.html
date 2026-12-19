@@ -113,6 +113,8 @@
     <div><label>Pet Forager %</label><input type="number" id="forager" value="0" min="0" max="200" step="5"></div>
     <div><label>Seed (blank: random)</label><input type="text" id="seed" placeholder="random"></div>
   </div>
+  <label class="check" title="Every loot flag in deploy/server.args when this page was built: rarity B for kills and bosses, boss redistribution, Formula D eggs, kill ore, no gold pouches from kills (dungeon coins), Untiered homes, older dungeon rows, Untiered rows /25, Untiered exclusives and the Abyss finale row. Untick to set the candidates one by one below."><input type="checkbox" id="deployed" checked> As deployed (deploy/server.args)</label>
+  <label class="check" title="ECON-BASE candidate, off: ordinary pieces and found eggs from open-world kills cut by danger (60% kept at danger 1 to 15% from 15); Legendary and Divine per kill kept; dungeons, bosses, elites and the Abyss untouched"><input type="checkbox" id="fewerCand"> ECON-BASE fewer ordinary drops (--fewer-drops)</label>
   <label class="check" id="eliteBox"><input type="checkbox" id="elites" checked> Realm bosses guard a lair (elite portal rolls)</label>
   <label class="check" title="PC-02/PC-04 candidate, off unless deploy/server.args has it: the seven older dungeons roll their own candidate rows and forge plans on their boss, and each Abyss stage boss before the throne gives every looter one piece for their class (no Legendary or Divine)"><input type="checkbox" id="olderCand"> PC-02 older dungeon rows and Abyss stage pieces (--older-dungeon-loot)</label>
   <label class="check" title="REV-019 candidate, off unless deploy/server.args has it: an Untiered item's own dungeon rows roll 25 times less often (a named piece in tens of hours of clears); a blueprint also uses up its own plan, whose rows roll 20 times less often"><input type="checkbox" id="utRare"> REV-019 Untiered rows /25 (--ut-rare)</label>
@@ -280,7 +282,7 @@ function looterArgs() { return [+$("cls").value, fortunate(), $("fortune").check
 function exactFor(place, ring) { return JSON.parse(str(W.exact(place, ring, ...looterArgs()))); }
 function cfgName(i) { return CAT.configs[i].id; }
 function settings() {
-  return { loot_config: cfgMode === 2 ? "live and candidate, side by side" : cfgName(cfgMode), place: CAT.places[+$("place").value].label, ring: +$("ring").value, class: $("cls").selectedOptions[0].textContent, fortunate_total: fortunate(), fortune_elixir: $("fortune").checked, mode: mode ? "softcore" : "permadeath", pet_forager_pct: +$("forager").value || 0, server_loot_boost_pct: +$("lootBoost").value, materials_boost_pct: +$("matsBoost").value, realm_bosses_are_lair_elites: $("elites").checked, s59_rarity_candidate: $("rarityCand").checked, rev012_abyss_finale: $("finaleCand").checked, loot011_ut_exclusive: $("utExcl").checked, rev019_ut_rare: $("utRare").checked, older_dungeon_loot: $("olderCand").checked, knobs: Object.fromEntries(CAT.knobs.map(k => [k.key + " (" + k.tab + ")", +$("k" + k.i).value])) };
+  return { loot_config: cfgMode === 2 ? "live and candidate, side by side" : cfgName(cfgMode), place: CAT.places[+$("place").value].label, ring: +$("ring").value, class: $("cls").selectedOptions[0].textContent, fortunate_total: fortunate(), fortune_elixir: $("fortune").checked, mode: mode ? "softcore" : "permadeath", pet_forager_pct: +$("forager").value || 0, server_loot_boost_pct: +$("lootBoost").value, materials_boost_pct: +$("matsBoost").value, realm_bosses_are_lair_elites: $("elites").checked, as_deployed: $("deployed").checked, econ_base_fewer_drops: $("fewerCand").checked, s59_rarity_candidate: $("rarityCand").checked, rev012_abyss_finale: $("finaleCand").checked, loot011_ut_exclusive: $("utExcl").checked, rev019_ut_rare: $("utRare").checked, older_dungeon_loot: $("olderCand").checked, knobs: Object.fromEntries(CAT.knobs.map(k => [k.key + " (" + k.tab + ")", +$("k" + k.i).value])) };
 }
 
 function runOnce(kills, seed, place) {
@@ -291,7 +293,7 @@ function runOnce(kills, seed, place) {
 function pickSeed() { const v = $("seed").value.trim(); return v === "" ? (Math.random() * 4294967296) >>> 0 : (parseInt(v, 10) >>> 0); }
 
 function settingsKey() {
-  return [cfgMode === 1 ? 1 : 0, $("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, $("matsBoost").value, $("elites").checked, $("rarityCand").checked, $("finaleCand").checked, $("utExcl").checked, $("utRare").checked, $("olderCand").checked, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
+  return [cfgMode === 1 ? 1 : 0, $("place").value, $("ring").value, $("cls").value, fortunate(), $("fortune").checked, mode, $("forager").value, $("lootBoost").value, $("matsBoost").value, $("elites").checked, $("deployed").checked, $("fewerCand").checked, $("rarityCand").checked, $("finaleCand").checked, $("utExcl").checked, $("utRare").checked, $("olderCand").checked, CAT.knobs.map(k => $("k" + k.i).value).join(",")].join("|");
 }
 
 function simulate() {
@@ -302,17 +304,20 @@ function simulate() {
     applyKnobs();
     const seed = pickSeed();
     // Side by side: the candidate first, then live (the main run), the same seed for both.
+    W.set_deployed($("deployed").checked ? 1 : 0, $("fewerCand").checked ? 1 : 0);
+    if (!$("deployed").checked) {
+      W.set_rarity($("rarityCand").checked ? 1 : 0);
+      W.set_finale($("finaleCand").checked ? 1 : 0);
+      W.set_ut_exclusive($("utExcl").checked ? 1 : 0);
+      W.set_ut_rare($("utRare").checked ? 1 : 0);
+      W.set_older($("olderCand").checked ? 1 : 0);
+    }
     let cmp = null;
     if (cfgMode === 2) {
       W.set_config(1);
       const rc = runOnce(kills, seed);
       cmp = { r: rc, map: new Map(rc.items.map(e => [key(e), e])), exact: exactFor(+$("place").value, +$("ring").value) };
     }
-    W.set_rarity($("rarityCand").checked ? 1 : 0);
-    W.set_finale($("finaleCand").checked ? 1 : 0);
-    W.set_ut_exclusive($("utExcl").checked ? 1 : 0);
-    W.set_ut_rare($("utRare").checked ? 1 : 0);
-    W.set_older($("olderCand").checked ? 1 : 0);
     W.set_config(cfgMode === 1 ? 1 : 0);
     const r = runOnce(kills, seed);
     r.seed_given = seed;

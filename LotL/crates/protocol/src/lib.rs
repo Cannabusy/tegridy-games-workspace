@@ -60,7 +60,10 @@ pub use trade::*;
 /// only when it changed since that client's last one; clients keep the last bitmap otherwise.
 /// Protocol 142 (MON-007): the account journey carries the hideout reward chest (24 slots of
 /// item + count, `journey::ChestSlot`); journey op `OP_CHEST_TAKE` (7) takes a slot or all.
-pub const PROTOCOL: u8 = 142;
+/// Protocol 143 (GATH-011): ore veins and fishing spots are finite and shared; `S_GATHER`'s view
+/// gains what the node has left and held in all (u16 each), and a working goes on a piece at a
+/// time until the node is empty (`DONE`) or the player walks off.
+pub const PROTOCOL: u8 = 143;
 
 /// Protocol 125 (REV-016): the trade state ends with the last refusal (why, count).
 

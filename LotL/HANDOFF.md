@@ -24,6 +24,183 @@ Keep adding a dated section here for each round of work, and update the matching
   square strips. It now follows the rounded frame (`ui::drop_shadow_r`), for every window and
   tooltip. Client only.
 
+## 2026-12-18 (economy thread): release gate fixes for the stat-elixir rows (ECON-BASE-15)
+
+- The 8b67c08 release gate failed 3 tests on the new elixir rows; nothing went live.
+  stream_b_candidates `candidate_rows_roll_only_with_the_flag` now counts only the Untiered
+  home rows (elixirs roll either way); encounters `slice_dungeons_drop_their_own_tables` accepts
+  stat elixirs as a row kind (check kept); `report::check` does not count the boss's stat
+  elixirs as "its own loot table" (equipment or plans), so docs/content-status.md is unchanged
+  and the Wolf Den is still honestly listed as lacking one. encounters (33) and
+  stream_b_candidates (8) pass.
+
+## 2026-12-18 (economy thread): exceptional equipment revalued under 1.2B (ECON-BASE-16)
+
+- Austin 23:29 UTC (word for word in docs/exceptional-valuation-2026-12-18.md): nothing over
+  ~1.2B by default; new UT bands. `baseline.py ut_categories` maps his SB-01 Untiered time
+  categories onto the bands (Divine), placed by acquisition hours and classes; ladder
+  30/38/50/70/100%. `--sb01` (default beside `--sb05`).
+- `content/economy/baseline-prices.tsv` regenerated (also the 19 key prices that move with the
+  ECON-BASE-15 elixir rows): top 1.1B (Realitybreaker Divine), 0 codes over 1.2B (was 79);
+  top plan 62M. Chains: 0 paying loops. Hours: typical unchanged; Convergence mean 137M -> 29M,
+  Hollow Prison 125M -> 16M. Package regenerated.
+- Open D-BASE-3 (Austin): Untiered Legendary/Divine forging at 3/10 catalysts (29M each) costs
+  more than it adds for all but the top items; recommended catalysts by category.
+
+## 2026-12-18 (economy thread): stat elixirs on every dungeon boss (ECON-BASE-15)
+
+- content/world.json: each of 30 dungeons (ordinary and event; not the Abyss) gets two stat
+  elixir rows on its boss (stats rotated), 100/120/140/160/180 per 1000 per looter at danger
+  1-5/6-9/10-14/15-19/20. Table and hours in docs/economy-baseline-2026-12-18.md section 8.
+- Measured with the units harness: low dungeons 0.74-1.09x the realm hour (were 0.59-0.69x).
+  Tests: drop-calc exact_match_dungeons (4), loot_sources, retired_never_drop, baseline_prices.
+- Stat elixir supply in low dungeons is new (about 0.7 an hour for a looter); per-class caps
+  still bound stats.
+
+## 2026-12-18 (economy thread): day-zero prices switched on as the default (ECON-BASE-03)
+
+- Austin approved switching the new prices and fewer drops on, 23:18 UTC ("OK.", reviewer
+  thread).
+- `pricing::SHIPPED_BASELINE` embeds `content/economy/baseline-prices.tsv`; the table is read
+  lazily (`pricing::baseline`), so it is on in every build. The server loads its content
+  folder's copy first when present (no flag needed; `--baseline-prices` accepted, no effect)
+  and resets saved guides once per table (stamp `data/baseline-prices.applied`; smoke run: 3,107
+  codes, stamp written). `initial_guide`: items.json `guide` > table > stock worth.
+- Client: item viewer and the Market's nothing-traded-yet price use `pricing::initial_guide`.
+- Tests: baseline_prices.rs rewritten for the shipped table; pricing_layers (table is the
+  shipped guide) and econ_watch outlier test (price floor 2M so the mule-ring signal still
+  fires at the new low T2 guide) updated; pricing::, market_rarity, economic_integrity,
+  item_lifecycle, currency_accounting, loot_sources, kernel, econ_progression pass. No
+  protocol change. `--fewer-drops` is set in deploy/server.args by the reviewer.
+
+## 2026-12-18 (economy thread): D-BASE-2 answered (low-danger dungeons), discrepancy noted
+
+- Austin 23:16 UTC (word for word in docs/day-zero-economy-directive-2026-12-18.md, register
+  ECON-BASE-14): no loot change; low dungeons' value is meant to come from per-boss stat potions,
+  better potions at higher danger and the Untiered tables.
+- Checked: dungeon hours count stat elixirs at 40K, but no dungeon table has elixir rows; they
+  come only from the general kill roll at monster tier 6+ with a random stat. The eight
+  dungeons below tier 6 drop none; there is no better-potion tier. Reported to the reviewer;
+  per-boss rows would be a content change for Austin. No code change.
+
+## 2026-12-18 (economy thread): D-BASE-1 answered (launch gold)
+
+- Austin 23:15 UTC (word for word in docs/day-zero-economy-directive-2026-12-18.md, register
+  ECON-BASE-13): no new early gold source; gold much harder to get than items, mainly from
+  higher-danger content, end-game group bosses, harvesting and existing rewards, tuned after
+  verification; tiered items cheap until T9-T10/UT/Legendary/Divine. No code change: the
+  baseline already has that shape and the faucets stay as they are. D-BASE-2 still open.
+
+## 2026-12-18 (economy thread): REV-103 fix 3, the drop calculator matches the deployed game
+
+- Root cause of the 5/5 `exact_match` failures (REV-102 item 6, also on live builds): since
+  UX-139 (family eggs) found and event-boss eggs carry a family in their variant bits
+  (`item::egg_item_of`); the calculator still made bare eggs. It now draws the family exactly as
+  `World::roll_loot` and `pets_on_kill` do.
+- The calculator also lagged the deployed flags: it now mirrors rarity B's boss table, boss
+  redistribution, Formula D eggs, kill ore, no kill pouches under dungeon coins and Untiered
+  homes, and found eggs thinned under `--fewer-drops`. `Sim::with_args` sets them from the same
+  `EconConfig::from_args` the server uses; the page's "As deployed" box (default on) applies
+  `deploy/server.args` as built, and a "fewer ordinary drops" box adds the candidate.
+- Tests (tools/drop-calc/sim): 12/12 pass, including new `exact_match_realm_deployed` and
+  `exact_match_dungeons_deployed` (deployed flags, with and without `--fewer-drops`, kill for
+  kill against a real World). Page built and opened headless: runs with and without the box,
+  no console errors. The page itself is not committed (build.py).
+
+## 2026-12-18 (economy thread): REV-103 fix 2, the workbench charges what it makes
+
+- Live bug (REV-102): asked for a T9 or T10 ability, the workbench charged the T9/T10 recipe
+  and made the T8 ability (abilities stop at T8). `OP_CRAFT` in `kernel/src/stations.rs` now
+  charges the tier of the piece it makes (`it.tier.min(b)`); weapons and armour are unchanged.
+- Test `bench_charges_the_tier_it_makes` (econ_progression.rs): a max-tier bench asked for a
+  T10 ability makes the T8 one and takes exactly the T8 cost; it fails without the fix.
+  `day_zero_chains` `bench_overtier` rows now cost T8 and its world cross-check passes.
+- No protocol or save change; server-side only.
+
+## 2026-12-18 (economy thread): REV-103 fix 1, weapon variants are not retired
+
+- The eight rifle/pistol designs REV-102 reported as retired drops are weapon variants
+  (`item::WEAPON_VARIANTS`, Soldier and Gunslinger wear them, 1 weapon drop in 8 where the tier
+  has one). Their drops are correct; no loot change.
+- Real defect found: `town::catalogue` (the Market's Buy search) left variants out, so they
+  could be offered for sale but never bought. It now lists each variant right after its gun
+  (test `the_catalogue_is_all_tradeable_and_the_shop_sells_real_things`). No protocol change:
+  the client builds the same list from shared code.
+- Baseline: `day_zero_catalogue` writes a `base` column; `baseline.py` prices a variant as its
+  standard gun at each rarity. `content/economy/baseline-prices.tsv` regenerated (3,107 codes,
+  101 other rows refit by 6% or less); package files in
+  decision-package/day-zero-2026-12-18 regenerated; hours, 0 paying loops and the sim unchanged
+  within noise.
+
+## 2026-12-18 (economy thread): REV-102 fixes to the day-zero configuration
+
+- Dungeon trash is no longer cut (`FEWER_DROPS_DUNGEON_PCT` all 100); dungeon hours use a
+  measured mixed four (dung007_clears.csv + 5 min between runs): D10-20 0.78-1.91x the realm,
+  D1-9 mostly 0.6-0.8x (D-BASE-2, a loot decision).
+- Realm D7/D9-D12 inflation: eight rifle/pistol designs missing from the catalogue were priced
+  at today's guides (corrected by REV-103 fix 1 above: they are weapon variants, not retired).
+- Catalogue now also lists tradeable items outside `town::catalogue` (potions, tinctures);
+  Potion of Recall 10K; event/Abyss keys priced from the nearest measured dungeon; reserved key
+  ids 33-63 keep today's guide. Untiered plain pieces 40-99% of Rare (forge steps are cheap).
+- Austin's session aggregates read; mint/burn_restored explained (doc section 1).
+- Not done here: client display of the table (plan: table becomes the default at activation),
+  bench overcharge fix, drop-calc material-code fix (exact_match fails on main too).
+
+## 2026-12-18 (economy thread): day-zero configuration built for review (ECON-BASE-03..12)
+
+Austin answered the loot-volume card "both" (22:17-22:18 UTC, word for word appended to
+docs/day-zero-economy-directive-2026-12-18.md): cut ordinary equipment where needed and price
+every item and rarity individually, much cheaper. Built, all OFF (results and numbers:
+docs/economy-baseline-2026-12-18.md; register ECON-BASE-01..12):
+- `--fewer-drops` (`EconConfig::fewer_drops`, in `FLAGS`): `progression::FEWER_DROPS_OPEN_PCT`
+  (60% kept at D1 to 15% from D15) and `FEWER_DROPS_DUNGEON_PCT` (50% from D10) on ordinary
+  kills' pieces (`roll_loot`, rarity-table path only) and found eggs (`pets.rs`,
+  `pet::EggConfig::kill_egg_thinned`, formula D only); `thin_top` keeps Legendary/Divine per
+  kill exactly. Bosses, elites, tables, Abyss stages, finale, rewards untouched. drop-calc
+  `Sim::fewer` mirrors it. With keep 100 every roll is bit-identical to today.
+- `--baseline-prices` (server flag, forwarded to children, allowed in server.args): loads
+  `content/economy/baseline-prices.tsv` (generated by tools/valuation/baseline.py) into
+  `pricing::set_baseline_prices`; `initial_guide` reads it first. The first start under a new
+  table resets saved guides it prices (`World::reset_guides_to_baseline`, stamp
+  `data/baseline-prices.applied`). Shop, insurance, stock worth, listings untouched.
+- Tools: kernel tests day_zero_loot.rs (LOTL_EXTRA adds flags; catalogue now writes the Market
+  code), day_zero_chains.rs; tools/valuation/baseline.py, chains.py; tools/econ-sim/day_zero_sim.py.
+  Package: /mnt/project-files/decision-package/day-zero-2026-12-18/.
+- Tests: fewer_drops (3), baseline_prices (1), lw-shared unit (121), lw-server bins (53) pass.
+  No protocol bump (server-side rolls and guides only; reviewer to confirm).
+- Open: session telemetry (VPS unreachable from runners x3), D-BASE-1 launch gold (free faucets
+  pay ~10-20% of guide prices on day 1), 81 registry rows kept at today's guide, bench overcharge
+  bug (OP_CRAFT T9/T10 ability request gives T8), dashboard/calculator columns.
+- Rollback: drop the two flags from server.args (guides drift back to today's defaults at 1/50 a
+  drift; a reset back would need a stamp-less table of today's values).
+## 2026-12-18 (gameplay thread): finite gathering nodes (GATH-011, protocol 143)
+
+Austin 21:01 UTC: use the progress bar to show how much a node has before it is depleted; as it
+progresses, miners get an ore per successful harvest; walking away freezes the progress, which
+persists for whoever returns, so no node is infinite.
+
+- shared `gather.rs`: `capacity` (ORE_YIELD 5-25 / FISH_YIELD 1-3 rolled from `node_hash(realm
+  seed, tile)`, times the `--gather-candidate` percent, at least 1), `piece_ticks` (the old whole
+  working's time over the average node, at least `PIECE_MIN_SECS`), `View.left/cap`.
+  `RESPAWN_SECS` and per-player spent nodes are gone.
+- kernel `gather.rs`: `World::nodes_taken` (realm seed, x, y) -> pieces taken, shared by all;
+  a working goes piece by piece (mode and Prospector yield rolled per piece, one piece off the
+  node each) until the node is empty (`DONE`), the player walks off (`MOVED_AWAY`, node keeps
+  what is left), the pack is full or someone else empties it (`SPENT`). Rebuilt realms' entries
+  are dropped each minute. `nodes_text` / `restore_nodes` for the save.
+- server: `nodes.tsv` in the world's data folder, loaded at start, saved every 20 s when
+  `nodes_rev` moved (bounded by the standing realms' nodes).
+- client: bar over the node fills as it is mined with "N left"; "Depleted" and faded when empty;
+  floats "+1 Copper Ore" per piece. Headless `--station vein` / `vein:walk`.
+- Tests updated for the new rules (gathering, fishing, econ_progression's candidate test and
+  `route` model, eq_common, equipment_utility speed check). Rendered: headless shots of a vein
+  being mined ("22 left") and a depleted vein.
+- Supply (measure_gathering, one miner, live candidate): ore an hour unchanged (copper 481/h
+  advanced, riftstone 253/h); a realm now holds a bounded amount for its life, about 1,600
+  copper, 1,580 iron, 2,180 silver, 2,540 gold, 2,600 cobalt, 1,860 crimsonite, 790 riftstone,
+  1,470 coal and 1,600 fish (veins per realm x average capacity). Sent to the economy thread.
+- Limits: others see a node emptied by someone else as whole until they press F on it.
+
 ## 2026-12-18 (UI thread): UI-007 batch 3 (window fade-in, Reduce motion, rarity word)
 
 - Windows fade in over 160 ms when they open (content only; clicks work at once). New

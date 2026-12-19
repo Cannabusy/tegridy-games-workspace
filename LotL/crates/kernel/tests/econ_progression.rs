@@ -248,8 +248,9 @@ fn measure_loot_by_danger() {
 // ---- Part 3: gathering ---------------------------------------------------------------------------
 
 /// One miner's hour on the veins of one kind in one realm, greedy: always the next vein it
-/// can finish soonest (walk at `tps` tiles a second along a straight line times `detour`, wait
-/// for it to be back if spent, work `work_s`). Ore per working is the game's own roll
+/// can finish soonest (walk at `tps` tiles a second along a straight line times `detour`, work
+/// `work_s`, the time the whole vein takes on average). Veins are finite (GATH-011): one worked
+/// empty is gone for the realm's life, and nobody else mines here. Ore per working is the game's own roll
 /// (`gather::roll`, 5-25) times `mult` percent and, with `cand`, the candidate percent, each
 /// with its fraction rolled for. Returns (ore, workings).
 fn route(nodes: &[(f64, f64)], kind: u8, tps: f64, detour: f64, work_s: f64, mult: u32, cand: Option<u32>, seed: u64) -> (u64, u32) {
@@ -257,7 +258,6 @@ fn route(nodes: &[(f64, f64)], kind: u8, tps: f64, detour: f64, work_s: f64, mul
     if nodes.is_empty() {
         return (0, 0);
     }
-    let respawn = ga::RESPAWN_SECS as f64;
     let mut ready = vec![0f64; nodes.len()];
     let (mut t, mut at, mut ore, mut n) = (0f64, nodes[0], 0u64, 0u32);
     let mut r = mix(seed);
@@ -269,12 +269,12 @@ fn route(nodes: &[(f64, f64)], kind: u8, tps: f64, detour: f64, work_s: f64, mul
             })
             .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
             .unwrap();
-        if done > 3600.0 {
+        if done > 3600.0 || !done.is_finite() {
             break;
         }
         t = done;
         at = nodes[best];
-        ready[best] = t + respawn;
+        ready[best] = f64::INFINITY;
         r = mix(r ^ n as u64);
         let (_, mut k) = ga::roll(kind, 6, r);
         if let Some(p) = cand {
@@ -315,7 +315,7 @@ fn measure_gathering() {
     use lw_kernel::progression::{GATHER_P121A, GATHER_SECS_P121A, ORE_TARGETS};
     use lw_kernel::{gather as ga, item, world::World};
     let w = World::new(WorldConfig::for_seats(48, 210), pack());
-    println!("island {} tiles; vein 1 open tile in {}, fishing 1 shore tile in {}; work {} s; respawn {} s per player; ore {:?} a working, fish {:?}", w.terrain.island, ga::VEIN_EVERY, ga::FISH_EVERY, ga::GATHER_SECS, ga::RESPAWN_SECS, ga::ORE_YIELD, ga::FISH_YIELD);
+    println!("island {} tiles; vein 1 open tile in {}, fishing 1 shore tile in {}; work {} s a whole vein; finite veins, never back; ore {:?} a vein, fish {:?} a spot", w.terrain.island, ga::VEIN_EVERY, ga::FISH_EVERY, ga::GATHER_SECS, ga::ORE_YIELD, ga::FISH_YIELD);
     println!("mode gathering percent: permadeath {}, softcore {}", w.tune.mode_pct(false, lw_kernel::tune::M_GATHER), w.tune.mode_pct(true, lw_kernel::tune::M_GATHER));
     let names: Vec<String> = (0..ga::KINDS as u8).map(|k| ga::Node { kind: k, x: 0, y: 0 }.name()).collect();
     println!("\n| Node | Per realm (mean of 5) | Pickaxe/rod tier | Rings | Live ore/h ordinary / advanced / optimized | Hours to 999, advanced | Candidate s / % | Candidate ore/h ordinary / advanced / optimized | Hours to 999, advanced | Target (advanced) |");
@@ -360,9 +360,10 @@ fn measure_gathering() {
     }
 }
 
-/// With the gathering candidate on, a real working through the world takes the candidate's
-/// time and gives the candidate's share (several copper veins, every count within 1 to
-/// ceil(25 x 19%) and the mean near 15 x 19%); off, the live 3 s and 5-25.
+/// With the gathering candidate on, a real vein through the world holds the candidate's share
+/// (several copper veins, every count within 1 to ceil(25 x 19%) and the mean near 15 x 19%)
+/// and each piece takes the candidate's working time over that average; off, 5-25 at the
+/// shortest piece (GATH-011).
 #[test]
 fn gather_candidate_through_the_world() {
     use lw_kernel::fx::*;
@@ -382,7 +383,8 @@ fn gather_candidate_through_the_world() {
         w.chars[i].pack = [0; item::PACK_SLOTS];
         w.chars[i].pack[0] = item::tool(item::PICKAXE, item::METALS as u8 - 1);
         let veins: Vec<Node> = vein_coords(&w, 0, 0).into_iter().take(12).map(|(x, y)| Node { kind: 0, x: x as i32, y: y as i32 }).collect();
-        let want = if on { GATHER_SECS_P121A[0] } else { ga::GATHER_SECS };
+        let pct = if on { Some(GATHER_P121A) } else { None };
+        let want = ga::piece_ticks(0, if on { GATHER_SECS_P121A[0] } else { ga::GATHER_SECS }, pct.as_ref(), TICK_HZ).div_ceil(TICK_HZ);
         let (mut sum, mut n) = (0u32, 0u32);
         for v in veins {
             let p = v.pos();
@@ -396,10 +398,13 @@ fn gather_candidate_through_the_world() {
                 continue;
             }
             assert_eq!(started.secs as u32, want, "working time, candidate {on}");
-            for _ in 0..secs(want) + 5 {
+            for _ in 0..secs(want) * 30 {
                 w.chars[i].pos = at;
                 w.chars[i].hp = w.chars[i].stats[0] as i32;
                 w.step();
+                if w.gather_view(id).1.state != ga::WORKING {
+                    break;
+                }
             }
             let v = w.gather_view(id).1;
             assert_eq!(v.state, ga::DONE);
@@ -977,4 +982,40 @@ fn measure_combat_value_per_hour() {
             100.0 * 2600.0 * cat / per(2600.0, plain)
         );
     }
+}
+
+/// REV-102: a bench request above the class's highest ability (T8) is paid at the tier of the
+/// ability it makes, not of the tier asked for.
+#[test]
+fn bench_charges_the_tier_it_makes() {
+    use lw_kernel::progression::EconConfig;
+    use lw_kernel::world::Command;
+    use lw_kernel::{item, workshop as ws};
+    let (mut w, id) = bench_world(EconConfig::LIVE, ws::BENCH);
+    let i = id as usize;
+    let mut shop = w.workshop(id);
+    shop.tiers[ws::BENCH as usize] = ws::MAX_TIER;
+    w.restore_workshop(id, shop, 0);
+    let made = ws::bench_item(w.chars[i].class, item::ABILITY, 10).unwrap();
+    let t = item::item(made).unwrap().tier;
+    assert!(t < 10, "abilities stop below T10 (T{t})");
+    let (cost, ingots) = EconConfig::LIVE.bench(t);
+    // Exactly the T{t} bars, so a dearer recipe could not be paid.
+    if let Some((metal, n)) = ingots {
+        let free = w.chars[i].pack.iter().position(|&g| g == 0).unwrap();
+        w.chars[i].pack[free] = item::ingot(metal, n);
+    }
+    for (n, k) in [HERB, ORE, ESSENCE].into_iter().enumerate() {
+        let short = (cost[n] as i64 - w.chars[i].inv[k] as i64).max(0) as u32;
+        let g = w.chars[i].give_stock(k, short);
+        w.ledger.minted[k] += g as u64;
+    }
+    let stock = |w: &lw_kernel::world::World| [HERB, ORE, ESSENCE].map(|k| w.chars[i].inv[k]);
+    let s0 = stock(&w);
+    w.command(id, Command::Workshop { op: ws::OP_CRAFT, a: item::ABILITY, b: 10 });
+    w.step();
+    let s1 = stock(&w);
+    assert!(w.chars[i].pack.iter().any(|&g| g != 0 && item::def_id(g) == item::def_id(made)), "the T{t} ability was made for a T10 request");
+    assert_eq!([s0[0] - s1[0], s0[1] - s1[1], s0[2] - s1[2]], cost, "paid at T{t}");
+    w.audit().expect("ledger");
 }

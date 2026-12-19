@@ -620,7 +620,7 @@ fn slice_dungeons_drop_their_own_tables() {
         let chance: u32 = d.loot.iter().map(|l| l.per_1000 as u32).sum();
         let names: Vec<String> = d.loot.iter().map(|l| format!("{} ({}/1000 from {})", item::item(item::def_gear(l.def)).unwrap().name(), l.per_1000, shipped.monster(l.from).name)).collect();
         println!("{}: {} rows, {:.1}% a clear for some piece: {}", d.name, d.loot.len(), chance as f32 / 10.0, names.join(", "));
-        assert!(d.loot.iter().all(|l| item::item(item::def_gear(l.def)).is_some_and(|i| i.tier == item::UT_TIER || i.slot == item::PLAN)), "every row is an Untiered piece or a forge plan");
+        assert!(d.loot.iter().all(|l| item::item(item::def_gear(l.def)).is_some_and(|i| i.tier == item::UT_TIER || i.slot == item::PLAN || i.slot == item::ELIXIR)), "every row is an Untiered piece, a forge plan or a stat elixir (ECON-BASE-15)");
 
         let mut sure = shipped.clone();
         sure.dungeons[kind].loot.iter_mut().for_each(|l| l.per_1000 = 1000);

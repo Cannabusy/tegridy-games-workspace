@@ -1316,14 +1316,29 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   and riftstone at the rim; a vein is its ring's best metal or one of the two below. One vein in
   seven from ring 5 out is a coal seam. Metals: Copper, Iron, Silver, Gold, Cobalt, Crimsonite,
   Riftstone.
-- **Working one**: stand within 2 tiles with the tool in the pack and press F (the interact key,
-  when no item is under the mouse). 3 seconds, cancelled by walking off or dying. A vein gives
-  5-25 ore (Austin), a spot 1-3 fish (C), each count a third of the time. (Until S47,
-  2026-12-15, every working gave 1 fish: `gather::roll` read the count from bits a shift had
-  emptied; [fishing-rng-correction.md](fishing-rng-correction.md).) What the pack cannot take
-  lies in a bag at your feet.
-- **Each node is each player's own** (C, like loot): nobody races for a vein. A worked node is
-  spent for that player for 10 minutes (`RESPAWN_SECS`), shown faded.
+- **Working one** (finite nodes, GATH-011, Austin 2026-12-18 21:01 UTC, protocol 143): stand
+  within 2 tiles with the tool in the pack and press F (the interact key, when no item is under the
+  mouse). Every node holds a fixed amount, shared by everyone (`gather::capacity`, rolled from its
+  realm's seed and tile): a vein 5-25 ore (Austin), a spot 1-3 fish (C), times the gathering
+  candidate's percent by kind when `--gather-candidate` is on (live: 16-21% for ore, so a vein
+  holds 1-5). The work goes a piece at a time: each "successful harvest" gives one piece (more
+  only through the character mode and the Prospector yield, rolled for) and takes one from the
+  node; a piece takes the old whole working's time spread over an average node
+  (`gather::piece_ticks`: live candidate copper 20 s / 2.85 = about 7 s, riftstone about 13 s;
+  without the candidate 1 s, `PIECE_MIN_SECS`), cut by gathering speed. It runs until the node is
+  empty or you walk off, die or fill the pack. The bar over the node fills as it is mined and
+  "N left" sits over it while you work it or stand by it. Walking off freezes it: the node keeps
+  what is left (`World::nodes_taken`, by realm seed and tile) for anyone who comes, and it never
+  refills. An empty node shows faded with "Depleted" and stays so for the life of its realm (a
+  rebuilt realm has new nodes). The world saves what nodes have given to `nodes.tsv` beside the
+  characters every 20 s when it changed, so a half-mined vein stays half-mined over a restart.
+  (Until S47, 2026-12-15, every working gave 1 fish: `gather::roll` read the count from bits a
+  shift had emptied; [fishing-rng-correction.md](fishing-rng-correction.md).) A bonus piece the
+  pack cannot take lies in a bag at your feet; with no room for a piece the work stops ("Pack
+  full").
+- **Nodes are shared** (since GATH-011; before, each node was each player's own and came back for
+  them 10 minutes after they worked it). A client learns what a node has left when it tries it,
+  so a node someone else emptied looks whole until you press F on it.
 - **Tools** (`item::TOOL`, kept in the pack, not worn): a pickaxe works veins up to one metal past
   its own (Copper Pickaxe: copper and iron), any pickaxe works coal. A rod of tier `t` lands the
   first `t + 2` of the eight fish, rarer ones less often: the lower of two even draws, so fish

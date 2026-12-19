@@ -230,6 +230,10 @@ impl World {
                     return;
                 }
                 let (Some(made), Some(free)) = (ws::bench_item(c.class, a, b), c.pack.iter().position(|&x| x == 0)) else { return };
+                // The bench makes the highest piece a class has up to tier `b` (abilities stop at
+                // T8); it is paid at the tier of what it makes, never of what was asked for
+                // (REV-102: a T9/T10 ability request charged T9/T10 and gave the T8 ability).
+                let b = item::item(made).map_or(b, |it| it.tier.min(b));
                 // S61 candidate (`--recipe-candidate`, off by default): bars of the tier's metal.
                 let (cost, ingots) = self.econ_cfg.bench(b);
                 if !self.has_materials(id, cost) || !has_ingots(&c.pack, ingots) {

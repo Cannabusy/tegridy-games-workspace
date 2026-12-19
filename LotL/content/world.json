@@ -104,6 +104,10 @@
     {
       "id": "wolf-den",
       "older_loot": [{"item": "leather-wild-hunt-garb", "per_1000": 39}, {"item": "plate-wild-hunt-plate", "per_1000": 39}, {"item": "robe-wild-hunt-vestment", "per_1000": 39}, {"item": "plan-forge-plan-29", "per_1000": 4}],
+      "loot": [
+        {"item": "elixir-elixir-of-health", "per_1000": 50},
+        {"item": "elixir-elixir-of-defense", "per_1000": 50}
+      ],
       "portal": "verdant",
       "style": "den",
       "name": "Wolf Den",
@@ -125,7 +129,9 @@
         {"item": "ring-ring-of-the-wanderer", "from": "orc-warlord", "per_1000": 0, "homes_per_1000": 58},
         {"item": "plate-prospector-plate", "per_1000": 0, "homes_per_1000": 58},
         {"item": "robe-prospector-vestment", "per_1000": 0, "homes_per_1000": 58},
-        {"item": "leather-prospector-garb", "per_1000": 0, "homes_per_1000": 58}
+        {"item": "leather-prospector-garb", "per_1000": 0, "homes_per_1000": 58},
+        {"item": "elixir-elixir-of-magic", "per_1000": 50},
+        {"item": "elixir-elixir-of-speed", "per_1000": 50}
       ],
       "portal": "tide",
       "style": "warren",
@@ -147,7 +153,9 @@
       "loot": [
         {"item": "plate-nullguard-plate", "per_1000": 0, "homes_per_1000": 87},
         {"item": "robe-nullguard-vestment", "per_1000": 0, "homes_per_1000": 87},
-        {"item": "leather-nullguard-garb", "per_1000": 0, "homes_per_1000": 87}
+        {"item": "leather-nullguard-garb", "per_1000": 0, "homes_per_1000": 87},
+        {"item": "elixir-elixir-of-attack", "per_1000": 50},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 50}
       ],
       "portal": "tide",
       "style": "stronghold",
@@ -169,7 +177,9 @@
       "loot": [
         {"item": "plate-iron-vanguard-plate", "per_1000": 0, "homes_per_1000": 231},
         {"item": "robe-iron-vanguard-vestment", "per_1000": 0, "homes_per_1000": 231},
-        {"item": "leather-iron-vanguard-garb", "per_1000": 0, "homes_per_1000": 231}
+        {"item": "leather-iron-vanguard-garb", "per_1000": 0, "homes_per_1000": 231},
+        {"item": "elixir-elixir-of-defense", "per_1000": 50},
+        {"item": "elixir-elixir-of-vitality", "per_1000": 50}
       ],
       "status": "automated-tests-passed",
       "portal": "tide",
@@ -192,7 +202,9 @@
       "loot": [
         {"item": "plate-revenant-plate", "per_1000": 0, "homes_per_1000": 78},
         {"item": "robe-revenant-vestment", "per_1000": 0, "homes_per_1000": 78},
-        {"item": "leather-revenant-garb", "per_1000": 0, "homes_per_1000": 78}
+        {"item": "leather-revenant-garb", "per_1000": 0, "homes_per_1000": 78},
+        {"item": "elixir-elixir-of-speed", "per_1000": 50},
+        {"item": "elixir-elixir-of-wisdom", "per_1000": 50}
       ],
       "portal": "ember",
       "style": "pit",
@@ -263,7 +275,9 @@
         {"item": "wand-benediction", "per_1000": 0, "homes_per_1000": 29},
         {"item": "tome-testament-of-grace", "per_1000": 0, "homes_per_1000": 29},
         {"item": "robe-saint-s-vestments", "per_1000": 0, "homes_per_1000": 29},
-        {"item": "ring-halo-of-mercy", "from": "sir-mordrake", "per_1000": 0, "homes_per_1000": 29}
+        {"item": "ring-halo-of-mercy", "from": "sir-mordrake", "per_1000": 0, "homes_per_1000": 29},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 60},
+        {"item": "elixir-elixir-of-health", "per_1000": 60}
       ],
       "portal": "overgrown",
       "style": "den",
@@ -283,7 +297,9 @@
       "id": "riftbloom-hollow",
       "older_loot": [{"item": "plan-forge-plan-35", "per_1000": 2}],
       "loot": [
-        {"item": "shuriken-star-of-the-rift", "per_1000": 0, "homes_per_1000": 14}
+        {"item": "shuriken-star-of-the-rift", "per_1000": 0, "homes_per_1000": 14},
+        {"item": "elixir-elixir-of-vitality", "per_1000": 70},
+        {"item": "elixir-elixir-of-magic", "per_1000": 70}
       ],
       "status": "automated-tests-passed",
       "portal": "overgrown",
@@ -312,7 +328,9 @@
         {"item": "ring-last-breath", "per_1000": 3, "homes_per_1000": 124},
         {"item": "leather-survivor-garb", "per_1000": 3, "homes_per_1000": 206},
         {"item": "plate-survivor-plate", "per_1000": 0, "homes_per_1000": 206},
-        {"item": "robe-survivor-vestment", "per_1000": 0, "homes_per_1000": 206}
+        {"item": "robe-survivor-vestment", "per_1000": 0, "homes_per_1000": 206},
+        {"item": "elixir-elixir-of-wisdom", "per_1000": 50},
+        {"item": "elixir-elixir-of-attack", "per_1000": 50}
       ],
       "portal": "tide",
       "style": "fort",
@@ -345,7 +363,9 @@
         {"item": "robe-astral-conductor-vestment", "per_1000": 3, "homes_per_1000": 67},
         {"item": "robe-mantle-of-the-first-mage", "per_1000": 0, "homes_per_1000": 13},
         {"item": "plate-astral-conductor-plate", "per_1000": 0, "homes_per_1000": 67},
-        {"item": "leather-astral-conductor-garb", "per_1000": 0, "homes_per_1000": 67}
+        {"item": "leather-astral-conductor-garb", "per_1000": 0, "homes_per_1000": 67},
+        {"item": "elixir-elixir-of-health", "per_1000": 70},
+        {"item": "elixir-elixir-of-defense", "per_1000": 70}
       ],
       "portal": "arcane",
       "style": "keep",
@@ -375,7 +395,9 @@
         {"item": "ring-nullstone", "per_1000": 8, "homes_per_1000": 17},
         {"item": "ring-black-sun", "per_1000": 8, "homes_per_1000": 17},
         {"item": "ring-echo-chamber", "from": "the-arbiter", "per_1000": 8, "homes_per_1000": 17},
-        {"item": "greatsword-riftreaver", "from": "the-architect", "per_1000": 0, "homes_per_1000": 3}
+        {"item": "greatsword-riftreaver", "from": "the-architect", "per_1000": 0, "homes_per_1000": 3},
+        {"item": "elixir-elixir-of-magic", "per_1000": 90},
+        {"item": "elixir-elixir-of-speed", "per_1000": 90}
       ],
       "portal": "arcane",
       "style": "keep-classic",
@@ -401,7 +423,9 @@
         {"item": "bow-huntsman-s-oath", "from": "the-ancient-stag", "per_1000": 5, "homes_per_1000": 19},
         {"item": "ring-hunter-s-mark", "from": "the-ancient-stag", "per_1000": 8, "homes_per_1000": 19},
         {"item": "quiver-endless-quiver", "per_1000": 0, "homes_per_1000": 19},
-        {"item": "leather-stalker-s-hide", "per_1000": 0, "homes_per_1000": 19}
+        {"item": "leather-stalker-s-hide", "per_1000": 0, "homes_per_1000": 19},
+        {"item": "elixir-elixir-of-attack", "per_1000": 70},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 70}
       ],
       "portal": "verdant",
       "style": "den",
@@ -429,7 +453,9 @@
         {"item": "bow-final-verse", "per_1000": 3, "homes_per_1000": 34}, {"item": "lute-instrument-of-echoes", "per_1000": 3, "homes_per_1000": 34},
         {"item": "robe-wandering-maestro-s-coat", "per_1000": 3, "homes_per_1000": 34}, {"item": "ring-ring-of-harmony", "per_1000": 3, "homes_per_1000": 34},
         {"item": "ring-crownless-signet", "from": "the-usurper", "per_1000": 8, "homes_per_1000": 17},
-        {"item": "lute-lyre-of-legends", "per_1000": 0, "homes_per_1000": 17}
+        {"item": "lute-lyre-of-legends", "per_1000": 0, "homes_per_1000": 17},
+        {"item": "elixir-elixir-of-defense", "per_1000": 70},
+        {"item": "elixir-elixir-of-vitality", "per_1000": 70}
       ],
       "portal": "arcane",
       "style": "keep",
@@ -472,7 +498,9 @@
         {"item": "ring-heart-of-the-mountain", "per_1000": 6, "homes_per_1000": 78},
         {"item": "sword-crownbreaker", "per_1000": 4, "homes_per_1000": 8},
         {"item": "plate-riftforged-plate", "per_1000": 5, "homes_per_1000": 16},
-        {"item": "ring-band-of-the-berserker", "per_1000": 8, "from": "gharak-the-riftborn", "homes_per_1000": 31}
+        {"item": "ring-band-of-the-berserker", "per_1000": 8, "from": "gharak-the-riftborn", "homes_per_1000": 31},
+        {"item": "elixir-elixir-of-speed", "per_1000": 60},
+        {"item": "elixir-elixir-of-wisdom", "per_1000": 60}
       ]
     },
     {
@@ -502,7 +530,9 @@
         {"item": "robe-bloodbound-vestment", "per_1000": 5, "homes_per_1000": 69},
         {"item": "leather-bloodbound-garb", "per_1000": 5, "homes_per_1000": 69},
         {"item": "ring-bloodstone", "per_1000": 8, "from": "herald-of-ash", "homes_per_1000": 43},
-        {"item": "plate-legionnaire-plate", "per_1000": 0, "homes_per_1000": 35}
+        {"item": "plate-legionnaire-plate", "per_1000": 0, "homes_per_1000": 35},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 60},
+        {"item": "elixir-elixir-of-health", "per_1000": 60}
       ]
     },
     {
@@ -532,7 +562,9 @@
         {"item": "ring-heart-of-the-mountain", "per_1000": 4, "homes_per_1000": 52},
         {"item": "ring-command-insignia", "per_1000": 8, "from": "the-overseer", "homes_per_1000": 12},
         {"item": "sword-oathkeeper", "per_1000": 0, "homes_per_1000": 32},
-        {"item": "ring-guardian-s-signet", "from": "the-overseer", "per_1000": 0, "homes_per_1000": 32}
+        {"item": "ring-guardian-s-signet", "from": "the-overseer", "per_1000": 0, "homes_per_1000": 32},
+        {"item": "elixir-elixir-of-vitality", "per_1000": 60},
+        {"item": "elixir-elixir-of-magic", "per_1000": 60}
       ]
     },
     {
@@ -562,7 +594,9 @@
         {"item": "staff-yesterday", "per_1000": 6, "from": "hoarfang", "homes_per_1000": 12},
         {"item": "skull-skull-of-the-nameless", "per_1000": 0, "homes_per_1000": 25},
         {"item": "staff-shepherd-s-crook", "per_1000": 0, "homes_per_1000": 25},
-        {"item": "ring-soulkeeper-s-band", "from": "rimefather-enthroned", "per_1000": 0, "homes_per_1000": 25}
+        {"item": "ring-soulkeeper-s-band", "from": "rimefather-enthroned", "per_1000": 0, "homes_per_1000": 25},
+        {"item": "elixir-elixir-of-wisdom", "per_1000": 60},
+        {"item": "elixir-elixir-of-attack", "per_1000": 60}
       ]
     },
     {
@@ -591,7 +625,9 @@
         {"item": "ring-unbroken-promise", "per_1000": 6, "from": "vaela-unwed", "homes_per_1000": 22},
         {"item": "ring-twin-soul", "per_1000": 6, "from": "caddric-oathsworn", "homes_per_1000": 22},
         {"item": "relic-seal-of-redemption", "per_1000": 0, "homes_per_1000": 29},
-        {"item": "ring-ring-of-faith", "from": "vaela-unwed", "per_1000": 0, "homes_per_1000": 29}
+        {"item": "ring-ring-of-faith", "from": "vaela-unwed", "per_1000": 0, "homes_per_1000": 29},
+        {"item": "elixir-elixir-of-health", "per_1000": 60},
+        {"item": "elixir-elixir-of-defense", "per_1000": 60}
       ]
     },
     {
@@ -618,7 +654,9 @@
         {"item": "leather-wild-hunt-garb", "per_1000": 5, "homes_per_1000": 62},
         {"item": "robe-wild-hunt-vestment", "per_1000": 5, "homes_per_1000": 62},
         {"item": "charm-heart-of-the-elder-oak", "per_1000": 6, "from": "thornmother-everspring", "homes_per_1000": 16},
-        {"item": "ring-ring-of-the-hunt", "per_1000": 6, "from": "bramblewarden", "homes_per_1000": 39}
+        {"item": "ring-ring-of-the-hunt", "per_1000": 6, "from": "bramblewarden", "homes_per_1000": 39},
+        {"item": "elixir-elixir-of-magic", "per_1000": 60},
+        {"item": "elixir-elixir-of-speed", "per_1000": 60}
       ]
     },
     {
@@ -645,7 +683,9 @@
         {"item": "scepter-skybreaker", "per_1000": 5, "homes_per_1000": 15},
         {"item": "leather-dustwalker-coat", "per_1000": 5, "homes_per_1000": 12},
         {"item": "shield-disc-of-ra", "per_1000": 6, "from": "solgarath-last-noon", "homes_per_1000": 15},
-        {"item": "quiver-quiver-of-falling-stars", "per_1000": 6, "from": "ashjaw", "homes_per_1000": 15}
+        {"item": "quiver-quiver-of-falling-stars", "per_1000": 6, "from": "ashjaw", "homes_per_1000": 15},
+        {"item": "elixir-elixir-of-attack", "per_1000": 60},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 60}
       ]
     },
     {
@@ -672,7 +712,9 @@
         {"item": "prism-false-idol", "per_1000": 5, "homes_per_1000": 33},
         {"item": "leather-coven-mother-s-robe", "per_1000": 5, "homes_per_1000": 33},
         {"item": "ring-binding-circle", "per_1000": 6, "from": "hollow-harvester-fields", "homes_per_1000": 33},
-        {"item": "ring-soulstone", "per_1000": 6, "from": "thresh-reeve", "homes_per_1000": 30}
+        {"item": "ring-soulstone", "per_1000": 6, "from": "thresh-reeve", "homes_per_1000": 30},
+        {"item": "elixir-elixir-of-defense", "per_1000": 60},
+        {"item": "elixir-elixir-of-vitality", "per_1000": 60}
       ]
     },
     {
@@ -684,7 +726,9 @@
         {"item": "leather-dustwalker-coat", "per_1000": 6, "homes_per_1000": 14},
         {"item": "speedloader-hand-of-fate", "per_1000": 4, "homes_per_1000": 12},
         {"item": "speedloader-badge-of-the-marshal", "from": "the-hangman", "per_1000": 8, "homes_per_1000": 14},
-        {"item": "ring-outlaw-s-end", "from": "marshal-graves", "per_1000": 8, "homes_per_1000": 14}
+        {"item": "ring-outlaw-s-end", "from": "marshal-graves", "per_1000": 8, "homes_per_1000": 14},
+        {"item": "elixir-elixir-of-speed", "per_1000": 70},
+        {"item": "elixir-elixir-of-wisdom", "per_1000": 70}
       ],
       "portal": "ember",
       "style": "keep",
@@ -711,7 +755,9 @@
         {"item": "grenade-project-overkill", "per_1000": 6, "homes_per_1000": 12},
         {"item": "leather-black-division-carrier", "per_1000": 6, "homes_per_1000": 12},
         {"item": "ring-command-insignia", "from": "director-zero", "per_1000": 8, "homes_per_1000": 12},
-        {"item": "relic-heart-of-the-incursion", "from": "project-cerberus", "per_1000": 8, "homes_per_1000": 12}
+        {"item": "relic-heart-of-the-incursion", "from": "project-cerberus", "per_1000": 8, "homes_per_1000": 12},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 80},
+        {"item": "elixir-elixir-of-health", "per_1000": 80}
       ],
       "portal": "rift",
       "style": "fort",
@@ -739,7 +785,9 @@
         {"item": "pistol-paradox", "per_1000": 4, "homes_per_1000": 6},
         {"item": "ring-tomorrow", "from": "the-timekeeper", "per_1000": 8, "homes_per_1000": 12},
         {"item": "orb-the-final-second", "from": "the-second-hand", "per_1000": 8, "homes_per_1000": 12},
-        {"item": "katana-thousand-cuts", "per_1000": 0, "homes_per_1000": 5}
+        {"item": "katana-thousand-cuts", "per_1000": 0, "homes_per_1000": 5},
+        {"item": "elixir-elixir-of-vitality", "per_1000": 80},
+        {"item": "elixir-elixir-of-magic", "per_1000": 80}
       ],
       "portal": "arcane",
       "style": "keep",
@@ -771,7 +819,9 @@
         {"item": "mace-the-shepherd-s-bell", "per_1000": 0, "homes_per_1000": 13},
         {"item": "plate-soulbound-plate", "per_1000": 0, "homes_per_1000": 55},
         {"item": "robe-soulbound-vestment", "per_1000": 0, "homes_per_1000": 55},
-        {"item": "leather-soulbound-garb", "per_1000": 0, "homes_per_1000": 55}
+        {"item": "leather-soulbound-garb", "per_1000": 0, "homes_per_1000": 55},
+        {"item": "elixir-elixir-of-wisdom", "per_1000": 80},
+        {"item": "elixir-elixir-of-attack", "per_1000": 80}
       ],
       "portal": "ember",
       "style": "keep",
@@ -799,7 +849,9 @@
         {"item": "poison-widow-s-tear", "per_1000": 4, "homes_per_1000": 11},
         {"item": "cloak-veil-of-nothing", "from": "the-false-one", "per_1000": 8, "homes_per_1000": 7},
         {"item": "ring-the-missing-finger", "from": "the-doppelganger", "per_1000": 8, "homes_per_1000": 7},
-        {"item": "dagger-riftfang", "per_1000": 0, "homes_per_1000": 5}
+        {"item": "dagger-riftfang", "per_1000": 0, "homes_per_1000": 5},
+        {"item": "elixir-elixir-of-health", "per_1000": 80},
+        {"item": "elixir-elixir-of-defense", "per_1000": 80}
       ],
       "portal": "tide",
       "style": "keep",
@@ -827,7 +879,9 @@
         {"item": "grenade-singularity", "per_1000": 4, "homes_per_1000": 10},
         {"item": "tome-book-of-unwritten-names", "from": "the-unmaker", "per_1000": 8, "homes_per_1000": 10},
         {"item": "cloak-mantle-of-nobody", "from": "the-oblivion-herald", "per_1000": 8, "homes_per_1000": 10},
-        {"item": "crossbow-voidstring", "per_1000": 0, "homes_per_1000": 5}
+        {"item": "crossbow-voidstring", "per_1000": 0, "homes_per_1000": 5},
+        {"item": "elixir-elixir-of-magic", "per_1000": 80},
+        {"item": "elixir-elixir-of-speed", "per_1000": 80}
       ],
       "portal": "rift",
       "style": "keep",
@@ -855,7 +909,9 @@
         {"item": "robe-wandering-maestro-s-coat", "per_1000": 2, "homes_per_1000": 23},
         {"item": "ring-ring-of-harmony", "per_1000": 2, "homes_per_1000": 23},
         {"item": "ring-broken-compass", "from": "the-hollow-bailiff", "per_1000": 6, "homes_per_1000": 24},
-        {"item": "leather-wanderer-s-shroud", "from": "the-constable", "per_1000": 6, "homes_per_1000": 29}
+        {"item": "leather-wanderer-s-shroud", "from": "the-constable", "per_1000": 6, "homes_per_1000": 29},
+        {"item": "elixir-elixir-of-attack", "per_1000": 50},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 50}
       ],
       "portal": "overgrown",
       "style": "den",
@@ -887,7 +943,9 @@
         {"item": "plate-alchemist-plate", "per_1000": 0, "homes_per_1000": 120},
         {"item": "robe-alchemist-vestment", "per_1000": 0, "homes_per_1000": 120},
         {"item": "ring-ring-of-equilibrium", "from": "mother-malice", "per_1000": 0, "homes_per_1000": 7},
-        {"item": "leather-alchemist-garb", "per_1000": 0, "homes_per_1000": 120}
+        {"item": "leather-alchemist-garb", "per_1000": 0, "homes_per_1000": 120},
+        {"item": "elixir-elixir-of-defense", "per_1000": 60},
+        {"item": "elixir-elixir-of-vitality", "per_1000": 60}
       ],
       "portal": "tide",
       "style": "den",
@@ -914,7 +972,9 @@
         {"item": "grenade-project-overkill", "per_1000": 4, "homes_per_1000": 8},
         {"item": "leather-black-division-carrier", "per_1000": 4, "homes_per_1000": 8},
         {"item": "ring-command-insignia", "from": "captain-mercer", "per_1000": 6, "homes_per_1000": 9},
-        {"item": "sword-legionbreaker", "from": "commander-voss", "per_1000": 8, "homes_per_1000": 36}
+        {"item": "sword-legionbreaker", "from": "commander-voss", "per_1000": 8, "homes_per_1000": 36},
+        {"item": "elixir-elixir-of-speed", "per_1000": 60},
+        {"item": "elixir-elixir-of-wisdom", "per_1000": 60}
       ],
       "portal": "ember",
       "style": "fort",
@@ -945,7 +1005,9 @@
         {"item": "katana-dishonor", "from": "lord-akatsume", "per_1000": 8, "homes_per_1000": 32},
         {"item": "ring-broken-crest", "from": "the-head-disciple", "per_1000": 6, "homes_per_1000": 32},
         {"item": "ring-eclipse-band", "from": "the-head-disciple", "per_1000": 6, "homes_per_1000": 32},
-        {"item": "sheath-sheath-of-the-empty-hand", "per_1000": 0, "homes_per_1000": 16}
+        {"item": "sheath-sheath-of-the-empty-hand", "per_1000": 0, "homes_per_1000": 16},
+        {"item": "elixir-elixir-of-dexterity", "per_1000": 60},
+        {"item": "elixir-elixir-of-health", "per_1000": 60}
       ],
       "portal": "ember",
       "style": "keep",

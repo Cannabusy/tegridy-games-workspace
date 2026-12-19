@@ -1,7 +1,7 @@
 # Day-zero economy directives (Austin, 2026-12-18)
 
 Two messages from Austin, word for word. The second widens the first: it is the economy
-workstream's primary objective. Register rows: ECON-BASE-01..10 in
+workstream's primary objective. Register rows: ECON-BASE-01..12 in
 [requirements-register.md](requirements-register.md). Work, method and results:
 [economy-baseline-2026-12-18.md](economy-baseline-2026-12-18.md).
 
@@ -265,3 +265,60 @@ Do not wipe existing saves or remove legitimately acquired equipment.
 Do not introduce unnecessary new economic systems.
 The goal is to establish an economy that is ready for its first real players, rather than waiting for those players to expose fundamental balancing problems after launch.
 Proceed.
+
+## Austin's answer to the loot-volume card, 2026-12-18 22:17 and 22:18 UTC (word for word)
+
+Card: "Should ordinary drops get rarer, or ordinary gear get much cheaper?" (withdrawn after this
+answer; implementation in [economy-baseline-2026-12-18.md](economy-baseline-2026-12-18.md)).
+
+> both for this question "Should ordinary drops get rarer, or ordinary gear get much cheaper?"
+
+> To elaborate on my answer of both:
+> I want ordinary equipment generation reduced where necessary AND substantially cheaper, individually balanced default item valuations.
+> Correcting prices alone does not address long-term equipment oversupply. Reducing drops alone does not address the fundamentally incorrect starting valuations.
+> Balance both simultaneously.
+>
+> * Common equipment should remain reasonably accessible for normal character progression.
+> * Uncommon equipment should feel like a meaningful upgrade.
+> * Rare equipment should actually feel rewarding to obtain.
+> * Legendary and Divine equipment should retain their intended long-term scarcity.
+> * UT equipment should retain its individually established acquisition categories.
+>
+> Evaluate ordinary equipment generation from enemies, elites, dungeon bosses, guaranteed rewards and Abyss stages.
+> Do not indiscriminately reduce every loot table. Preserve rewarding gameplay and avoid unnecessarily slowing early progression.
+> Reconcile combat rewards with gathering, refining, crafting, forging and all other economic activities.
+> I want players to experience meaningful equipment progression while maintaining a sustainable economy that does not become saturated with ordinary equipment within the first few hours of launch.
+> Establish sensible individual default prices for every item and applicable rarity. Do not depend on future Market demand to correct the initial economy.
+> The objective is a complete, sustainable day-zero economic configuration, not merely a replacement price table.
+> Continue with both approaches, validate their combined effects and present the resulting configuration for review.
+
+## Austin's answer to D-BASE-1 (launch gold), 2026-12-18 23:15 UTC (word for word)
+
+> gold would primarily come from higher tier higher danger stuff and what we already have for rewards we will fine tune/improve shortly after we verify things are good. technically all tiered items should be relatively cheap and only start getting more expensive as they reach T9-T10-UT as well as Legendary and Divine helping etc, gold sources will come from harvesting resources or end game boss fights using T6+ gear and a group at level 20 you can kill most bosses so that would already be good for gold gen. it should be a lot harder to gain gold than it would be to gain items to nudge players into buying gold in some cases to support the game. im a solo dev and i have to have some form of monitization to support myself so gold sales is my way for that, in the future we can also add mystery boxes for different packs etc that would be relatively cheap and rewarding but we arent at that stage yet.
+
+Reading (register ECON-BASE-13): no new early gold source and no change to the free faucets.
+Gold stays much harder to get than items; it comes mainly from higher-danger content, end-game
+group bosses (level 20, T6+ gear), harvesting, and the rewards that already exist, fine-tuned
+after verification. Tiered items stay cheap and get expensive only at T9-T10, Untiered,
+Legendary and Divine, which is the baseline's shape. Low Market prices in the first days
+(price level ~10-20% of guide, finding 1) are accepted as the intended scarcity of gold.
+Mystery boxes and other monetization are future work, not now.
+
+## Austin's answer to D-BASE-2 (low-danger dungeons), 2026-12-18 23:16 UTC (word for word)
+
+> they would already give slightly better loot with different stat pots in the boss drop table too for different ones, and higher danger dungeons would give better stat pots and possible UTs we already figured the UTs drop tables i thought though so that question is a bit confusing
+
+Reading (register ECON-BASE-14): no loot change for low-danger dungeons. Their extra value is
+meant to come from stat potions in each boss's table and, at higher danger, better potions and
+the Untiered tables already set.
+
+Check (economy thread, same evening): the dungeon hour rows DO count stat elixirs at their
+baseline price (40K each, "typical" value), but only where they drop. No dungeon's boss table
+has a stat-elixir row; stat elixirs come only from the general kill roll (`World::roll_loot`:
+monster tier 6 and up, 1 in 400, bosses 1 in 40, faster with the dungeon loot boost), and the
+stat is random among the eight, not chosen per boss. So the eight dungeons below monster
+tier 6 (Forgotten Hamlet, Wolf Den, Goblin Warren, Orc Stronghold, Renegade Keep, Quarantine
+Sector, Demon Pit, Witchmire) drop no stat elixirs at all; from Bunker-17 (D7) up they are
+1.9-7.7K a clear (11-14% of a D7-D8 clear's typical value, under 3% from D14). There is no
+"better stat pot" tier: all eight elixirs are one item kind at one price. Austin's answer
+assumes per-boss stat pots in low dungeons' tables, which the game does not have yet.

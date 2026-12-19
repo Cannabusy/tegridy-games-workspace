@@ -250,7 +250,8 @@ pub fn write(art: &Art, content: &Content, dir: &Path) -> std::io::Result<usize>
             _ => Vec::new(),
         };
         let sources = if it.slot <= item::RING { gear_sources(&it) } else { other_sources(&it, content) };
-        let price = town::price_in(item::plain_gear(g), &content.dungeons);
+        // What the Market's guide starts at (the day-zero baseline table, ECON-BASE).
+        let price = lw_shared::pricing::initial_guide(item::plain_gear(g), &content.dungeons);
         let shop = town::shop_cost(item::plain_gear(g), &content.dungeons);
         let variant = if it.slot == item::WEAPON { item::variant_def(it.kind, it.mods.variant).map(|v| v.2) } else { None };
         let grade = if it.slot <= item::RING { item::max_grade(it.tier) } else { 0 };

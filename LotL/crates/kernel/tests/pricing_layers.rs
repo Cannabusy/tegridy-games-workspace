@@ -17,7 +17,8 @@ fn a_rows_guide_moves_only_the_guide() {
     let c = Content::parse(&files(shipped.clone())).unwrap();
     let sword = item::weapon_in(item::SWORD, 3);
     let (worth, shop) = (town::default_price(sword), town::shop_cost(sword, &c.dungeons));
-    assert_eq!(pricing::initial_guide(sword, &c.dungeons), worth, "as shipped, the guide starts at the stock worth");
+    let table = pricing::baseline_price(sword).expect("the day-zero table prices it");
+    assert_eq!(pricing::initial_guide(sword, &c.dungeons), table, "as shipped, the guide starts at the day-zero baseline");
     // A guide far over the old 2B ceiling: guides are references, not limits.
     let big = 7_000_000_000i64;
     let key = item::def_key(item::def_id(sword)).unwrap();
@@ -33,7 +34,7 @@ fn a_rows_guide_moves_only_the_guide() {
     let legendary = sword | 3 << 8;
     assert_eq!(pricing::initial_guide(legendary, &c.dungeons), big * town::RARITY_PRICE_PCT[3] / 100);
     let next = item::weapon_in(item::SWORD, 4);
-    assert_eq!(pricing::initial_guide(next, &c.dungeons), town::default_price(next), "other rows keep theirs");
+    assert_eq!(pricing::initial_guide(next, &c.dungeons), pricing::baseline_price(next).unwrap(), "other rows keep theirs");
     // The world's Market starts the guide there.
     let w = World::new(WorldConfig::for_seats(9, 8), c.clone());
     assert_eq!(w.guide(town::plain(sword)), big);
@@ -42,5 +43,5 @@ fn a_rows_guide_moves_only_the_guide() {
     assert!(Content::parse(&files(edited.replace(&big.to_string(), "0"))).is_err(), "a guide of 0 is refused");
     assert!(Content::parse(&files(edited.replace(&big.to_string(), "999999999999999999"))).is_err(), "past the technical limit is refused");
     Content::parse(&files(shipped)).unwrap();
-    assert_eq!(pricing::initial_guide(sword, &Content::shipped().dungeons), worth);
+    assert_eq!(pricing::initial_guide(sword, &Content::shipped().dungeons), table);
 }

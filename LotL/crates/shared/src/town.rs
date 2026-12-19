@@ -521,8 +521,17 @@ pub fn tradeable(code: u64) -> bool {
 /// every item id there is.
 pub fn catalogue() -> Vec<u64> {
     let other = item::other_items().into_iter().filter(|&id| item::item(id).is_some_and(|it| it.slot > item::RING && it.slot != item::POTION && it.slot != item::MATERIAL && it.slot != item::COIN));
-    let mut gear: Vec<u64> = item::all_gear().into_iter().chain(other).collect();
-    gear.sort_unstable_by_key(|&g| item::list_order(g));
+    // Weapon variants (another gun of the family and tier, same stats) drop and sell under
+    // their own code, so they need a book a buyer can find too: each right after its gun.
+    let variants = item::WEAPON_VARIANTS.iter().flat_map(|&(f, t, _, _)| {
+        item::variants_at(f, t).map(move |v| {
+            let g = item::weapon_in(f, t);
+            g | item::Mods { variant: v, ..item::Mods::unpack(g) }.pack()
+        })
+    });
+    let mut gear: Vec<u64> = item::all_gear().into_iter().chain(variants).chain(other).collect();
+    gear.sort_unstable_by_key(|&g| (item::list_order(g), g));
+    gear.dedup();
     (0..STACK_NAMES.len()).map(stackable).chain((0..crate::pet::RARITIES as u8).map(egg_code)).chain(gear).collect()
 }
 
@@ -542,6 +551,15 @@ mod tests {
     fn the_catalogue_is_all_tradeable_and_the_shop_sells_real_things() {
         let all = catalogue();
         assert!(all.iter().all(|&c| tradeable(c)));
+        // Every weapon variant has a book, right after its standard gun (REV-103).
+        for &(f, t, _, _) in item::WEAPON_VARIANTS.iter() {
+            let base = item::weapon_in(f, t);
+            let at = all.iter().position(|&c| c == base).expect("the standard gun is listed");
+            for (k, v) in item::variants_at(f, t).enumerate() {
+                assert_eq!(item::Mods::unpack(all[at + 1 + k]).variant, v, "variant {v} of family {f} T{t}");
+                assert_eq!(item::base(all[at + 1 + k]), item::base(base));
+            }
+        }
         assert!(all.contains(&stackable(3)));
         assert!(!tradeable(0) && !tradeable(STACKABLE | 9));
         let dungeons = crate::content::Content::shipped().dungeons;

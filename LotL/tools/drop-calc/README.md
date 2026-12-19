@@ -67,6 +67,17 @@ bars, and in the upgrade table the essence, the Divine Catalyst (one on the Lege
 step, waited for at the tier's payer ring at the kills-an-hour input) and the inputs at guide
 prices.
 
+Changed for REV-103 (2026-12-18): the kill simulator now runs **as deployed** by default (the
+"As deployed" box: every loot flag in `deploy/server.args` at build time, through
+`Sim::with_args`, the same `EconConfig::from_args` the server uses): rarity B with its boss
+table, boss redistribution, Formula D eggs (found and event eggs, each with its family, UX-139),
+kill ore, no gold pouches from kills under dungeon coins, Untiered homes, older dungeon rows,
+Untiered rows /25, Untiered exclusives and the Abyss finale. Untick it to set candidates one by
+one. A **fewer ordinary drops** box adds the ECON-BASE `--fewer-drops` candidate. Before this,
+every exact check failed (5/5) because eggs gained family bits the calculator did not draw;
+`exact_match_realm_deployed` and `exact_match_dungeons_deployed` now hold the deployed config,
+with and without `--fewer-drops`, to the kernel kill for kill (12 checks pass).
+
 ## Build or refresh it
 
 From `LotL/`:

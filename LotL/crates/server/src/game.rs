@@ -390,7 +390,28 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     if let Ok(text) = std::fs::read_to_string(&guides_path) {
         h.world.restore_guides(&text);
     }
+    // ECON-BASE baseline table (on since 2026-12-18): the first start under a new table starts
+    // the saved guides it prices again from it; later starts keep where players moved them.
+    if let Some(hash) = lw_kernel::pricing::baseline_hash() {
+        let stamp_path = cfg.data.join("baseline-prices.applied");
+        let stamp = format!("{hash:016x}");
+        if std::fs::read_to_string(&stamp_path).ok().as_deref().map(str::trim) != Some(stamp.as_str()) {
+            let n = h.world.reset_guides_to_baseline();
+            println!("  baseline prices: {n} saved guides start again from the table {stamp}");
+            if let Err(e) = std::fs::create_dir_all(&cfg.data).and_then(|_| std::fs::write(&stamp_path, &stamp)) {
+                eprintln!("  baseline prices: cannot write {stamp_path:?}: {e}");
+            }
+        }
+    }
     let guides_saver = persist::saver(guides_path);
+    // What the realms' ore veins and fishing spots have given (GATH-011), saved with the
+    // characters so a half-mined vein stays half-mined over a restart.
+    let nodes_path = cfg.data.join("nodes.tsv");
+    if let Ok(text) = std::fs::read_to_string(&nodes_path) {
+        h.world.restore_nodes(&text);
+    }
+    let nodes_saver = persist::saver(nodes_path);
+    let mut nodes_saved = h.world.nodes_rev;
     // Item instance ids: serials from the clock and this world's number, so they stay unique
     // across restarts and worlds; what happens to players' copies goes to `items.log`.
     h.world.inst.start_at(unix_now(), cfg.here);
@@ -1258,6 +1279,10 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             acts.saved = batch.len() as u32;
             let _ = char_saver.send(crate::store::SaveJob { batch, ack: None, hand: None });
             let _ = guides_saver.send(h.world.guides_text());
+        }
+        if h.world.tick % (TICK_HZ * 20) == 0 && h.world.nodes_rev != nodes_saved {
+            nodes_saved = h.world.nodes_rev;
+            let _ = nodes_saver.send(h.world.nodes_text());
         }
         let t5a = Instant::now();
         if h.world.tick % TICK_HZ == 0 && !h.world.exchange.trades.is_empty() {
