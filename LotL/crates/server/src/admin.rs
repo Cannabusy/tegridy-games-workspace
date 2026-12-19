@@ -99,6 +99,12 @@ impl NameList {
         l
     }
 
+    /// The admin list, read only (the sign-in thread, for maintenance mode): a missing file
+    /// is nobody, and is not written.
+    pub fn admins_read(dir: &Path) -> NameList {
+        NameList::open(dir.join("admins.txt"), ADMINS_HEADER)
+    }
+
     pub fn bans(dir: &Path) -> NameList {
         NameList::open(dir.join("bans.txt"), BANS_HEADER)
     }
@@ -166,6 +172,11 @@ pub struct MuteList {
     stamp: Option<SystemTime>,
     fed: Option<Fed>,
 }
+
+/// Maintenance mode (OPS-11): while this file is in the accounts folder (beside `users.tsv`),
+/// every world on the machine refuses sign-ins and new accounts of everyone but admins
+/// (`ACC_BUSY`, "The server is busy. Try again in a moment."). Players already in play stay.
+pub const MAINTENANCE_FILE: &str = "maintenance";
 
 pub fn unix_now() -> u64 {
     SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs())

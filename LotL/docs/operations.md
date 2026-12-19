@@ -136,6 +136,16 @@ because of the build check every player must update through the launcher.
 Austin's rule (2026-12-11): when a batch he asked for is finished and tested, release it
 without waiting, unless he says to hold.
 
+**Maintenance mode** (OPS-11, 2026-12-19): `touch /home/lotl/live/data/maintenance` (the
+accounts folder, beside `users.tsv`; one file for every world on the machine). While it is
+there, sign-ins and new accounts from anyone not in `admins.txt` are refused with the existing
+"The server is busy. Try again in a moment." (`ACC_BUSY`, no client change); admins sign in as
+usual; players already in play stay (kick or restart to empty a world). Checked by the sign-in
+thread at each sign-in, never by the tick. Each world writes `maintenance on` / `maintenance
+off` to its `admin.log` within a second of the file appearing or going. Delete the file to
+open sign-ins again. There is no panel button for it (that would be a protocol and client
+change).
+
 Warn players by hand on the VPS:
 `echo $(( $(date +%s) + 120 )) > /home/lotl/live/data/restart` (delete the file to call it off).
 

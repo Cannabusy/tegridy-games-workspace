@@ -408,6 +408,9 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
     let mut roster_tag = 0u64;
     let mut files_read: Option<(Option<String>, Option<String>)> = None;
     let mut tuning_text: Option<String> = None;
+    // Maintenance mode (OPS-11), as last read: the sign-in thread enforces it; this world logs
+    // each change of it to admin.log.
+    let mut maintenance: Option<bool> = None;
     let tuning_file = cfg.accounts_dir.join(crate::dev::FILE);
     // The Market's guide prices, one file per world, saved with the characters.
     let guides_path = cfg.data.join("guides.tsv");
@@ -672,6 +675,13 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
                     let ban_names = lists.next().flatten();
                     bans.feed(ban_names, lists.next().flatten());
                     mutes.feed(lists.next().flatten());
+                    let on = lists.next().flatten().is_some();
+                    if maintenance.is_some_and(|was| was != on) || (maintenance.is_none() && on) {
+                        let what = if on { "maintenance on: only admins may sign in" } else { "maintenance off: sign-ins open" };
+                        println!("  {what}");
+                        logs.write(crate::reports::Log::Admin, crate::reports::admin_line(&world_name, "-", "maintenance", "-", "-", crate::admin::MAINTENANCE_FILE, what));
+                    }
+                    maintenance = Some(on);
                 }
                 // A read for a lapse that is over (`lease::Fence`).
                 crate::claims::News::Verified { .. } => {}
@@ -1324,7 +1334,7 @@ pub fn run(cfg: Config, rx: Receiver<Cmd>, replies: Vec<Sender<Reply>>, shared: 
             // The files are read on the claims thread; what it read last time is used now.
             claims.read_files(restart_file.clone(), soon_file.clone(), tuning_file.clone(), {
                 let [ban_names, ban_details] = bans.paths();
-                vec![admins.path().to_path_buf(), ban_names, ban_details, mutes.path().to_path_buf()]
+                vec![admins.path().to_path_buf(), ban_names, ban_details, mutes.path().to_path_buf(), cfg.accounts_dir.join(crate::admin::MAINTENANCE_FILE)]
             });
             let (restart_text, soon_text) = match files_read.take() {
                 Some(f) => (f.0, Some(f.1)),

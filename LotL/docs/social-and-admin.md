@@ -121,6 +121,8 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
   "Live editing"). Layout ops 27-30 answer with a chat note and the map itself, not a fresh
   panel, and a panel that arrives while the editor is on does not pop the window open.
 - `bans.txt` beside `users.tsv`; the sign-in thread refuses banned accounts (`ACC_BANNED`).
+- **Maintenance mode** (OPS-11): a `maintenance` file beside `users.tsv` lets only admins sign
+  in (others get "The server is busy"); logged in `admin.log` when it changes (operations.md).
 - **Ban and mute reasons and lengths** (OPS-10, 2026-12-19; no protocol change): the ban-by-name
   and mute-by-name fields read `account [length] [reason]`, a length being `30m`, `12h`, `7d`
   or `perm` (`admin::parse_sanction`; account names have no spaces, so a plain name reads as

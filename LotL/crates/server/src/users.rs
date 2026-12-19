@@ -62,6 +62,10 @@ pub struct Users {
     /// Banned accounts (`bans.txt` and `bans.tsv` beside the accounts file), refused at
     /// sign-in while their ban lasts (OPS-10).
     bans: crate::admin::BanList,
+    /// Admins, read only: let in during maintenance (OPS-11).
+    admins: crate::admin::NameList,
+    /// The maintenance flag file (`admin::MAINTENANCE_FILE`, beside the accounts file).
+    maintenance: PathBuf,
 }
 
 fn parse(line: &str) -> Option<User> {
@@ -99,8 +103,9 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
 
 impl Users {
     pub fn open(path: &Path) -> Users {
-        let bans = crate::admin::BanList::open(path.parent().unwrap_or(Path::new(".")));
-        let mut u = Users { path: path.to_path_buf(), map: BTreeMap::new(), stamp: None, read_len: 0, full_reads: 0, lines_read: 0, fails: HashMap::new(), made_by: HashMap::new(), made_all: (0, Instant::now()), create_per_ip_hour: CREATE_PER_IP_HOUR, create_per_minute: CREATE_PER_MINUTE, bans };
+        let dir = path.parent().unwrap_or(Path::new("."));
+        let (bans, admins, maintenance) = (crate::admin::BanList::open(dir), crate::admin::NameList::admins_read(dir), dir.join(crate::admin::MAINTENANCE_FILE));
+        let mut u = Users { path: path.to_path_buf(), map: BTreeMap::new(), stamp: None, read_len: 0, full_reads: 0, lines_read: 0, fails: HashMap::new(), made_by: HashMap::new(), made_all: (0, Instant::now()), create_per_ip_hour: CREATE_PER_IP_HOUR, create_per_minute: CREATE_PER_MINUTE, bans, admins, maintenance };
         u.refresh();
         u
     }
@@ -201,7 +206,8 @@ impl Users {
                 return Err(ACC_WRONG);
             }
             (None, _) => {
-                if !self.may_create(ip) {
+                // No new accounts during maintenance (an admin's account already exists).
+                if self.in_maintenance() || !self.may_create(ip) {
                     return Err(ACC_BUSY);
                 }
                 // Just hashed from this key: no need to check it again.
@@ -217,7 +223,15 @@ impl Users {
         if self.bans.has(&lower) {
             return Err(ACC_BANNED);
         }
+        if self.in_maintenance() && !self.admins.has(&lower) {
+            return Err(ACC_BUSY);
+        }
         Ok((lower, user.name))
+    }
+
+    /// Maintenance mode is on (OPS-11): its file is there. One `stat` a sign-in, on this thread.
+    pub fn in_maintenance(&self) -> bool {
+        self.maintenance.exists()
     }
 
     /// Whether `ip` may make an account now, counting it if so: `create_per_ip_hour` an
@@ -298,6 +312,31 @@ pub fn run(rx: Receiver<AuthReq>, mut users: Users, cmd: Sender<Cmd>, replies: V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// OPS-11: while the maintenance file is in the accounts folder, players are refused
+    /// (`ACC_BUSY`) and no account is made; admins still sign in. Removing it lets everyone in.
+    #[test]
+    fn maintenance_lets_only_admins_in() {
+        let dir = std::env::temp_dir().join(format!("lotl-maint-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("admins.txt"), "staffer\n").unwrap();
+        let mut u = Users::open(&dir.join("users.tsv"));
+        let (pk, sk) = (login_key("Player1", "pw-one-1"), login_key("Staffer", "pw-two-2"));
+        assert!(u.check(LOGIN_CREATE, "Player1", &pk, None).is_ok());
+        assert!(u.check(LOGIN_CREATE, "Staffer", &sk, None).is_ok());
+        std::fs::write(dir.join(crate::admin::MAINTENANCE_FILE), "").unwrap();
+        assert!(u.in_maintenance());
+        assert_eq!(u.check(LOGIN_SIGN_IN, "Player1", &pk, None), Err(ACC_BUSY));
+        assert_eq!(u.check(LOGIN_ANY, "Newcomer", &login_key("Newcomer", "pw-three"), None), Err(ACC_BUSY));
+        assert_eq!(u.check(LOGIN_SIGN_IN, "Staffer", &sk, None).map(|r| r.0), Ok("staffer".into()));
+        // A wrong password is still a wrong password (maintenance says nothing about accounts).
+        assert_eq!(u.check(LOGIN_SIGN_IN, "Player1", &sk, None), Err(ACC_WRONG));
+        std::fs::remove_file(dir.join(crate::admin::MAINTENANCE_FILE)).unwrap();
+        assert!(u.check(LOGIN_SIGN_IN, "Player1", &pk, None).is_ok());
+        assert_eq!(std::fs::read_to_string(dir.join("admins.txt")).unwrap(), "staffer\n", "the list is not rewritten");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn accounts_are_created_checked_shared_and_locked() {
