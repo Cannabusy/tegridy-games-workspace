@@ -1165,7 +1165,7 @@
         "adds": {"enemy": "grave-knight", "count": 2, "radius": 4},
         "attacks": [
           { "shot": "bile", "count": 3, "spread": 0, "every_ticks": 6, "delay_ticks": 0, "aim": "spin", "angle": 17, "damage": 90 },
-          { "shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 64, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200, "warn": "warn-line" }
+          { "shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 64, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200, "warn": "warn-cone" }
         ]
       },
       {
@@ -1534,7 +1534,7 @@
         "adds": {"enemy": "infernal-knight", "count": 2, "radius": 4},
         "attacks": [
           { "shot": "fireball", "count": 3, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 14, "damage": 100 },
-          { "shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 210, "warn": "warn-line" }
+          { "shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 56, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 210, "warn": "warn-cone" }
         ]
       },
       {
@@ -1731,7 +1731,7 @@
         "adds": {"enemy": "dread-knight", "count": 2, "radius": 4},
         "attacks": [
           { "shot": "bone-shard", "count": 3, "spread": 0, "every_ticks": 5, "delay_ticks": 0, "aim": "spin", "angle": 15, "damage": 90 },
-          { "shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 64, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200, "warn": "warn-line" }
+          { "shot": "great-orb", "count": 2, "spread": 33, "every_ticks": 64, "delay_ticks": 0, "aim": "target", "angle": 0, "damage": 200, "warn": "warn-cone" }
         ]
       },
       {
@@ -5469,7 +5469,7 @@
         "hazard": {"device": "binding-sigil", "count": 2, "radius": 4, "every_ticks": 140, "damage": 70, "on_target": true},
         "attacks": [
           {"shot": "fireball", "count": 8, "spread": 0, "every_ticks": 45, "delay_ticks": 0, "aim": "spin", "angle": 22, "damage": 115},
-          {"shot": "great-orb", "count": 2, "spread": 30, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-line"},
+          {"shot": "great-orb", "count": 2, "spread": 30, "every_ticks": 50, "delay_ticks": 25, "aim": "target", "angle": 0, "damage": 150, "warn": "warn-cone"},
           {"shot": "wisp", "count": 3, "spread": 20, "every_ticks": 60, "delay_ticks": 30, "aim": "target", "angle": 0, "damage": 110, "inflict": "cursed", "inflict_secs": 3}
         ]
       }

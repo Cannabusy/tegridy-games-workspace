@@ -1593,6 +1593,13 @@ delays only: no damage, health, cooldown, drop or reward number changed. Content
   What a mark changes besides the picture (the protocol 73 rule): the aim is fixed when the
   mark appears, the boss stands still while winding up, and the first beat of a phase entered
   mid-beat does not fire.
+- **GPL-02, split orbs.** Sir Mordrake, Drakhar, the Tomb King and the Gatekeeper fire two
+  great orbs that part about 16 degrees either side of the aim; their `warn-line` marked the
+  safe lane between them. They now show `warn-cone` (70 degrees covers both lanes). The cone
+  is 20 ticks (0.67 s) where the line was 24, so the aim is fixed 4 ticks later; the period is
+  the same. Test: `a_line_mark_announces_one_shot_and_split_orbs_get_a_cone` (no line mark on
+  a volley of more than one shot). Follow-up, not changed: 26 older cone marks are narrower
+  than the fan they announce (the test prints the count).
 
 ### Dungeon loot tables (protocol 74)
 

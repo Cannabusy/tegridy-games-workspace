@@ -579,6 +579,39 @@ fn every_boss_attack_with_hard_cc_is_telegraphed() {
     assert_eq!(report::unwarned(&bare, k as u16), vec!["phase 4 attack 2: Paralyzed without a mark".to_string()]);
 }
 
+/// Audit GPL-02 (2026-12-19): a mark's shape fits the volley it announces. A line is one shot
+/// down the aim, never a fan whose shots part either side of it (the marked lane was the safe
+/// one); a fan marked with a cone covers the four split great orbs that had a line.
+#[test]
+fn a_line_mark_announces_one_shot_and_split_orbs_get_a_cone() {
+    use lw_kernel::device::{MARK_CONE, MARK_LINE};
+    let content = Content::shipped();
+    let mut bad = Vec::new();
+    let mut wide = 0;
+    for m in &content.monsters {
+        for (p, a) in m.phases.iter().enumerate().flat_map(|(p, ph)| ph.attacks.iter().map(move |a| (p, a))) {
+            let Some(mark) = (a.warn > 0).then(|| content.device(a.warn - 1).mark.unwrap()) else { continue };
+            if mark.shape == MARK_LINE && a.count != 1 {
+                bad.push(format!("{} phase {}: a line mark on {} shots", m.id, p + 1, a.count));
+            }
+            // A fan's whole spread (tenths of a degree) against the cone's arc (degrees).
+            if mark.shape == MARK_CONE && a.count > 1 && a.spread_x10 > 0 && a.spread_x10 * (a.count as i32 - 1) > mark.width as i32 * 10 {
+                wide += 1;
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+    for id in ["sir-mordrake", "drakhar", "tomb-king", "the-gatekeeper"] {
+        let m = &content.monsters[content.monsters.iter().position(|m| m.id == id).unwrap()];
+        let split: Vec<_> = m.phases.iter().flat_map(|p| p.attacks.iter()).filter(|a| a.count == 2 && a.spread_x10 >= 300 && a.warn > 0).collect();
+        assert!(!split.is_empty() && split.iter().all(|a| {
+            let mark = content.device(a.warn - 1).mark.unwrap();
+            mark.shape == MARK_CONE && a.spread_x10 <= mark.width as i32 * 10
+        }), "{id}: its two parting great orbs are marked with a cone that covers both");
+    }
+    println!("telegraph shapes: no line mark on a fan; {wide} cone marks narrower than their fan (outer shots outside the cone; follow-up)");
+}
+
 /// DUNG-007's minibosses (parts 1 and 2) are loot-neutral (reviewer, economy observation 2026-12-17): they
 /// fight as bosses but their death rolls an ordinary kill's rewards, so a clear of an older
 /// dungeon still makes exactly one boss roll, as it did on 64c3e4a. Only those seven rows opt
