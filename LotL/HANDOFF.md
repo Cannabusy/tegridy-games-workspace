@@ -18,6 +18,20 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (readiness lead): batch 2 (server wave 2, QA player profiles, UI audit)
+
+- 20 commits merged to main; table in docs/readiness/production-readiness-report.md section 4.
+  Server: account lease fences a paused world (SEC-03, takeover now waits 60 s), tick file work
+  on disk threads, dormancy lists bounded, catch-up step uses `world::walk`, users.tsv race,
+  `deploy/backup.sh` consistent backup with scan (crontab on the next release; the old root
+  `/etc/cron.d/lotl-backup` tar stays until someone removes it), save build no longer quadratic.
+- QA: `bots --profile` (8 profiles) + `tools/qa-agents.sh` + kernel `lifecycle.rs`; findings
+  QA-01..07 in docs/readiness/qa-agents-2026-12-19.md.
+- UI: stress fixtures and 14 fixes from a 444-shot audit (docs/ui/readiness-audit-2026-12-19.md).
+  UI changes need the UI OK before release (PROC-015).
+- Soak: tools/soak.sh, tools/soak_report.py, "LotL soak" workflow.
+- Gate after merge: 742 passed, 0 failed, 66 ignored. Not deployed.
+
 ## 2026-12-19 (readiness lead): batch 1 of the readiness phase (SEC, OPS, NPE, DIST-02, GPL)
 
 - 26 commits from three role agents, merged to main; full list with tests in

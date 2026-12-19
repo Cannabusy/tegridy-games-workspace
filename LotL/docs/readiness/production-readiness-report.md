@@ -44,16 +44,16 @@ Status: Open, In progress, Done (commit + test), Decision (in section 5).
 | 6 | GPL-01, 05, 06, 09, 11 | Tooltips that disagree with the kernel | Test per tooltip against the kernel number | - | Done except GPL-11 (naming, D-PRR-09) |
 | 7 | GPL-02, 03, 04, 08 | Telegraphs: diverging orbs marked as cones, delayed scorch, hard-CC warnings, the 16 bosses with none | Content test: every boss hard-CC attack has a telegraph; scorch hazard delay >= 30 ticks; no damage numbers change | - | Done 13ff4f8, 2597678, f3319e5, 9e6cf6b, 26bb9cf |
 | 8 | OPS-01, 03, 04, 05 | No auto-admin on a fresh data folder; refused admin requests logged; readable, longer admin log; dev announcements logged | Server tests | - | Done e1996c4, fee3ce2 |
-| 9 | SEC-03 | Fence a paused world whose accounts were taken over | Test with a stale presence file | - | Open |
-| 10 | SEC-08 | Remaining blocking disk writes off the tick thread | Test or slow.log check | - | Open |
-| 11 | SOAK | Local 24 h soak (memory, fds, threads, ticks, crash drill, restore drill) per the audit plan | Budgets in the server audit section 5 | 1-4 ideally | Open (baseline soak first) |
-| 12 | QA-BOTS | Behaviour profiles in `bots`: beginner, casual, experienced, hardcore, gatherer, merchant, completionist, adversarial; lifecycle report | Report: progression bottlenecks, deaths, resource use, gear, failed interactions, unreachable content | - | Open |
-| 13 | UI-AUDIT | Rendered audit at several resolutions and UI scales: long text, large gold, empty states, full packs | Screenshots + ledger rows in docs/ui/ | 5, 6 | Open |
+| 9 | SEC-03 | Fence a paused world whose accounts were taken over | Test with a stale presence file | - | Done 09a4035, a94e335 |
+| 10 | SEC-08 | Remaining blocking disk writes off the tick thread | Test or slow.log check | - | Done 7b9223a (live layout save stays on the tick; graveyard read on roster replies found, open) |
+| 11 | SOAK | Local 24 h soak (memory, fds, threads, ticks, crash drill, restore drill) per the audit plan | Budgets in the server audit section 5 | 1-4 ideally | In progress: tools/soak.sh + LotL soak workflow (195a9a0); 24 h local run and 5.5 h runner run started 19:29-19:30 UTC |
+| 12 | QA-BOTS | Behaviour profiles in `bots`: beginner, casual, experienced, hardcore, gatherer, merchant, completionist, adversarial; lifecycle report | Report: progression bottlenecks, deaths, resource use, gear, failed interactions, unreachable content | - | Done 887a15d, 9159a5d, a30ce2c (qa-agents-2026-12-19.md); findings QA-01..07 |
+| 13 | UI-AUDIT | Rendered audit at several resolutions and UI scales: long text, large gold, empty states, full packs | Screenshots + ledger rows in docs/ui/ | 5, 6 | Done aff97b9..5330f56 (ui/readiness-audit-2026-12-19.md): 14 of 17 fixed, UIA-14..16 (S4) open |
 | 14 | DIST-03/04/05 | Static CRT on Windows, toolchain pin, `--locked`, visible build string | Release workflow green; exe has no VCRUNTIME import | - | Open |
 | 15 | DIST-01 | Protocol byte headroom (146 of 255) | Plan + guard test; wire change scheduled with Austin | Decision D-PRR-05 | Decision |
 | 16 | NPE-04/05/07/08/09 | First launch on Create account, name rule hint, controls page, danger on portal prompts, gathering hint | Client checks | - | Open |
 | 17 | OPS-06/07/08/10/11/13 | Offline account inspection, item log causes, trade log, ban reasons, maintenance mode, per-account restore tool | Server tests + operations.md | - | Open |
-| 18 | SEC-09/10/12/13 | Catch-up movement rules, users.tsv race, dormancy list dedupe, consistent backups + restore drill | Tests | - | Open |
+| 18 | SEC-09/10/12/13 | Catch-up movement rules, users.tsv race, dormancy list dedupe, consistent backups + restore drill | Tests | - | Done 7e91d66, e142cbf, 80941e2, 2e9b531; SEC-11 6c0b81d |
 
 ## 4. Fixes implemented
 
@@ -87,6 +87,30 @@ Ops-visible changes: a fresh data folder has no admin (the live file exists and 
 new connection and account-creation limits; a panic now restarts the service instead of leaving a
 half-alive world.
 
+**Batch 2 (2026-12-19, merged to main, not deployed).** 20 commits; no protocol, save-format or
+gameplay change.
+
+| Finding | Fix | Commit | Test / evidence |
+|---|---|---|---|
+| SEC-03 (P1 dupe) | Account lease (`lease.rs`): a world acts only while its own presence file is fresh; after a lapse it re-reads every held account, lets go of taken ones unsaved and kicks their players; takeover waits 60 s (was 12 s); saver refuses batches from an old lease | 09a4035, a94e335 | `a_world_paused_past_its_lease_lets_go_of_a_taken_account_and_saves_no_copy`; local `kill -STOP` 8 s: lapse logged, whole again 2.0 s later |
+| SEC-08 | daily.tsv, deleted.tsv, admin lists, tuning.cfg writes on a disk thread; lists read once a second off the tick | 7b9223a | `a_stuck_disk_does_not_hold_the_ticks_file_work` |
+| SEC-12 | Sleeping monsters listed once per chunk, stale entries dropped | 80941e2 | test failed at cycle 11 before (1,742 entries for 1,668 monsters) |
+| SEC-09 | Catch-up input step uses the kernel's own `world::walk` | 7e91d66 | `the_catch_up_step_follows_confusion_form_and_the_speed_knob` |
+| SEC-10 | Two worlds creating one name: first line in users.tsv wins | e142cbf | `two_worlds_making_one_name_at_once_one_wins` |
+| SEC-13 | `deploy/backup.sh`: copy under a cross-process store lock, unpack and `--scan-items` before replacing, keep 2; installed by the next release's crontab | 2e9b531 | `a_backup_under_the_store_lock_holds_whole_batches` (fails at copy 157 without the lock) |
+| SEC-11 | Save text built in one pass (was quadratic in accounts held) | 6c0b81d | save build at 1,000 / 2,000 / 4,000 accounts: 61.6 -> 33.2, 214.5 -> 71.4, 1,156.6 -> 153.1 ms |
+| PRR-003 | `bots --profile` (beginner, casual, experienced, hardcore, gatherer, merchant, completionist, adversarial, mix; localhost only) + `tools/qa-agents.sh`; kernel `lifecycle.rs` (stations reachable, bounded progression, gatherer-to-Market chain, death and recovery both modes) | 887a15d, 9159a5d, a30ce2c | mixed run 40 bots 492 s: PASS, item scan clean, 0 panics, tick mean 4.1 ms p99 11 ms; adversarial 3,536 hostile messages + 5,874 input floods: no gold or items made, speed capped |
+| PRR-005 | Stress fixtures (`gold=`, `fullpack`, `fullbank`, `longnames`, `empty`, `refuse=`); gold past i64 showed -1 (UIA-03); labels K/M/B/T/Q/Qi (UIA-04/10); long names clipped (UIA-01/02/05/17); scrolling social lists (UIA-06/07); chip pips (UIA-08); long chat words (UIA-09); 2560x1080 ran off screen (UIA-11); create screen centred (UIA-12); control hints removed from tooltips and empty states (UIA-13) | aff97b9..5330f56 | 444 shots, 47 screens x 6 sizes; client tests |
+
+QA findings (docs/readiness/qa-agents-2026-12-19.md): **QA-01** with default rules (no
+server.args) the first pickaxe needs Iron Ore that nothing gives a new account (live is fine:
+`--recipe-candidate` makes it 20 herbs); **QA-02** failed station/service requests send no
+reason (wire change); **QA-03** too little copper near the start for tier 0-1 bench weapons;
+**QA-04** no bot gatherer made its first tool in 8 minutes (about an hour of early fighting for
+20 herbs; a Softcore death destroys carried herbs); **QA-05** login gate said "busy" 24 times on
+an overloaded host at tick mean 4 ms; **QA-07** the starter key is lost at the first death,
+usually before any dungeon. QA-01/03/04/07 are economy or design questions (section 5).
+
 ## 5. Decision queue for Austin (non-urgent; work continues around them)
 
 | ID | Question | Options | Recommendation |
@@ -100,6 +124,12 @@ half-alive world.
 | D-PRR-07 (GPL-13..18) | Duplicate abilities, misleading names, Paladin greatsword dominated, unspawned bosses, Goblin Warren boss | see gameplay audit section 2 | per item |
 | D-PRR-09 (GPL-11) | Two items share the name "Last Breath" (katana def 8486, ring def 14785) | a) rename the ring "Last Breath Band"; b) rename the katana; c) keep | a |
 | D-PRR-10 (telegraphs) | Overgrown Crypt bot clear rate fell 99% -> 92% after Mordrake's new cone mark | a) keep, judge in human play; b) narrow the cone | a |
+| D-PRR-11 (QA-01/03/04) | Early gathering: default-rules pickaxe deadlock, little copper near the start, first tool takes about an hour | a) leave for human testing (live flags already avoid the deadlock); b) economy thread proposes a candidate; c) make the live recipe the default | a, and c for the default only |
+| D-PRR-12 (QA-07) | New characters lose the starter key at their first death, usually before a dungeon | a) keep (rule); b) key goes to the bank at creation; c) key not lost on death | a until human testers say otherwise |
+| D-PRR-13 (UI D1) | Remaining control hints ("Press Enter to chat", "Click to teleport", "Click again to delete"); batch 2 removed hints from tooltips | a) remove all; b) chat line only until first use, keep armed labels; c) keep | b |
+| D-PRR-14 (UI D2/D5) | Gold past billions now K/M/B/T/Q/Qi; coin stacks "2.1B" instead of "2147M" | a) keep; b) cap at "999T+" | a |
+| D-PRR-15 (UI D3) | 1920x1080 and 2560x1080 draw at 1x and look small; there is no UI scale setting | a) whole-step UI scale setting; b) keep; c) 1.5x (blurs pixels) | a |
+| D-PRR-16 (UI D4) | Long names clip on character cards | a) keep clipping; b) name as card title, class small | b |
 | D-PRR-08 (SEC-01) | Starter kit after delete/re-create: key once per account (built as the bug fix) vs whole kit once | a) key only once; b) whole kit once | a |
 
 ## 6. Regression results by batch
@@ -107,11 +137,20 @@ half-alive world.
 | Date | Commit | Suite | Result |
 |---|---|---|---|
 | 2026-12-19 | 6789171 | ci_tests --full (local) | 702 passed, 0 failed, 107 ignored |
+| 2026-12-19 | batch 2 merge | ci_tests (gate) | 742 passed, 0 failed, 66 ignored |
 | 2026-12-19 | batch 1 merge | ci_tests (gate, benches skipped) | 724 passed, 0 failed, 64 ignored |
 
 ## 7. Performance before and after
 
-Baseline: section 1. Soak results go here.
+Baseline: section 1.
+
+| Measure | Before | After | Source |
+|---|---|---|---|
+| Save text build, 1,000 / 4,000 accounts held | 61.6 / 1,156.6 ms | 33.2 / 153.1 ms | SEC-11, performance-1000-report.md section 7 |
+| Dormancy chunk list entries after 11 wake/sleep cycles | 1,742 for 1,668 monsters (growing) | bounded at monsters | SEC-12 test |
+| Mixed 40-bot profile run (shared 4-core box) | - | tick mean 4.1 ms, p99 11 ms | qa-agents doc |
+| Client frame time, 2560x1369, busy box | - | p50 5-10 ms, p95 12-27 ms; full bank = empty bank | UI audit |
+| Soak RSS slope | live: +15 MB/h in hour 1 with 0 players | pending (24 h local, 5.5 h runner) | soak |
 
 ## 8. Known limitations and risks
 
