@@ -581,7 +581,7 @@ impl Need {
         if self.icon.is_none() && self.need == 1 && self.have <= 1 {
             String::new()
         } else if self.gold {
-            format!("{}/{}", item::short_gold(self.have.min(i64::MAX as u64) as i64), item::short_gold(self.need.min(i64::MAX as u64) as i64))
+            format!("{}/{}", item::short_gold_u(self.have), item::short_gold_u(self.need))
         } else {
             format!("{}/{}", short_count(self.have), short_count(self.need))
         }
@@ -990,6 +990,10 @@ pub struct Hud {
     pub social_page: u8,
     /// When Leave clan was first clicked: a second click within a few seconds leaves.
     leave_armed: f64,
+    /// The first row shown of each Social page's list (friends, clan, ignored), and the wheel
+    /// turned over the sidebar this frame (main takes it from the camera before the HUD draws).
+    social_top: [usize; 3],
+    pub side_wheel: i32,
     /// The key bindings, to label the slots with.
     pub keys: Keys,
 }
@@ -1107,6 +1111,25 @@ impl Tab {
             Tab::Social => 3,
         }
     }
+}
+
+/// A Social list's scrolling (PRR-005 UIA-06/07: past one screen the friends, clan and ignored
+/// lists said "and 42 more" or stopped, with no way to reach the rest). With more than `rows`
+/// entries the wheel over the list and the shared bar at its right edge move `top`; returns
+/// the width left for the rows.
+#[allow(clippy::too_many_arguments)]
+fn side_list(c: &mut Canvas, ev: &Events, top: &mut usize, wheel: i32, id: u64, x: i32, y: i32, w: i32, rows: usize, row_h: i32, total: usize) -> i32 {
+    let max = total.saturating_sub(rows);
+    if max == 0 {
+        *top = 0;
+        return w;
+    }
+    let h = rows as i32 * row_h;
+    if wheel != 0 && inside(ev, x - 4, y - 2, w + 8, h) {
+        *top = (*top as i32 - wheel.signum()).clamp(0, max as i32) as usize;
+    }
+    *top = scroll_bar(c, ev, id, x + w - 4, y - 2, 4, h, (*top).min(max) as i32, max as i32, rows as i32, total as i32, true) as usize;
+    w - 12
 }
 
 /// `s` cut to fit `w` pixels, with an ellipsis if it had to be cut.
@@ -1480,8 +1503,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
 
     // Who you are, and the three bars.
     let mut y = my + mh + 12;
-    c.text(body, x, y, &g.name, FROST);
     let who = format!("Lv {}  {}", me.level, def.name);
+    // The name gives way to the level and class (PRR-005 UIA-05: a 16-letter name ran under them).
+    c.text(body, x, y, &clip_text(body, &g.name, w - small.width(&who) - 8), FROST);
     c.text(small, x + w - small.width(&who), y + 4, &who, CLASS_COLOR[g.class as usize % CLASS_COLOR.len()]);
     y += 26;
     bar(c, small, x, y, w, 18, me.hp as u32, me.max_hp as u32, 0xC8382E, &format!("{} / {}", me.hp, me.max_hp));
@@ -1765,7 +1789,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                         let mut list: Vec<&(Friend, u8)> = clan.members.iter().collect();
                         list.sort_by_key(|(f, r)| (order(f), std::cmp::Reverse(*r), f.name.to_ascii_lowercase()));
                         let rows = ((quick_y - 64 - ly) / 22).max(1) as usize;
-                        for (f, rank) in list.iter().take(rows) {
+                        let w = side_list(c, ev, &mut st.social_top[1], st.side_wheel, 0x50C1, x, ly, w, rows, 22, list.len());
+                        for (f, rank) in list.iter().skip(st.social_top[1]).take(rows) {
                             let me = g.names.get(&g.id).is_some_and(|n| f.name.eq_ignore_ascii_case(n));
                             let over = !menu_open && inside(ev, x - 4, ly - 2, w + 8, 22);
                             if over {
@@ -1793,9 +1818,6 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                             }
                             ly += 22;
                         }
-                        if list.len() > rows {
-                            c.text(small, x, ly, &format!("and {} more", list.len() - rows), MUTE);
-                        }
                         // At the bottom: how to talk to the clan, and leaving (a second click).
                         let by = quick_y - 58;
                         let armed = now - st.leave_armed < 3.0;
@@ -1821,8 +1843,9 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                     if g.ignored.is_empty() {
                         c.text(small, x, ly, "Nobody yet. Or type /ignore name.", MUTE);
                     }
-                    let room = ((quick_y - 20 - ly) / 24).max(0) as usize;
-                    for name in g.ignored.iter().take(room) {
+                    let room = ((quick_y - 20 - ly) / 24).max(1) as usize;
+                    let w = side_list(c, ev, &mut st.social_top[2], st.side_wheel, 0x50C2, x, ly, w, room, 24, g.ignored.len());
+                    for name in g.ignored.iter().skip(st.social_top[2]).take(room) {
                         c.text(small, x + 4, ly + 1, &clip_text(small, name, w - 90), SOFT);
                         if button(c, small, ev, x + w - 80, ly - 2, 80, 22, "Unignore", !menu_open) {
                             acts.push(Act::Say(format!("/unignore {name}")));
@@ -1848,7 +1871,8 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                             ly += 18;
                         }
                     }
-                    for f in list.iter().take(rows) {
+                    let w = side_list(c, ev, &mut st.social_top[0], st.side_wheel, 0x50C0, x, ly, w, rows, 22, list.len());
+                    for f in list.iter().skip(st.social_top[0]).take(rows) {
                         let over = !menu_open && inside(ev, x - 4, ly - 2, w + 8, 22);
                         if over {
                             c.shade(x - 4, ly - 2, w + 8, 22, 0x2C4458, 200);
@@ -1867,7 +1891,6 @@ pub fn hud(c: &mut Canvas, art: &Art, g: &Game, ev: &Events, m: &Meter, st: &mut
                         ly += 22;
                     }
                     if list.len() > rows {
-                        c.text(small, x, ly, &format!("and {} more", list.len() - rows), MUTE);
                         ly += 18;
                     }
                     if !list.is_empty() {
@@ -3575,6 +3598,26 @@ mod tests {
             assert!(!t.contains("where you fell") && !t.contains("drops for anyone"), "{t}");
         }
         assert!(mode_label(false).2.contains("destroyed"));
+    }
+
+    /// PRR-005 UIA-06/07: a Social list longer than its rows scrolls with the wheel over it,
+    /// stops at both ends, and gives up width for the bar; a short list keeps its width.
+    #[test]
+    fn social_lists_scroll_to_every_entry() {
+        let mut c = Canvas::new(300, 400);
+        let ev = Events { mouse: (50, 60), ..Events::new(300, 400) };
+        let mut top = 0;
+        assert_eq!(side_list(&mut c, &ev, &mut top, -1, 1, 10, 50, 200, 8, 22, 5), 200, "fits: no bar");
+        assert_eq!(top, 0);
+        for _ in 0..60 {
+            assert_eq!(side_list(&mut c, &ev, &mut top, -1, 1, 10, 50, 200, 8, 22, 50), 188);
+        }
+        assert_eq!(top, 42, "the last friend is reachable and the list stops there");
+        side_list(&mut c, &ev, &mut top, 1, 1, 10, 50, 200, 8, 22, 50);
+        assert_eq!(top, 41);
+        let away = Events { mouse: (250, 390), ..Events::new(300, 400) };
+        side_list(&mut c, &away, &mut top, 1, 1, 10, 50, 200, 8, 22, 50);
+        assert_eq!(top, 41, "the wheel elsewhere leaves it");
     }
 
     /// UI-007: a window that was not drawn last frame fades in once; one drawn every frame

@@ -33,6 +33,21 @@ are in the project files folder.
 | UX-021 | S2 | Item tooltips | Plain text walls (REV-015) | One line list | Icon cell, rarity-coloured name, "Rare Sword, Tier 2" under it, rules between attack / stats / enchantments / class / price, comparison with the worn item (green better, red worse) | Fixed (batch 5): `ui::Tip` `icon`/`sub`, `TIP_RULE` | tip-a.png, loot-tip.png (`--tip key@rarity`) |
 | UX-022 | S3 | Characters / worlds | Play and Delete (Refresh) on different baselines, close together (REV-015) | Secondary at nav size beside the primary | Same height and font as Play, `SIDE_GAP` 48 px apart | Fixed (batch 5) | characters-delete.png |
 
+## Readiness audit 2026-12-19 (PRR-005, ids UIA-nn)
+
+Full findings, matrix and evidence: [readiness-audit-2026-12-19.md](readiness-audit-2026-12-19.md).
+Shots: `/tmp/ui-audit/{before,after}/<size>/` from `tools/ui-gallery.sh` with `STRESS=1`.
+
+| Id | Sev | Screen | Problem (repro) | Root cause | Acceptance | Status | Commit / evidence |
+|---|---|---|---|---|---|---|---|
+| UIA-01 | S3 | World list | A long world name ran under the Players bar and Ping and out of its row (`--stop worlds --fixture longnames`) | Name drawn unbounded | Name clipped with an ellipsis before the Players column | Fixed | s01-worlds-long before/after |
+| UIA-02 | S2 | Character select | With 16-letter names the "Level - name - mode" line crossed into the next card (`--stop characters --fixture longnames`) | Line centred without a width bound | Name part clipped so the line fits the card | Fixed | s02-characters-long |
+| UIA-03 | S2 | HUD gold, Shop, Rewards hub, Pets, Battle Pass, Market, Bank upgrade, stations | Gold past `i64::MAX` (u64 on the wire) showed "-1" and every price as unaffordable (`--fixture gold=max`) | `g.me.gold as i64` in 15 places | One `Game::gold()` that saturates; labels from the u64 | Fixed | s05, s17, s18 before/after; test `coins_stack_and_label` |
+| UIA-04 | S2 | Every gold label | 999B+ printed as a long integer ("9223372036B") in the HUD, Bank, Market cards, Shop (`--fixture gold=imax`) | `short_gold` stopped at B | `short_gold`/`short_gold_u` go K, M, B, T, Q, Qi; at most 6 characters for any u64 | Fixed | s04, s13, s15; test `coins_stack_and_label` |
+| UIA-05 | S3 | HUD sidebar | A 16-letter character name ran under "Lv N Class" | Name unbounded | Name clipped before the level and class | Fixed | s07/s08 after |
+| UIA-06 | S2 | Social: Friends, Clan | Past 8 rows the list said "and 42 more" with no way to reach them (`--tab social --fixture longnames`) | Fixed row count, no scroll | `ui::side_list`: wheel over the list and the shared scroll bar; every entry reachable | Fixed | s08b, s09 scrolled; test `social_lists_scroll_to_every_entry` |
+| UIA-07 | S2 | Social: Ignored | Past 9 names the list just stopped, silently (`--tab ignored`) | Same | Same component | Fixed | s10 scrolled |
+
 ## Not mine (tracked here, owned elsewhere)
 
 | Id | What | Owner thread | Status |

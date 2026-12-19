@@ -296,7 +296,7 @@ pub fn window(c: &mut Canvas, art: &Art, g: &mut Game, ev: &Events, view_w: i32,
     let over = inside(ev, x, y, w, h);
     let tier = g.workshop.state.tier(st);
     let have = carried(g);
-    let gold = g.me.gold as i64;
+    let gold = g.gold();
     let accent = crate::ui::STATION_ACCENTS[st as usize];
     let closed = crate::ui::window(c, art, ev, x, y, w, h, ws::NAMES[st as usize], accent);
     // Title bar: the tier, and the toggle that shows the station's own upgrade.

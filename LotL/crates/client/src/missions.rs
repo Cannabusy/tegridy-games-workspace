@@ -443,7 +443,7 @@ impl Windows {
         }
         let note = match self.tab {
             TAB_MISSIONS => format!("New missions in {}", until_midnight()),
-            TAB_SHOP => format!("{} gold", item::short_gold(g.me.gold as i64)),
+            TAB_SHOP => format!("{} gold", item::short_gold_u(g.me.gold)),
             _ => (if j.season != 0 { jn::month_name(j.season) } else { jn::month_name(jn::month_index(today())) }).to_string(),
         };
         if self.tab == TAB_SHOP {
@@ -599,7 +599,7 @@ impl Windows {
             c.text(small, x + w - crate::ui::PAD - small.width("Premium pass active"), top + 3, "Premium pass active", PREMIUM);
         } else {
             let label = format!("Premium {}", item::short_gold(jn::PASS_PRICE));
-            if crate::ui::button_why(c, small, ev, x + w - crate::ui::PAD - crate::ui::ACTION_W, top - 2, crate::ui::ACTION_W, crate::ui::ACTION_H, &label, if j.season == 0 { Some("No pass this month yet") } else if (g.me.gold as i64) < jn::PASS_PRICE { Some("Not enough gold") } else { None }) {
+            if crate::ui::button_why(c, small, ev, x + w - crate::ui::PAD - crate::ui::ACTION_W, top - 2, crate::ui::ACTION_W, crate::ui::ACTION_H, &label, if j.season == 0 { Some("No pass this month yet") } else if g.gold() < jn::PASS_PRICE { Some("Not enough gold") } else { None }) {
                 out.push((jn::OP_PASS_BUY, 0, 0));
             }
         }

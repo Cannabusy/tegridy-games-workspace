@@ -359,15 +359,17 @@ pub fn group(n: i64) -> String {
 }
 
 /// A gold amount in a few letters, up to three significant digits (Austin: never a long
-/// number): 950, 2.5K, 16K, 160K, 1.25M, 10M, 418M, 1.2B.
+/// number): 950, 2.5K, 16K, 160K, 1.25M, 10M, 418M, 1.2B, 3.5T, 9.22Qi. Every amount an `i64`
+/// or `u64` can hold stays at most six characters (PRR-005, UIA-04: 9223372036B before).
 pub fn short_gold(n: i64) -> String {
-    let a = n.unsigned_abs();
-    let (d, u) = match a {
-        0..=999 => return n.to_string(),
-        1_000..=999_999 => (1_000u64, "K"),
-        1_000_000..=999_999_999 => (1_000_000, "M"),
-        _ => (1_000_000_000, "B"),
-    };
+    let sign = if n < 0 { "-" } else { "" };
+    format!("{sign}{}", short_gold_u(n.unsigned_abs()))
+}
+
+/// `short_gold` for an unsigned amount (the account's gold is a `u64` on the wire).
+pub fn short_gold_u(a: u64) -> String {
+    const UNITS: [(u64, &str); 6] = [(1_000, "K"), (1_000_000, "M"), (1_000_000_000, "B"), (1_000_000_000_000, "T"), (1_000_000_000_000_000, "Q"), (1_000_000_000_000_000_000, "Qi")];
+    let Some(&(d, u)) = UNITS.iter().rev().find(|(d, _)| a >= *d) else { return a.to_string() };
     let whole = a / d;
     let decimals = match whole {
         0..=9 => 2,
@@ -377,13 +379,13 @@ pub fn short_gold(n: i64) -> String {
     let mut frac = String::new();
     let mut rest = a % d;
     for _ in 0..decimals {
-        rest *= 10;
-        frac.push(char::from(b'0' + (rest / d) as u8));
-        rest %= d;
+        // `rest < d <= 1e18`, so `rest * 10` fits a u64 only through u128.
+        let r = rest as u128 * 10;
+        frac.push(char::from(b'0' + (r / d as u128) as u8));
+        rest = (r % d as u128) as u64;
     }
     let frac = frac.trim_end_matches('0');
-    let sign = if n < 0 { "-" } else { "" };
-    if frac.is_empty() { format!("{sign}{whole}{u}") } else { format!("{sign}{whole}.{frac}{u}") }
+    if frac.is_empty() { format!("{whole}{u}") } else { format!("{whole}.{frac}{u}") }
 }
 
 /// A coin amount as Old School RuneScape writes it on a stack (Austin): under 100,000 as it
@@ -2829,6 +2831,16 @@ mod tests {
         assert_eq!(coin_label(12_345_678), ("12M".to_string(), 0x00FF80));
         assert_eq!([1, 100, 10_000, 100_000, 1_000_001].map(coin_look), [0, 1, 2, 3, 4]);
         assert_eq!(group(1_234_567), "1,234,567");
+        // PRR-005 UIA-04: short labels up to the largest gold the UI can see.
+        assert_eq!(short_gold(950), "950");
+        assert_eq!(short_gold(1_250_000), "1.25M");
+        assert_eq!(short_gold(999_000_000_000), "999B");
+        assert_eq!(short_gold(3_500_000_000_000), "3.5T");
+        assert_eq!(short_gold(-2_500), "-2.5K");
+        assert_eq!(short_gold(i64::MAX), "9.22Qi");
+        assert_eq!(short_gold(i64::MIN), "-9.22Qi");
+        assert_eq!(short_gold_u(u64::MAX), "18.4Qi");
+        assert!([1u64, 999, 1_000, 999_999, 1 << 40, 1 << 50, 1 << 60, u64::MAX].iter().all(|&n| short_gold_u(n).len() <= 6));
         assert!(!crate::town::tradeable(coins(10)), "gold is never a Market listing");
         assert_eq!(crate::town::default_price(coins(10)), 0);
     }

@@ -639,6 +639,7 @@ fn main() {
                 _ => None,
             };
             let name = args.name.clone().unwrap_or_else(|| front.user.clone());
+            front.fixture = args.fixture.clone();
             front.auto = Some(front::Auto { world: args.world, name, class: args.class.map(|c| c % CLASS_COUNT as u8).unwrap_or(lw_shared::class::KNIGHT), stop });
         }
     }
@@ -793,7 +794,10 @@ fn main() {
                 ev.wheel = 0;
             }
             // Over the sidebar the wheel never zooms the camera; over the minimap it zooms it.
+            hud.side_wheel = 0;
             if ev.wheel != 0 && ev.mouse.0 >= view_w {
+                // Below the minimap it scrolls the Social lists (`ui::side_list`).
+                hud.side_wheel = if ev.mouse.1 >= 200 { ev.wheel } else { 0 };
                 if ev.mouse.1 < 200 {
                     hud.map_zoom = (hud.map_zoom + ev.wheel.signum() as i8).clamp(-2, 2);
                 }
@@ -992,6 +996,7 @@ fn main() {
                     g.bags.push(game::Bag { x, y, items });
                     args.fixture = args.fixture.replace("bag", "");
                 }
+                stress_fixture(g, &fixture);
                 if let Some(n) = fixture.split(',').find_map(|f| f.strip_prefix("needs")?.parse::<usize>().ok()) {
                     workshop::FIXTURE_NEEDS.with(|k| k.set(n));
                 }
@@ -1738,4 +1743,74 @@ fn main() {
     drop(session);
     let _ = std::fs::write(beside("startup.log"), boot::report());
     std::process::exit(0);
+}
+
+/// Readiness-audit stress fixtures (PRR-005, display only, never sent): `gold=N|imax|max` sets
+/// the gold carried and banked; `fullpack` and `fullbank` fill the pack and a 420-slot bank
+/// with the longest-named gear of every rarity; `longnames` gives the character, friends,
+/// clan and ignored list the longest names the rules allow; `offers` fills the 12 Market
+/// slots; `empty` clears friends, clan, bank and offers.
+fn stress_fixture(g: &mut game::Game, fixture: &str) {
+    let fx = |n: &str| fixture.split(',').any(|f| f == n);
+    if let Some(v) = fixture.split(',').find_map(|f| f.strip_prefix("gold=")) {
+        let n = match v {
+            "max" => u64::MAX,
+            "imax" => i64::MAX as u64,
+            _ => v.parse().unwrap_or(0),
+        };
+        g.me.gold = n;
+        if let Some(t) = g.trade.as_mut() {
+            t.bank = n;
+        }
+    }
+    // Gear with the longest names first, rarities 0-4 in turn.
+    let gear = |n: usize| -> Vec<u64> {
+        use lw_shared::item::{def_gear, item, Mods, RING, WEAPON};
+        let mut defs: Vec<_> = g.content.items.defs.iter().filter(|d| !d.retired).filter_map(|d| item(def_gear(d.def)).filter(|it| (WEAPON..=RING).contains(&it.slot))).collect();
+        defs.sort_by_key(|it| std::cmp::Reverse(it.name().len()));
+        (0..n).filter_map(|i| defs.get(i % defs.len().max(1)).map(|it| {
+            let mut it = *it;
+            it.mods = Mods { rarity: (i % 5) as u8, ..it.mods };
+            it.gear()
+        })).collect()
+    };
+    if fx("fullpack") {
+        let mut list = gear(g.pack.len());
+        list[0] = lw_shared::item::coins(i64::MAX);
+        let n = g.pack.len();
+        g.pack.copy_from_slice(&list[..n]);
+    }
+    if fx("fullbank") {
+        if let Some(t) = g.trade.as_mut() {
+            t.vault = gear(lw_shared::town::VAULT_MAX);
+            t.vault_ids = vec![0; t.vault.len()];
+        }
+    }
+    if fx("offers") {
+        let list = gear(lw_shared::town::OFFER_SLOTS);
+        if let Some(t) = g.trade.as_mut() {
+            t.offers = list.iter().enumerate().map(|(i, &code)| lw_protocol::trade::OfferRec { code, buy: i % 2 == 0, aborted: i % 5 == 4, qty: 999_999, done: (i as u32 * 83_333) % 999_999, price: i64::MAX as u64 / (i as u64 + 1), value: 0, gold: if i % 3 == 0 { i64::MAX as u64 } else { 0 }, items: if i % 3 == 1 { 999_999 } else { 0 } }).collect();
+        }
+    }
+    if fx("longnames") {
+        use lw_protocol::chat::{Friend, FRIEND_AWAY, FRIEND_HERE, FRIEND_OFF, RANK_MEMBER};
+        let name = |i: usize| format!("W{}{:02}", "W".repeat(13), i);
+        let world = "W".repeat(48);
+        g.name = name(99);
+        g.friends = (0..lw_protocol::chat::FRIENDS_MAX).map(|i| Friend { name: name(i), state: [FRIEND_HERE, FRIEND_AWAY, FRIEND_OFF][i % 3], world: world.clone() }).collect();
+        g.clan.name = format!("{} {}", "W".repeat(10), "W".repeat(9));
+        g.clan.members = (0..lw_protocol::chat::CLAN_MAX).map(|i| (Friend { name: name(i), state: [FRIEND_HERE, FRIEND_AWAY, FRIEND_OFF][i % 3], world: world.clone() }, (i % 3) as u8 + RANK_MEMBER)).collect();
+        g.ignored = (0..30).map(name).collect();
+    }
+    if fx("empty") {
+        g.friends.clear();
+        g.clan = Default::default();
+        g.ignored.clear();
+        g.market_history.clear();
+        if let Some(t) = g.trade.as_mut() {
+            t.vault.iter_mut().for_each(|v| *v = 0);
+            t.bank = 0;
+            t.offers.iter_mut().for_each(|o| *o = Default::default());
+        }
+    }
 }
