@@ -126,10 +126,11 @@ lotl --headless --user A --pass secret1 --class 2 --frames 600 --shot out.png --
 | `--tab inventory\|gear\|stats\|social\|clan\|ignored` | Open a side tab |
 | `--station gate\|hideout\|shop\|market\|bank\|stalls\|pets\|prestige\|insurance\|forge\|scrap\|bench\|enchant\|alchemy\|dummy` | Walk there and open it (`forge:look`, `shop:look` etc. only walk there; `scrap` opens the forge's Scrap tab, `scrap@K` also picks pack slot K); `market@buy=R` opens the Market's buy screen for the first weapon at rarity R (DR-02: the rarity chips show when the server runs `--market-rarity`); `dummy` types `/dps` and shoots the middle mannequin, `dummy:hover` points the mouse at it |
 | `--tip key[,key...]` | Draw the tooltips of those items (`items.json` keys) side by side, as the mouse would show them |
-| `--dungeon` | Enter a dungeon (with server `LOTL_KEY`) |
+| `--dungeon` | Enter a dungeon (with server `LOTL_KEY`); `--dungeon --fixture portal` stops at the key's portal with its prompt showing |
 | `--say "a\|\|b"`, `--chat-open` | Say lines in chat, a second apart; leave the chat line open |
 | `--fixture dead,fallen,bag,event,reconnect` | Fakes a death screen, a loot bag underfoot (use `--idle`), the world event banner, or a dropped connection 3 frames before the shot |
 | `--fixture scroll`, `scroll+N` | The wheel turns down (40 px a frame) over `--mouse` for the last 40 (N) frames: the bottom of a scrolled window (`--menu controls --mouse 560,300`) |
+| `--fixture worlds=N` | The world list holds N worlds (copies of the first; display only, for the list's scroll: `--stop worlds --fixture worlds=20,scroll --mouse 640,300`) |
 | `--fixture pass` | Battle Pass with tiers 1-5 claimed on both tracks, tier 6 claimable, premium on (client-side only, for shots) |
 | `--tip key@R,...` | Item tooltips; `@R` sets the rarity (0-4) |
 | `--trade B`, `--trade-steps "offer:1;wait;accept"`, `--trade-menu B` | Player trade tests |

@@ -6578,6 +6578,11 @@ impl World {
             Command::Prestige { stat } if in_town && c.pos.dist2(crate::town::station_at(self.terrain.lobby(), crate::town::PRESTIGE)) <= sq(crate::town::STATION_REACH) => {
                 let stat = stat as usize;
                 if stat >= STAT_COUNT || c.level < MAX_LEVEL || prestiges(&c.prestige) >= PRESTIGE_MAX || !c.alive() {
+                    // QA-02: say why (a bad stat or a dead character is not a player's request).
+                    let why = if c.level < MAX_LEVEL { town::REFUSE_LEVEL } else { town::REFUSE_MAXED };
+                    if stat < STAT_COUNT && c.alive() {
+                        self.refuse(id as usize, why);
+                    }
                     return;
                 }
                 c.prestige[stat] += 1;

@@ -1125,6 +1125,20 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
+**Refusals say why (QA-02, 2026-12-19).** A station job that does not go through changes
+nothing and tells the player in a few words, through the same refusal byte and toast as the
+bank, shop and Market (`town::REFUSE_*`, `World::refuse`): "Not at the station", "Station
+busy" (upgrading), "Station tier too low", "Already at the limit", "Recipe not known",
+"Missing a part", "Not for this item", "Your pack is full", "Not enough gold", or the first
+thing short by name ("Not enough Iron Ore", "Not enough Iron Ingots", "Not enough Coal",
+"Not enough Divine Catalysts"; codes `REFUSE_SHORT_MAT + k` and `REFUSE_SHORT_RES + kind`).
+The Ascendant says "Needs max level" or "Already at the limit"; the Wayfinder says "No
+rerolls left", "You don't have that many" (nothing to hand in) and "Not enough gold" (Battle
+Pass). Rules, costs and order of checks are unchanged. Insurance is no longer sold (the
+command does nothing); waystones are gated in the client (reached, cooldown), so neither got a
+code. Tested in `kernel/tests/workshop.rs` (`a_refused_station_job_says_why`,
+`refusal_words_are_short_and_name_the_thing`).
+
 ### Permadeath or softcore (protocol 95; Austin's directive of 2026-12-14)
 
 Austin's words: [softcore-economy-directive-2026-12-14.md](softcore-economy-directive-2026-12-14.md);
@@ -1337,6 +1351,11 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   and riftstone at the rim; a vein is its ring's best metal or one of the two below. One vein in
   seven from ring 5 out is a coal seam. Metals: Copper, Iron, Silver, Gold, Cobalt, Crimsonite,
   Riftstone.
+- **No tool** (NPE-09, 2026-12-19): F at a node without the tool it needs answers "Needs Copper
+  Pickaxe (Workbench)" (or "a fishing rod", "a pickaxe" for coal) over the player, and the node's
+  tag says the same while you stand there (`client/src/gather.rs` `need_tool`). Every tool is
+  made at the hideout Workbench (`OP_TOOL`); the copper pickaxe needs bench tier 1, which every
+  account starts with. Display only.
 - **Working one** (finite nodes, GATH-011, Austin 2026-12-18 21:01 UTC, protocol 143): stand
   within 2 tiles with the tool in the pack and press F (the interact key, when no item is under the
   mouse). Every node holds a fixed amount, shared by everyone (`gather::capacity`, rolled from its
@@ -1367,7 +1386,9 @@ Austin 2026-12-13. Numbers marked (C) are Claude's first pass.
   Until S47 (2026-12-15) every catch was a Perch whatever the rod (the same shifted-roll defect
   as the count).
 - **Items** (id page 2, `item::RESOURCE`, stack to 999 in pack and bank): six ores (iron ore is
-  the old "Iron Ore" material), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
+  the old "Iron Ore" material: one item, `ore(1) == material(1)`, whether it dropped or was mined;
+  NPE-10 checked 2026-12-19 that no other stackable shares its name, and its tooltip now reads
+  like the other ores), Coal, seven ingots, eight fish (Perch, Catfish, Trout, Eel, Salmon,
   Pufferfish, Swordfish, Rift Koi). **Cooking and food** (protocol 71; Austin, 2026-12-14: fish become food, never potions). Food is its own category (`item::FOOD`, six kinds in `item::FOODS`, ids after the fish so it stacks, trades and banks like a resource; Market buy limit 200). It is cooked on the alchemy table's Cook tab (`workshop::COOKS`, `OP_COOK`) and eaten by double-click from the pack: a long, mild bonus, **one food at a time** (another replaces it; a tincture or potion is separate and holds alongside). Grilled Perch +20 HP 15 min (2 Perch); Smoked Trout +3 VIT 20 min (2 Trout, 1 Coal); Fisherman's Stew +3 DEF 15 min (1 Catfish, 1 Eel, 2 Ditch Weed; tier 2 table); Spiced Salmon +3 ATT 15 min (2 Salmon, 3 Ditch Weed; tier 2); Abyssal Fish Fillet +5 WIS 20 min (2 Rift Koi, 1 Essence; tier 3); Hunter's Feast +40 HP +2 DEF 30 min (1 Swordfish, 1 Pufferfish, 4 Ditch Weed, 1 Essence; tier 3). Effects are Austin's illustrative numbers; recipes, tiers and prices (`town::FOOD_PRICES`) are Claude's first picks. The bonus is added flat after gear, counts down while the character is in the world, is saved (`food=kind:secs`) and shown as a chip with its minutes. Icons are stand-ins (`tools/make_food.py`: the fish, browned, on a plate). Not built: a cooking skill or levels, burnt food, food from anything but fish, bots cooking or selling food. Ores, ingots, coal and fish trade on the Market by the stack since
   protocol 66 (as the thing itself; no buy limit; taken from and collected into the pack's
   stacks); they trade between players.

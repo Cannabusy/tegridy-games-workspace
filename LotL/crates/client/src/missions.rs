@@ -287,6 +287,12 @@ fn reward_cells(r: &jn::Reward) -> Vec<(Option<item::Gear>, String, String)> {
     v
 }
 
+/// Where a reward cell's count badge goes: right-aligned inside the border and its 1 px text
+/// outline, its digits' foot just above the bottom edge (the line's last 3 px are descender room).
+fn badge_at(w: i32, line: i32, cx: i32, cy: i32, s: i32) -> (i32, i32) {
+    ((cx + s - 2 - w).max(cx + 2), cy + s - line + 1)
+}
+
 /// Reward cells `s` square in rows of `per` from (x, y), 3 px apart; faded when `dim`
 /// (locked). Shows at most `max` cells (the last as "+N" when there are more). Returns the
 /// hovered cell's name.
@@ -317,7 +323,9 @@ fn reward_icons(c: &mut Canvas, art: &Art, ev: &Events, x: i32, y: i32, s: i32, 
             }
         }
         if !badge.is_empty() && icon.is_some() {
-            c.outlined(small, cx + s - small.width(badge), cy + s - small.line + 3, badge, if dim { MUTE } else { FROST });
+            // Inside the cell's border, outline included (UIA-14: it overhung by a few pixels).
+            let (bx, by) = badge_at(small.width(badge), small.line, cx, cy, s);
+            c.outlined(small, bx, by, badge, if dim { MUTE } else { FROST });
         }
         if inside(ev, cx, cy, s, s) {
             hover = Some(name.clone());
@@ -343,7 +351,7 @@ pub struct Windows {
     /// The server's last refusal seen (`TradeState::refused` count), and the words of a new
     /// one with when it came, shown in the chest window.
     refused_seen: Option<u8>,
-    note: Option<(&'static str, f64)>,
+    note: Option<(String, f64)>,
 }
 
 impl Windows {
@@ -415,14 +423,14 @@ impl Windows {
             }
             self.refused_seen = Some(seq);
         }
-        let note = self.note.filter(|&(_, at)| now - at < 3.0).map(|(m, _)| m);
+        let note = self.note.as_ref().filter(|(_, at)| now - at < 3.0).map(|(m, _)| m.clone());
         if near_chest(g) && !self.any() {
             crate::ui::space_prompt(c, art, ev, view_w, "Space   Rewards");
         }
         // Walking away closes the chest, like the bank.
         self.chest &= near_chest(g);
         if self.chest {
-            over |= chest_window(self, c, art, g, ev, view_w, note, &mut out);
+            over |= chest_window(self, c, art, g, ev, view_w, note.as_deref(), &mut out);
         }
         if self.hub {
             over |= self.hub_window(c, art, g, ev, view_w, now, &mut out);
@@ -754,4 +762,22 @@ pub fn star_button(c: &mut Canvas, art: &Art, g: &Game, ev: &Events) -> bool {
         crate::ui::text_tip(c, art, x + s + 6, y + 3, t);
     }
     hot && ev.click
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// UIA-14: a count badge and its 1 px outline stay inside the cell's border.
+    #[test]
+    fn reward_badges_stay_inside_their_cell() {
+        for s in [26, 32] {
+            for w in [6, 12, 18, s - 4] {
+                let (bx, by) = badge_at(w, 17, 100, 50, s);
+                assert!(bx - 1 > 100 && bx + w + 1 < 100 + s, "s {s} w {w}: x {bx}");
+                // The digits end 3 px above the line's bottom (descender room).
+                assert!(by + 17 - 3 + 1 < 50 + s, "s {s}: y {by}");
+            }
+        }
+    }
 }

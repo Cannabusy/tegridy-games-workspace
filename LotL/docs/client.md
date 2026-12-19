@@ -50,6 +50,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - Way in: sign in (Remember me) > world list (population, ping) > characters (8 slots, account
   gold on cards) > new character (4x2 class grid + detail panel). Main menu title has Austin's
   splash portal turning behind it.
+  The world list scrolls (wheel or its bar) once more worlds exist than fit (UIA-15, 2026-12-19;
+  headless `--stop worlds --fixture worlds=N`).
 - **Sidebar** (`ui::SIDEBAR` 290 px, right side): framed minimap (header: place name left,
   "Elites n/90" or collapse countdown right; area name and danger ring over its corner; tiny
   icons with hover names for elites, portals, stations, friends (green figures) and clan
@@ -62,6 +64,8 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 - Loot underfoot opens in a panel beside the sidebar (just "Loot", no control hints).
 - **Space prompts** (portals, stations, NPCs) sit at the bottom middle, 10 px from the bottom
   like the chat box (`chat::prompt_at`; beside the open chat when the middle would cover it).
+  A dungeon portal's prompt ends with "Danger N" from the row's `danger` (1-20) in the minimap's
+  danger colour (`ui::dungeon_prompt`, `ui::danger_col`; NPE-08, 2026-12-19).
   Status chips just above them; hovering one shows its name and one line on what it does
   (`status::ABOUT`, `ui::status_about`; GPL-07). No on-screen control hints anywhere (loot, bank, chat): they
   live in Settings > Controls, a tutorial comes later (Austin, 2026-12-13). That page lists
@@ -93,7 +97,12 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
   (bank, Market, Shop...), hideout stations, the Ascendant, missions/pass/calendar, pets, the
   bug report, the admin panel and the Esc menu. Opening one closes the others; an active player
   trade closes them all. Window text stays short; gold in tight spots reads 25K / 10M
-  (`item::short_gold`).
+  (`item::short_gold`). Market offer cards show counts the same way from 10,000 ("583K/999K", `trade::count_label`;
+  UIA-16).
+- **Refusal toast** (`trade.rs` `settle`): a box under the top of the view with the server's
+  reason (`town::refusal_text`), 3 s. Bank, shop and Market since REV-016; hideout stations,
+  the Ascendant and the Wayfinder too since QA-02 (2026-12-19). A few words each ("Station
+  busy", "Not enough Iron Ingots"). Headless `--fixture refuse=N` shows code N.
 - Character screen has a **Graveyard** button (the account's permadeath memorial).
 - **Death screen** (`ui::death_text`, NPE-01 2026-12-19): by the character's mode. Permadeath:
   "FALLEN FOR GOOD" and level 1; Softcore: "YOU FELL", the pack is lost, worn gear and level
