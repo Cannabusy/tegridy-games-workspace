@@ -43,7 +43,7 @@ linked by `crates/winres.rs`.
 - The live server runs **without** `--free-gold` (no free gold packs).
 - Backups: the `lotl` crontab keeps only the 2 newest daily backups (prunes at 05:10; installed
   by each release). Austin wants file cleanliness.
-- **Admins**: `admins.txt` beside `users.tsv` (`cannabis` is Austin's admin account).
+- **Admins**: `admins.txt` beside `users.tsv` (the owner account is listed there; its name is not published here).
 - **Live tuning**: `tuning.cfg` beside `users.tsv`, written by the dev client (`lotl-dev`, see
   [dev-client.md](dev-client.md)), read by every world on the machine; survives restarts and
   releases. Delete it to go back to the defaults.

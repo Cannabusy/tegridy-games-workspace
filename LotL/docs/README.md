@@ -7,6 +7,8 @@ twice.
 
 **Review and team: [REVIEW-CHARTER.md](REVIEW-CHARTER.md) is the standing reviewer's rulebook (what passes, what goes to Austin); [TEAM.md](TEAM.md) lists the role agents in `.claude/agents/`. Finished work counts only after a REV verdict in the register.**
 
+**Pre-alpha readiness phase (2026-12-19): [readiness/production-readiness-report.md](readiness/production-readiness-report.md) is the phase report, backlog and decision queue.**
+
 **Requirements: [requirements-register.md](requirements-register.md) is the permanent register (2026-12-16, Amendment A); keep it current with every commit.**
 
 **Current state (2026-12-15): content frozen** for the consolidated balancing and economic

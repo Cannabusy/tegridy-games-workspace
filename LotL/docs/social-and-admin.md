@@ -83,7 +83,7 @@ Austin (2026-12-12): **clans only, no parties** (the friends list covers the res
 ## Admin panel (`client/src/admin.rs`, `protocol/src/admin.rs`, `server/src/admin.rs`)
 
 - `/admin` in chat. Only accounts in `admins.txt` beside `users.tsv` (auto-written with
-  `cannabis`, Austin's admin account) get `S_ADMIN`; every request is re-checked on the kernel
+  the owner account) get `S_ADMIN`; every request is re-checked on the kernel
   thread, non-admin requests are dropped silently.
 - Actions: go to, bring, heal, kick, ban / unban (online player or any account name), gold to
   a player's bank (ledgered, max 1M at a time), give an item by base id, spawn an enemy beside

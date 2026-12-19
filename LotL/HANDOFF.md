@@ -18,6 +18,17 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (readiness lead): pre-alpha production readiness phase starts (PRR-001..012)
+
+- Austin 18:08 UTC: autonomous production readiness and polish phase (word for word in
+  docs/readiness/directive-2026-12-19.md, register PRR rows). Baseline, backlog and decision
+  queue: docs/readiness/production-readiness-report.md. Baseline: main 6789171, live 59817a6
+  (protocol 146), local `ci_tests.py --full` 702 passed, 0 failed, 107 ignored.
+- Three static audits added under docs/readiness/ (server security SEC-01..13, gameplay
+  consistency GPL-01..18, new player / ops / distribution NPE, OPS, DIST). The owner admin
+  account name is no longer printed in docs/operations.md and docs/social-and-admin.md (the repo
+  is public; OPS-01).
+
 ## 2026-12-19 (gameplay thread): reward chest clicks and a 420-slot bank (BUG-010, BANK-001, protocol 145)
 
 - Austin 00:33 UTC: clicking an item or Take all in the hideout reward chest did nothing. Root
