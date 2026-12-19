@@ -2864,7 +2864,7 @@ impl World {
                 let (att, damaging) = status::attack(c.stats[ATT], c.smask());
                 // CLASS-002 (`--inspired-dmg`, or the dev knob `inspired_dmg`; both off by default):
                 // Inspired also hits harder. One status bit: Bards never stack it.
-                let inspired_pct = if self.econ_cfg.inspired_dmg { crate::progression::INSPIRED_DMG_PCT } else { tune.get(tn::INSPIRED_DMG) };
+                let inspired_pct = self.econ_cfg.inspired_pct(tune.get(tn::INSPIRED_DMG));
                 let damaging = if status::has(c.smask(), status::INSPIRED) { damaging * (100 + inspired_pct) / 100 } else { damaging };
                 let shot = Volley {
                     origin: c.pos,

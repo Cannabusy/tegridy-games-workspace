@@ -485,7 +485,7 @@ pub const CLASSES: [ClassDef; CLASS_COUNT] = [
         base: [120, 120, 12, 2, 13, 10, 8, 14],
         gain: [(21, 28), (5, 10), (1, 2), (0, 2), (1, 2), (1, 3), (0, 2), (1, 3)],
         weapon: Weapon { name: "Bow", shot: ARROW, shots: 2, spread: deg(5), dmg: (10, 15), rate_pct: 100 },
-        ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: shots fly farther and, if enabled, hit harder", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
+        ability: Ability { name: "Ballad", item: "Lute", what: "All nearby are Inspired: their shots fly farther", cost: 35, cooldown: 60, heal_radius: tiles(5), on_allies: (INSPIRED, 50), ..NO_ABILITY },
     },
     ClassDef {
         name: "Rogue",
@@ -749,6 +749,17 @@ pub const ABILITY_STYLES: [[Ability; STYLES]; CLASS_COUNT] = [
         Ability { name: "Serpent Form", item: "Charm", what: "A ring of venom; leaves enemies Poisoned", cost: 35, cooldown: 50, shot: FRAG_SHARD, shots: 12, spread: 0, dmg: 34, dmg_per_level: 4, on_hit: (POISONED, 50), ..NO_ABILITY },
     ],
 ];
+
+/// An ability's text as the player reads it: an ability that Inspires allies adds how much
+/// harder Inspired shots hit when the world turns that on (`EconConfig::inspired_pct`, GPL-05;
+/// 0 when off or not known, as on character select).
+pub fn ability_text(a: &Ability, inspired_pct: i32) -> String {
+    if a.on_allies.0 == INSPIRED && inspired_pct > 0 {
+        format!("{} and hit {inspired_pct}% harder", a.what)
+    } else {
+        a.what.to_string()
+    }
+}
 
 /// A class's ability in style `style` (0 the standard one).
 pub fn ability_style(class_id: u8, style: u8) -> &'static Ability {

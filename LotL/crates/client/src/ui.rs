@@ -2505,7 +2505,8 @@ pub fn item_tip_in(g: &TipCtx, code: u64) -> Option<Tip> {
                 // casts, `item::worn_ability(class, ..)`.
                 let c0 = if it.fits(g.class, item::ABILITY) { g.class } else { c0 };
                 let a = class::ability_style(c0, it.mods.variant);
-                attack.push((format!("{}: {}", a.name, a.what), FROST));
+                let inspired = g.game.map_or(0, |gm| gm.inspired_pct());
+                attack.push((format!("{}: {}", a.name, class::ability_text(a, inspired)), FROST));
                 attack.push((format!("Costs {} mana", a.cost), SOFT));
             }
             _ => {}
@@ -3449,6 +3450,21 @@ mod tests {
             differ |= ability_style(NECROMANCER, v).what != ability_style(DEATH_KNIGHT, v).what;
         }
         assert!(differ);
+    }
+
+    /// GPL-05: the Ballad's tooltip says Inspired shots hit harder only when the world says
+    /// so (`--inspired-dmg`, second crafting byte bit 2), with the kernel's number.
+    #[test]
+    fn the_ballad_tooltip_follows_the_world() {
+        use lw_shared::class::BARD;
+        let mut g = Game::for_test(BARD);
+        let lute = item::starter(BARD).into_iter().filter_map(item::item).find(|i| i.slot == item::ABILITY).expect("a Lute");
+        let line = |g: &Game| item_tip(g, lute.gear()).expect("a tip").lines.into_iter().find(|l| l.0.starts_with("Ballad")).expect("the Ballad").0;
+        let off = line(&g);
+        assert!(off.contains("fly farther") && !off.contains("harder") && !off.contains("enabled"), "{off}");
+        g.workshop.econ = lw_shared::progression::EconConfig::from_craft_bytes(0, Some(lw_shared::progression::EconConfig { inspired_dmg: true, ..lw_shared::progression::EconConfig::LIVE }.craft_bits2()));
+        let on = line(&g);
+        assert!(on.ends_with(&format!("hit {}% harder", lw_shared::progression::INSPIRED_DMG_PCT)), "{on}");
     }
 
     /// NPE-07: the Controls page lists every fixed key the game handles (`Keys::reserved`)

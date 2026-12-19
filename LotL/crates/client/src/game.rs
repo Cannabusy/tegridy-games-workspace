@@ -1765,6 +1765,14 @@ fn u32_at(r: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([r[at], r[at + 1], r[at + 2], r[at + 3]])
 }
 
+impl Game {
+    /// How much harder Inspired shots hit in this world (GPL-05): the server's `--inspired-dmg`
+    /// from the second crafting byte, else the live knob; the kernel's own rule.
+    pub fn inspired_pct(&self) -> i32 {
+        self.workshop.econ.inspired_pct(self.tune.get(lw_shared::tune::INSPIRED_DMG))
+    }
+}
+
 #[cfg(test)]
 impl Game {
     /// A game as a small test server's welcome starts it, with nothing heard since.
