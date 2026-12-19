@@ -18,6 +18,12 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-19 (UI thread): rounded window shadows (UX-152)
+
+- Austin saw a square border past Settings' rounded corners: the new drop shadow was drawn as
+  square strips. It now follows the rounded frame (`ui::drop_shadow_r`), for every window and
+  tooltip. Client only.
+
 ## 2026-12-18 (UI thread): UI-007 batch 3 (window fade-in, Reduce motion, rarity word)
 
 - Windows fade in over 160 ms when they open (content only; clicks work at once). New
