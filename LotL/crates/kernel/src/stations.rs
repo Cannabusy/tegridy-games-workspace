@@ -68,12 +68,6 @@ impl World {
         }
     }
 
-    /// Has the character these materials (herb, ore, essence)?
-    fn has_materials(&self, id: u32, cost: ws::Cost) -> bool {
-        let c = &self.chars[id as usize];
-        cost.iter().enumerate().all(|(k, &n)| c.inv[k] >= n)
-    }
-
     /// Use materials up (they leave the economy).
     fn burn_materials(&mut self, id: u32, cost: ws::Cost) {
         for (k, &n) in cost.iter().enumerate() {
@@ -130,13 +124,33 @@ impl World {
         true
     }
 
+    /// A station job; a refused one tells the player why (QA-02, `town::REFUSE_*`).
     pub(super) fn workshop_command(&mut self, id: u32, op: u8, a: u8, b: u8) {
+        if let Err(why) = self.workshop_job(id, op, a, b) {
+            self.refuse(id as usize, why);
+        }
+    }
+
+    /// The first thing a cost asks for that the character lacks: kill materials, then bars.
+    fn short_of(&self, id: u32, cost: ws::Cost, bars: Option<(u8, u32)>) -> Result<(), u8> {
+        let c = &self.chars[id as usize];
+        if let Some(k) = (0..3).find(|&k| c.inv[k] < cost[k]) {
+            return Err(town::short_material(k));
+        }
+        match bars {
+            Some((metal, _)) if !has_ingots(&c.pack, bars) => Err(town::short_resource(item::RES_INGOT + metal)),
+            _ => Ok(()),
+        }
+    }
+
+    fn workshop_job(&mut self, id: u32, op: u8, a: u8, b: u8) -> Result<(), u8> {
+        use crate::town::{REFUSE_BUSY, REFUSE_MAXED, REFUSE_NOTHING, REFUSE_NOT_FOR, REFUSE_NOT_HERE, REFUSE_NO_GOLD, REFUSE_NO_PART, REFUSE_PACK_FULL, REFUSE_TIER, REFUSE_UNKNOWN};
         let i = id as usize;
         let tick = self.tick;
         let c = self.chars[i];
         // Only in the hideout, at the station the request is for, and not while it is being
         // upgraded.
-        let Some(at) = ws::near(&self.terrain, c.pos).filter(|_| c.alive()) else { return };
+        let Some(at) = ws::near(&self.terrain, c.pos).filter(|_| c.alive()) else { return Err(REFUSE_NOT_HERE) };
         let w = self.workshop(id);
         let station = match op {
             ws::OP_UPGRADE => a,
@@ -144,23 +158,27 @@ impl World {
             ws::OP_ENCHANT => ENCHANT,
             ws::OP_CRAFT | ws::OP_TOOL => BENCH,
             ws::OP_BREW | ws::OP_COOK => ALCHEMY,
-            _ => return,
+            _ => return Err(REFUSE_NOT_FOR),
         };
-        if station != at || w.upgrading == Some(station) {
-            return;
+        if station != at {
+            return Err(REFUSE_NOT_HERE);
+        }
+        if w.upgrading == Some(station) {
+            return Err(REFUSE_BUSY);
         }
         let tier = w.tier(station);
         match op {
             ws::OP_UPGRADE => {
                 let to = tier + 1;
-                if w.upgrading.is_some() || to > ws::MAX_TIER {
-                    return;
+                if w.upgrading.is_some() {
+                    return Err(REFUSE_BUSY);
+                }
+                if to > ws::MAX_TIER {
+                    return Err(REFUSE_MAXED);
                 }
                 // S61 candidate (`--recipe-candidate`, off by default): more materials and bars.
                 let (cost, bars) = self.econ_cfg.station(station, to);
-                if !self.has_materials(id, cost) || !has_ingots(&c.pack, bars) {
-                    return;
-                }
+                self.short_of(id, cost, bars)?;
                 self.burn_materials(id, cost);
                 burn_ingots(&mut self.chars[i].pack, bars);
                 let m = self.workshop_mut(id);
@@ -170,15 +188,16 @@ impl World {
             }
             ws::OP_FORGE => {
                 let slot = a as usize;
-                let Some(&g) = c.equip.get(slot) else { return };
+                let Some(&g) = c.equip.get(slot).filter(|&&g| g != 0) else { return Err(REFUSE_NOT_FOR) };
                 // S59 candidate (`--upgrade-candidate`, off by default): bars of the item tier's
                 // metal and essence instead of iron ore (`EconConfig::forge_cost`).
-                let Ok((_, cost, bars)) = self.econ_cfg.forge_cost(g, tier) else { return };
+                let Ok((_, cost, bars)) = self.econ_cfg.forge_cost(g, tier) else { return Err(REFUSE_NOT_FOR) };
                 // REV-010 candidate (`--divine-catalyst`, off): the Divine step takes a catalyst.
                 let catalyst = item::base(item::resource(item::RES_CATALYST, 1));
                 let cats = self.econ_cfg.forge_catalysts(g);
-                if !self.has_materials(id, cost) || !has_ingots(&c.pack, bars) || item::id_total(&c.pack, catalyst) < cats {
-                    return;
+                self.short_of(id, cost, bars)?;
+                if item::id_total(&c.pack, catalyst) < cats {
+                    return Err(town::short_resource(item::RES_CATALYST));
                 }
                 self.burn_materials(id, cost);
                 burn_ingots(&mut self.chars[i].pack, bars);
@@ -189,34 +208,40 @@ impl World {
                 ch.recompute();
             }
             ws::OP_SCRAP => {
-                self.scrap_one(id, a as usize);
+                if !self.scrap_one(id, a as usize) {
+                    return Err(REFUSE_NOT_FOR);
+                }
             }
             // Several at once (Austin 2026-12-18): `a` picks eight pack slots (`a` x 8 on), `b`
             // is which of them. The client sends up to three of these for a 20-slot pack.
             ws::OP_SCRAP_MANY => {
+                let mut any = false;
                 for k in 0..8usize {
                     if b & 1 << k != 0 {
-                        self.scrap_one(id, a as usize * 8 + k);
+                        any |= self.scrap_one(id, a as usize * 8 + k);
                     }
+                }
+                if !any {
+                    return Err(REFUSE_NOTHING);
                 }
             }
             ws::OP_ENCHANT => {
                 let slot = a as usize;
-                let Some(it) = c.equip.get(slot).and_then(|&g| item::item(g)) else { return };
+                let Some(it) = c.equip.get(slot).and_then(|&g| item::item(g)) else { return Err(REFUSE_NOT_FOR) };
                 if it.slot > item::RING || it.mods.rarity == 0 {
-                    return;
+                    return Err(REFUSE_NOT_FOR);
                 }
                 if b == 0 {
                     let fee = ws::enchant_gold(it.tier);
                     let ch = &mut self.chars[i];
                     if !ch.pay(fee) {
-                        return;
+                        return Err(REFUSE_NO_GOLD);
                     }
                     self.burn_gold(crate::world::econ::B_STATIONS, fee);
                 } else {
                     let essence = ws::enchant_essence(it.tier, it.mods.rarity);
                     if c.inv[ESSENCE] < essence {
-                        return;
+                        return Err(town::short_material(ESSENCE));
                     }
                     self.burn_materials(id, [0, 0, essence]);
                 }
@@ -227,18 +252,17 @@ impl World {
             }
             ws::OP_CRAFT => {
                 if b > ws::bench_cap(tier) {
-                    return;
+                    return Err(REFUSE_TIER);
                 }
-                let (Some(made), Some(free)) = (ws::bench_item(c.class, a, b), c.pack.iter().position(|&x| x == 0)) else { return };
+                let Some(made) = ws::bench_item(c.class, a, b) else { return Err(REFUSE_NOT_FOR) };
+                let Some(free) = c.pack.iter().position(|&x| x == 0) else { return Err(REFUSE_PACK_FULL) };
                 // The bench makes the highest piece a class has up to tier `b` (abilities stop at
                 // T8); it is paid at the tier of what it makes, never of what was asked for
                 // (REV-102: a T9/T10 ability request charged T9/T10 and gave the T8 ability).
                 let b = item::item(made).map_or(b, |it| it.tier.min(b));
                 // S61 candidate (`--recipe-candidate`, off by default): bars of the tier's metal.
                 let (cost, ingots) = self.econ_cfg.bench(b);
-                if !self.has_materials(id, cost) || !has_ingots(&c.pack, ingots) {
-                    return;
-                }
+                self.short_of(id, cost, ingots)?;
                 self.burn_materials(id, cost);
                 let ch = &mut self.chars[i];
                 burn_ingots(&mut ch.pack, ingots);
@@ -249,13 +273,14 @@ impl World {
                 self.legacy_mut(id).made(item::def_id(made));
             }
             ws::OP_TOOL => {
-                if a > item::ROD || b >= item::TOOL_TIERS || ws::metal_tier(b) > tier {
-                    return;
+                if a > item::ROD || b >= item::TOOL_TIERS {
+                    return Err(REFUSE_NOT_FOR);
+                }
+                if ws::metal_tier(b) > tier {
+                    return Err(REFUSE_TIER);
                 }
                 let (cost, ingots) = self.econ_cfg.tool(a, b);
-                if !self.has_materials(id, cost) || !has_ingots(&c.pack, ingots) {
-                    return;
-                }
+                self.short_of(id, cost, ingots)?;
                 // Room once it is paid for: a free slot now, or one the payment empties.
                 let mut after = c.pack;
                 burn_ingots(&mut after, ingots);
@@ -263,7 +288,7 @@ impl World {
                     item::stack_out(&mut after, k as u8, cost[k]);
                 });
                 if !after.contains(&0) {
-                    return;
+                    return Err(REFUSE_PACK_FULL);
                 }
                 self.burn_materials(id, cost);
                 let ch = &mut self.chars[i];
@@ -275,12 +300,21 @@ impl World {
                 self.legacy_mut(id).made(item::def_id(item::tool(a, b)));
             }
             ws::OP_SMELT => {
-                if a as usize >= item::METALS || ws::metal_tier(a) > tier {
-                    return;
+                if a as usize >= item::METALS {
+                    return Err(REFUSE_NOT_FOR);
+                }
+                if ws::metal_tier(a) > tier {
+                    return Err(REFUSE_TIER);
                 }
                 let n = (b as u32).min(ws::smelt_most(&c.pack, a));
                 if n == 0 {
-                    return;
+                    // Short of ore, or else of coal.
+                    let ore = item::bank_stack(item::ore(a, 1)).map_or(0, |sid| item::id_total(&c.pack, sid));
+                    return Err(if ore < ws::SMELT_ORE {
+                        if a == 1 { town::short_material(ORE) } else { town::short_resource(if a == 0 { 0 } else { a - 1 }) }
+                    } else {
+                        town::short_resource(item::RES_COAL)
+                    });
                 }
                 // Ore out first, so its slot can take the ingots; what still does not fit is
                 // not smelted.
@@ -295,7 +329,7 @@ impl World {
                 };
                 take(&mut after, n);
                 if item::id_room(&after, ingot) < n {
-                    return;
+                    return Err(REFUSE_PACK_FULL);
                 }
                 if a == 1 {
                     // Iron ore is the old material: through the stock count and the ledger.
@@ -311,13 +345,17 @@ impl World {
                 self.legacy_mut(id).made_n(item::def_id(item::ingot(a, 1)), n);
             }
             ws::OP_BREW => {
-                let Some(brew) = ws::BREWS.get(a as usize).filter(|r| r.tier <= tier) else { return };
+                let Some(brew) = ws::BREWS.get(a as usize) else { return Err(REFUSE_NOT_FOR) };
+                if brew.tier > tier {
+                    return Err(REFUSE_TIER);
+                }
                 let room = c.quick_room(brew.kind) + c.pack.iter().filter(|&&x| x == 0).count() as u32;
                 let n = (b as u32).clamp(1, 10).min(room);
                 let cost = [brew.herbs * n, 0, brew.essence * n];
-                if n == 0 || !self.has_materials(id, cost) {
-                    return;
+                if n == 0 {
+                    return Err(REFUSE_PACK_FULL);
                 }
+                self.short_of(id, cost, None)?;
                 self.burn_materials(id, cost);
                 let ch = &mut self.chars[i];
                 if brew.kind == 0 {
@@ -337,24 +375,31 @@ impl World {
             ws::OP_BLUEPRINT => {
                 let content = self.content.clone();
                 // A candidate's blueprint (`--older-dungeon-loot`, off) does not exist with its flag off.
-                let Some(bp) = content.blueprints.get(a as usize).filter(|r| r.tier <= tier && self.econ_cfg.blueprint_on(r)) else { return };
+                let Some(bp) = content.blueprints.get(a as usize).filter(|r| self.econ_cfg.blueprint_on(r)) else { return Err(REFUSE_NOT_FOR) };
+                if bp.tier > tier {
+                    return Err(REFUSE_TIER);
+                }
                 // REV-019 candidate (`--ut-rare`): the blueprint uses up a copy of its plan, and
                 // holding one is as good as knowing it.
                 let plan_code = item::plan(a).filter(|_| self.econ_cfg.blueprint_takes_plan());
                 let plan_at = plan_code.and_then(|p| c.pack.iter().position(|&g| g != 0 && item::def_id(g) == item::def_id(p)));
                 if plan_code.is_some() && plan_at.is_none() {
-                    return;
+                    return Err(REFUSE_UNKNOWN);
                 }
                 // Known to the account: its record holds the kills.
                 if !bp.known(&self.legacy(id)) && plan_at.is_none() {
-                    return;
+                    return Err(REFUSE_UNKNOWN);
                 }
                 let ingot = item::base(item::ingot(bp.metal, 1));
                 // S61 candidate (`--recipe-candidate`, off by default): more ingots and essence.
                 let (bp_ingots, bp_essence) = self.econ_cfg.blueprint(bp);
                 let part = bp.component.and_then(|d| c.pack.iter().position(|&g| g != 0 && item::stack_count(g) <= 1 && item::def_id(g) == d));
-                if item::id_total(&c.pack, ingot) < bp_ingots || !self.has_materials(id, [0, 0, bp_essence]) || bp.component.is_some() && part.is_none() {
-                    return;
+                if item::id_total(&c.pack, ingot) < bp_ingots {
+                    return Err(town::short_resource(item::RES_INGOT + bp.metal));
+                }
+                self.short_of(id, [0, 0, bp_essence], None)?;
+                if bp.component.is_some() && part.is_none() {
+                    return Err(REFUSE_NO_PART);
                 }
                 // What it burns leaves the pack first, so the room that makes counts.
                 let mut pack = c.pack;
@@ -366,7 +411,7 @@ impl World {
                     pack[p] = 0;
                 }
                 if !pack.iter().any(|&g| g == 0) {
-                    return;
+                    return Err(REFUSE_PACK_FULL);
                 }
                 // The essence is a stack in the pack too: burn it, then work on what is left.
                 self.burn_materials(id, [0, 0, bp_essence]);
@@ -378,24 +423,28 @@ impl World {
                 if let Some(p) = part {
                     ch.pack[p] = 0;
                 }
-                let Some(free) = ch.pack.iter().position(|&g| g == 0) else { return };
+                let Some(free) = ch.pack.iter().position(|&g| g == 0) else { return Err(REFUSE_PACK_FULL) };
                 ch.pack[free] = item::def_gear(bp.def);
                 ch.inv_rev += 1;
                 self.legacy_mut(id).made(bp.def);
             }
             ws::OP_COOK => {
-                let Some(cook) = ws::COOKS.get(a as usize).filter(|r| r.tier <= tier) else { return };
+                let Some(cook) = ws::COOKS.get(a as usize) else { return Err(REFUSE_NOT_FOR) };
+                if cook.tier > tier {
+                    return Err(REFUSE_TIER);
+                }
                 let n = (b as u32).clamp(1, 10);
                 let cost = [cook.herbs * n, 0, cook.essence * n];
-                if !cook.held(&c.pack, n) || !self.has_materials(id, cost) {
-                    return;
+                if let Some((k, _)) = cook.takes().find(|&(k, each)| item::id_total(&c.pack, item::base(item::resource(k, 1))) < each * n) {
+                    return Err(town::short_resource(k));
                 }
+                self.short_of(id, cost, None)?;
                 // The fish come out first, so the room they leave counts.
                 let food = item::base(item::food(cook.food, 1));
                 let mut pack = c.pack;
                 cook.take(&mut pack, n);
                 if item::id_room(&pack, food) < n {
-                    return;
+                    return Err(REFUSE_PACK_FULL);
                 }
                 // Herbs and essence are stacks in the pack too: burn them, then work on what
                 // is left (writing the copy back would have put them back).
@@ -408,6 +457,7 @@ impl World {
             }
             _ => {}
         }
+        Ok(())
     }
 }
 

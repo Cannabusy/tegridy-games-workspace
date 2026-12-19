@@ -1123,6 +1123,20 @@ a time, 120 s to T2, 600 s to T3: **testing values**, count while offline).
 
 All costs, timers and what the workbench/alchemy make are Claude's choices, open to change.
 
+**Refusals say why (QA-02, 2026-12-19).** A station job that does not go through changes
+nothing and tells the player in a few words, through the same refusal byte and toast as the
+bank, shop and Market (`town::REFUSE_*`, `World::refuse`): "Not at the station", "Station
+busy" (upgrading), "Station tier too low", "Already at the limit", "Recipe not known",
+"Missing a part", "Not for this item", "Your pack is full", "Not enough gold", or the first
+thing short by name ("Not enough Iron Ore", "Not enough Iron Ingots", "Not enough Coal",
+"Not enough Divine Catalysts"; codes `REFUSE_SHORT_MAT + k` and `REFUSE_SHORT_RES + kind`).
+The Ascendant says "Needs max level" or "Already at the limit"; the Wayfinder says "No
+rerolls left", "You don't have that many" (nothing to hand in) and "Not enough gold" (Battle
+Pass). Rules, costs and order of checks are unchanged. Insurance is no longer sold (the
+command does nothing); waystones are gated in the client (reached, cooldown), so neither got a
+code. Tested in `kernel/tests/workshop.rs` (`a_refused_station_job_says_why`,
+`refusal_words_are_short_and_name_the_thing`).
+
 ### Permadeath or softcore (protocol 95; Austin's directive of 2026-12-14)
 
 Austin's words: [softcore-economy-directive-2026-12-14.md](softcore-economy-directive-2026-12-14.md);

@@ -343,7 +343,7 @@ pub struct Windows {
     /// The server's last refusal seen (`TradeState::refused` count), and the words of a new
     /// one with when it came, shown in the chest window.
     refused_seen: Option<u8>,
-    note: Option<(&'static str, f64)>,
+    note: Option<(String, f64)>,
 }
 
 impl Windows {
@@ -415,14 +415,14 @@ impl Windows {
             }
             self.refused_seen = Some(seq);
         }
-        let note = self.note.filter(|&(_, at)| now - at < 3.0).map(|(m, _)| m);
+        let note = self.note.as_ref().filter(|(_, at)| now - at < 3.0).map(|(m, _)| m.clone());
         if near_chest(g) && !self.any() {
             crate::ui::space_prompt(c, art, ev, view_w, "Space   Rewards");
         }
         // Walking away closes the chest, like the bank.
         self.chest &= near_chest(g);
         if self.chest {
-            over |= chest_window(self, c, art, g, ev, view_w, note, &mut out);
+            over |= chest_window(self, c, art, g, ev, view_w, note.as_deref(), &mut out);
         }
         if self.hub {
             over |= self.hub_window(c, art, g, ev, view_w, now, &mut out);

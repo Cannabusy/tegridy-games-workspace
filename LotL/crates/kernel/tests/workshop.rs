@@ -781,3 +781,59 @@ fn a_potion_of_recall_sits_in_a_quick_slot() {
     w.step();
     assert_eq!((w.chars[id as usize].quick[2].1, w.chars[id as usize].pack[3]), (0, potion));
 }
+
+/// QA-02: a refused station job says why (`World::trade_refused`), and changes nothing.
+#[test]
+fn a_refused_station_job_says_why() {
+    use lw_kernel::town;
+    let (mut w, id) = world();
+    let i = id as usize;
+    let why = |w: &World| w.trade_refused[i].0;
+    // Away from every station.
+    job(&mut w, id, ws::OP_UPGRADE, FORGE, 0);
+    assert_eq!(why(&w), town::REFUSE_NOT_HERE);
+    // At the forge with nothing: the first thing short is named.
+    w.chars[i].pos = ws::spot(&w.terrain, FORGE);
+    job(&mut w, id, ws::OP_UPGRADE, FORGE, 0);
+    assert_eq!(why(&w), town::short_material(ORE));
+    assert_eq!(town::refusal_text(why(&w)), "Not enough Iron Ore");
+    assert_eq!(w.workshop(id).upgrading, None, "nothing changed");
+    // Upgrading: the forge is busy.
+    stock(&mut w, id, ORE, 400);
+    stock(&mut w, id, ESSENCE, 200);
+    job(&mut w, id, ws::OP_UPGRADE, FORGE, 0);
+    assert_eq!(w.workshop(id).upgrading, Some(FORGE));
+    let seq = w.trade_refused[i].1;
+    job(&mut w, id, ws::OP_SMELT, 0, 1);
+    assert_eq!(w.trade_refused[i], (town::REFUSE_BUSY, seq.wrapping_add(1)), "each refusal counts");
+    assert_eq!(town::refusal_text(town::REFUSE_BUSY), "Station busy");
+    // Smelting copper with no copper ore names the ore.
+    w.chars[i].pos = ws::spot(&w.terrain, BENCH);
+    job(&mut w, id, ws::OP_SMELT, 0, 1);
+    assert_eq!(why(&w), town::REFUSE_NOT_HERE, "smelting is the forge's");
+    // A workbench piece with a full pack.
+    stock(&mut w, id, lw_kernel::config::HERB, 400);
+    let saved = w.chars[i].pack;
+    for g in w.chars[i].pack.iter_mut().filter(|g| **g == 0) {
+        *g = item::weapon(KNIGHT, 1);
+    }
+    job(&mut w, id, ws::OP_CRAFT, 0, 0);
+    assert_eq!(why(&w), town::REFUSE_PACK_FULL);
+    w.chars[i].pack = saved;
+    w.audit().expect("refusals move nothing");
+}
+
+#[test]
+fn refusal_words_are_short_and_name_the_thing() {
+    use lw_kernel::town;
+    assert_eq!(town::refusal_text(town::short_resource(item::RES_INGOT + 1)), "Not enough Iron Ingots");
+    assert_eq!(town::refusal_text(town::short_resource(item::RES_COAL)), "Not enough Coal");
+    assert_eq!(town::refusal_text(town::short_resource(item::RES_CATALYST)), "Not enough Divine Catalysts");
+    assert_eq!(town::refusal_text(town::short_material(0)), "Not enough Ditch Weed");
+    for why in 1..=255u8 {
+        let t = town::refusal_text(why);
+        assert!(!t.is_empty() && t.len() <= 40 && t.split(' ').count() <= 6, "{why}: {t}");
+    }
+    // A code this build does not know still gets an answer.
+    assert_eq!(town::refusal_text(63), "That did not go through");
+}

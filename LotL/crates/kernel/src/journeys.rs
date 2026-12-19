@@ -416,7 +416,10 @@ impl World {
                     _ => {
                         let fits = |g: Gear| item::item(g).is_some_and(|it| it.slot <= item::RING && it.tier as u16 >= m.target);
                         let pick = if (b as usize) < PACK_SLOTS && fits(c.pack[b as usize]) { Some(b as usize) } else { c.pack.iter().position(|&g| fits(g)) };
-                        let Some(p) = pick else { return };
+                        let Some(p) = pick else {
+                            self.refuse(i, crate::town::REFUSE_TOO_FEW);
+                            return;
+                        };
                         let ch = &mut self.chars[i];
                         ch.pack[p] = 0;
                         ch.inv_rev += 1;
@@ -427,6 +430,7 @@ impl World {
             jn::OP_REROLL if at_npc => {
                 let Some(m) = j.missions.get(slot) else { return };
                 if j.rerolls >= jn::REROLLS || m.claimed || m.have >= m.need {
+                    self.refuse(i, if j.rerolls >= jn::REROLLS { crate::town::REFUSE_NO_REROLL } else { crate::town::REFUSE_NOT_FOR });
                     return;
                 }
                 let others: Vec<Mission> = j.missions.iter().enumerate().filter(|&(k, _)| k != slot).map(|(_, m)| *m).chain(std::iter::once(*m)).collect();
@@ -469,7 +473,11 @@ impl World {
             jn::OP_PASS_BUY => {
                 let price = jn::PASS_PRICE;
                 let ch = &mut self.chars[i];
-                if j.premium || j.season == 0 || !ch.pay(price) {
+                if j.premium || j.season == 0 {
+                    return;
+                }
+                if !ch.pay(price) {
+                    self.refuse(i, crate::town::REFUSE_NO_GOLD);
                     return;
                 }
                 self.burn_gold(crate::world::econ::B_PASS, price);

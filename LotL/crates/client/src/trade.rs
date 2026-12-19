@@ -669,7 +669,7 @@ impl Trade {
         if let Some(t) = &g.trade {
             let (why, seq) = t.refused;
             if self.refused_seen.is_some_and(|s| s != seq) && why != 0 {
-                self.note = Some((town::refusal_text(why).to_string(), now));
+                self.note = Some((town::refusal_text(why), now));
                 self.pending = None;
             }
             self.refused_seen = Some(seq);

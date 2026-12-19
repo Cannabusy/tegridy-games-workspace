@@ -96,23 +96,72 @@ pub const REFUSE_NOTHING: u8 = 10;
 pub const REFUSE_NO_FIT: u8 = 11;
 pub const REFUSE_BANK_FULL: u8 = 12;
 pub const REFUSE_CHEST_FULL: u8 = 13;
+// Stations and services (QA-02): every failed request at a hideout station, the Ascendant or
+// the Wayfinder says why. The byte and its place on the wire are unchanged; a client that does
+// not know a code shows the plain "That did not go through".
+pub const REFUSE_BUSY: u8 = 14;
+pub const REFUSE_TIER: u8 = 15;
+pub const REFUSE_MAXED: u8 = 16;
+pub const REFUSE_UNKNOWN: u8 = 17;
+pub const REFUSE_NO_PART: u8 = 18;
+pub const REFUSE_NOT_FOR: u8 = 19;
+pub const REFUSE_LEVEL: u8 = 20;
+pub const REFUSE_NO_REROLL: u8 = 21;
+/// "Not enough X": a kill material (`REFUSE_SHORT_MAT + k`, k < 3, `item::MATERIAL_NAMES`)
+/// or a resource (`REFUSE_SHORT_RES + kind`, `item::RESOURCE_NAMES`).
+pub const REFUSE_SHORT_MAT: u8 = 64;
+pub const REFUSE_SHORT_RES: u8 = 96;
+const _: () = assert!(REFUSE_SHORT_RES as usize + crate::item::RESOURCES <= 255);
 
-/// The words a refusal shows in the window.
-pub fn refusal_text(why: u8) -> &'static str {
+/// The refusal for being short of kill material `k`.
+pub const fn short_material(k: usize) -> u8 {
+    REFUSE_SHORT_MAT + k as u8
+}
+
+/// The refusal for being short of resource `kind` (ore, coal, ingots, fish, catalyst).
+pub const fn short_resource(kind: u8) -> u8 {
+    REFUSE_SHORT_RES + kind
+}
+
+/// The words a refusal shows in the window: a few words, no instructions.
+pub fn refusal_text(why: u8) -> String {
+    use crate::item::{MATERIAL_NAMES, RESOURCES, RESOURCE_NAMES, RES_COAL, RES_FISH, RES_CATALYST};
+    if (REFUSE_SHORT_MAT..REFUSE_SHORT_MAT + 3).contains(&why) {
+        return format!("Not enough {}", MATERIAL_NAMES[(why - REFUSE_SHORT_MAT) as usize]);
+    }
+    if (REFUSE_SHORT_RES..REFUSE_SHORT_RES + RESOURCES as u8).contains(&why) {
+        let kind = why - REFUSE_SHORT_RES;
+        let name = RESOURCE_NAMES[kind as usize];
+        // Ores, ingots and the catalyst count in pieces; coal and fish do not take an "s".
+        let plural = kind != RES_COAL && (kind < RES_FISH || kind == RES_CATALYST);
+        return format!("Not enough {name}{}", if plural { "s" } else { "" });
+    }
+    refusal_words(why).to_string()
+}
+
+fn refusal_words(why: u8) -> &'static str {
     match why {
-        REFUSE_NOT_HERE => "Stand at the station to do that",
+        REFUSE_NOT_HERE => "Not at the station",
         REFUSE_NO_GOLD => "Not enough gold",
         REFUSE_PACK_FULL => "Your pack is full",
-        REFUSE_BANK_MAX => "The bank is as big as it gets",
+        REFUSE_BANK_MAX => "Bank at its largest",
         REFUSE_NOT_SOLD => "Not sold here",
-        REFUSE_NO_SLOT => "All your offer slots are in use",
-        REFUSE_BAD_OFFER => "That quantity or price is not allowed",
+        REFUSE_NO_SLOT => "No free offer slots",
+        REFUSE_BAD_OFFER => "Quantity or price not allowed",
         REFUSE_BUY_LIMIT => "Buy limit reached for now",
         REFUSE_TOO_FEW => "You don't have that many",
         REFUSE_NOTHING => "Nothing to collect",
         REFUSE_NO_FIT => "Your class can't wear that there",
         REFUSE_BANK_FULL => "The bank is full",
         REFUSE_CHEST_FULL => "Your reward chest is full",
+        REFUSE_BUSY => "Station busy",
+        REFUSE_TIER => "Station tier too low",
+        REFUSE_MAXED => "Already at the limit",
+        REFUSE_UNKNOWN => "Recipe not known",
+        REFUSE_NO_PART => "Missing a part",
+        REFUSE_NOT_FOR => "Not for this item",
+        REFUSE_LEVEL => "Needs max level",
+        REFUSE_NO_REROLL => "No rerolls left",
         _ => "That did not go through",
     }
 }
