@@ -20,6 +20,7 @@ Checked against the code on 2026-12-12 (audit at `8fd6b42`, final pass at protoc
 |---|---|
 | `main.rs` | Main loop, input mapping, aim assist, music scene choice, voice announcer, headless driver |
 | `front.rs` | Sign in / create account (a first launch, with no remembered username, opens on Create account: NPE-04; its name hint is `auth::NAME_RULE`, the words of the server's `valid_name`: NPE-05), world list, character select, new character |
+| `crash.rs` | Panic hook and start failures into `crash.log` beside the game (64 KB, one `crash.old.log`); `lag.log` kept as `lag.old.log` at start (DIST-02) |
 | `space.rs` | Space backdrop of those screens (random nebula, planets, asteroids) |
 | `game.rs` | The client's world state, prediction, netcode, `Game::ally` |
 | `net.rs` | WebSocket connection on its own thread |

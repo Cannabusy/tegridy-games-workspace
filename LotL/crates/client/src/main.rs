@@ -28,6 +28,7 @@
 
 mod admin;
 mod boot;
+mod crash;
 mod catalogue;
 mod dummies;
 mod gather;
@@ -499,6 +500,8 @@ const SILENCE_SECS: f64 = 6.0;
 
 fn main() {
     boot::begin();
+    // Panics and failed starts leave a note beside the game (DIST-02: no console on Windows).
+    crash::install(beside("crash.log"));
     let mut args = args();
     // Before the pack is loaded: a pack whose registry is behind the game is refused.
     if let Some(dir) = args.item_registry.take() {
@@ -528,14 +531,14 @@ fn main() {
     let dir = args.content.clone().map(std::path::PathBuf::from).unwrap_or_else(|| if beside("content").is_dir() || beside("content.pak").is_file() { beside("content") } else { "content".into() });
     if args.content.is_none() && !beside("content").is_dir() && beside("content.pak").is_file() {
         if let Err(e) = lw_shared::pak::mount(&dir, &beside("content.pak")) {
-            eprintln!("content.pak cannot be read: {e}");
+            crash::fail(&format!("content.pak cannot be read: {e}"));
             return;
         }
     }
     let content = match Content::load(&dir) {
         Ok(c) => Arc::new(c),
         Err(e) => {
-            eprintln!("The content folder ({}) cannot be used:\n  {e}", dir.display());
+            crash::fail(&format!("The content folder ({}) cannot be used:\n  {e}", dir.display()));
             return;
         }
     };
@@ -553,7 +556,7 @@ fn main() {
     let mut window = match Window::open("Land of the Lost", args.size.0, args.size.1, args.headless) {
         Ok(w) => w,
         Err(e) => {
-            eprintln!("{e}");
+            crash::fail(&format!("The window cannot open: {e}"));
             return;
         }
     };
@@ -649,6 +652,9 @@ fn main() {
     // means the connection is dead even if it has not closed (a dropped Wi-Fi, say).
     let mut news_at = 0.0f64;
     let (mut lag_seen, mut lag_lines) = (0u64, 0u32);
+    // The last session's lag.log is kept as lag.old.log (DIST-02: a relaunch after a crash
+    // used to wipe it).
+    crash::keep_last(&beside("lag.log"));
     let _ = std::fs::write(beside("lag.log"), if cfg!(debug_assertions) { "built without --release (fine for testing, use cargo run --release to play)\n" } else { "" });
     let (mut acc, mut last) = (0.0f64, 0.0f64);
     let mut autofire = args.autofire;

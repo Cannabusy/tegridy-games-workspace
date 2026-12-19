@@ -135,7 +135,8 @@ Warn players by hand on the VPS:
 | `data/tickstats.log` (server, STAB-015) | One tab-separated line per five minutes: work and gap percentiles and over-50/100/250/500 counts, worst phase, each phase's worst, players/residents/monsters/connections, snapshots skipped and kicks, KB/s out, machine CPU busy/iowait/steal, this process's CPU, pressure stalls (cpu, io, io full, memory) where the kernel has them, game-thread involuntary context switches (it waited for a CPU), memory, load, and commands by kind (count / total ms / worst tick ms). Aggregates only |
 | `data/reports.log`, `data/admin.log` | Bug reports, admin actions (512 KB + one `.old.log`) |
 | `data/<world>/…` logs below | Capped and rotated (REV-028): see "Log files" |
-| `lag.log` (client) | Frames over 250 ms, server silences over 500 ms, reconnects |
+| `lag.log` (client) | Frames over 250 ms, server silences over 500 ms, reconnects. The last session's file is kept as `lag.old.log` (DIST-02) |
+| `crash.log` (client, DIST-02) | Panics and failed starts (content pack, window): message, file and line, build, OS, the last start-up steps. 64 KB, then one `crash.old.log` |
 | `sound.log` (client) | Audio device, music changes, levels |
 | Ops report (`LotL ops report` workflow, every 6 h or on dispatch; `tools/ops-report.sh`) | Aggregates only, safe for the public repo: host CPU/memory/disk/steal, restarts, per-world tick percentiles and counts over 50/100 ms since start, slow ticks since the last start by phase, tickstats.log tail, economy deltas by mode, coins by danger, Market fills by buyer/seller kind. Never names, IPs or raw rows; no artifacts |
 | Release run heads_up job | Courtesy notice only. If its runner has no SSH (DEPLOY-008) it warns and the summary says "heads-up NOT sent"; that is not a deploy failure. The deploy is judged by publish's Verify step |
