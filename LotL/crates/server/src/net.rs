@@ -28,6 +28,22 @@ use std::time::{Duration, Instant};
 const SLOW_SKIP: usize = 256 * 1024;
 /// A client this far behind is disconnected instead of eating server memory.
 const SLOW_KICK: usize = 4 * 1024 * 1024;
+/// A connection's send buffer keeps at most this much room once everything in it is sent
+/// (MEM-01). Snapshots and the other steady messages fit many times over; the join burst
+/// (the welcome and `S_REALMS`, about 250 KB each with every camp) does not, and before this
+/// every connection kept that half a megabyte for as long as it lived (150 players: 74 MB),
+/// and every reconnect left another such block behind in its worker's heap.
+const OUT_KEEP: usize = 64 * 1024;
+
+/// Empties a send buffer that has gone out, keeping its room unless the room is past
+/// `OUT_KEEP`: then the block goes back to the allocator whole (MEM-01).
+fn drained(out: &mut Vec<u8>) {
+    if out.capacity() > OUT_KEEP {
+        *out = Vec::new();
+    } else {
+        out.clear();
+    }
+}
 const MAX_REQUEST: usize = 8 * 1024;
 const MAX_MESSAGE: usize = 256;
 /// Inputs accepted per connection per tick. More are dropped: sending faster gains nothing.
@@ -574,7 +590,7 @@ impl Conn {
                 }
             }
         }
-        self.out.clear();
+        drained(&mut self.out);
         self.out_pos = 0;
         if self.state == State::Closing {
             let _ = self.sock.shutdown(std::net::Shutdown::Both);
@@ -834,6 +850,33 @@ mod tests {
                 Err(e) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => return false,
                 Err(_) => return true,
             }
+        }
+    }
+
+    /// MEM-01: after the join burst goes out, a connection's send buffer gives the half
+    /// megabyte back instead of holding it while the player stays; steady snapshots keep the
+    /// same buffer (no allocation per pass).
+    #[test]
+    fn a_send_buffer_gives_back_the_join_burst_and_keeps_its_steady_room() {
+        let mut out: Vec<u8> = Vec::new();
+        ws::write_frame(&mut out, ws::OP_BINARY, &vec![7u8; 250 * 1024], None);
+        ws::write_frame(&mut out, ws::OP_BINARY, &vec![8u8; 245 * 1024], None);
+        assert!(out.capacity() >= 495 * 1024);
+        drained(&mut out);
+        assert!(out.is_empty() && out.capacity() <= OUT_KEEP, "room kept after the burst: {}", out.capacity());
+        // Steady play: a few KB of snapshot and messages a pass, written into the same block.
+        ws::write_frame(&mut out, ws::OP_BINARY, &[1u8; 6000], None);
+        let (at, room) = (out.as_ptr(), out.capacity());
+        for pass in 0..1000 {
+            drained(&mut out);
+            ws::write_frame(&mut out, ws::OP_BINARY, &vec![2u8; 3000 + pass % 3000], None);
+            assert_eq!((out.as_ptr(), out.capacity()), (at, room), "pass {pass} reallocated");
+        }
+        // A reconnecting player's bursts, again and again: the room never stays past the cap.
+        for _ in 0..200 {
+            ws::write_frame(&mut out, ws::OP_BINARY, &vec![3u8; 495 * 1024], None);
+            drained(&mut out);
+            assert!(out.capacity() <= OUT_KEEP);
         }
     }
 
