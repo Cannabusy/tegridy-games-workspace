@@ -27,6 +27,7 @@ mod graveyard;
 mod layouts;
 mod lease;
 mod market_log;
+mod memory;
 mod net;
 mod opstools;
 mod persist;
@@ -46,6 +47,8 @@ use std::sync::mpsc::channel;
 use std::sync::{Arc, Condvar, Mutex};
 
 fn main() {
+    // Big blocks stay mapped and go back to the system when freed (MEM-02, `memory.rs`).
+    memory::fix_mmap_threshold();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     // `server.args` in the working directory (the VPS's ~/live): economy candidate switches
     // the reviewer turned on for the private server (docs/REVIEW-CHARTER.md), written by the
