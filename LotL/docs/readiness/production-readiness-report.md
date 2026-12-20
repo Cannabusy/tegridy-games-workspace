@@ -140,7 +140,9 @@ not leaked game data (in-use memory flat through ~7,000 reconnects) but memory n
 RSS growth, MB/h, 99-minute local A/B runs: residents only 15.9 -> 4.9 (live 13.6); 150 bots no
 drops 30.6 -> 6.5 (live 36.5); 150 bots with 30 drops/h **26.4 -> 0.2** (live 24.0). A 170-minute
 run after the fix slowed hour by hour: +9.5, +2.8, +1.5 MB/h (the sleeping-monster grid index is
-capped at about 13-20 MB). Follow-up (wire change, not made): every join sends each camp twice.
+capped at about 13-20 MB). GitHub soak 50593149720 on the fix: main world ended at 141 MB after
+5.5 h (the failed run ended at 287 MB), worst slope over the last third 0.86 MB/h. The 24 h check
+runs on the VPS after release (ops report rss_mb, four consecutive reports; NET-004). Follow-up (wire change, not made): every join sends each camp twice.
 
 ## 5. Decision queue for Austin (non-urgent; work continues around them)
 
@@ -168,6 +170,7 @@ capped at about 13-20 MB). Follow-up (wire change, not made): every join sends e
 | Date | Commit | Suite | Result |
 |---|---|---|---|
 | 2026-12-19 | 6789171 | ci_tests --full (local) | 702 passed, 0 failed, 107 ignored |
+| 2026-12-20 | 50593149720 GitHub soak 5.5 h on 7d8d908 | soak | PASS on the reviewer's pre-set line (last-third slope <= 2 MB/h, falling, growth within the grid-index cap): worst last-third slope 0.86 MB/h, after-25% 1.9-2.8 MB/h (strict < 1 line missed, warm-up), main world 126 -> 145 max -> 141 MB (was 142 -> 287), 8 scans clean, 0 panics, tick p99 5.4 ms, max 27 ms |
 | 2026-12-20 | memory fix merge | ci_tests (gate, by the agent) | 761 passed, 0 failed |
 | 2026-12-19 | 50530069752 GitHub soak 5.5 h | soak | FAIL memory (+19.6 MB/h main world); drills, 8 scans, ticks (p99 7.5 ms, max 28 ms), panics all pass |
 | 2026-12-19 | batch 3 merge | ci_tests (gate) | 759 passed, 0 failed, 66 ignored |
