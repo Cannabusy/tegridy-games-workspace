@@ -18,6 +18,14 @@ Keep adding a dated section here for each round of work, and update the matching
 
 ---
 
+## 2026-12-20 (readiness lead): server memory growth fixed (MEM-01/02)
+
+- The 5.5 h GitHub soak failed only on memory (+20 MB/h). Causes: connection send buffers kept the
+  ~0.5 MB join burst for life (MEM-01, fe43648) and glibc stopped returning freed blocks after its
+  mmap threshold rose (MEM-02, 9c1a55f, `crates/server/src/memory.rs`). With 150 reconnecting bots
+  +26.4 -> +0.2 MB/h. Details: docs/readiness/memory-growth-2026-12-20.md. `soak_report.py` also
+  prints the slope over the last third (flattening check). New soak dispatched; release still held.
+
 ## 2026-12-19 (readiness lead): batch 3 (ops tools, refusal reasons, new player prompts)
 
 - 15 commits merged (report section 4): `server --inspect`, `--item-history`, `--restore-account`

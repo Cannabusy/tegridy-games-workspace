@@ -73,6 +73,13 @@ def main(out):
     def row(name, val, budget, ok):
         lines.append(f"| {name} | {val} | {budget} | {'yes' if ok else '**NO**'} |")
     row("Worst RSS slope after 25% (runs over 3 h)", f"{worst_slope:.2f} MB/h", "< 1 MB/h", worst_slope < 1.0)
+    # Whether growth is flattening: slope over the last third of each process's life (informational).
+    tail = 0.0
+    for pts in by.values():
+        if (pts[-1][0] - pts[0][0]) > 3 * 3600:
+            cut3 = pts[-1][0] - (pts[-1][0] - pts[0][0]) // 3
+            tail = max(tail, slope([(t, r) for t, r, _, _ in pts if t >= cut3]))
+    row("Worst RSS slope over the last third (flattening check)", f"{tail:.2f} MB/h", "informational", True)
     if p99s:
         med = p99s[len(p99s) // 2]
         row("Tick p99 (median of 1-min samples)", f"{med:.2f} ms", "< 12 ms on a 4-core box shared with the bots", med < 12)

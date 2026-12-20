@@ -127,6 +127,21 @@ reason (wire change); **QA-03** too little copper near the start for tier 0-1 be
 an overloaded host at tick mean 4 ms; **QA-07** the starter key is lost at the first death,
 usually before any dungeon. QA-01/03/04/07 are economy or design questions (section 5).
 
+**Memory fix (2026-12-20, merged to main, not deployed).** The GitHub soak run 50530069752
+(5.5 h, 150 bots, bad network, hand-overs, crash and restore drills) passed every check except
+memory: the main world grew about 20 MB/h. Investigation (docs/readiness/memory-growth-2026-12-20.md):
+not leaked game data (in-use memory flat through ~7,000 reconnects) but memory never handed back.
+
+| Finding | Fix | Commit | Test |
+|---|---|---|---|
+| MEM-01 | Each join writes ~495 KB (welcome + realm list) into the connection's send buffer, which kept it for the connection's life (54-74 MB for 150 bots, ~0.5 GB at 1,000 players); a drained buffer now keeps at most 64 KB | fe43648 | `a_send_buffer_gives_back_the_join_burst_and_keeps_its_steady_room` |
+| MEM-02 | glibc's dynamic mmap threshold rose after the first large free, so freed blocks stayed resident; fixed at 256 KB at start (`memory.rs`, `mallopt`, Linux only) | 9c1a55f | `large_blocks_stay_mapped_after_a_bigger_one_is_freed` |
+
+RSS growth, MB/h, 99-minute local A/B runs: residents only 15.9 -> 4.9 (live 13.6); 150 bots no
+drops 30.6 -> 6.5 (live 36.5); 150 bots with 30 drops/h **26.4 -> 0.2** (live 24.0). A 170-minute
+run after the fix slowed hour by hour: +9.5, +2.8, +1.5 MB/h (the sleeping-monster grid index is
+capped at about 13-20 MB). Follow-up (wire change, not made): every join sends each camp twice.
+
 ## 5. Decision queue for Austin (non-urgent; work continues around them)
 
 | ID | Question | Options | Recommendation |
@@ -153,6 +168,8 @@ usually before any dungeon. QA-01/03/04/07 are economy or design questions (sect
 | Date | Commit | Suite | Result |
 |---|---|---|---|
 | 2026-12-19 | 6789171 | ci_tests --full (local) | 702 passed, 0 failed, 107 ignored |
+| 2026-12-20 | memory fix merge | ci_tests (gate, by the agent) | 761 passed, 0 failed |
+| 2026-12-19 | 50530069752 GitHub soak 5.5 h | soak | FAIL memory (+19.6 MB/h main world); drills, 8 scans, ticks (p99 7.5 ms, max 28 ms), panics all pass |
 | 2026-12-19 | batch 3 merge | ci_tests (gate) | 759 passed, 0 failed, 66 ignored |
 | 2026-12-19 | 19a4d7b | LotL windows check (GitHub, run 50540756007) | success: LotL.exe and launcher build with the pinned toolchain, --locked, no VCRUNTIME140 import |
 | 2026-12-19 | batch 2 merge | ci_tests (gate) | 742 passed, 0 failed, 66 ignored |
