@@ -200,7 +200,8 @@ Baseline: section 1.
 
 ## 9. Deployment and rollback status
 
-Nothing from this phase is deployed. Live stays 59817a6. Batches 1-3 were approved by the standing
+**Live since 2026-12-20 13:19 UTC: 481f31e** (batches 1-3 + MEM-01/02, release run 50627540248,
+released by the reviewer under REV-111; rollback = the release's kept copy of 59817a6). Before that, live was 59817a6. Batches 1-3 were approved by the standing
 reviewer as REV-111 (2026-12-19 22:16 UTC, UI OK included); the private release waits only on the
 GitHub soak run 50530069752 passing. Reviewer note: D-PRR-15 (UI scale setting) is the real fix for
 small windows at 2560x1080 and stays high on the list. Ops notes
