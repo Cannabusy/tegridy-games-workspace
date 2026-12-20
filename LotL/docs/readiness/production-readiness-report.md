@@ -210,14 +210,14 @@ connection limits `--conns-per-ip 16`, `--max-conns 4096`. Releases of this phas
 the standing reviewer process (REVIEW-CHARTER.md); rollback is the release workflow's kept copy
 (DEPLOY-004 rehearsal passed).
 
-## 10. Readiness assessment (interim, 2026-12-19 22:30 UTC)
+## 10. Readiness assessment (2026-12-20 13:00 UTC)
 
-Honest labels: **ready for a closed human playtest on the private server once batches 1-3 pass
-review**; not ready for an open or Steam test.
+Honest labels: **ready for a closed human playtest on the private server** (batches 1-3 and the
+memory fix approved as REV-111, soak passed); not ready for an open or Steam test.
 
 | Area | State | What still stands between it and wider testing |
 |---|---|---|
-| Server integrity | Strong: 13 audit findings fixed or measured; adversarial bots made no gold or items; item scans clean; lease fences paused worlds | 24 h soak result pending; 72 h soak on production hardware (NET-004) not done; no real multi-machine load test (NET-007) |
+| Server integrity | Strong: 13 audit findings fixed or measured; adversarial bots made no gold or items; item scans clean; lease fences paused worlds | 5.5 h soak passed after the memory fix (MEM-01/02); 24 h confirmation on the VPS after release and 72 h (NET-004) still to do; no real multi-machine load test (NET-007) |
 | Persistence and recovery | Crash drill and restore drill pass in the soak tool; consistent backup script with scan; per-account restore tool | Old root backup cron on the VPS; off-site backups (Austin) |
 | Security | Connection and sign-in limits, no default admin, authorise-before-work, logged refusals | Game and admin traffic unencrypted (OPS-14), single admin role (OPS-02), no password change/recovery (OPS-15) |
 | Ops | Inspect, item history, trade log, timed bans, maintenance mode, restore runbook | Chat log/report player (OPS-09), staff event controls (OPS-12), panel buttons for the CLI tools |
