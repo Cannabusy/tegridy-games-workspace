@@ -141,8 +141,11 @@ RSS growth, MB/h, 99-minute local A/B runs: residents only 15.9 -> 4.9 (live 13.
 drops 30.6 -> 6.5 (live 36.5); 150 bots with 30 drops/h **26.4 -> 0.2** (live 24.0). A 170-minute
 run after the fix slowed hour by hour: +9.5, +2.8, +1.5 MB/h (the sleeping-monster grid index is
 capped at about 13-20 MB). GitHub soak 50593149720 on the fix: main world ended at 141 MB after
-5.5 h (the failed run ended at 287 MB), worst slope over the last third 0.86 MB/h. The 24 h check
-runs on the VPS after release (ops report rss_mb, four consecutive reports; NET-004). Follow-up (wire change, not made): every join sends each camp twice.
+5.5 h (the failed run ended at 287 MB), worst slope over the last third 0.86 MB/h. **VPS 24 h check (production
+hardware, residents only, build 481f31e, no restart since 2026-12-20 13:18 UTC):** world :7777
+138 MB at +17 h and 139 MB at +23 h; world :7778 122 MB at both (about +0.2 and 0 MB/h; ops reports
+50744433772 and 50800360349; two reports in between failed to reach the VPS, DEPLOY-008). The old
+build 59817a6 sat at 283 and 250 MB after 27 h (ops report 50624671306). Memory is flat: PASS. Follow-up (wire change, not made): every join sends each camp twice.
 
 ## 5. Decision queue for Austin (non-urgent; work continues around them)
 
@@ -188,6 +191,7 @@ Baseline: section 1.
 | Dormancy chunk list entries after 11 wake/sleep cycles | 1,742 for 1,668 monsters (growing) | bounded at monsters | SEC-12 test |
 | Mixed 40-bot profile run (shared 4-core box) | - | tick mean 4.1 ms, p99 11 ms | qa-agents doc |
 | Client frame time, 2560x1369, busy box | - | p50 5-10 ms, p95 12-27 ms; full bank = empty bank | UI audit |
+| VPS RSS after 24 h, residents only | 59817a6: 283 / 250 MB after 27 h | 481f31e: 139 / 122 MB after 23 h, flat (< 0.3 MB/h) | ops reports |
 | Soak RSS (local 24 h run, first 2.7 h) | live: +15 MB/h in hour 1 with 0 players | child world (residents only): 122 -> 137 -> 147 -> 150 MB by hour (+15, +10, +3): slowing, consistent with warm-up, not yet proven; main world +25 MB in hour 3 when 150 bots joined | soak, interim 22:15 UTC |
 | Soak ticks (local, box shared with 2-3 building agents) | - | p99 median 16.4 ms, max 40 ms, 0 panics, item scans clean | interim; contended box, not a regression signal |
 
